@@ -280,6 +280,12 @@ class Region:
         return ZarrManager(str(path), mode="r")
 
 
+def widen_to_voxels(bounds) -> tuple[int | None, int | None]:
+    """Voxel bounds ``(start, stop)``, possibly fractional, widened to whole voxels (``None`` kept: the edge)."""
+    lo, hi = bounds
+    return (None if lo is None else math.floor(lo + 1e-9), None if hi is None else math.ceil(hi - 1e-9))
+
+
 def read_region(
     array,
     axes: str,

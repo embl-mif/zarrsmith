@@ -53,7 +53,7 @@ Before writing, or appending a row to a batch CSV, the Converter and Mosaic Fusi
 - **Clear the selection** with a click on an empty part of the plot, or on the background in the viewer: the marker and the feature window disappear. The window can also be closed on its own, with its close button.
 - **Pick a label in napari** (for example with the picker): its point is marked in the plot.
 
-Where the objects are comes from centroid columns of the CSV: `centroid-0/1/2` (skimage `regionprops_table`), `centroid_z/y/x` or `z/y/x`, in voxels of the labels at full resolution, or in µm (tick the box). Without them the centroids are computed from a low resolution level of the labels; this is slow for big images and can miss small objects. The size of the thumbnail comes from `bbox-*` columns (regionprops) or a size column (`area`, `volume`, ...).
+Where the objects are comes from centroid columns of the CSV: `centroid-0/1/2` (skimage `regionprops_table`), `centroid_z/y/x` or `z/y/x`, in voxels of the labels at full resolution, in voxels of another level (*Table voxels of level*, e.g. for a table measured there), or in µm (tick the box). Without them the centroids are computed from a low resolution level of the labels; this is slow for big images and can miss small objects. The size of the thumbnail comes from `bbox-*` columns (regionprops) or a size column (`area`, `volume`, ...).
 
 In the table, text columns become categories (1, 2, ...) and `inf` values become NaN. Those objects are then missing from plots of that feature.
 
@@ -78,4 +78,29 @@ After **Load**, the panel lists the images of the table with their number of obj
 - **Thumbnails** work for the objects of any ticked image; each image is read the first time it is needed.
 - The feature `image_index` (1, 2, ... as numbered in the list) is added, so the plot or the labels can be coloured by image. Clusters drawn in the plot are kept when images are unticked and ticked again.
 
+### Measure
+
+No table yet? **Measure** makes one from the intensity and labels in the panel, exactly as `zarrsmith measure` does (shape properties, and per channel the mean, min and max intensity), at a chosen pyramid **Level** of both (a coarse level is faster; areas and centroids are then in its voxels) and for the given **Channels** (all by default). The table is written to the **Features** field when it names a new `.csv`, else to `<intensity name>_features.csv` beside the intensity (asking before replacing one), and loaded, with *Table voxels of level* set to the measured level.
+
+### Filter objects
+
+Limits on the features keep some objects, as `zarrsmith filter-labels` does. **Add limit** adds a row: a feature (any numeric column of the table) with a minimum and/or a maximum, both inclusive; an empty bound is no bound, and two rows of the same feature both apply.
+
+- The panel counts the kept objects, and colours the plot and the labels by the feature `kept` (1 kept, 0 left out; untick *Colour ... by kept* to keep your own colours).
+- **Filters** gives the limits as text, e.g. `area:100:;solidity:0.8:`: what `zarrsmith filter-labels --filters` and the pipelines' `filter_properties` column take (area limits included). **Copy** puts it on the clipboard.
+- **Write filtered labels** writes the labels of the kept objects, renumbered 1..N on every pyramid level, to **Output** (a new `.ome.zarr`, or tick *Overwrite output*), and the kept rows of the table, with their new `label` and their `original_label`, to `<output name>.csv` next to it. This is for a table of one image.
+
 The same widget opens from a script, with the files given on the command line: `python examples/label_features_explorer.py image.ome.zarr labels.ome.zarr features.csv`.
+
+## Threshold Preview
+
+`Plugins > ZarrSmith > Threshold Preview` chooses the settings of `zarrsmith threshold` (Otsu threshold x a factor, then connected components) while seeing them, on images of any size. Otsu thresholding has a global step and a local one, and the widget keeps them apart:
+
+- **The threshold** is the Otsu value of the whole channel at the **Otsu level**, computed in the background chunk by chunk (once per channel and level; it starts at the finest level of at most 20 million voxels per channel and timepoint, a coarser one being faster and nearly the same), times the **Factor**. The panel shows both.
+- **The mask** of the whole image, on every pyramid level, is computed by napari for the tiles in view only: it follows a change of the factor at once, at any zoom, whatever the size of the image. Untick *Show the mask* to hide it.
+- **The objects of the view** are the connected components of the visible region at the **Labelling level**, with the threshold of the whole image, so as the whole image would be segmented (objects are cut at the border of the view). With *Label the view as it moves* they follow every pan, zoom and setting while the view holds at most 30 million voxels; otherwise press **Label the view**. The panel gives their number.
+
+Then:
+
+- **Write whole image** writes the labels of every level of the image, and **Write the view** those of the visible region, placed at its position, to **Output**, exactly as `zarrsmith threshold` (and `-roi`) does; the threshold used is recorded in the output.
+- **Command** is the `zarrsmith threshold` command with these settings (with *Command for the view*, its `-roi`); **Copy** puts it on the clipboard. In a pipeline the same settings are `otsu_channel`, `otsu_resolution_level` and `otsu_multiplier`.

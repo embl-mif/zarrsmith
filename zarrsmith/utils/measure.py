@@ -51,7 +51,7 @@ def measure_labels(image, labels, *, channels: Sequence | None = None, level: in
     ``channels`` (indices or names; default: all) of ``image`` (at ``level``).
 
     Returns a DataFrame: one row per label (and per timepoint, with a ``timepoint`` column,
-    when both have a ``t`` axis; a ``t`` of 1 on the image alone is dropped). The columns are
+    when both have a ``t`` axis; a ``t`` of 1 on the image or the labels alone is dropped). The columns are
     the shape properties (:data:`BASE_PROPERTIES_2D` / :data:`BASE_PROPERTIES_ND`, plus
     ``properties``) and, per channel, :data:`BASE_INTENSITY_PROPERTIES` plus
     ``intensity_properties`` as ``<property>_ch<i>_<name>``. Labels whose level was rounded
@@ -73,6 +73,9 @@ def measure_labels(image, labels, *, channels: Sequence | None = None, level: in
     chosen = [resolve_channel(c, names, n_c) for c in channels] if channels else list(range(n_c))
 
     has_t, lab_t = "t" in axes, "t" in label_axes
+    if lab_t and not has_t and int(lab_data.shape[label_axes.index("t")]) == 1:  # a t of 1 on the labels alone
+        lab_data = lab_data[tuple(0 if ax == "t" else slice(None) for ax in label_axes)]
+        label_axes, lab_t = label_axes.replace("t", ""), False
     drop_t = has_t and not lab_t and int(data.shape[axes.index("t")]) == 1
     if not drop_t and has_t != lab_t:
         raise ValueError(f"The image and the labels disagree on a time axis (image {axes}, labels {label_axes}).")

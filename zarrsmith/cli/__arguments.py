@@ -1131,9 +1131,18 @@ THRESHOLD_HELP = """\
     are that labelling resized with nearest neighbour, so an object keeps its id on every level.
     The output is a label image without a channel axis.
 
+    The Otsu threshold is computed over the whole level, chunk by chunk (any size), or at a
+    coarser --otsu_level for speed; --threshold gives the value instead. --roi labels only a
+    region (with the threshold of the whole image, so as the whole image would be): the output
+    is that region, placed at its position, with the pyramid of the image from --level on.
+    --dry_run prints the threshold and writes nothing. The threshold used is recorded in the
+    output's attributes (zarrsmith_threshold).
+
     Examples:
       zarrsmith threshold -i image.ome.zarr -z nuclei.ome.zarr -c DAPI
       zarrsmith threshold -i image.ome.zarr -z nuclei.ome.zarr -c 0 -lv 2 -fa 1.2
+      zarrsmith threshold -i image.ome.zarr -z test.ome.zarr -c DAPI --otsu_level 3 -roi "y=0:1024;x=0:1024"
+      zarrsmith threshold -i image.ome.zarr -z x.ome.zarr -c DAPI -lv 1 -dr     (only print the threshold)
 """
 
 MASK_HELP = """\
@@ -1204,16 +1213,24 @@ def _add_threshold_arguments(parser):
     _add(read, '-c', '--channel', required=True, help='Channel to threshold, by index or name.')
     _add(read, '-lv', '--level', type=int, default=0,
          help='Pyramid level the threshold and the labelling are made at; the other levels are derived from it.')
+    _add(read, '-roi', '--roi', type=parse_roi_spec,
+         help='Label only this region of --level, e.g. "z=0:40;y=100:900" (a side may be empty). Default: all.')
+    _add(read, '-pu', '--physical', action='store_true', help='--roi is in physical units (default: voxels).')
     th = _section(parser, 'Threshold')
     _add(th, '--threshold_method', choices=['otsu'], default='otsu', help='Global threshold.')
     _add(th, '-fa', '--factor', type=float, default=1.0, help='Multiplier applied to the threshold.')
+    _add(th, '--otsu_level', type=int,
+         help='Pyramid level the Otsu threshold is computed at (a coarser one is faster, nearly the same value). '
+              'Default: --level.')
+    _add(th, '--threshold', type=float, nargs='+', metavar='VALUE',
+         help='The threshold itself (one value, or one per timepoint), instead of Otsu x --factor.')
     _add(th, '-dt', '--dtype', default='uint32', help='Label dtype (an integer type).')
     pyr = _section(parser, 'Pyramid')
     _add(pyr, '--levels', choices=['all', 'from_level'], default='all',
          help='all: every level of the image (the finer ones upsampled), so the labels line up level for level '
-              'with it; from_level: --level and the coarser levels only.')
+              'with it; from_level: --level and the coarser levels only. With --roi: always from_level.')
     _derived_storage(parser)
-    _run_section(parser, dry_run=False)
+    _run_section(parser, dry_run_help='Print the threshold (and the region) and stop, writing nothing.')
 
 
 def _add_mask_arguments(parser):
@@ -1426,6 +1443,14 @@ def _parse_arguments(argv=None):
             args.crop = parse_crop_spec(args.crop)
         except argparse.ArgumentTypeError as error:
             command.error(str(error))
+
+    # threshold: Otsu x factor, or a given threshold
+    if args.mode == 'threshold':
+        command = subparsers.choices['threshold']
+        if args.threshold is not None and (args.otsu_level is not None or args.factor != 1.0):
+            command.error('--threshold is the threshold itself: it cannot be combined with --otsu_level or --factor.')
+        if args.physical and args.roi is None:
+            command.error('-pu/--physical applies to -roi/--roi: give a region.')
 
     # fuse-labels: offsets from a CSV or from the tiles CSV, and an integer dtype
     if args.mode == 'fuse_labels':

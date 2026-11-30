@@ -326,10 +326,17 @@ zarrsmith mask -i mip.ome.zarr -l kept.ome.zarr -c DAPI -z mip_clean.ome.zarr   
 | Command | Options | Default |
 |---|---|---|
 | `project` | `-p`, `--projection` `max`, `sum` or `mean`; `--axis` the spatial axis to remove (also from the scales, units and translations) | `max`, `z` |
-| `threshold` | `-c`, `--channel` (index or name); `-lv`, `--level` where the threshold and the labelling are made, the other levels being that labelling resized with nearest neighbour, so an object keeps its id on every level; `-fa`, `--factor` on the Otsu threshold; `-dt`, `--dtype`; `--levels all` (every level of the image, the finer ones upsampled) or `from_level` | level 0, factor 1, `uint32`, `all` |
+| `threshold` | `-c`, `--channel` (index or name); `-lv`, `--level` where the threshold and the labelling are made, the other levels being that labelling resized with nearest neighbour, so an object keeps its id on every level; `-fa`, `--factor` on the Otsu threshold; `--otsu_level` the level the Otsu value is computed at; `--threshold` the threshold itself (one value, or one per timepoint) instead of Otsu x factor; `-roi`, `--roi "y=0:1024;x=0:1024"` labels only that region (`-pu` for physical units); `-dt`, `--dtype`; `--levels all` (every level of the image, the finer ones upsampled) or `from_level`; `-dr` prints the threshold and writes nothing | level 0, Otsu at `--level`, factor 1, the whole image, `uint32`, `all` |
 | `mask` | `-l`, `--labels` (same pyramid as the image; a level rounded differently is cropped or padded); `-c`, `--channel`; `--suffix` of the new channel's name; `--masked_only` writes only the masked channel | `_clean`, every channel plus the masked one |
 | `measure` | `-l`, `--labels`; `-oc`, `--output_csv`; `-ch`, `--channels` (indices or names); `-lv`/`-llv` the levels of the image and of the labels; `--properties` / `--intensity_properties` extra regionprops properties; `--dataset_id` a first column | every channel, level 0 |
 | `filter-labels` | `-l`, `--labels`; `-tb`, `--table` (a CSV with a `label` column, and `timepoint` for labels with a `t` axis); `-z` and `-oc` the filtered labels and the kept rows (with `original_label`); `--min_area`/`--max_area`; `--filters "property:min:max;..."` on any column; `--keep_ids` keeps the ids instead of renumbering | renumbered 1..N per timepoint |
+
+`threshold` computes the Otsu value over the whole level, chunk by chunk, so the image is never in memory at once (the value is the one `skimage.filters.threshold_otsu` gives for the whole level); only the labelling holds `--level` in memory. A coarser `--otsu_level` gives nearly the same value faster. With `--roi`, only the region is read and labelled, with the threshold of the whole image, so it is segmented as the whole image would be (objects are cut at its border); the output is the region, placed at its position, with the pyramid of the image from `--level` on. Every output records what was done in its attributes, `zarrsmith_threshold`: the method, channel, levels, factor, the threshold per timepoint, the region and the number of objects.
+
+```console
+zarrsmith threshold -i big.ome.zarr -z x.ome.zarr -c DAPI --otsu_level 3 -dr            # only the threshold
+zarrsmith threshold -i big.ome.zarr -z test.ome.zarr -c DAPI --otsu_level 3 -roi "y=0:2048;x=0:2048"
+```
 
 `measure` writes one row per label (and timepoint): `label`, `area`, `bbox-*`, `centroid-*`, `solidity`, `extent` (2D also `perimeter`, `orientation`, `eccentricity`, axis lengths and `form_factor`), and per channel `mean_intensity`, `min_intensity`, `max_intensity` as `<property>_ch<i>_<name>`. A `t` of 1 on the image alone is dropped.
 

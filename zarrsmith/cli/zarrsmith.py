@@ -1063,16 +1063,31 @@ def project_single(args):
 
 
 def threshold_single(args):
-    """``zarrsmith threshold``."""
-    from zarrsmith.utils.labels import threshold_labels
+    """``zarrsmith threshold``: the whole image (every level, or from --level on), or a region of it."""
+    from zarrsmith.utils.labels import resolve_channel, threshold_cutoffs, threshold_to_zarr
 
-    _refuse_output(args.zarr_path, overwrite=args.overwrite, input_path=args.input_path)
+    if not args.dry_run:
+        _refuse_output(args.zarr_path, overwrite=args.overwrite, input_path=args.input_path)
     image = mm.ZarrManager(str(args.input_path), mode="r")
-    labels = threshold_labels(image, args.channel, level=args.level, method=args.threshold_method,
-                              factor=args.factor, levels=args.levels, dtype=args.dtype)
-    n = int(np.asarray(labels.data[args.level if args.levels == "all" else 0]).max())
-    print(f"Channel {args.channel} at level {args.level}: {n} object(s) (highest id), threshold x {args.factor}")
-    _derived_write(labels, args, image.metadata)
+    names = list(image.metadata.get("channel_names") or [])
+    channel = resolve_channel(args.channel, names, metadata_axis_size(image.metadata, "c"))
+    otsu_level = args.level if args.otsu_level is None else args.otsu_level
+    cutoffs = threshold_cutoffs(image, channel, level=args.level, factor=args.factor, otsu_level=otsu_level,
+                                threshold=args.threshold)
+    how = "given" if args.threshold is not None else f"Otsu at level {otsu_level} x {args.factor:g}"
+    name = names[channel] if channel < len(names) else str(channel)
+    print(f"Channel {name}, threshold ({how}): {', '.join(f'{c:g}' for c in cutoffs)}"
+          + (" (per timepoint)" if len(cutoffs) > 1 else ""))
+    roi = args.roi
+    if args.dry_run:
+        print("Dry run: nothing written.")
+        return
+    record = threshold_to_zarr(image, channel, args.zarr_path, level=args.level, factor=args.factor,
+                               otsu_level=otsu_level, threshold=args.threshold, cutoffs=cutoffs, roi=roi,
+                               physical=args.physical, levels=args.levels, dtype=args.dtype,
+                               zarr_format=args.zarr_format, overwrite=bool(args.overwrite))
+    where = f"region {record['roi']} of level {args.level}" if roi else f"level {args.level}"
+    print(f"Wrote {args.zarr_path}: {record['objects']} object(s) at {where}")
 
 
 def mask_single(args):
@@ -1131,8 +1146,7 @@ def _whole_voxels(value, name: str):
 
 def plan_tiles_single(args):
     """``zarrsmith plan-tiles``: plan the tiles of one level of an OME-Zarr image, write the tiles CSV."""
-    import math
-
+    from zarrsmith.utils.region import widen_to_voxels
     from zarrsmith.utils.tiling import write_tiles_csv
 
     image = mm.ZarrManager(str(args.input_path), mode="r")
@@ -1142,9 +1156,8 @@ def plan_tiles_single(args):
         tile_size = _whole_voxels(tile_size, "--tile_size")
         overlap = _whole_voxels(overlap, "--overlap")
         halo = _whole_voxels(halo, "--halo")
-        if roi:  # voxel bounds widened to whole voxels
-            roi = {ax: (None if lo is None else math.floor(lo + 1e-9), None if hi is None else math.ceil(hi - 1e-9))
-                   for ax, (lo, hi) in roi.items()}
+        if roi:
+            roi = {ax: widen_to_voxels(bounds) for ax, bounds in roi.items()}
     plan = image.plan_tiles(level, tile_size=tile_size, overlap=overlap, halo=halo, roi=roi,
                             physical=bool(args.physical), max_tile_voxels=args.max_tile_voxels, resize=args.resize)
 

@@ -209,6 +209,21 @@ kept_labels, kept_rows = filter_labels(nuclei, table, {"area": (50, None), "soli
 clean = mask_channel(mip, nuclei, "DAPI")                      # every channel plus DAPI_clean
 ```
 
+The threshold of `threshold_labels` is global and its labelling local, and the two steps are available on their own, for images of any size:
+
+```python
+from zarrsmith.utils.labels import otsu_value, otsu_thresholds, threshold_cutoffs, threshold_region, threshold_to_zarr
+
+otsu_value(dask_array)                                     # = skimage threshold_otsu of the whole array, chunk by chunk
+otsu_thresholds(img, "DAPI", level=3)                      # per timepoint, over the whole level 3
+cutoffs = threshold_cutoffs(img, "DAPI", factor=1.1, otsu_level=3)     # or threshold=500 (one, or one per timepoint)
+labels, region, _ = threshold_region(img, "DAPI", level=0, roi={"y": (0, 2048), "x": (0, 2048)}, cutoffs=cutoffs)
+region.to_label_image(labels, "test.ome.zarr")             # the region, placed at its position
+threshold_to_zarr(img, "DAPI", "nuclei.ome.zarr", level=1, otsu_level=3)   # what `zarrsmith threshold` runs
+```
+
+`format_limits` and `limits_mask` are the other way of `parse_limits` and the per-row test of `filter_labels`. `format_roi` writes a region as the `--roi` text (`"y=0:2048;x=0:2048"`); `threshold_cutoffs(..., otsu=values)` applies the factor to Otsu values already computed (what the napari preview does when the factor changes).
+
 `fit_shape(array, shape)` crops or zero-pads an array at the high end of each axis (levels of separately built pyramids can differ by a pixel), and `resolve_channel(spec, names, n)` turns a channel index or name into an index.
 
 ## Allocate an image and build its pyramid in place

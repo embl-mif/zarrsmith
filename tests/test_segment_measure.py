@@ -11,8 +11,8 @@ import pytest
 
 import zarrsmith.microscope_manager as mm
 from zarrsmith.cli import zarrsmith as cli
-from zarrsmith.utils.labels import (filter_labels, fit_shape, mask_channel, parse_limits, project, resolve_channel,
-                                    threshold_labels)
+from zarrsmith.utils.labels import (filter_labels, fit_shape, format_limits, limits_mask, mask_channel, otsu_thresholds,
+                                    parse_limits, project, resolve_channel, threshold_labels)
 from zarrsmith.utils.measure import measure_labels
 
 
@@ -138,3 +138,119 @@ def test_fuse_labels_offsets_from_the_tiles_csv(tmp_path):
     assert (tmp_path / "merged.label_offsets.csv").exists()
     with pytest.raises(SystemExit):  # the step goes with the tiles CSV
         cli.main(["fuse-labels", "-i", str(folder), "-z", str(out), "--tiles_csv", str(tmp_path / "tiles.csv")])
+
+
+def test_limits_text_round_trip_and_mask():
+    limits = {"solidity": (0.8, None), "area": (None, 100.0), "ignored": (None, None)}
+    text = format_limits(limits)
+    assert text == "solidity:0.8:;area::100"
+    assert parse_limits(text) == {"solidity": (0.8, None), "area": (None, 100.0)}
+    table = pd.DataFrame({"area": [50, 150, 80], "solidity": [0.9, 0.95, np.nan]})
+    assert limits_mask(table, parse_limits(text)).tolist() == [True, False, False]  # a missing value is out
+    assert limits_mask(table, {}).all()
+
+
+def test_otsu_thresholds_are_what_threshold_labels_uses(tmp_path):
+    image = _image(tmp_path / "img.ome.zarr", axes="tczyx", shape=(2, 2, 8, 64, 96))
+    values = otsu_thresholds(image, "DAPI", level=1)
+    assert len(values) == 2 and all(100 <= v < 1000 for v in values)  # background 100, cubes 1000
+    high = threshold_labels(image, "DAPI", level=1, factor=1001 / values[0], levels="from_level")
+    assert not np.asarray(high.data[0]).any()  # above the brightest voxel: nothing left
+
+
+def test_a_single_timepoint_on_the_labels_alone_counts_as_none(tmp_path):
+    image = _image(tmp_path / "img.ome.zarr")  # czyx
+    labels_am = threshold_labels(image, "DAPI")
+    lab = labels_am.data[0][None]  # tzyx with t = 1, as labels written from tczyx metadata
+    src = labels_am.metadata
+    md = {"axes": "tzyx", "data_type": "label", "scales": [src["scales"][0]], "units": src["units"],
+          "translations": [src["translations"][0]]}
+    mm.ArrayManager([lab], md).to_zarr(str(tmp_path / "lab_t.ome.zarr"), drop_singleton=False, progress=False)
+    labels = mm.ZarrManager(str(tmp_path / "lab_t.ome.zarr"), mode="r")
+    table = measure_labels(image, labels)
+    assert len(table) == 4 and "timepoint" not in table.columns
+    filtered, kept = filter_labels(labels, table, {"area": (table["area"].min() + 1, None)})
+    assert len(kept) == 3 and "timepoint" not in kept.columns
+    assert set(np.unique(np.asarray(filtered.data[0]))) == {0, 1, 2, 3}
+
+
+# ---- Otsu chunk by chunk, the threshold of the whole image on a region, the command line --------
+
+@pytest.mark.parametrize("dtype", ["uint8", "uint16", "int16", "uint32", "float32", "float64"])
+def test_otsu_value_is_scikit_image_s_chunk_by_chunk(dtype):
+    from skimage.filters import threshold_otsu
+    from zarrsmith.utils.labels import otsu_value
+
+    rng = np.random.default_rng(0)
+    values = np.concatenate([rng.normal(60, 10, 3000), rng.normal(180, 30, 1800)])
+    if np.dtype(dtype).kind == "f":
+        values = values / 255
+    array = values.clip(0, 255 if dtype == "uint8" else None).astype(dtype).reshape(40, 120)
+    assert otsu_value(da.from_array(array, chunks=(7, 33))) == float(threshold_otsu(array))
+    assert otsu_value(np.full((3, 3), 5, dtype)) == 5.0  # a single value: itself
+
+
+def test_cutoffs_and_a_region_thresholded_as_the_whole_image(tmp_path):
+    from zarrsmith.utils.labels import threshold_cutoffs, threshold_region
+
+    image = _image(tmp_path / "img.ome.zarr", axes="tczyx", shape=(2, 2, 8, 64, 96))
+    otsu = otsu_thresholds(image, "DAPI", level=0)
+    assert threshold_cutoffs(image, "DAPI", factor=2.0) == [2 * v for v in otsu]
+    assert threshold_cutoffs(image, "DAPI", threshold=500) == [500.0, 500.0]  # one value for every timepoint
+    assert threshold_cutoffs(image, "DAPI", threshold=[400, 600]) == [400.0, 600.0]
+    with pytest.raises(ValueError, match="3 threshold values for 2"):
+        threshold_cutoffs(image, "DAPI", threshold=[1, 2, 3])
+    assert threshold_cutoffs(image, "DAPI", otsu_level=2) == otsu_thresholds(image, "DAPI", level=2)
+
+    # a region holding the first cube (y 10:18, x 10:18) and part of none else
+    labels, region, cutoffs = threshold_region(image, "DAPI", roi={"y": (5, 25), "x": (5, 25)})
+    assert cutoffs == otsu and labels.shape == (2, 8, 20, 20) and labels.max() == 1
+    assert region.bounds["y"] == (5, 25) and region.core_translation()["y"] == pytest.approx(5.0 + 5 * 0.5)
+    # the same region in µm (from the image's translation y 5, x 3, 0.5 µm voxels)
+    labels_um, region_um, _ = threshold_region(image, "DAPI", roi={"y": (7.5, 17.25), "x": (5.5, 15.25)},
+                                               physical=True, cutoffs=cutoffs)
+    assert region_um.bounds["y"] == (5, 25) and np.array_equal(labels_um, labels)
+    # fractional voxel bounds are widened to whole voxels; Otsu values already computed are not computed again
+    labels_frac, region_frac, _ = threshold_region(image, "DAPI", roi={"y": (5.4, 24.6), "x": (5, 25)},
+                                                   cutoffs=threshold_cutoffs(None, None, otsu=otsu))
+    assert region_frac.bounds["y"] == (5, 25) and np.array_equal(labels_frac, labels)
+
+
+def test_roi_text_and_whole_voxels():
+    from zarrsmith.cli.__arguments import parse_roi_spec
+    from zarrsmith.utils.labels import format_roi
+    from zarrsmith.utils.region import widen_to_voxels
+
+    roi = {"z": (None, 40), "y": (0.5, 900.0), "x": (3, None)}
+    assert format_roi(roi) == "z=:40;y=0.5:900;x=3:"
+    assert parse_roi_spec(format_roi(roi)) == roi
+    assert format_roi(None) == ""
+    assert widen_to_voxels((0.5, 9.2)) == (0, 10) and widen_to_voxels((2.0, None)) == (2, None)
+
+
+def test_threshold_command_line_otsu_level_region_dry_run_and_record(tmp_path, capsys):
+    import zarr
+
+    img = tmp_path / "img.ome.zarr"
+    _image(img)
+    cli.main(["threshold", "-i", str(img), "-z", str(tmp_path / "dry.ome.zarr"), "-c", "DAPI", "-lv", "1", "-dr"])
+    assert "threshold (Otsu at level 1 x 1)" in capsys.readouterr().out
+    assert not (tmp_path / "dry.ome.zarr").exists()
+
+    cli.main(["threshold", "-i", str(img), "-z", str(tmp_path / "all.ome.zarr"), "-c", "DAPI", "--otsu_level", "2",
+              "-fa", "1.1"])
+    record = zarr.open_group(str(tmp_path / "all.ome.zarr"), mode="r").attrs["zarrsmith_threshold"]
+    assert record["otsu_level"] == 2 and record["factor"] == 1.1 and record["objects"] == 4
+    assert record["cutoffs"] == [1.1 * v for v in otsu_thresholds(mm.ZarrManager(str(img), mode="r"), "DAPI", level=2)]
+
+    cli.main(["threshold", "-i", str(img), "-z", str(tmp_path / "roi.ome.zarr"), "-c", "DAPI",
+              "-roi", "y=5:25.5;x=5:25", "--threshold", "500"])
+    roi = mm.ZarrManager(str(tmp_path / "roi.ome.zarr"), mode="r")
+    record = zarr.open_group(str(tmp_path / "roi.ome.zarr"), mode="r").attrs["zarrsmith_threshold"]
+    assert record["method"] == "given" and record["roi"]["y"] == [5, 26] and record["objects"] == 1
+    assert roi.data[0].shape == (8, 21, 20) and roi.metadata["translations"][0]["y"] == pytest.approx(7.5)
+    assert len(roi.data) == 3  # the pyramid of the image from the level on
+
+    with pytest.raises(SystemExit):  # the threshold itself takes no factor
+        cli.main(["threshold", "-i", str(img), "-z", str(tmp_path / "x.ome.zarr"), "-c", "0", "--threshold", "5",
+                  "-fa", "2"])
