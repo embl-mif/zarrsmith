@@ -36,6 +36,8 @@ The rendered documentation is at **[embl-mif.github.io/zarrsmith](https://embl-m
 - **Napari widgets**: conversion with ROI selection, mosaic fusion, exploration of segmented objects (features plot linked with the viewer, measuring and filtering them), and a threshold preview. → [Napari plugin](https://embl-mif.github.io/zarrsmith/napari-plugin.html)
 - **Output tuning**: sharding, singleton axes, parallel writing, progress bars. → [Advanced writing options](https://embl-mif.github.io/zarrsmith/advanced.html)
 
+**Not supported yet:** reading or writing OME-Zarr at remote addresses such as `s3://…`, `gs://…` or `https://…`. Inputs and outputs must be paths on a local or mounted filesystem (e.g. the cluster filesystem); copy or mount remote data first.
+
 ## Installation
 
 ```console
