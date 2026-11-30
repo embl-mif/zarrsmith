@@ -167,6 +167,8 @@ Shared helpers live in one place each, so readers, writers and the napari viewer
 
 ## Running the tests
 
+The tests need the `dev` extra (`pip install -e ".[dev]"`), which also installs every microscope reader. Without a reader's libraries, its tests are skipped, not failed.
+
 ```bash
 pytest -q                  # everything (about 4.5 minutes); CI runs this
 pytest -q -m "not slow"    # skip the tests marked slow (about 1.5 minutes), while you work

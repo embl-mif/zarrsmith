@@ -274,6 +274,36 @@ def recorded_downsampling_method(multiscales: dict[str, Any] | None) -> str | No
     return None
 
 
+class UnmarkedLabelsWarning(UserWarning):
+    """An integer image of 32 bits or more, not marked as labels, is averaged or interpolated."""
+
+
+def warn_if_unmarked_labels(dtype, data_type: str | None, doing: str = "averaged ('mean')") -> bool:
+    """Warn when data that looks like labels (an integer type of 32 bits or more) is not marked as
+    label data, so it is about to be ``doing``, which would mix the ids of a label image.
+
+    zarrsmith tells labels from images by their metadata alone (``data_type``, the NGFF
+    ``image-label`` field, the ``multiscales`` type), never by their dtype: a label image written
+    by another tool without that metadata is treated as an image. Nothing is changed; returns
+    whether it warned."""
+    import warnings
+
+    from .axes import normalize_data_type
+
+    if dtype is None or normalize_data_type(data_type) == "label":
+        return False
+    dtype = np.dtype(dtype)
+    if dtype.kind not in "iu" or dtype.itemsize < 4:
+        return False
+    warnings.warn(
+        f"This {dtype} image is not marked as labels, so it is {doing}. If it holds labels (e.g. a "
+        "segmentation written by another tool), that mixes their ids: mark it as label data "
+        "(data_type='label'; --data_type label on the command line) or use the 'nearest' or 'mode' "
+        "method. If it is an image, ignore this warning.",
+        UnmarkedLabelsWarning, stacklevel=3)
+    return True
+
+
 def default_downsampling_method(data_type: str | None) -> str:
     """``"nearest"`` for label data, ``"mean"`` for intensity (and probability) data."""
     from .axes import normalize_data_type
@@ -281,21 +311,27 @@ def default_downsampling_method(data_type: str | None) -> str:
     return "nearest" if normalize_data_type(data_type) == "label" else "mean"
 
 
-def resolve_downsampling_method(method: str | None, data_type: str | None) -> str:
+def resolve_downsampling_method(method: str | None, data_type: str | None, dtype=None) -> str:
     """Validate ``method`` for data of ``data_type``; ``None`` picks the default.
 
     ``"mean"`` invents label values that are in neither neighbour, so it is
-    refused for label data.
+    refused for label data. With ``dtype``, ``"mean"`` on an integer type of 32 bits
+    or more that is not marked as labels warns (:func:`warn_if_unmarked_labels`).
     """
     from .axes import normalize_data_type
 
     if method is None:
-        return default_downsampling_method(data_type)
+        method = default_downsampling_method(data_type)
+        if method == "mean":
+            warn_if_unmarked_labels(dtype, data_type)
+        return method
     method = str(method).strip().lower()
     if method not in DOWNSAMPLING_METHODS:
         raise ValueError(f"Unknown downsampling method {method!r}; use one of {', '.join(DOWNSAMPLING_METHODS)}.")
     if method == "mean" and normalize_data_type(data_type) == "label":
         raise ValueError("method='mean' would mix label values: use 'nearest' or 'mode' for labels.")
+    if method == "mean":
+        warn_if_unmarked_labels(dtype, data_type)
     return method
 
 

@@ -19,7 +19,14 @@ from zarrsmith.mosaic_manager.opera_mosaic_manager import stitched_position
 from zarrsmith.utils.translation import normalize_translations
 
 from tests.test_evident_manager import FakeScene, FakeSlide, _raw_metadata
-from tests.test_opera_mosaic import write_export
+
+def _opera_export_writer():
+    """The Opera export of test_opera_mosaic (needs tifffile: zarrsmith[readers])."""
+    pytest.importorskip("tifffile")
+    from tests.test_opera_mosaic import write_export
+
+    return write_export
+
 
 POSITION = {"z": 10.0, "y": 1200.5, "x": -340.0}
 FORMATS = [("0.4", 2), ("0.5", 3)]
@@ -286,6 +293,7 @@ def test_zeiss_scene_position(monkeypatch, tmp_path):
 
 
 def test_opera_stitched_position_matches_the_fused_raw_fields(tmp_path):
+    write_export = _opera_export_writer()
     export = write_export(tmp_path / "plate-Measurement 1")
     stitched = export / "stitchresult" / "A1_F1.ome.tiff"
     stitched.parent.mkdir()
@@ -312,6 +320,7 @@ def test_opera_stitched_position_matches_the_fused_raw_fields(tmp_path):
 def test_opera_stitched_position_from_a_bare_file_name(tmp_path, monkeypatch):
     """Opened as ``OperaManager("C9_F1.ome.tiff")`` from inside ``stitchresult``: the raw index
     is still found, and Harmony's own ``stitchresult/index.xml`` is not taken for it."""
+    write_export = _opera_export_writer()
     export = write_export(tmp_path / "plate-Measurement 1")
     stitched = export / "stitchresult" / "A1_F1.ome.tiff"
     stitched.parent.mkdir()

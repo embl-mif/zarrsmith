@@ -1,11 +1,11 @@
 from typing import Any, Dict, List, Optional, Tuple
 
 import dask.array as da
-import tifffile
 import zarr
 
 from .microscope_manager import MicroscopeManager
 from ..utils.axes import UNRECORDED_SCALE_KEY, to_tczyx
+from ..utils.optional import require
 from ..utils.metadata import build_metadata, scale_for_level
 from ..utils.ome import parse_ome_xml
 from ..utils.translation import pyramid_translations
@@ -45,7 +45,7 @@ class OperaManager(MicroscopeManager):
         dict
             Metadata dictionary containing size, scales, units, channel info, dtype, and axes.
         """
-        with tifffile.TiffFile(self.path) as tif:
+        with require("tifffile").TiffFile(self.path) as tif:
             xml_string = tif.ome_metadata
         if not xml_string:
             raise ValueError(f"{self.path} does not contain OME-XML metadata.")
@@ -88,7 +88,7 @@ class OperaManager(MicroscopeManager):
         list of dask.array.Array
             List of Dask arrays, each corresponding to a pyramid level, normalized to TCZYX axes order.
         """
-        with tifffile.TiffFile(self.path) as tif:
+        with require("tifffile").TiffFile(self.path) as tif:
             zgroup = zarr.open(tif.aszarr(), mode="r")
 
             if isinstance(zgroup, zarr.Array):

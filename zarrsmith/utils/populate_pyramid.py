@@ -252,7 +252,7 @@ def populate_pyramid(
     source = group[kept_paths[-1]]
     axes = normalize_axes(axis_names_from_multiscales(multiscales) or None, ndim=level0.ndim)
     spatial_axes = spatial_axis_indices(axes)
-    method = resolve_downsampling_method(method, _infer_data_type_from_group(group))
+    method = resolve_downsampling_method(method, _infer_data_type_from_group(group), dtype=level0.dtype)
     # Levels already laid out (e.g. by allocate from a template) set the defaults.
     existing = _existing_level_factors(group, datasets, start, spatial_axes)
     if downscale_factor is None:

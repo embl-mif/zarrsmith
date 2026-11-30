@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import itertools
 import math
+import warnings
 from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import replace
 from math import ceil, floor
@@ -27,6 +28,7 @@ from dask.array.overlap import overlap
 
 from .axes import normalize_axes, spatial_axes_in_order, spatial_axis_indices, spatial_values_for_axes
 from .dataset_ops import infer_downscale_factors
+from .downsampling import UnmarkedLabelsWarning, warn_if_unmarked_labels
 from .pyramid import build_pyramid
 
 #: Keeps the dask graph of one batch small, whatever the memory available.
@@ -236,17 +238,21 @@ def resample_levels(
     scales = metadata["scales"]
     target = _normalize_target_scale(target_scale, axes, scales[0])
     nearest = _is_label(metadata)
+    if not nearest:
+        warn_if_unmarked_labels(data[0].dtype, metadata.get("data_type"), "interpolated (linear)")
 
     level = _source_level(scales, target, use_pyramid=fast or nearest)
     factors = {i: t / s for i, t, s in zip(spatial_axis_indices(axes), target, scales[level])}
 
     resampled = resample_array(data[level], factors, nearest=nearest)
-    return build_pyramid(
-        [resampled],
-        {**metadata, "scales": [target]},
-        num_levels=len(data),
-        downscale_factor=infer_downscale_factors(metadata)[1],
-    )
+    with warnings.catch_warnings():  # warned above, once
+        warnings.simplefilter("ignore", UnmarkedLabelsWarning)
+        return build_pyramid(
+            [resampled],
+            {**metadata, "scales": [target]},
+            num_levels=len(data),
+            downscale_factor=infer_downscale_factors(metadata)[1],
+        )
 
 
 def _batches(
@@ -367,6 +373,9 @@ def write_resampled(
         source_scales = dataset.metadata["scales"]
         target = targets[name]
         nearest = _is_label(dataset.metadata)
+        if not nearest:
+            warn_if_unmarked_labels(dataset.data[0].dtype, dataset.metadata.get("data_type"),
+                                    f"interpolated (linear) ({name})")
 
         group = copy_group(root, source_root, dataset)
 

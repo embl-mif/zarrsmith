@@ -55,15 +55,47 @@ def reader_options(reader, **options) -> Dict[str, Any]:
     return {k: v for k, v in options.items() if k in accepted}
 
 
-def _link_layers(groups) -> None:
-    """Link contrast and gamma within every group of napari layers (if napari supports it)."""
-    try:
-        from napari.experimental import link_layers
-    except ImportError:  # pragma: no cover - older napari
-        return
+def _link_layers(groups, attributes=("contrast_limits", "gamma")) -> None:
+    """Link contrast and gamma within every group of napari layers: changing them on one layer
+    sets them on the others of its group.
+
+    One handler per layer and attribute, so linking ``n`` layers costs ``n`` connections.
+    (``napari.experimental.link_layers`` connects every pair, ``n**2``: 20 s for 400 tiles.)
+    The group holds weak references, so removed layers are not kept alive."""
+    import weakref
+
     for layers in groups:
-        if len(layers) > 1:
-            link_layers(list(layers), ("contrast_limits", "gamma"))
+        if len(layers) < 2:
+            continue
+        group = [weakref.ref(layer) for layer in layers]
+        busy = [False]  # setting the others emits their events too: do not follow those
+
+        def follow(event, attribute, group=group, busy=busy):
+            if busy[0]:
+                return
+            source = event.source
+            value = getattr(source, attribute)
+            busy[0] = True
+            try:
+                for ref in group:
+                    other = ref()
+                    if other is not None and other is not source and getattr(other, attribute) != value:
+                        setattr(other, attribute, value)
+            finally:
+                busy[0] = False
+
+        for layer in layers:
+            for attribute in attributes:
+                getattr(layer.events, attribute).connect(lambda event, a=attribute, f=follow: f(event, a))
+
+
+def _batched_layers(viewer):
+    """``viewer.layers.batched_update()`` where napari has it: the canvas updates its scene once,
+    when the block ends, instead of once per layer added or shown. A no-op on older napari."""
+    from contextlib import nullcontext
+
+    batched = getattr(getattr(viewer, "layers", None), "batched_update", None)
+    return batched() if callable(batched) else nullcontext()
 
 
 def _prefetch_planes(viewer, shown, workers: int = 8) -> None:
@@ -409,43 +441,46 @@ class MosaicManager(ABC):
         positions: Dict[tuple, Dict[int, Tile]] = {}
         for key, t in zip(series_keys(tiles), tiles):
             positions.setdefault(key, {})[t.timepoint] = t
-        for series in positions.values():
-            t = series[min(series)]
-            i = index[id(t)]
-            data, origin, starts = self._lazy_series(series, timepoints) if over_time else (self._lazy(t), t.origin, {})
-            limits = (contrast_limits or {}).get(t.channel)
-            label = t.attrs.get("stack") or i
-            # added hidden: napari would read a plane at z = 0 (on creation) before the
-            # one at the current z (on insertion); a hidden layer is read once, when shown
-            camera = t.camera if t.camera is not None and len(self.cameras) > 1 else ""
-            layer = viewer.add_image(
-                data,
-                name=f"{t.channel} {t.group or ''} {camera} [{label}]".replace("   ", " ").replace("  ", " ")
-                + (f" {t.field}" if len(self.fields) > 1 else ""),
-                scale=((1.0,) if over_time else ()) + t.voxel_size,
-                translate=((0.0,) if over_time else ()) + origin,
-                colormap=_COLORMAPS[names.index(t.channel) % len(_COLORMAPS)],
-                blending="additive",
-                contrast_limits=limits,
-                metadata={"mosaic_tile": i, "mosaic_tile_id": self.tile_id(t), "mosaic_field": t.field,
-                          "mosaic_path": str(self.path)},
-                visible=False,
-                **extra,
-            )
-            if limits is not None and np.issubdtype(t.dtype, np.integer):
-                # napari sets the slider range to the limits; allow the whole dtype range
-                info = np.iinfo(t.dtype)
-                layer.contrast_limits_range = (info.min, info.max)
-                layer.contrast_limits = limits
-            by_channel.setdefault(t.channel, []).append(layer)
-            shown.append((layer, series.get(timepoints[0]), starts.get(timepoints[0], (0,))[0]))
-        _link_layers(by_channel.values())
-        if over_time:  # napari starts the first layer of a viewer in the middle of every axis
-            viewer.dims.set_current_step(viewer.dims.ndim - 4, 0)
-            _set_axis_labels(viewer, tuple(axes), drop_channel=False)
-        _prefetch_planes(viewer, shown)
-        for layer, *_ in shown:
-            layer.visible = True
+        # one canvas update for all the tiles: napari otherwise redraws its scene graph over every
+        # layer each time one is added or shown (40 s for 200 tiles, instead of a few)
+        with _batched_layers(viewer):
+            for series in positions.values():
+                t = series[min(series)]
+                i = index[id(t)]
+                data, origin, starts = self._lazy_series(series, timepoints) if over_time else (self._lazy(t), t.origin, {})
+                limits = (contrast_limits or {}).get(t.channel)
+                label = t.attrs.get("stack") or i
+                # added hidden: napari would read a plane at z = 0 (on creation) before the
+                # one at the current z (on insertion); a hidden layer is read once, when shown
+                camera = t.camera if t.camera is not None and len(self.cameras) > 1 else ""
+                layer = viewer.add_image(
+                    data,
+                    name=f"{t.channel} {t.group or ''} {camera} [{label}]".replace("   ", " ").replace("  ", " ")
+                    + (f" {t.field}" if len(self.fields) > 1 else ""),
+                    scale=((1.0,) if over_time else ()) + t.voxel_size,
+                    translate=((0.0,) if over_time else ()) + origin,
+                    colormap=_COLORMAPS[names.index(t.channel) % len(_COLORMAPS)],
+                    blending="additive",
+                    contrast_limits=limits,
+                    metadata={"mosaic_tile": i, "mosaic_tile_id": self.tile_id(t), "mosaic_field": t.field,
+                              "mosaic_path": str(self.path)},
+                    visible=False,
+                    **extra,
+                )
+                if limits is not None and np.issubdtype(t.dtype, np.integer):
+                    # napari sets the slider range to the limits; allow the whole dtype range
+                    info = np.iinfo(t.dtype)
+                    layer.contrast_limits_range = (info.min, info.max)
+                    layer.contrast_limits = limits
+                by_channel.setdefault(t.channel, []).append(layer)
+                shown.append((layer, series.get(timepoints[0]), starts.get(timepoints[0], (0,))[0]))
+            _link_layers(by_channel.values())
+            if over_time:  # napari starts the first layer of a viewer in the middle of every axis
+                viewer.dims.set_current_step(viewer.dims.ndim - 4, 0)
+                _set_axis_labels(viewer, tuple(axes), drop_channel=False)
+            _prefetch_planes(viewer, shown)
+            for layer, *_ in shown:
+                layer.visible = True
         return viewer
 
     # ------------------------------------------------------------------

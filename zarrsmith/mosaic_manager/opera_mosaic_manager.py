@@ -625,8 +625,8 @@ class OperaMosaicManager(MosaicManager):
     @staticmethod
     def _header(folder: Path, name: str) -> Tuple[np.dtype, Tuple[int, int]]:
         """Data type and ``(y, x)`` shape of the planes, from the header of one file."""
-        import tifffile
+        from ..utils.optional import require
 
-        with tifffile.TiffFile(os.path.join(folder, name)) as tif:
+        with require("tifffile").TiffFile(os.path.join(folder, name)) as tif:
             page = tif.pages[0]
             return np.dtype(page.dtype), tuple(int(s) for s in page.shape[:2])

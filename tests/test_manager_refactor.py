@@ -5,10 +5,11 @@ from __future__ import annotations
 import warnings
 
 import dask.array as da
-import h5py
 import numpy as np
 import pytest
-import tifffile
+
+h5py = pytest.importorskip("h5py")  # zarrsmith[readers]
+tifffile = pytest.importorskip("tifffile")
 
 import zarrsmith.microscope_manager as mm
 from zarrsmith.utils.axes import to_tczyx

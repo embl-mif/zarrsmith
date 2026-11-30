@@ -15,6 +15,8 @@ Recommended order:
 9. `08_metadata_subset_pyramid_and_channels.ipynb`
 10. `09_legacy_options_v04_and_troubleshooting.ipynb`
 11. `10_mosaic_fusion.ipynb`: fuse the raw tiles of a mosaic into a 3D volume or a 2D MIP
+12. `11_segment_and_measure.ipynb`: project, threshold (Otsu chunk by chunk, or a region), measure, filter and mask objects, in Python and on the command line
+13. `12_process_in_tiles.ipynb`: plan tiles, segment them with a halo, and put them back together (one shared output, or one store per tile and `fuse-labels`)
 
 The notebooks write small synthetic examples to `zarrsmith_tutorial_output/` in the working directory where you run them.
 
@@ -33,4 +35,4 @@ The notebooks write small synthetic examples to `zarrsmith_tutorial_output/` in 
 
 ## Optional dependencies
 
-Most notebooks require ZarrSmith plus its normal Dask/Zarr/image dependencies. Visualization cells require napari and a GUI-capable Python session.
+Most notebooks need only the core (`pip install zarrsmith`). Notebooks 01 (reading microscope files) and 10 (fusing raw Luxendo tiles) need the readers: `pip install "zarrsmith[readers]"`. Visualization cells need napari and a GUI-capable Python session: `pip install "zarrsmith[napari]"`. Jupyter itself comes with `pip install "zarrsmith[notebooks]"`.

@@ -78,7 +78,9 @@ class ZeissMosaicManager(MosaicManager):
         super().__init__(path)
 
     def _scan(self) -> List[Tile]:
-        from aicspylibczi import CziFile
+        from ..utils.optional import require
+
+        CziFile = require("aicspylibczi").CziFile
 
         if not self.path.is_file():
             raise FileNotFoundError(f"{self.path} is not a file: {type(self).__name__} reads one .czi file.")

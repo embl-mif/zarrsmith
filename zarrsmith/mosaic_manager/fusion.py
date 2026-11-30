@@ -1749,7 +1749,7 @@ def fuse_tiles(
                        crop=crop, skip=skip, out_dtype=out_dtype, midline_axis=midline_axis,
                        timepoints=timepoints, reference_timepoint=reference_timepoint, data_type=data_type)
     data_type = plan.data_type
-    resolve_downsampling_method(pyramid_method, data_type)  # before hours of fusion, not after
+    resolve_downsampling_method(pyramid_method, data_type, dtype=plan.dtype)  # before hours of fusion, not after
     check_single_field([p.tile for ps in plan.layout.values() for p in ps])
     blend, out_dtype, names, ds = plan.blend, plan.dtype, plan.channels, plan.ds
     flat = projection is not None

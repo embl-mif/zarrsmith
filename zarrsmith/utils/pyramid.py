@@ -69,7 +69,8 @@ def build_pyramid(
     """
     from .downsampling import resolve_downsampling_method
 
-    method = resolve_downsampling_method(method, metadata.get("data_type"))
+    method = resolve_downsampling_method(method, metadata.get("data_type"),
+                                         dtype=data_levels[0].dtype if data_levels else None)
     if not data_levels:
         raise ValueError("data_levels cannot be empty.")
     if num_levels is None:

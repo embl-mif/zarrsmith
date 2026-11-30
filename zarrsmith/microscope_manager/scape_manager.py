@@ -5,10 +5,10 @@ from typing import Any, Dict, List, Optional, Tuple
 
 import dask.array as da
 from dask import delayed
-from tifffile import TiffFile, imread
 
 from .microscope_manager import MicroscopeManager
 from ..utils.axes import to_tczyx
+from ..utils.optional import require
 from ..utils.metadata import ChannelInfo, build_metadata
 from ..utils.units import to_micrometers
 
@@ -147,7 +147,7 @@ class ScapeManager(MicroscopeManager):
             (unit_z, unit_y, unit_x),
         )
 
-        with TiffFile(str(self.ome_tiff_path)) as tf:
+        with require("tifffile").TiffFile(str(self.ome_tiff_path)) as tf:
             dtype = tf.series[0].dtype
 
         return build_metadata(
@@ -187,13 +187,13 @@ class ScapeManager(MicroscopeManager):
         """Build a TCZYX dask array from the provided OME-TIFF file."""
         ome_path = self.ome_tiff_path.resolve()
 
-        with TiffFile(str(ome_path)) as tf:
+        with require("tifffile").TiffFile(str(ome_path)) as tf:
             series = tf.series[0]
             tif_shape = series.shape
             tif_axes = getattr(series, "axes", None)
 
         arr = da.from_delayed(
-            delayed(imread)(str(ome_path)),
+            delayed(require("tifffile").imread)(str(ome_path)),
             shape=tif_shape,
             dtype=self.metadata["dtype"],
         )

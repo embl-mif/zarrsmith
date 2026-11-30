@@ -158,7 +158,7 @@ from zarrsmith.utils.tiling import write_tiles_csv
 write_tiles_csv(plan, "tiles.csv", source_id="raw", input_uri="raw.ome.zarr")
 
 allocate_zarr("seg.ome.zarr", template="raw.ome.zarr", data_type="label", dtype="uint32",
-              **plan.allocate_kwargs("tzyx"))  # level 1, cropped to the ROI, shard = stride
+              **plan.allocate_kwargs("tzyx"))  # level 1, cropped to the ROI, shard = stride, one level
 
 seg = mm.ZarrManager("seg.ome.zarr", mode="r+")
 for tile in plan.tiles:                        # in practice, one job per tile
@@ -166,7 +166,10 @@ for tile in plan.tiles:                        # in practice, one job per tile
     r = raw.read_region(1, c=0, halo=plan.halo, **core)
     labels = segment(r.data)[r.crop]           # segment with context, keep the core
     seg.write_label_region(labels, aligned=True, **plan.write_region(tile))
+seg.populate_pyramid(num_levels=4, downscale_factor=(1, 1, 2, 2))  # e.g.; once every tile is written
 ```
+
+`allocate_kwargs` allocates **one level** (`num_levels=1`; pass another number, or `None` for the template's levels, to change it), and the pyramid is built once every tile is written: a block of a coarser level spans several tiles, so the tiles cannot write it in parallel, and `aligned=True` refuses a write to an output with more levels. Give `populate_pyramid` the source's factors (here not along z). [Notebook 12](https://github.com/embl-mif/zarrsmith/blob/main/examples/12_process_in_tiles.ipynb) runs this on synthetic data, and the variant with one store per tile stitched by `zarrsmith fuse-labels`.
 
 Only z, y and x are tiled. By default (`split="t"`) each write block holds one timepoint, so jobs can be split per tile and per timepoint: each writes `t=slice(k, k + 1)` with `aligned=True` and holds one timepoint of its tile in memory. A job writing every timepoint of its tile writes several whole blocks, which is safe too. `split=""` puts every timepoint of a tile in one block (fewer, larger files, but one job per tile); `split="tc"` also splits channels. `crop={"t": (0, 5)}` keeps part of `t`.
 
@@ -191,7 +194,7 @@ plan.max_load_voxels   # largest tile read, halo included
 
 ## Project, threshold, mask, measure and filter labels
 
-The functions behind `zarrsmith project`, `threshold`, `mask`, `measure` and `filter-labels` take opened images and return an `ArrayManager` (or a table), keeping the pyramid of the input level for level:
+The functions behind `zarrsmith project`, `threshold`, `mask`, `measure` and `filter-labels` take opened images and return an `ArrayManager` (or a table), keeping the pyramid of the input level for level. [Notebook 11](https://github.com/embl-mif/zarrsmith/blob/main/examples/11_segment_and_measure.ipynb) runs them on synthetic data:
 
 ```python
 from zarrsmith.utils.labels import project, threshold_labels, mask_channel, filter_labels

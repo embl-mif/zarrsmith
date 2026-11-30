@@ -1,10 +1,9 @@
 import logging
 from typing import Any, Dict, List, Optional, Tuple
 
-from bioio import BioImage
-
 from .microscope_manager import MicroscopeManager
 from ..utils.axes import UNRECORDED_SCALE_KEY
+from ..utils.optional import require
 from ..utils.czi import czi_distance, czi_has_distance, scene_position
 from ..utils.metadata import ChannelInfo, build_metadata
 
@@ -44,7 +43,7 @@ class ZeissManager(MicroscopeManager):
             Desired chunk shape for the output Dask array. Default keeps the native chunking.
         """
         super().__init__(path, chunks)
-        self._image = BioImage(str(self.path), reconstruct_mosaic=True, use_aicspylibczi=False)
+        self._image = require("bioio").BioImage(str(self.path), reconstruct_mosaic=True, use_aicspylibczi=False)
         self.scenes = self._image.scenes
 
         if scene_name:  # None and "" both mean "select by index"

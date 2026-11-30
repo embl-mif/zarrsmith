@@ -17,9 +17,9 @@ _FRAME_Z_TAG = 2014
 
 
 def _open_scene(path: str, scene_index: int):
-    import slideio
+    from ..utils.optional import require
 
-    return slideio.open_slide(path, "VSI").get_scene(scene_index)
+    return require("slideio").open_slide(path, "VSI").get_scene(scene_index)
 
 
 class VsiSceneArray:
@@ -174,8 +174,9 @@ class EvidentManager(MicroscopeManager):
             Expose the lower-resolution levels stored in the file as extra
             pyramid levels. If ``False``, only the full resolution is read.
         """
-        import slideio
+        from ..utils.optional import require
 
+        slideio = require("slideio")
         super().__init__(path, chunks)
         self.native_levels = native_levels
         self._slide = slideio.open_slide(str(self.path), "VSI")

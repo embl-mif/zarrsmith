@@ -105,9 +105,9 @@ class TiffStackArray(PlaneStackArray):
         path = self.path(z)
         if path is None:
             return np.zeros(self.shape[1:], self.dtype)
-        import tifffile
+        from ..utils.optional import require
 
-        plane = tifffile.imread(path)
+        plane = require("tifffile").imread(path)
         if plane.shape != self.shape[1:]:
             raise ValueError(f"{path}: plane shape {plane.shape} does not match the metadata {self.shape[1:]}.")
         if self.transform is None:

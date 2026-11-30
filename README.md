@@ -44,17 +44,28 @@ conda activate zarrsmith
 pip install zarrsmith
 ```
 
-Optional extras:
+`pip install zarrsmith` is the core; the microscope readers and the napari widgets are extras:
 
-```console
-pip install "zarrsmith[napari]"      # napari widgets
-pip install "zarrsmith[notebooks]"   # Jupyter, to run the example notebooks
-pip install "zarrsmith[dev]"         # tests and packaging
-pip install "zarrsmith[docs]"        # documentation build
-pip install "zarrsmith[all]"         # all of the above
-```
+| Install | Adds | For |
+|---|---|---|
+| `pip install zarrsmith` (or `zarrsmith[core]`) | the core | every command on OME-Zarr data, including `fuse` of OME-Zarr tiles |
+| `pip install "zarrsmith[readers]"` | every microscope reader: Zeiss, Evident, Opera, Viventis, Scape, Luxendo | `convert`, and `fuse` of raw microscope tiles |
+| `pip install "zarrsmith[napari]"` | napari, Qt, and every reader | the napari widgets |
+| `pip install "zarrsmith[notebooks]"` | Jupyter | running the example notebooks |
 
-Extras can be combined, e.g. `pip install "zarrsmith[napari,notebooks]"`.
+Extras combine, e.g. `pip install "zarrsmith[napari,notebooks]"`. Without the readers, `convert` says which extra to install when it opens a microscope file.
+
+### For developers
+
+Working on zarrsmith itself (tests, documentation, releases) uses three more extras, best installed from a clone in editable mode (`pip install -e ".[dev]"`):
+
+| Extra | Adds | For |
+|---|---|---|
+| `dev` | pytest, the OME-Zarr validator, packaging tools, every reader | running the tests (on every format) and building the package |
+| `docs` | Sphinx and its themes | building the documentation website |
+| `all` | every extra: readers, napari, notebooks, dev, docs | a full development setup (as `environment.yml`) |
+
+See [Contributing](https://embl-mif.github.io/zarrsmith/contributing.html) for the development workflow.
 
 Installing from source, development installs, versioning and releases: [Installation and versioning](https://embl-mif.github.io/zarrsmith/installation.html).
 

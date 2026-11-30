@@ -6,7 +6,8 @@ import sys
 import numpy as np
 import pandas as pd
 import pytest
-import tifffile
+
+tifffile = pytest.importorskip("tifffile")  # zarrsmith[readers]
 
 import zarrsmith.microscope_manager as mm
 from zarrsmith.cli import zarrsmith as cli

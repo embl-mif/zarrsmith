@@ -3,8 +3,9 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Tuple
 
-import h5py
 import numpy as np
+
+from ..utils.optional import require
 
 
 class H5Array:
@@ -30,7 +31,7 @@ class H5Array:
         self.path = str(path)
         self.dataset = dataset
         if shape is None or dtype is None:
-            with h5py.File(self.path, "r", locking=False) as f:
+            with require("h5py").File(self.path, "r", locking=False) as f:
                 d = f[dataset]
                 shape = d.shape if shape is None else shape
                 dtype = d.dtype if dtype is None else dtype
@@ -39,7 +40,7 @@ class H5Array:
         self.ndim = len(self.shape)
 
     def __getitem__(self, key):
-        with h5py.File(self.path, "r", locking=False) as f:
+        with require("h5py").File(self.path, "r", locking=False) as f:
             return f[self.dataset][key]
 
     def __len__(self) -> int:

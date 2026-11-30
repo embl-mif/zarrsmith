@@ -7,10 +7,10 @@ from typing import Any, Dict, List, Optional, Tuple
 
 import dask.array as da
 from dask import delayed
-from tifffile import imread
 
 from .microscope_manager import MicroscopeManager
 from ..utils.axes import UNRECORDED_SCALE_KEY
+from ..utils.optional import require
 from ..utils.metadata import build_metadata
 from ..utils.ome import parse_ome_xml, xml_attr
 from ..utils.units import normalize_unit
@@ -147,7 +147,7 @@ class ViventisManager(MicroscopeManager):
         if missing:
             raise ValueError(f"No TIFF file listed for (t, c) = {missing[:5]}{'...' if len(missing) > 5 else ''}.")
 
-        lazy_imread = delayed(imread)
+        lazy_imread = delayed(require("tifffile").imread)
         stack = da.stack(
             [
                 [

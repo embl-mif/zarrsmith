@@ -107,6 +107,7 @@ class TilePlan:
         crop: Mapping[str, tuple[int | None, int | None]] | None = None,
         inner_chunk: Mapping[str, int] | None = None,
         sizes: Mapping[str, int] | None = None,
+        num_levels: int | None = 1,
     ) -> dict[str, Any]:
         """Options of :func:`~zarrsmith.utils.allocate.allocate_zarr` for an output of the ROI.
 
@@ -125,6 +126,11 @@ class TilePlan:
         is the chunk. ``crop`` keeps part of an untiled axis, e.g.
         ``{"t": (0, 5)}`` (in the template's indices); ``sizes`` overrides the
         extent of untiled axes otherwise.
+
+        ``num_levels`` is 1 by default: the tiles write level 0 only, and the pyramid is built
+        once every tile is written (``populate_pyramid``, or ``zarrsmith pyramid``). A block of a
+        coarser level spans several tiles, so tiles cannot write it in parallel, and an aligned
+        write refuses an output with more levels. ``None`` keeps the template's levels.
         """
         axes = "".join(axes).lower()
         split = ("t" if "t" in axes else "") if split is None else "".join(split).lower()
@@ -160,13 +166,16 @@ class TilePlan:
             else:
                 chunks.append(inner)
                 shards.append(block)
-        return {
+        kwargs = {
             "start_level": self.level,
             "crop": {**crop, **self.roi},
             "chunk_size": tuple(chunks),
             "shards": tuple(shards) if zarr_format != 2 else None,
             "zarr_format": zarr_format,
         }
+        if num_levels is not None:
+            kwargs["num_levels"] = int(num_levels)
+        return kwargs
 
     def load_bounds(self, tile: Tile) -> dict[str, tuple[int, int]]:
         """What a job reads for ``tile``: its bounds plus the halo, clipped to the image."""

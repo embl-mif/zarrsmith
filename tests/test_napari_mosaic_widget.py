@@ -813,3 +813,29 @@ def test_run_fusion_registers_then_fuses(tmp_path):
     assert list(regs) == [("1", 0, None, "right", "DAPI")] and zm.metadata["axes"] == "cyx"
     entry = next(e for e in load_transforms(tmp_path / "f.transforms.json")["tiles"] if e["id"] == "DAPI/1/right")
     assert entry["method"] == "registration"
+
+
+def test_tile_contrast_is_linked_per_channel_in_linear_time():
+    """Changing the contrast or gamma of one tile changes the tiles of its channel, not the others;
+    one connection per layer (napari's link_layers connects every pair: 20 s for 400 tiles)."""
+    import time
+
+    import dask.array as da
+    from napari.components import ViewerModel
+
+    from zarrsmith.mosaic_manager.mosaic import _link_layers
+
+    viewer = ViewerModel()
+    data = da.zeros((2, 8, 8), dtype=np.uint16)
+    gfp = [viewer.add_image(data, contrast_limits=(0, 65535)) for _ in range(300)]
+    dapi = [viewer.add_image(data, contrast_limits=(0, 65535)) for _ in range(3)]
+    start = time.perf_counter()
+    _link_layers([gfp, dapi])
+    assert time.perf_counter() - start < 1.0
+    gfp[5].contrast_limits = (10, 500)
+    gfp[7].gamma = 0.5
+    assert all(list(layer.contrast_limits) == [10, 500] and layer.gamma == 0.5 for layer in gfp)
+    assert all(list(layer.contrast_limits) == [0, 65535] and layer.gamma == 1 for layer in dapi)
+    viewer.layers.remove(gfp[0])  # a removed layer is skipped, not kept alive
+    gfp[1].contrast_limits = (20, 600)
+    assert list(gfp[-1].contrast_limits) == [20, 600]

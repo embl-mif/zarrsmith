@@ -94,6 +94,9 @@ def test_allocate_kwargs_make_each_core_a_whole_write_block():
         plan.allocate_kwargs("tzyx", split="y")
     with pytest.raises(ValueError, match="untiled axes"):
         plan.allocate_kwargs("tzyx", crop={"y": (0, 10)})
+    # one level by default (the pyramid is built after the tiles); None keeps the template's levels
+    assert v3["num_levels"] == 1 and plan.allocate_kwargs("tzyx", num_levels=3)["num_levels"] == 3
+    assert "num_levels" not in plan.allocate_kwargs("tzyx", num_levels=None)
 
 
 @pytest.mark.parametrize("zarr_format,ngff", FORMATS, ids=FORMAT_IDS)

@@ -1,15 +1,20 @@
+from __future__ import annotations
+
 import logging
 import re
 import xml.etree.ElementTree as ET
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import TYPE_CHECKING, Any, Dict, List, Optional, Tuple
 
 import dask.array as da
-import h5py
 import numpy as np
 
 from .microscope_manager import MicroscopeManager
 from ..utils.metadata import ChannelInfo, build_metadata, scale_for_level
+from ..utils.optional import require
+
+if TYPE_CHECKING:
+    import h5py
 
 logger = logging.getLogger("zarrsmith")
 
@@ -86,7 +91,7 @@ class LuxendoManager(MicroscopeManager):
         List[str]
             Sorted list of dataset names (one per resolution level).
         """
-        with h5py.File(h5_file, "r") as f:
+        with require("h5py").File(h5_file, "r") as f:
             return cls._sorted_dataset_names(f)
 
     # ---------- Metadata ----------
@@ -166,7 +171,7 @@ class LuxendoManager(MicroscopeManager):
 
         # Level shapes (and dtype) come from the first file of the dataset.
         ref_file = next(iter(sorted(self._plane_files().items())))[1]
-        with h5py.File(ref_file, "r") as f:
+        with require("h5py").File(ref_file, "r") as f:
             names = self._sorted_dataset_names(f)
             if not names:
                 raise ValueError(f"No 'Data*' datasets in {ref_file.name}.")
@@ -210,7 +215,7 @@ class LuxendoManager(MicroscopeManager):
         """
         f = self._h5_handles.get(h5_path)
         if f is None:  # one handle per file, shared by all pyramid levels
-            f = self._h5_handles[h5_path] = h5py.File(h5_path, "r")
+            f = self._h5_handles[h5_path] = require("h5py").File(h5_path, "r")
             self._open_files.append(f)
         return da.from_array(f[dataset_name], chunks=self.chunks[2:])
 
