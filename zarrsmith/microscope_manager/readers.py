@@ -6,6 +6,7 @@ from typing import Dict, Optional, Tuple, Type
 
 from .evident_manager import EvidentManager
 from .luxendo_manager import LuxendoManager
+from .micro_reader_manager import MicroReaderManager
 from .microscope_manager import MicroscopeManager
 from .opera_manager import OperaManager
 from .scape_manager import ScapeManager
@@ -24,14 +25,23 @@ READERS: Dict[str, Type[MicroscopeManager]] = {
     "zarrv04": ZarrV04Manager,
     "zarr": ZarrManager,
     "scape": ScapeManager,
+    "micro-reader": MicroReaderManager,
 }
+
+#: Files of formats without their own reader that :class:`MicroReaderManager` reads (lower case).
+MICRO_READER_SUFFIXES = (
+    ".nd2", ".lif", ".lof", ".lifext", ".xlef", ".xlif", ".xlcf", ".ims", ".oir", ".omp2info", ".oib", ".oif",
+    ".dv", ".r3d", ".mrc", ".ics", ".ids", ".klb", ".lsm", ".svs", ".ndpi", ".ndpis", ".scn", ".bif", ".qptiff",
+    ".nd", ".companion.ome", ".wpi", ".mlf", ".mrf", ".flex", ".xdce", ".jdce", ".htd", ".c01",
+)
 
 
 def detect_reader(path: str | Path) -> Optional[Tuple[Type[MicroscopeManager], str]]:
     """``(reader, microscope name)`` of the dataset at ``path``, from its layout, or ``None``.
 
     Zarr stores of both NGFF versions are read by :class:`ZarrManager` (``zarrv04`` names a
-    store without ``zarr.json``).
+    store without ``zarr.json``). Files of other formats micro-reader reads
+    (:data:`MICRO_READER_SUFFIXES`) go to :class:`MicroReaderManager`.
     """
     path = Path(path)
     if path.is_dir():
@@ -54,4 +64,6 @@ def detect_reader(path: str | Path) -> Optional[Tuple[Type[MicroscopeManager], s
         if metadata_dir.exists() and any(metadata_dir.glob("*.xlif")):
             return ScapeManager, "scape"
         return OperaManager, "opera"
+    if path.name.lower().endswith(MICRO_READER_SUFFIXES):
+        return MicroReaderManager, "micro-reader"
     return None

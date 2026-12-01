@@ -44,7 +44,7 @@ zarrsmith convert -i INPUT_PATH -m MICROSCOPE -z OUTPUT_ZARR
 zarrsmith convert --batch datasets.csv
 ```
 
-`-m` is one of `luxendo`, `opera`, `viventis`, `zeiss`, `evident`, `zarr`, `zarrv04`, `scape`; leave it out to detect it from the input path. The options (`-h` shows the common ones, `--help-all` all of them):
+`-m` is one of `luxendo`, `opera`, `viventis`, `zeiss`, `evident`, `zarr`, `zarrv04`, `scape`, `micro-reader` (any other format micro-reader reads: `.nd2`, `.lif`, `.ims`, `.oir`, ...); leave it out to detect it from the input path. The options (`-h` shows the common ones, `--help-all` all of them):
 
 | Flag | Meaning | Default |
 |---|---|---|
@@ -91,7 +91,7 @@ The fusion options:
 
 | Flag | Meaning | Default |
 |---|---|---|
-| `-m`, `--microscope` | `luxendo`, `opera`, `zeiss`, `zarr` (a folder of OME-Zarr stores placed at their NGFF translation) | auto-detected for raw Luxendo acquisitions, Opera Harmony exports (`Images/Index.xml`), Zeiss `.czi` files and folders of OME-Zarr stores |
+| `-m`, `--microscope` | `luxendo`, `opera`, `zeiss`, `zarr` (a folder of OME-Zarr stores placed at their NGFF translation), `micro-reader` (tiles of any other format micro-reader reads) | auto-detected for raw Luxendo acquisitions, Opera Harmony exports (`Images/Index.xml`), Zeiss `.czi` files, folders of OME-Zarr stores and files micro-reader reads (`.lif`, `.nd2`, `.ome.tif`, ...) |
 | `-rds`, `--downsample` | downsampling while reading (block mean): one value or `Z Y X` | 1 (full resolution) |
 | `-p`, `--projection` | `none` (3D), `max` or `sum` | `none` |
 | `-b`, `--blend` | `sigmoid`, `max`, `sum`, `midline` or `none` (no blending, for labels; see [Fusion options](mosaic.md#fusion-options)) | `sigmoid` |
@@ -117,7 +117,7 @@ The fusion options:
 | `-td`, `--temp_dir` | deprecated and ignored: level 0 is fused directly into the output | |
 | `-ow`, `--overwrite` | replace an existing output, once the fusion has succeeded | off |
 
-Every output option of `convert` is available too, applied to the fused output, with the same defaults. Two read differently for a mosaic: `-cs` is given in `C Z Y X` order (`C Y X` for projections, after `T` for several timepoints), and `-s/--subset` crops the fused output (`z`/`y`/`x` in output voxels, after `-rds`) and selects channels (`c`), e.g. `"z=0:100;y=200:900;c=1"`; timepoints are chosen with `-tp`. `-si` loads one scene of a Zeiss mosaic (default: every scene, one field each), ignored for the others.
+Every output option of `convert` is available too, applied to the fused output, with the same defaults. Two read differently for a mosaic: `-cs` is given in `C Z Y X` order (`C Y X` for projections, after `T` for several timepoints), and `-s/--subset` crops the fused output (`z`/`y`/`x` in output voxels, after `-rds`) and selects channels (`c`), e.g. `"z=0:100;y=200:900;c=1"`; timepoints are chosen with `-tp`. `-si` loads one scene of a Zeiss mosaic (default: every scene, one field each), or one series of a micro-reader file, ignored for the others.
 
 The batch CSV has the columns `input`, `microscope`, `output`, plus any of the output columns of `convert --batch` and of the fusion columns `downsample`, `projection`, `blend`, `sigmoid_steepness`, `channels`, `groups`, `cameras`, `fields`, `tiles`, `skip_tiles`, `timepoints`, `reference_timepoint`, `midline_axis`, `out_dtype`, `read_workers`, `temp_dir`, `transforms`, `transforms_only`, `register_cameras`, `register_model`, `register_channel`, `overwrite`. Leave a cell empty for the default; lists are space separated. (`label_offsets` and `label_mapping` columns still work; `fuse-labels` is the command for label tiles.) A row asking for tiles from several fields is not fused; the other rows still run, and the rows that were not fused are listed at the end. The napari *Mosaic Fusion* widget writes such rows with *Append to batch CSV*.
 

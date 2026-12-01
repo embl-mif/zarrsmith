@@ -13,12 +13,13 @@ import pytest
 
 import zarrsmith.microscope_manager as mm
 from zarrsmith.cli import zarrsmith as cli
-from zarrsmith.mosaic_manager import (CziTileArray, LuxendoMosaicManager, TiffStackArray, WrongReaderError,
-                                      ZeissMosaicManager, detect_microscope)
+from zarrsmith.mosaic_manager import (LuxendoMosaicManager, MicroReaderMosaicManager, MicroReaderTileArray,
+                                      TiffStackArray, WrongReaderError, ZeissMosaicManager, detect_microscope)
 from zarrsmith.mosaic_manager import zeiss_mosaic_manager as zeiss
-from zarrsmith.utils.czi import CziBlock, block_key, read_block, read_block_index
+from zarrsmith.utils.czi import read_directory, read_metadata_xml, read_subblock_metadata
 
-pytest.importorskip("aicspylibczi")  # zarrsmith[readers]
+pytest.importorskip("micro_reader")  # zarrsmith[readers]: the tiles' pixels
+pytest.importorskip("aicspylibczi")  # ZeissManager
 pytest.importorskip("bioio")
 pyczi = pytest.importorskip("pylibCZIrw.czi")
 
@@ -132,16 +133,35 @@ def test_tiles_read_their_own_planes(czi_path):
 def test_tile_data_is_picklable_and_displayed_per_plane(czi_path):
     mosaic = ZeissMosaicManager(czi_path)
     t = mosaic.tiles[0]
-    assert isinstance(t.data, CziTileArray) and t.data.picklable
+    assert isinstance(t.data, MicroReaderTileArray) and t.data.picklable
+    assert t.attrs["index"] == {"series": 0, "tile": 0}
     copy = pickle.loads(pickle.dumps(t.data))
     np.testing.assert_array_equal(copy[:], t.data[:])
     assert mosaic._lazy(t).chunksize == (1, SIZE, SIZE)
 
 
-def test_missing_plane_is_read_as_zeros(czi_path):
-    data = CziTileArray(czi_path, {"S": 0, "M": 0, "T": 0, "C": 0}, [0, None], (2, SIZE, SIZE), np.uint16)
-    assert data[0].max() == plane_value(0, 0, 0, 0, 0)
-    assert data[1].max() == 0
+def test_legacy_zeiss_reader_is_a_micro_reader_mosaic(czi_path):
+    """The `zeiss` reader is kept, on micro-reader; it reads CZI files only."""
+    assert issubclass(ZeissMosaicManager, MicroReaderMosaicManager)
+    assert not ZeissMosaicManager.reads_any_layout
+    mosaic = ZeissMosaicManager(czi_path)
+    assert mosaic.file.format == "czi"
+    mosaic.close()
+    assert mosaic._open_files == []
+
+
+def test_missing_plane_is_read_as_zeros(tmp_path):
+    path = tmp_path / "gap.czi"
+    with pyczi.create_czi(str(path), exist_ok=True) as f:
+        for m, location in enumerate(LAYOUT[0]):
+            for z in range(2):
+                if (m, z) != (1, 1):  # the second plane of the second tile was not written
+                    f.write(np.full((SIZE, SIZE, 1), plane_value(0, m, 0, 0, z), np.uint16),
+                            plane={"T": 0, "C": 0, "Z": z}, scene=0, location=location)
+        _write_metadata(f)
+    tile = ZeissMosaicManager(path).select(mosaic_index=1)[0]
+    assert tile.data[0].max() == plane_value(0, 1, 0, 0, 0)
+    assert tile.data[1].max() == 0
 
 
 def _write_scan(path, dtype=np.uint16, compression=None):
@@ -170,21 +190,16 @@ def _write_scan(path, dtype=np.uint16, compression=None):
     (np.uint8, "zstd1:ExplicitLevel=1", 6),
     (np.uint16, "zstd1:ExplicitLevel=1;PreProcess=HiLoByteUnpack", 6),
 ])
-def test_planes_are_read_from_their_position_in_the_file(tmp_path, monkeypatch, dtype, compression, mode):
-    """The pixels of aicspylibczi, without going through it: it scans the whole directory for every plane."""
+def test_planes_are_read_with_micro_reader(tmp_path, dtype, compression, mode):
+    """The pixels written, and those of aicspylibczi, whatever the compression."""
     from aicspylibczi import CziFile
 
     path = tmp_path / "scan.czi"
     expected = _write_scan(path, dtype, compression)
-    mosaic = ZeissMosaicManager(path)
-    assert {b.compression for t in mosaic.tiles for b in t.data.blocks} == {mode}
+    assert {s.compression for s in read_directory(path)} == {mode}
     with open(path, "rb") as f:
         library = {k: CziFile(f).read_image(S=0, M=k[0], T=0, C=k[1], Z=k[2])[0].reshape(SIZE, SIZE) for k in expected}
-
-    def refuse(*args, **kwargs):
-        raise AssertionError("read through aicspylibczi")
-
-    monkeypatch.setattr(CziFile, "read_image", refuse)
+    mosaic = ZeissMosaicManager(path)
     for tile in mosaic.tiles:
         m, c = tile.attrs["mosaic_index"], mosaic.channels.index(tile.channel)
         planes = np.asarray(pickle.loads(pickle.dumps(tile.data))[:])
@@ -199,11 +214,11 @@ def test_hi_lo_packing_is_exercised(tmp_path):
     """The file of the hi-lo case above does pack the bytes: its zstd header says so."""
     path = tmp_path / "scan.czi"
     _write_scan(path, compression="zstd1:ExplicitLevel=1;PreProcess=HiLoByteUnpack")
-    block = next(iter(read_block_index(path, np.uint16).values()))
+    s = read_directory(path)[0]
     with open(path, "rb") as f:
-        f.seek(block.position + 32)
+        f.seek(s.position + 32)
         metadata = struct.unpack("<i", f.read(4))[0]
-        f.seek(block.data_offset + metadata)
+        f.seek(s.metadata_offset + metadata)
         assert f.read(3) == b"\x03\x01\x01"
 
 
@@ -219,47 +234,65 @@ def _patch_entries(path, offset, value):
             f.write(struct.pack("<i", value))
 
 
+def test_directory_gives_every_tile_and_its_box(tmp_path):
+    path = tmp_path / "scan.czi"
+    _write_scan(path)
+    subblocks = read_directory(path)
+    assert len(subblocks) == 2 * 2 * 2 and all(s.level0 for s in subblocks)
+    assert {(s.coords["M"], s.x, s.y, s.width, s.height) for s in subblocks} == \
+        {(m, x, y, SIZE, SIZE) for m, (x, y) in enumerate(LAYOUT[0])}
+    assert {tuple(sorted(s.coords)) for s in subblocks} == {("C", "M", "S", "T", "Z")}
+    xmls = read_subblock_metadata(path, subblocks[:3])
+    assert len(xmls) == 3 and all(isinstance(x, str) for x in xmls)
+    assert read_metadata_xml(path).tag == "ImageDocument"
+
+
 @pytest.mark.parametrize("offset, value", [
-    (18, 4),  # compressed with JPEG XR
     (14, 1),  # in another part of a split file
     (22, 1),  # a pyramid level
-    (2, 0),  # another pixel type (gray8)
     (32 + 16, SIZE // 2),  # X (the first dimension) stored smaller than it covers: a pyramid level
 ])
-def test_planes_that_need_the_library_are_not_indexed(tmp_path, offset, value):
+def test_pyramid_levels_and_other_parts_are_not_tiles(tmp_path, offset, value):
     path = tmp_path / "scan.czi"
     _write_scan(path)
-    assert len(read_block_index(path, np.uint16)) == 2 * 2 * 2
     _patch_entries(path, offset, value)
-    assert read_block_index(path, np.uint16) == {}
+    assert not any(s.level0 for s in read_directory(path))
 
 
-def test_planes_with_the_same_coordinates_are_not_indexed(tmp_path):
+def test_not_a_czi_file_is_refused(tmp_path):
     path = tmp_path / "scan.czi"
-    _write_scan(path)
-    _patch_entries(path, 32 + 2 * 20 + 4, 0)  # M (the third dimension): every tile becomes the first one
-    assert read_block_index(path, np.uint16) == {}
+    path.write_bytes(b"\0" * 128)
+    with pytest.raises(ValueError, match="not a CZI file"):
+        read_directory(path)
 
 
-def test_plane_without_a_block_is_read_with_the_library(tmp_path):
-    path = tmp_path / "scan.czi"
-    expected = _write_scan(path)
-    block = read_block_index(path, np.uint16)[block_key({"S": 0, "M": 1, "T": 0, "C": 1, "Z": 1})]
-    data = CziTileArray(path, {"S": 0, "M": 1, "T": 0, "C": 1}, [0, 1], (2, SIZE, SIZE), np.uint16, [None, block])
-    np.testing.assert_array_equal(data[0], expected[1, 1, 0])
-    np.testing.assert_array_equal(data[1], expected[1, 1, 1])
+def test_tile_array_slicing(czi_path):
+    """numpy-style slicing: ints, slices with steps, index arrays, Ellipsis."""
+    tile = ZeissMosaicManager(czi_path).select(channel="B", timepoint=1, stack="scene0_TR1-m01")[0]
+    whole = np.asarray(tile.data[:])
+    for key in [(1,), (slice(None), 3), (0, slice(2, 9, 3), slice(None, None, -2)), (Ellipsis, 4),
+                ([1, 0], slice(1, 5)), (slice(5, 2),), (-1, -1, -1)]:
+        np.testing.assert_array_equal(np.asarray(tile.data[key]), whole[key])
+    with pytest.raises(IndexError):
+        tile.data[2]
 
 
-def test_plane_that_does_not_fit_is_refused(tmp_path):
-    path = tmp_path / "scan.czi"
-    _write_scan(path)
-    block = next(iter(read_block_index(path, np.uint16).values()))
-    with pytest.raises(ValueError, match="does not hold"):
-        read_block(path, block, (SIZE, SIZE + 1), np.uint16)
-    with pytest.raises(ValueError, match="cut short"):
-        read_block(path, CziBlock(block.position, path.stat().st_size - 8, block.compression), (SIZE, SIZE), np.uint16)
+def test_tile_array_planes_and_transform(czi_path):
+    """A view picks planes of the image (``None``: zeros) and corrects whole planes, then crops."""
+    first = ZeissMosaicManager(czi_path).select(channel="A", timepoint=0, stack="scene0_TR1-m00")[0].data
+    view = MicroReaderTileArray(first.path, first.options, first.index, first.t, first.c, (3, SIZE, SIZE),
+                                np.uint16, planes=[1, None, 0], transform=lambda p: p * 2.0 + 0.4)
+    data = np.asarray(view[:, 1:3])
+    assert data.shape == (3, 2, SIZE)
+    assert data[0].max() == 2 * plane_value(0, 0, 0, 0, 1)
+    assert data[1].max() == 0  # missing: not transformed
+    assert data[2].min() == 2 * plane_value(0, 0, 0, 0, 0)
+    view.prefetch(2)  # read ahead, whole and corrected; the next read of plane 2 uses it
+    assert view._ready is not None and view._ready[0] == 2
+    np.testing.assert_array_equal(view[2, 4:6], np.full((2, SIZE), 2 * plane_value(0, 0, 0, 0, 0)))
+    assert view._ready is None
     with pytest.raises(ValueError, match="does not match"):
-        CziTileArray(path, {}, [0, 1], (2, SIZE, SIZE), np.uint16, [None])
+        MicroReaderTileArray(first.path, first.options, first.index, 0, 0, (2, SIZE, SIZE), np.uint16, planes=[0])
 
 
 def test_scene_index_loads_one_scene(czi_path):
@@ -291,11 +324,48 @@ def test_names_from_the_metadata():
     assert [zeiss.field_name(s, n) for s, n in names.items()] == ["scene0_Tile_Region_1", "scene1_P1", "scene2"]
 
 
-def test_z_origin_is_the_focus_position_of_the_tile():
+def test_z_origin_is_the_focus_position_of_the_tile(monkeypatch):
     xml = "<METADATA><Tags><StageXPosition>1</StageXPosition><FocusPosition>+0000012.5000</FocusPosition></Tags></METADATA>"
-    czi = SimpleNamespace(read_subblock_metadata=lambda **k: [({"S": 0, "M": 1, "T": 2, "Z": k["Z"], "C": k["C"]}, xml),
-                                                              ({"S": 0, "M": 2, "T": 2}, "<METADATA />")])
-    assert ZeissMosaicManager._focus_positions(czi, 0, 0) == {(0, 1, 2): 12.5}
+    stacks = {(0, 1, 2, 0): {"boxes": {0: "m1"}}, (0, 2, 2, 0): {"boxes": {0: "m2"}},
+              (0, 1, 2, 1): {"boxes": {0: "other channel"}}, (0, 3, 2, 0): {"boxes": {1: "other plane"}}}
+    asked = []
+    monkeypatch.setattr(zeiss, "read_subblock_metadata",
+                        lambda path, subblocks: asked.extend(subblocks) or [xml if s == "m1" else "<METADATA />"
+                                                                            for s in subblocks])
+    assert ZeissMosaicManager._focus_positions("f.czi", stacks, 0, 0) == {(0, 1, 2): 12.5}
+    assert asked == ["m1", "m2"]  # one subblock per tile: plane 0 of channel 0
+
+
+def test_tiles_that_move_between_timepoints(tmp_path):
+    """micro-reader gives a tile one box for every timepoint: each timepoint reads its own part."""
+    path = tmp_path / "drift.czi"
+    where = {(0, 0): (0, 0), (0, 1): (3, 2), (1, 0): (OVERLAP_X, 0), (1, 1): (OVERLAP_X - 2, 5)}  # (m, t) -> (x, y)
+    with pyczi.create_czi(str(path), exist_ok=True) as f:
+        for (m, t), location in where.items():
+            plane = np.arange(SIZE * SIZE, dtype=np.uint16).reshape(SIZE, SIZE, 1) + plane_value(0, m, t, 0, 0)
+            f.write(plane, plane={"T": t, "C": 0, "Z": 0}, scene=0, location=location)
+        _write_metadata(f)
+    mosaic = ZeissMosaicManager(path)
+    for tile in mosaic.tiles:
+        m, t = tile.attrs["mosaic_index"], tile.timepoint
+        x, y = where[m, t]
+        assert tile.shape == (1, SIZE, SIZE)
+        assert tile.origin[1:] == pytest.approx((y * 0.2, x * 0.2))
+        expected = np.arange(SIZE * SIZE).reshape(SIZE, SIZE) + plane_value(0, m, t, 0, 0)
+        np.testing.assert_array_equal(tile.data[0], expected)
+
+
+def test_stitched_file_is_not_a_mosaic(tmp_path):
+    """ZEN's Stitching keeps an M index, 0 for the one image of every scene: not tiles."""
+    path = tmp_path / "stitched.czi"
+    with pyczi.create_czi(str(path), exist_ok=True) as f:
+        for scene, location in enumerate([(0, 0), (100, 50)]):
+            f.write(np.zeros((SIZE, SIZE, 1), np.uint16), plane={"T": 0, "C": 0, "Z": 0}, scene=scene,
+                    location=location)
+        _write_metadata(f)
+    assert {s.coords.get("M", 0) for s in read_directory(path)} == {0}
+    with pytest.raises(ValueError, match="ZeissManager"):
+        ZeissMosaicManager(path)
 
 
 def test_plane_stacks_share_their_reading_code(tmp_path):

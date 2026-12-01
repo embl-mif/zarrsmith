@@ -142,7 +142,7 @@ Things to get right:
 
 Reader options other than the path (such as `flatfield`) are passed by the command line and the napari widget only to readers whose constructor accepts them (`reader_options()`).
 
-For data stored as one file per plane, `TiffStackArray` (used by `OperaMosaicManager`) is the counterpart of `H5Array`, and `CziTileArray` (used by `ZeissMosaicManager`) for planes of one CZI file: both build on `PlaneStackArray`, which you can subclass for other formats. The optional `transform` of `TiffStackArray` corrects every plane when it is read (e.g. a flat-field).
+For a format micro-reader reads, subclass `MicroReaderMosaicManager` and change the steps of its `_scan()` that differ: `_check()` (refuse a path before it is opened), `_prepare()`, `_tiles_of(image)` (the tiles of one micro-reader image) and `_label_fields()`, or `_scan()` itself, as `ZeissMosaicManager` (placement from the CZI directory) and `OperaMosaicManager` (geometry and flat-field from the Harmony index) do. Their tiles are `MicroReaderTileArray`s (`zarrsmith.utils.micro_reader`): picklable, they keep only the path, the options of `micro_reader.open` and the image index, and every process opens each file once; `planes` picks the planes of the image and `transform` corrects whole planes (e.g. a flat-field). For data stored as one file per plane without micro-reader, `TiffStackArray` is the counterpart of `H5Array`; it builds on `PlaneStackArray`, which you can subclass for other formats.
 
 ### Test it
 

@@ -18,7 +18,7 @@ pip install "zarrsmith[napari]"          # + the napari widgets (with every read
 | Install | Adds | For |
 |---|---|---|
 | `pip install zarrsmith` (or `zarrsmith[core]`) | the core | every command on OME-Zarr data, including `fuse` of OME-Zarr tiles |
-| `pip install "zarrsmith[readers]"` | every microscope reader: Zeiss, Evident, Opera, Viventis, Scape, Luxendo | `convert`, and `fuse` of raw microscope tiles |
+| `pip install "zarrsmith[readers]"` | every microscope reader: Zeiss, Evident, Opera, Viventis, Scape, Luxendo, and the formats [micro-reader](https://github.com/bugraoezdemir/micro-reader) reads (ND2, LIF, Imaris, OIR, ...) | `convert`, and `fuse` of raw microscope tiles |
 | `pip install "zarrsmith[napari]"` | napari, Qt, and every reader | the napari widgets |
 | `pip install "zarrsmith[notebooks]"` | Jupyter | running the example notebooks |
 

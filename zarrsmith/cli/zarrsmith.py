@@ -301,7 +301,7 @@ def zarr_convert(
     downscale_factor = _int_triplet(downscale_factor, default=(2, 2, 2))
     
     # --- Figure out chunks dimensions ---
-    if resolved_microscope.lower() in ("zeiss", "evident"):
+    if resolved_microscope.lower() in ("zeiss", "evident", "micro-reader"):
         dataset = manager(path=input_path, scene_index=0 if scene_index is None else scene_index)
     else:
         dataset = manager(path=input_path)
@@ -764,9 +764,9 @@ def mosaic_convert(
 
     reader, resolved = _resolve_mosaic_manager(input_path, microscope)
     print(f"\n--->Using mosaic manager: {reader.__name__} ({resolved})")
-    if scene_index is not None and resolved != "zeiss":
-        print(f"\tscene_index={scene_index} is ignored for {resolved} mosaics.")
     options = reader_options(reader, flatfield=flatfield, scene_index=scene_index, data_type=reader_data_type)
+    if scene_index is not None and "scene_index" not in options:
+        print(f"\tscene_index={scene_index} is ignored for {resolved} mosaics.")
     if not flatfield and "flatfield" not in options:
         print(f"\t--no_flatfield is ignored for {resolved} mosaics (no flat-field correction).")
     mosaic = reader(input_path, **options)

@@ -1,0 +1,190 @@
+"""Raw tiles of any format micro-reader reads (``pip install micro-reader``), placed at their stage positions."""
+from __future__ import annotations
+
+import logging
+import re
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Sequence
+
+from ..utils.axes import UNRECORDED_SCALE_KEY
+from .fields import FIELD_PREFIX, connected_components
+from ..utils.micro_reader import MicroReaderTileArray, OpenFile
+from .mosaic import MosaicManager
+from .tile import Tile
+
+logger = logging.getLogger("zarrsmith")
+
+#: Indices that tell the tiles of one acquisition apart (micro-reader's names). Others
+#: (e.g. ``resolution``) are not positions.
+POSITION_INDICES = ("plate", "acquisition", "well", "field", "series", "tile", "rotation", "view")
+
+
+def unique_names(names: Dict[int, Optional[str]], prefix: str = "C") -> Dict[int, str]:
+    """``{index: name}`` made unique, so that channels are not fused together: a missing
+    name becomes ``C2``, a repeated one ``AF488 (C1)``."""
+    names = {c: n or f"{prefix}{c}" for c, n in names.items()}
+    counts: Dict[str, int] = {}
+    for n in names.values():
+        counts[n] = counts.get(n, 0) + 1
+    return {c: n if counts[n] == 1 else f"{n} ({prefix}{c})" for c, n in names.items()}
+
+
+def micrometres(quantity) -> float:
+    """A micro-reader ``Quantity`` in micrometres."""
+    return float(quantity.to("micrometer").value)
+
+
+def safe_name(text: str) -> str:
+    """A name without spaces, which the command line and batch CSV use as separators."""
+    return re.sub(r"[^A-Za-z0-9._-]+", "_", str(text)).strip("_")
+
+
+class MicroReaderMosaicManager(MosaicManager):
+    """Raw tiles of a file read with micro-reader, placed at the positions it records.
+
+    For formats without a dedicated mosaic reader: Leica LIF/XLEF tile scans, Nikon ND2
+    multipoint, OME-TIFF and OME companion sets, Imaris, BigDataViewer, FluoView tiling
+    sets, scanR and the plate formats (Harmony, Columbus, CellVoyager, Opera Flex, ...).
+    See micro-reader's documentation for what each format records. Every image of the
+    file with a position (micro-reader's ``tiles="separate"``: one image per tile) gives
+    one tile per channel and timepoint, read lazily
+    (:class:`~zarrsmith.mosaic_manager.MicroReaderTileArray`):
+
+    * ``origin``: ``metadata.position``, the centre of the first pixel, in micrometres
+      (``z`` 0 when the file records none). Images without a position (micro-reader
+      gives none for VSI, OIB/OIF, DeltaVision, ...) are left out, with a warning;
+    * ``voxel_size``: ``metadata.pixel_sizes`` (a missing ``z`` is 1, and recorded as
+      unknown, as the other readers do);
+    * ``channel``: the channel name (``C2`` when the file names none);
+    * ``timepoint``: the ``t`` axis;
+    * ``group``: the illumination (``illumination1``) when the file has several;
+    * ``field``: positions are only comparable within one coordinate system (the stage,
+      or one well of a plate): fields are the touching tiles within each system,
+      ``field0``, ... or ``B2_field0``, ... for a plate;
+    * ``attrs``: ``stack`` (the indices that tell the tile apart, e.g. ``series0-tile3``
+      or ``B2-field4``), ``index`` (micro-reader's), ``coordinate_system`` and ``path``.
+
+    Tiles are not registered: :meth:`register_cameras` or a transforms file does that.
+    A Harmony export is better read with
+    :class:`~zarrsmith.mosaic_manager.OperaMosaicManager` (flat-field correction) and a
+    Luxendo acquisition with :class:`~zarrsmith.mosaic_manager.LuxendoMosaicManager`
+    (micro-reader gives no Luxendo positions).
+
+    A reader for one format subclasses it and changes the steps of :meth:`_scan`:
+    :meth:`_check` (before the file is opened), :meth:`_prepare`, :meth:`_tiles_of` (the
+    tiles of one image) and :meth:`_label_fields`, as
+    :class:`~zarrsmith.mosaic_manager.ZeissMosaicManager` does.
+    """
+
+    #: The reader of any layout: :func:`~zarrsmith.mosaic_manager.check_reader` lets it read
+    #: an acquisition that another reader recognises (e.g. to compare the two).
+    reads_any_layout = True
+
+    def __init__(self, path, scene_index: Optional[int] = None, plates: bool = True):
+        """
+        Parameters
+        ----------
+        path
+            The file (or the folder, for formats that are one, e.g. a Harmony export).
+        scene_index
+            Load only this series (micro-reader's ``series`` index; default: all of them).
+        plates
+            Read a plate as wells and fields (default), or by series (``False``, for a plate
+            recorded in a generic format such as CZI or ND2).
+        """
+        self.scene_index = None if scene_index is None else int(scene_index)
+        #: options of ``micro_reader.open``, kept by every tile to open the file again
+        self.options: Dict[str, Any] = {"tiles": "separate", "plates": bool(plates)}
+        super().__init__(path)
+
+    # ------------------------------------------------------------------
+    # scanning, in steps that a reader of one format can change
+    # ------------------------------------------------------------------
+
+    def _source(self) -> Path:
+        """The path micro-reader opens (and every tile opens again): :attr:`path` by default."""
+        return self.path
+
+    def _open(self):
+        """Open :meth:`_source` with micro-reader (closed by :meth:`close`) and return the ``File``."""
+        opened = OpenFile(self._source(), self.options)
+        self._open_files.append(opened)
+        #: the micro-reader ``File`` (open until :meth:`close`)
+        self.file = opened.file
+        return self.file
+
+    def _scan(self) -> List[Tile]:
+        self._check()
+        images = list(self._open().images)
+        if self.scene_index is not None:
+            series = sorted({im.index["series"] for im in images if "series" in im.index})
+            images = [im for im in images if im.index.get("series") == self.scene_index]
+            if not images:
+                raise ValueError(f"Invalid scene index {self.scene_index}: {self.path.name} has series {series}.")
+        self._prepare(images)
+        tiles: List[Tile] = []
+        unplaced = []
+        for im in images:
+            found = self._tiles_of(im)
+            if found is None:
+                unplaced.append(im)
+            else:
+                tiles.extend(found)
+        if unplaced:
+            logger.warning("%d of %d image(s) of %s record no position (or pixel size) and are left out: %s",
+                           len(unplaced), len(images), self.path.name,
+                           ", ".join(im.name for im in unplaced[:5]) + (" ..." if len(unplaced) > 5 else ""))
+        if not tiles:
+            raise ValueError(f"{self.path.name} ({self.file.format}): micro-reader records no position for its "
+                             "images, so its tiles cannot be placed.")
+        self._label_fields(tiles)
+        return tiles
+
+    def _check(self) -> None:
+        """Refuse a path this reader cannot read, before micro-reader opens it."""
+
+    def _prepare(self, images: Sequence[Any]) -> None:
+        """What :meth:`_tiles_of` needs about all the ``images`` that are read."""
+        self._varying = [k for k in POSITION_INDICES if len({im.index.get(k) for im in images}) > 1]
+        self._illuminations = len({im.index.get("illumination") for im in images}) > 1
+        self._wells = {(p, w): well.name for p, plate in enumerate(self.file.plates)
+                       for w, well in enumerate(plate.wells)}
+
+    def _tiles_of(self, image) -> Optional[List[Tile]]:
+        """The tiles of one micro-reader image (one per timepoint and channel), ``[]`` for an
+        image that is not a tile, ``None`` for one that cannot be placed."""
+        md = image.metadata
+        if not (md.position and {"y", "x"} <= set(md.position) and {"y", "x"} <= set(md.pixel_sizes)):
+            return None
+        if image.axes != "tczyx":
+            raise ValueError(f"{image.name}: axes {image.axes!r}, expected 'tczyx'.")
+        sizes = {a: micrometres(q) for a, q in md.pixel_sizes.items() if a in "zyx"}
+        position = {a: micrometres(q) for a, q in md.position.items() if a in "zyx"}
+        index = dict(image.index)
+        well = self._wells.get((index.get("plate", 0), index["well"])) if "well" in index else None
+        stack = "-".join(well if k == "well" and well is not None else f"{k}{index[k]}"
+                         for k in self._varying if k in index) or "tile"
+        attrs: Dict[str, Any] = {} if "z" in sizes else {UNRECORDED_SCALE_KEY: ("z",)}
+        attrs.update(stack=stack, index=index, well=well, coordinate_system=md.coordinate_system,
+                     path=str(self.path))
+        names = unique_names({c: ch.name for c, ch in enumerate(md.channels)})
+        nt, nc, nz, ny, nx = image.shape
+        return [Tile(data=MicroReaderTileArray(self._source(), self.options, index, t, c, (nz, ny, nx), image.dtype),
+                     origin=(position.get("z", 0.0), position["y"], position["x"]),
+                     voxel_size=(sizes.get("z", 1.0), sizes["y"], sizes["x"]),
+                     channel=names[c],
+                     group=f"illumination{index['illumination']}" if self._illuminations else None,
+                     timepoint=t,
+                     attrs=dict(attrs))
+                for t in range(nt) for c in range(nc)]
+
+    def _label_fields(self, tiles: List[Tile]) -> None:
+        """Fields of touching tiles within each coordinate system: ``field0``, ... with one
+        system, else prefixed with the well (``B2_field0``) or the system."""
+        systems: Dict[Any, List[Tile]] = {}
+        for t in tiles:
+            systems.setdefault(t.attrs.get("coordinate_system"), []).append(t)
+        for system, members in systems.items():
+            prefix = "" if len(systems) == 1 else safe_name(members[0].attrs.get("well") or system) + "_"
+            for t, k in zip(members, connected_components(members)):
+                t.field = f"{prefix}{FIELD_PREFIX}{k}"

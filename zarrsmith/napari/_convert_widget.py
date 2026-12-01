@@ -75,6 +75,10 @@ layer_utils.compute_multiscale_level = conservative_compute_multiscale_level
 from ._log import EmittingStream, make_log_appender  # noqa: F401  (re-exported)
 
 
+#: Readers of files that hold several scenes (images), one loaded at a time.
+SCENE_READERS = ("zeiss", "evident", "micro-reader")
+
+
 def dataset_reader(microscope):
     """Return the ZarrSmith manager class matching the selected microscope key."""
     if microscope not in READERS:
@@ -342,7 +346,7 @@ def _run_conversion(
     channel, or ``None``/empty to keep the dataset's) are written to the output metadata."""
     print("Starting conversion in background thread...")
 
-    if file_format in ("zeiss", "evident"):
+    if file_format in SCENE_READERS:
         dataset = reader(path, scene_index=scene_index, chunks=chunks)
     else:
         dataset = reader(path, chunks=chunks)
@@ -721,7 +725,8 @@ def convert_widget():
         call_button="Visualize in napari",
         input_path={"widget_type": "FileEdit", "mode": "d"},
         scene_index={"widget_type": "SpinBox", "min": 0, "max": 100, "step": 1},
-        file_format={"choices": ["viventis", "opera", "luxendo", "zarr", "zeiss", "evident", "scape"]},
+        file_format={"choices": ["viventis", "opera", "luxendo", "zarr", "zeiss", "evident", "scape",
+                                "micro-reader"]},
     )
     def make_visualize_widget(
         file_format="zarr",
@@ -1204,7 +1209,7 @@ def convert_widget():
 
     @make_visualize_widget.file_format.changed.connect
     def _update_mode(file_format):
-        if file_format in ("zeiss", "evident"): 
+        if file_format in SCENE_READERS: 
             make_visualize_widget.scene_index.enabled = True 
         else: 
             make_visualize_widget.scene_index.enabled = False
@@ -1217,7 +1222,7 @@ def convert_widget():
     def _open_dataset(path):
         """Open ``path`` at the scene of the widget, limited to the scenes of this file."""
         reader = dataset_reader(make_visualize_widget.file_format.value)
-        if make_visualize_widget.file_format.value not in ("zeiss", "evident"):
+        if make_visualize_widget.file_format.value not in SCENE_READERS:
             return reader(path)
 
         scene_widget = make_visualize_widget.scene_index

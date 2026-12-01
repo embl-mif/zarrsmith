@@ -11,7 +11,7 @@ tifffile = pytest.importorskip("tifffile")  # zarrsmith[readers]
 
 import zarrsmith.microscope_manager as mm
 from zarrsmith.cli import zarrsmith as cli
-from zarrsmith.mosaic_manager import OperaFlatfield, OperaMosaicManager, TiffStackArray, fusion
+from zarrsmith.mosaic_manager import MicroReaderTileArray, OperaFlatfield, OperaMosaicManager, TiffStackArray, fusion
 from zarrsmith.mosaic_manager import opera_mosaic_manager as opera
 
 NY, NX = 8, 10  # rows, columns of every plane
@@ -253,14 +253,19 @@ def test_opera_visualize_reads_one_plane_per_tile(export, monkeypatch):
     from napari.components import ViewerModel
 
     reads = []
-    read = TiffStackArray._read
-    monkeypatch.setattr(TiffStackArray, "_read", lambda self, z: reads.append((self.paths[0], z)) or read(self, z))
+    read = MicroReaderTileArray._read
+
+    def counted(self, z0, z1, *yx):
+        reads.append((self.index["field"], z0, z1))
+        return read(self, z0, z1, *yx)
+
+    monkeypatch.setattr(MicroReaderTileArray, "_read", counted)
     m = OperaMosaicManager(export, progress=False)
     tiles = m.select(channel="EGFP", well="A1")
     v = ViewerModel()
     m.visualize(tiles=tiles, viewer=v)
     assert len(v.layers) == len(tiles) and all(layer.visible for layer in v.layers)
-    assert sorted(reads) == sorted((t.data.paths[0], 1) for t in tiles)  # the middle of the 3 planes
+    assert sorted(reads) == sorted((t.data.index["field"], 1, 2) for t in tiles)  # the middle of the 3 planes
     assert all(t.data._ready is None for t in tiles)  # handed over to napari
     assert v.layers[0].data[1].compute().any()
 

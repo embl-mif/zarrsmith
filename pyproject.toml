@@ -59,6 +59,9 @@ readers = [
     "bioio-czi>=3.1.0,<4",      # bioio's CZI plugin
     "h5py>=3.16.0",             # Luxendo
     "imagecodecs>=2026.10.10",  # compressed TIFF planes, read through tifffile
+    # Zeiss and Opera mosaic tiles, and every other format it reads (micro-reader convert/fuse);
+    # alpha (0.x): pinned to one minor version
+    "micro-reader>=0.5.2,<0.6",
     "slideio>=2.10.0",          # Evident/Olympus VSI
     "tifffile>=2026.3.3",       # Opera, Viventis, Scape
 ]

@@ -8,4 +8,5 @@ from .opera_manager import OperaManager
 from .zeiss_manager import ZeissManager
 from .evident_manager import EvidentManager
 from .scape_manager import ScapeManager
+from .micro_reader_manager import MicroReaderManager
 from .readers import READERS, detect_reader

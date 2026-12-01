@@ -11,8 +11,9 @@ from xml.sax.saxutils import unescape
 import numpy as np
 from tqdm.auto import tqdm
 
+from ..utils.micro_reader import MicroReaderTileArray
 from .fields import FIELD_PREFIX, connected_components
-from .mosaic import MosaicManager
+from .micro_reader_mosaic_manager import MicroReaderMosaicManager
 from .tiff_array import TiffStackArray
 from .tile import Tile
 
@@ -20,6 +21,16 @@ logger = logging.getLogger("zarrsmith")
 
 #: Names of the image index written by Harmony exports, in order of preference.
 INDEX_NAMES = ("Index.xml", "Index.idx.xml")
+
+
+
+def _micro_reader_error() -> type:
+    """micro-reader's base error, or ``ImportError`` when micro-reader is not installed."""
+    try:
+        from micro_reader import MicroReaderError
+    except ImportError:
+        return ImportError
+    return MicroReaderError
 
 #: Micrometres per unit of the ``Unit`` attributes in the index.
 _UNITS = {"m": 1e6, "mm": 1e3, "um": 1.0, "µm": 1.0, "µm": 1.0, "nm": 1e-3}
@@ -401,7 +412,7 @@ def _cluster_fields(path: Path, well_name: str, cluster: int) -> Optional[set]:
 # mosaic
 # ---------------------------------------------------------------------------
 
-class OperaMosaicManager(MosaicManager):
+class OperaMosaicManager(MicroReaderMosaicManager):
     """Raw Opera Phenix / Operetta (Revvity Harmony) tiles, before any stitching.
 
     Not to be confused with :class:`~zarrsmith.microscope_manager.OperaManager`, which
@@ -409,6 +420,9 @@ class OperaMosaicManager(MosaicManager):
     a Harmony export: ``Images/Index.xml`` and one TIFF file per plane
     (``r01c03f01p01-ch1sk1fk1fl1.tiff``: row 1, column 3, Opera field 1, plane 1, channel 1).
     Every Opera field of every channel is one tile; its planes stay on disk until read.
+    A :class:`~zarrsmith.mosaic_manager.MicroReaderMosaicManager`: the index read here
+    gives the tiles, their geometry and their flat-field, micro-reader reads the planes
+    (:class:`~zarrsmith.mosaic_manager.MicroReaderTileArray`).
 
     * ``channel``: the ``ChannelName`` of the index;
     * ``field``: tiles are grouped per well into fields of touching tiles, named
@@ -435,6 +449,8 @@ class OperaMosaicManager(MosaicManager):
     ``FFC_Profile/*.xml`` next to ``Images/`` when the index has none.
     """
 
+    reads_any_layout = False
+
     def __init__(self, path, flatfield: bool = True, progress: bool = True):
         """
         Parameters
@@ -449,7 +465,7 @@ class OperaMosaicManager(MosaicManager):
         self.flatfield = bool(flatfield)
         self.progress = progress
         self.flatfields: Dict[str, Optional[OperaFlatfield]] = {}
-        super().__init__(path)
+        super().__init__(path, plates=True)
 
     @staticmethod
     def find_index(path: str | Path) -> Optional[Path]:
@@ -521,6 +537,18 @@ class OperaMosaicManager(MosaicManager):
         sizes = [shape_yx[c] or first_shape for c in names]
         pitch = self._well_pitch(read_plate(index), stacks, max(max(ny * py, nx * px) for ny, nx in sizes))
 
+        # the pixels are read with micro-reader: one image per field, its t, c and z the
+        # TimepointIDs, ChannelIDs and PlaneIDs of the whole plate in order
+        self._index = index
+        try:
+            images = self._field_images(self._open())
+        except (ImportError, _micro_reader_error()) as e:  # e.g. an index without a <Plate>
+            logger.warning("micro-reader cannot read %s (%s): its planes are read one TIFF file at a time.", index, e)
+            images = None
+        timepoints = sorted({key[3] for key in stacks})
+        channel_ids = sorted({key[4] for key in stacks})
+        plane_ids = sorted({p[0] for s in stacks.values() for p in s["planes"]})
+
         tiles = []
         missing = 0
         for (row, col, field, timepoint, c), s in sorted(stacks.items()):
@@ -533,8 +561,20 @@ class OperaMosaicManager(MosaicManager):
             wy, wx = (row - 1) * pitch, (col - 1) * pitch
             well = _well_name(row, col)
             stack = f"r{row:02d}c{col:02d}f{field:02d}"
-            data = TiffStackArray([p[2] for p in members], (len(members), ny, nx),
-                                  dtype, folder=folder, transform=corrections[c])
+            image = None if images is None else images.get((well, field - 1))
+            if images is None:
+                data = TiffStackArray([p[2] for p in members], (len(members), ny, nx),
+                                      dtype, folder=folder, transform=corrections[c])
+            elif image is None:  # a field without any plane (micro-reader leaves it out): zeros
+                data = TiffStackArray([None] * len(members), (len(members), ny, nx), dtype)
+            else:
+                if image.shape[:3] != (len(timepoints), len(channel_ids), len(plane_ids)):
+                    raise ValueError(f"{index}: micro-reader reads field {stack} as {image.shape[:3]} (t, c, z), "
+                                     f"the index lists {len(timepoints)} x {len(channel_ids)} x {len(plane_ids)}.")
+                data = MicroReaderTileArray(index, self.options, image.index, timepoints.index(timepoint),
+                                            channel_ids.index(c), (len(members), ny, nx), dtype,
+                                            planes=[None if p[2] is None else plane_ids.index(p[0]) for p in members],
+                                            transform=corrections[c])
             tiles.append(Tile(
                 data=data,
                 origin=(members[0][1], wy + sy * s["y"] - (ny - 1) / 2 * py, wx + sx * s["x"] - (nx - 1) / 2 * px),
@@ -548,6 +588,19 @@ class OperaMosaicManager(MosaicManager):
             logger.warning("%d plane(s) are marked as failed in %s: they are read as zeros.", missing, index.name)
         self._label_wells(tiles)
         return tiles
+
+    def _source(self) -> Path:
+        return self._index
+
+    @staticmethod
+    def _field_images(f) -> Dict[Tuple[str, int], Any]:
+        """``{(well name, field): micro-reader image}`` of the first plate and acquisition of ``f``."""
+        wells = f.plates[0].wells
+        return {(wells[im.index["well"]].name, im.index["field"]): im for im in f.images
+                if im.index.get("plate", 0) == 0 and im.index.get("acquisition", 0) == 0}
+
+    def _label_fields(self, tiles: List[Tile]) -> None:
+        self._label_wells(tiles)
 
     @staticmethod
     def _label_wells(tiles: List[Tile]) -> None:

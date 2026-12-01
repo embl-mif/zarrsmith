@@ -5,6 +5,7 @@ from pathlib import Path
 from typing import Dict, Optional, Type
 
 from .luxendo_mosaic_manager import LuxendoMosaicManager
+from .micro_reader_mosaic_manager import MicroReaderMosaicManager
 from .mosaic import MosaicManager
 from .opera_mosaic_manager import INDEX_NAMES, OperaMosaicManager
 from .zarr_mosaic_manager import ZarrMosaicManager, is_zarr_store, zarr_stores
@@ -16,7 +17,18 @@ MOSAIC_READERS: Dict[str, Type[MosaicManager]] = {
     "opera": OperaMosaicManager,
     "zeiss": ZeissMosaicManager,
     "zarr": ZarrMosaicManager,
+    "micro-reader": MicroReaderMosaicManager,
 }
+
+#: Files whose tiles :class:`MicroReaderMosaicManager` places (suffixes, lower case).
+MICRO_READER_SUFFIXES = (
+    ".lif", ".lof", ".lifext", ".xlef", ".xlif", ".xlcf",  # Leica
+    ".nd2",  # Nikon
+    ".ims",  # Imaris
+    ".oir", ".omp2info",  # Olympus / Evident FluoView
+    ".companion.ome", ".ome.tif", ".ome.tiff", ".ome.btf",  # OME
+    ".wpi", ".mlf", ".mrf", ".flex", ".xdce", ".jdce", ".htd",  # plates
+)
 
 
 class WrongReaderError(ValueError):
@@ -33,7 +45,9 @@ def detect_microscope(path: str | Path) -> Optional[str]:
     * ``"zeiss"``: a ``.czi`` file;
     * ``"opera"``: a Harmony export (``Images/Index.xml``), its ``Images`` folder or the index;
     * ``"luxendo"``: ``*.lux.h5`` files in ``raw/<stack>/``, in ``<stack>/`` or in the folder;
-    * ``"zarr"``: an OME-Zarr store, or a folder holding OME-Zarr stores.
+    * ``"zarr"``: an OME-Zarr store, or a folder holding OME-Zarr stores;
+    * ``"micro-reader"``: a file of another format micro-reader reads with positions
+      (:data:`MICRO_READER_SUFFIXES`: Leica, ND2, Imaris, FluoView, OME, plates).
 
     Opera is checked first: it takes a few file checks, Luxendo lists folders (slow
     for an Opera ``Images`` folder of thousands of files on a network drive). OME-Zarr
@@ -52,12 +66,17 @@ def detect_microscope(path: str | Path) -> Optional[str]:
             return "luxendo"
         if is_zarr_store(path) or zarr_stores(path):
             return "zarr"
+    elif path.name.lower().endswith(MICRO_READER_SUFFIXES):
+        return "micro-reader"
     return None
 
 
 def check_reader(reader: Type[MosaicManager], path: str | Path) -> None:
     """Raise :class:`WrongReaderError` when ``path`` is recognised as the acquisition of
-    another microscope than ``reader``'s (unrecognised folders pass)."""
+    another microscope than ``reader``'s (unrecognised folders pass). A reader of any
+    layout (``reads_any_layout``, :class:`MicroReaderMosaicManager`) reads them all."""
+    if getattr(reader, "reads_any_layout", False):
+        return
     found = detect_microscope(path)
     if found is None or issubclass(reader, MOSAIC_READERS[found]):
         return

@@ -462,7 +462,7 @@ CONVERT_HELP = """\
     skipped with a warning, and the other rows still run.
 """
 
-CONVERT_MICROSCOPES = ['luxendo', 'opera', 'viventis', 'zeiss', 'evident', 'zarrv04', 'zarr', 'scape']
+CONVERT_MICROSCOPES = ['luxendo', 'opera', 'viventis', 'zeiss', 'evident', 'zarrv04', 'zarr', 'scape', 'micro-reader']
 
 
 def _add_convert_arguments(parser, *, legacy=False):
@@ -471,7 +471,8 @@ def _add_convert_arguments(parser, *, legacy=False):
     read = _section(parser, 'What to read')
     _add(read, '-m', '--microscope', default=None, choices=CONVERT_MICROSCOPES, type=str,
          help='Microscope used for imaging. Leave empty to auto-detect from the input path.')
-    _add(read, '-si', '--scene_index', type=int, help='Scene index for .czi and .vsi files. Default: the first scene.')
+    _add(read, '-si', '--scene_index', type=int, help='Scene index for .czi and .vsi files, image index for micro-reader files. '
+              'Default: the first scene.')
     _add(read, '-s', '--subset', type=str,
          help='Subset the input before pyramid generation. Format: axis=selection pairs separated by semicolons, '
               'e.g. "y=10:100:2;x=20:80;c=DAPI,GFP". Use integers, comma-separated indices, or slices like '
@@ -537,7 +538,7 @@ FUSE_HELP = """\
     The napari "Mosaic Fusion" widget writes such files with "Append to batch CSV".
 """
 
-FUSE_MICROSCOPES = ['luxendo', 'opera', 'zeiss', 'zarr']
+FUSE_MICROSCOPES = ['luxendo', 'opera', 'zeiss', 'zarr', 'micro-reader']
 
 _MOSAIC_STORAGE_HELP = dict(
     chunk_help='Output chunk size in C Z Y X (C Y X for projections) order, after T for several timepoints.',
@@ -555,9 +556,9 @@ def _add_fuse_arguments(parser, *, legacy=False):
     _add(read, '-m', '--microscope', default=None, choices=FUSE_MICROSCOPES, type=str,
          help='Microscope of the mosaic. Leave empty to auto-detect (raw Luxendo acquisitions, Opera Harmony '
               'exports with Images/Index.xml, Zeiss .czi files, folders of OME-Zarr stores placed at their '
-              'NGFF translation).')
+              'NGFF translation, and files of other formats micro-reader reads: .lif, .nd2, .ims, ...).')
     _add(read, '-si', '--scene_index', type=int,
-         help='Scene of a Zeiss mosaic to load (default: all of them, one field per scene).')
+         help='Scene of a Zeiss mosaic (series of a micro-reader file) to load (default: all of them).')
     _add(read, '-nff', '--no_flatfield', dest='flatfield', action='store_false',
          help='Opera: do not apply the flat-field correction stored by Harmony (applied by default, as in the '
               'images stitched by Harmony).')

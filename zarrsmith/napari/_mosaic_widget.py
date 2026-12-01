@@ -126,17 +126,24 @@ def default_output(input_path: Path, projection: Optional[str], ds: Sequence[int
         kind = ("MIP" if projection == "max" else "SIP") + "_ds" + "-".join(str(v) for v in ds[1:])
     tag = f"_{field}" if field else ""
     if is_czi(input_path):  # next to the file
-        return input_path.parent / f"{input_path.stem}_{kind}{tag}.ome.zarr"
+        name = input_path.name
+        for suffix in sorted(mos.MICRO_READER_SUFFIXES + (".czi",), key=len, reverse=True):
+            if name.lower().endswith(suffix):
+                name = name[: -len(suffix)]
+                break
+        return input_path.parent / f"{name}_{kind}{tag}.ome.zarr"
     return input_path / f"{input_path.name}_{kind}{tag}.ome.zarr"
 
 
 def is_czi(path: Path) -> bool:
-    """A Zeiss acquisition is one file, the others are folders."""
-    return Path(path).suffix.lower() == ".czi"
+    """An acquisition that is one file: Zeiss ``.czi``, and the files of other formats
+    micro-reader reads (``.lif``, ``.nd2``, ...); the others are folders."""
+    return Path(path).name.lower().endswith((".czi",) + tuple(mos.MICRO_READER_SUFFIXES))
 
 
 def folder_of(path: Path) -> Path:
-    """Dropped on the acquisition field: a file stands for its folder, except a ``.czi``."""
+    """Dropped on the acquisition field: a file stands for its folder, except an acquisition
+    that is one file (see :func:`is_czi`)."""
     path = Path(path)
     return path.parent if path.is_file() and not is_czi(path) else path
 
@@ -707,15 +714,17 @@ def mosaic_widget():
         call_button="Load tiles",
         microscope={"choices": list(MOSAIC_READERS)},
         input_path={"widget_type": "FileEdit", "mode": "d", "label": "Acquisition",
-                    "tooltip": "Acquisition folder (Luxendo, Opera), .czi file (Zeiss), or folder of "
-                               "OME-Zarr stores (zarr), placed at their stage positions."},
+                    "tooltip": "Acquisition folder (Luxendo, Opera), .czi file (Zeiss), folder of "
+                               "OME-Zarr stores (zarr), or a file of another format micro-reader reads "
+                               "(.lif, .nd2, ...), placed at their stage positions."},
         flatfield={"label": "Flat-field correction (Opera)",
                    "tooltip": "Correct the tiles with the flat-field profiles stored by Harmony, "
                               "as in the images stitched by Harmony."},
     )
     def load_widget(microscope="luxendo", input_path: Path = Path(), flatfield: bool = True):
-        if not input_path or not (Path(input_path).is_dir() or (is_czi(input_path) and Path(input_path).is_file())):
-            print("Select the acquisition folder or .czi file first.")
+        one_file = Path(input_path).is_file() and (is_czi(input_path) or microscope == "micro-reader")
+        if not input_path or not (Path(input_path).is_dir() or one_file):
+            print("Select the acquisition folder or file first.")
             return
         _capture()
         print(f"Scanning {input_path} ...")

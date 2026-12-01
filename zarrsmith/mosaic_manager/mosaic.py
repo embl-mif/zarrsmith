@@ -9,6 +9,7 @@ import dask.array as da
 import numpy as np
 
 from .fields import fields_of, label_fields
+from ..utils.micro_reader import MicroReaderTileArray
 from .tiff_array import PlaneStackArray
 from .tile import Tile, first_of_series, series_keys
 
@@ -300,6 +301,8 @@ class MosaicManager(ABC):
         z, y, x = t.shape
         if isinstance(t.data, PlaneStackArray):  # stored per plane: read whole planes, one at a time
             arr = da.from_array(t.data, chunks=(1, y, x))
+        elif isinstance(t.data, MicroReaderTileArray):  # whole planes, or blocks of a large plane
+            arr = da.from_array(t.data, chunks=t.data.chunks)
         else:
             arr = da.from_array(t.data, chunks=(min(16, z), min(1024, y), min(1024, x)))
         for axis, flipped in enumerate(t.flip):
