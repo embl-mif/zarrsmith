@@ -140,7 +140,7 @@ mos.MicroReaderMosaicManager("cells.nd2", scene_index=2)   # only this series
 - **Luxendo acquisitions** are read with `LuxendoMosaicManager` (`mosaic.delegate`), so choosing `micro-reader` for one gives the same tiles, cameras and fields as `luxendo`. A folder of OME-Zarr stores is refused with a `WrongReaderError` that names `zarr`.
 - **Fields**: positions are only comparable within one coordinate system (the stage, or one well of a plate), so fields are the touching tiles within each one.
 - **Illuminations** become groups (`illumination1`), for `blend="sigmoid"` and `"midline"`.
-- A Harmony export that `OperaMosaicManager` reads is better read with it: its pixel size includes Harmony's calibration (`OrientationMatrix`) and it corrects the flat-field. `MicroReaderMosaicManager` also reads older Harmony exports (`Index.idx.xml` without `ImageResolution`), which `OperaMosaicManager` refuses.
+- **Zeiss and Harmony** files give the same tiles as `zeiss` and `opera`: the details where those formats differ from micro-reader's view (`CziLayout`: placement from the CZI directory at every timepoint, `z` from the focus, scene fields; `HarmonyLayout`: Harmony's pixel calibration, flat-field (`flatfield=False` to skip it), failed planes, wells laid out on the plate) are applied by both. An older Harmony export whose index records the resolution only per image (`Index.idx.xml`), which `opera` refuses, is placed as micro-reader says, with a warning.
 
 ### OME-Zarr stores (any microscope)
 

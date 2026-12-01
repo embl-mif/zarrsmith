@@ -65,8 +65,17 @@ class MicroReaderMosaicManager(MosaicManager):
       or ``B2-field4``), ``index`` (micro-reader's), ``coordinate_system`` and ``path``.
 
     Tiles are not registered: :meth:`register_cameras` or a transforms file does that.
-    A Harmony export is better read with
-    :class:`~zarrsmith.mosaic_manager.OperaMosaicManager` (flat-field correction).
+
+    **Zeiss and Harmony** files get the same tiles as from
+    :class:`~zarrsmith.mosaic_manager.ZeissMosaicManager` and
+    :class:`~zarrsmith.mosaic_manager.OperaMosaicManager`: their details (:attr:`layout`)
+    replace micro-reader's where the two differ. A ``.czi`` file is placed from its subblock
+    directory, every timepoint on its own, with ``z`` from the focus, one field per scene
+    (:class:`~zarrsmith.mosaic_manager.zeiss_mosaic_manager.CziLayout`); a Harmony export from
+    its index, with Harmony's pixel calibration and flat-field correction, wells laid out on
+    the plate (:class:`~zarrsmith.mosaic_manager.opera_mosaic_manager.HarmonyLayout`). When
+    those details cannot be read (e.g. an old Harmony index without ``ImageResolution``),
+    the tiles are placed as micro-reader says, with a warning.
 
     **Luxendo acquisitions** are read by zarrsmith's own reader,
     :class:`~zarrsmith.mosaic_manager.LuxendoMosaicManager` (:attr:`delegate`), whose tiles
@@ -76,7 +85,7 @@ class MicroReaderMosaicManager(MosaicManager):
 
     A reader for one format subclasses it and changes the steps of :meth:`_scan`:
     :meth:`_check` (before the file is opened), :meth:`_prepare`, :meth:`_tiles_of` (the
-    tiles of one image) and :meth:`_label_fields`, as
+    tiles of one image) and :meth:`_label_fields`, or names a :attr:`LAYOUT`, as
     :class:`~zarrsmith.mosaic_manager.ZeissMosaicManager` does.
     """
 
@@ -85,8 +94,11 @@ class MicroReaderMosaicManager(MosaicManager):
     reads_any_layout = True
     #: ... but not these: micro-reader does not read OME-Zarr stores (``zarr`` reads them).
     unplaced_layouts = ("zarr",)
+    #: The layout of every path (a subclass for one format); ``None``: from the path.
+    LAYOUT: Optional[str] = None
 
-    def __init__(self, path, scene_index: Optional[int] = None, plates: bool = True):
+    def __init__(self, path, scene_index: Optional[int] = None, plates: Optional[bool] = None,
+                 flatfield: bool = True, progress: bool = True):
         """
         Parameters
         ----------
@@ -95,12 +107,29 @@ class MicroReaderMosaicManager(MosaicManager):
         scene_index
             Load only this series (micro-reader's ``series`` index; default: all of them).
         plates
-            Read a plate as wells and fields (default), or by series (``False``, for a plate
-            recorded in a generic format such as CZI or ND2).
+            Read a plate as wells and fields, or by series (``False``, for a plate recorded in
+            a generic format such as ND2). Default: by series for a ``.czi`` file (its scenes),
+            else as wells and fields.
+        flatfield
+            Harmony exports: apply Harmony's flat-field correction to every plane.
+        progress
+            Harmony exports: show a progress bar while reading the index.
         """
+        from .readers import detect_microscope
+
         self.scene_index = None if scene_index is None else int(scene_index)
+        self.flatfield = bool(flatfield)
+        self.progress = progress
+        #: flat-field correction of every channel (Harmony exports)
+        self.flatfields: Dict[str, Any] = {}
+        #: the details of the format that replace micro-reader's (``None``: micro-reader's)
+        self.layout = layout_for(self.LAYOUT or detect_microscope(path))
+        if plates is None:
+            plates = getattr(self.layout, "plates", True)
         #: options of ``micro_reader.open``, kept by every tile to open the file again
         self.options: Dict[str, Any] = {"tiles": "separate", "plates": bool(plates)}
+        #: the path micro-reader opens, when not :attr:`path` (e.g. the index of a Harmony export)
+        self.source: Optional[Path] = None
         #: the zarrsmith reader that scanned a layout micro-reader cannot place, else ``None``
         self.delegate: Optional[MosaicManager] = None
         super().__init__(path)
@@ -111,7 +140,7 @@ class MicroReaderMosaicManager(MosaicManager):
 
     def _source(self) -> Path:
         """The path micro-reader opens (and every tile opens again): :attr:`path` by default."""
-        return self.path
+        return self.source or self.path
 
     def _open(self):
         """Open :meth:`_source` with micro-reader (closed by :meth:`close`) and return the ``File``."""
@@ -125,6 +154,17 @@ class MicroReaderMosaicManager(MosaicManager):
         delegated = self._scan_delegate()
         if delegated is not None:
             return delegated
+        if self.layout is not None:
+            try:
+                if hasattr(self.layout, "scan"):  # the whole scan is the format's (Harmony)
+                    return self.layout.scan(self)
+                self.layout.check(self)
+            except ValueError as e:
+                if not self.reads_any_layout:
+                    raise
+                logger.warning("%s: %s; its tiles are placed as micro-reader says.", self.path.name, e)
+                self.layout = None
+                self.source = None
         self._check()
         images = list(self._open().images)
         if self.scene_index is not None:
@@ -173,6 +213,8 @@ class MicroReaderMosaicManager(MosaicManager):
 
     def _prepare(self, images: Sequence[Any]) -> None:
         """What :meth:`_tiles_of` needs about all the ``images`` that are read."""
+        if self.layout is not None:
+            return self.layout.prepare(self, images)
         self._varying = [k for k in POSITION_INDICES if len({im.index.get(k) for im in images}) > 1]
         self._illuminations = len({im.index.get("illumination") for im in images}) > 1
         self._wells = {(p, w): well.name for p, plate in enumerate(self.file.plates)
@@ -181,6 +223,8 @@ class MicroReaderMosaicManager(MosaicManager):
     def _tiles_of(self, image) -> Optional[List[Tile]]:
         """The tiles of one micro-reader image (one per timepoint and channel), ``[]`` for an
         image that is not a tile, ``None`` for one that cannot be placed."""
+        if self.layout is not None:
+            return self.layout.tiles_of(self, image)
         md = image.metadata
         if not (md.position and {"y", "x"} <= set(md.position) and {"y", "x"} <= set(md.pixel_sizes)):
             return None
@@ -209,6 +253,8 @@ class MicroReaderMosaicManager(MosaicManager):
     def _label_fields(self, tiles: List[Tile]) -> None:
         """Fields of touching tiles within each coordinate system: ``field0``, ... with one
         system, else prefixed with the well (``B2_field0``) or the system."""
+        if self.layout is not None:
+            return self.layout.label_fields(self, tiles)
         systems: Dict[Any, List[Tile]] = {}
         for t in tiles:
             systems.setdefault(t.attrs.get("coordinate_system"), []).append(t)
@@ -216,3 +262,14 @@ class MicroReaderMosaicManager(MosaicManager):
             prefix = "" if len(systems) == 1 else safe_name(members[0].attrs.get("well") or system) + "_"
             for t, k in zip(members, connected_components(members)):
                 t.field = f"{prefix}{FIELD_PREFIX}{k}"
+
+
+def layout_for(name: Optional[str]):
+    """The details of a format that replace micro-reader's (``"zeiss"``, ``"opera"``), or ``None``."""
+    if name == "zeiss":
+        from .zeiss_mosaic_manager import CziLayout
+        return CziLayout()
+    if name == "opera":
+        from .opera_mosaic_manager import HarmonyLayout
+        return HarmonyLayout()
+    return None

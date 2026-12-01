@@ -420,8 +420,9 @@ class OperaMosaicManager(MicroReaderMosaicManager):
     a Harmony export: ``Images/Index.xml`` and one TIFF file per plane
     (``r01c03f01p01-ch1sk1fk1fl1.tiff``: row 1, column 3, Opera field 1, plane 1, channel 1).
     Every Opera field of every channel is one tile; its planes stay on disk until read.
-    A :class:`~zarrsmith.mosaic_manager.MicroReaderMosaicManager`: the index read here
-    gives the tiles, their geometry and their flat-field, micro-reader reads the planes
+    A :class:`~zarrsmith.mosaic_manager.MicroReaderMosaicManager` for Harmony exports only:
+    the index gives the tiles, their geometry and their flat-field (:class:`HarmonyLayout`,
+    as the micro-reader reader does for a Harmony export), micro-reader reads the planes
     (:class:`~zarrsmith.mosaic_manager.MicroReaderTileArray`).
 
     * ``channel``: the ``ChannelName`` of the index;
@@ -450,6 +451,7 @@ class OperaMosaicManager(MicroReaderMosaicManager):
     """
 
     reads_any_layout = False
+    LAYOUT = "opera"
 
     def __init__(self, path, flatfield: bool = True, progress: bool = True):
         """
@@ -462,10 +464,7 @@ class OperaMosaicManager(MicroReaderMosaicManager):
         progress
             Show a progress bar while reading the index (hundreds of MB for large plates).
         """
-        self.flatfield = bool(flatfield)
-        self.progress = progress
-        self.flatfields: Dict[str, Optional[OperaFlatfield]] = {}
-        super().__init__(path, plates=True)
+        super().__init__(path, plates=True, flatfield=flatfield, progress=progress)
 
     @staticmethod
     def find_index(path: str | Path) -> Optional[Path]:
@@ -478,129 +477,6 @@ class OperaMosaicManager(MicroReaderMosaicManager):
                 if (folder / name).is_file():
                     return folder / name
         return None
-
-    def _profiles(self, index: Path, channels) -> Dict[int, str]:
-        """``FlatfieldProfile`` text of every channel: from the index, else from ``FFC_Profile/``."""
-        found = {c: s["FlatfieldProfile"][0] for c, s in channels.items() if "FlatfieldProfile" in s}
-        if found:
-            return found
-        root = index.parent.parent if index.parent.name.lower() == "images" else index.parent
-        for xml in sorted((root / "FFC_Profile").glob("*.xml")) if (root / "FFC_Profile").is_dir() else []:
-            text = xml.read_bytes()
-            for m in _BLOCKS.finditer(text):
-                if m.group(1) is not None and b"FlatfieldProfile" in m.group(2):
-                    found.setdefault(int(m.group(1)), _tags(m.group(2))["FlatfieldProfile"][0])
-            if found:
-                logger.info("Flat-field profiles read from %s", xml)
-                return found
-        return found
-
-    def _scan(self) -> List[Tile]:
-        index = self.find_index(self.path)
-        if index is None:
-            raise FileNotFoundError(f"No Harmony index ({' or '.join(INDEX_NAMES)}) in {self.path} or its Images folder.")
-        channels, stacks = read_index(index, progress=self.progress)
-        if not stacks:
-            return []
-        folder = index.parent
-
-        names = self._channel_names(channels, {key[4] for key in stacks})
-        voxel_yx = self._pixel_sizes(channels, names)
-        flips = {c: self._flips(channels.get(c, {})) for c in names}
-
-        profiles = self._profiles(index, channels) if self.flatfield else {}
-        corrections = {}
-        for c, name in names.items():
-            corrections[c] = OperaFlatfield.from_profile(profiles[c], name) if c in profiles else None
-            self.flatfields[name] = corrections[c]
-            if self.flatfield and c not in profiles:
-                logger.info("Channel %s has no flat-field profile: it is not corrected.", name)
-
-        # planes of every (well, field, timepoint, channel), sorted along z; a repeated
-        # plane id (e.g. several FLIM images) keeps its first image
-        for s in stacks.values():
-            s["planes"] = sorted({p[0]: p for p in reversed(s["planes"])}.values(), key=lambda p: p[1])
-        steps = [np.diff([p[1] for p in s["planes"]]) for s in stacks.values()]
-        steps = np.concatenate(steps) if steps else np.array([])
-        dz = float(np.median(steps)) if steps.size else 1.0
-        if dz <= 0:
-            raise ValueError("Opera planes of one field share the same PositionZ: cannot place them along z.")
-        if steps.size and np.max(np.abs(steps - dz)) > 1e-3 * dz:
-            logger.warning("Opera planes are not evenly spaced (steps %s um): using %.4g um.",
-                           sorted(set(np.round(steps, 4).tolist())), dz)
-        shape_yx = {c: self._image_size(channels.get(c, {})) for c in names}
-        sample = next((p[2] for s in stacks.values() for p in s["planes"] if p[2] is not None), None)
-        if sample is None:
-            raise FileNotFoundError(f"Every plane of {index} is marked as failed.")
-        dtype, first_shape = self._header(folder, sample)
-        py, px = voxel_yx
-        sizes = [shape_yx[c] or first_shape for c in names]
-        pitch = self._well_pitch(read_plate(index), stacks, max(max(ny * py, nx * px) for ny, nx in sizes))
-
-        # the pixels are read with micro-reader: one image per field, its t, c and z the
-        # TimepointIDs, ChannelIDs and PlaneIDs of the whole plate in order
-        self._index = index
-        try:
-            images = self._field_images(self._open())
-        except (ImportError, _micro_reader_error()) as e:  # e.g. an index without a <Plate>
-            logger.warning("micro-reader cannot read %s (%s): its planes are read one TIFF file at a time.", index, e)
-            images = None
-        timepoints = sorted({key[3] for key in stacks})
-        channel_ids = sorted({key[4] for key in stacks})
-        plane_ids = sorted({p[0] for s in stacks.values() for p in s["planes"]})
-
-        tiles = []
-        missing = 0
-        for (row, col, field, timepoint, c), s in sorted(stacks.items()):
-            members = s["planes"]
-            missing += sum(p[2] is None for p in members)
-            ny, nx = shape_yx[c] or first_shape
-            sy, sx = flips[c]
-            # stage positions are relative to the well centre: place the well on the plate,
-            # A1 at the top left, as in Harmony's plate view
-            wy, wx = (row - 1) * pitch, (col - 1) * pitch
-            well = _well_name(row, col)
-            stack = f"r{row:02d}c{col:02d}f{field:02d}"
-            image = None if images is None else images.get((well, field - 1))
-            if images is None:
-                data = TiffStackArray([p[2] for p in members], (len(members), ny, nx),
-                                      dtype, folder=folder, transform=corrections[c])
-            elif image is None:  # a field without any plane (micro-reader leaves it out): zeros
-                data = TiffStackArray([None] * len(members), (len(members), ny, nx), dtype)
-            else:
-                if image.shape[:3] != (len(timepoints), len(channel_ids), len(plane_ids)):
-                    raise ValueError(f"{index}: micro-reader reads field {stack} as {image.shape[:3]} (t, c, z), "
-                                     f"the index lists {len(timepoints)} x {len(channel_ids)} x {len(plane_ids)}.")
-                data = MicroReaderTileArray(index, self.options, image.index, timepoints.index(timepoint),
-                                            channel_ids.index(c), (len(members), ny, nx), dtype,
-                                            planes=[None if p[2] is None else plane_ids.index(p[0]) for p in members],
-                                            transform=corrections[c])
-            tiles.append(Tile(
-                data=data,
-                origin=(members[0][1], wy + sy * s["y"] - (ny - 1) / 2 * py, wx + sx * s["x"] - (nx - 1) / 2 * px),
-                voxel_size=(dz, py, px),
-                channel=names[c],
-                timepoint=timepoint - 1,
-                attrs={"stack": stack, "well": well, "row": row, "col": col, "opera_field": field,
-                       "channel_id": c, "flatfield": corrections[c] is not None, "folder": str(folder)},
-            ))
-        if missing:
-            logger.warning("%d plane(s) are marked as failed in %s: they are read as zeros.", missing, index.name)
-        self._label_wells(tiles)
-        return tiles
-
-    def _source(self) -> Path:
-        return self._index
-
-    @staticmethod
-    def _field_images(f) -> Dict[Tuple[str, int], Any]:
-        """``{(well name, field): micro-reader image}`` of the first plate and acquisition of ``f``."""
-        wells = f.plates[0].wells
-        return {(wells[im.index["well"]].name, im.index["field"]): im for im in f.images
-                if im.index.get("plate", 0) == 0 and im.index.get("acquisition", 0) == 0}
-
-    def _label_fields(self, tiles: List[Tile]) -> None:
-        self._label_wells(tiles)
 
     @staticmethod
     def _label_wells(tiles: List[Tile]) -> None:
@@ -683,3 +559,135 @@ class OperaMosaicManager(MicroReaderMosaicManager):
         with require("tifffile").TiffFile(os.path.join(folder, name)) as tif:
             page = tif.pages[0]
             return np.dtype(page.dtype), tuple(int(s) for s in page.shape[:2])
+
+
+def flatfield_profiles(index: Path, channels) -> Dict[int, str]:
+    """``FlatfieldProfile`` text of every channel: from the index, else from ``FFC_Profile/``."""
+    found = {c: s["FlatfieldProfile"][0] for c, s in channels.items() if "FlatfieldProfile" in s}
+    if found:
+        return found
+    root = index.parent.parent if index.parent.name.lower() == "images" else index.parent
+    for xml in sorted((root / "FFC_Profile").glob("*.xml")) if (root / "FFC_Profile").is_dir() else []:
+        text = xml.read_bytes()
+        for m in _BLOCKS.finditer(text):
+            if m.group(1) is not None and b"FlatfieldProfile" in m.group(2):
+                found.setdefault(int(m.group(1)), _tags(m.group(2))["FlatfieldProfile"][0])
+        if found:
+            logger.info("Flat-field profiles read from %s", xml)
+            return found
+    return found
+
+
+def _field_images(f) -> Dict[Tuple[str, int], Any]:
+    """``{(well name, field): micro-reader image}`` of the first plate and acquisition of ``f``."""
+    wells = f.plates[0].wells
+    return {(wells[im.index["well"]].name, im.index["field"]): im for im in f.images
+            if im.index.get("plate", 0) == 0 and im.index.get("acquisition", 0) == 0}
+
+
+class HarmonyLayout:
+    """How a Harmony export differs from micro-reader's view of it: the scan of
+    :class:`~zarrsmith.mosaic_manager.MicroReaderMosaicManager` for a Harmony index (``m``
+    is the reader), with the details of :class:`OperaMosaicManager`.
+
+    The index, read here, gives the tiles and their geometry: the pixel size calibrated by
+    the ``OrientationMatrix`` (micro-reader uses the raw ``ImageResolution``), the stage ``y``
+    direction, planes sorted by ``PositionZ`` with failed planes as zeros, wells laid out on
+    the plate, the flat-field correction (``m.flatfield``), ``r01c03f01`` tile ids and
+    ``A3_field0`` fields per well. micro-reader reads the planes; when it cannot open the
+    index, they are read one TIFF file at a time.
+    """
+
+    def scan(self, m) -> List[Tile]:
+        index = OperaMosaicManager.find_index(m.path)
+        if index is None:
+            raise FileNotFoundError(f"No Harmony index ({' or '.join(INDEX_NAMES)}) in {m.path} or its Images folder.")
+        channels, stacks = read_index(index, progress=m.progress)
+        if not stacks:
+            return []
+        folder = index.parent
+
+        names = OperaMosaicManager._channel_names(channels, {key[4] for key in stacks})
+        voxel_yx = OperaMosaicManager._pixel_sizes(channels, names)
+        flips = {c: OperaMosaicManager._flips(channels.get(c, {})) for c in names}
+
+        profiles = flatfield_profiles(index, channels) if m.flatfield else {}
+        corrections = {}
+        for c, name in names.items():
+            corrections[c] = OperaFlatfield.from_profile(profiles[c], name) if c in profiles else None
+            m.flatfields[name] = corrections[c]
+            if m.flatfield and c not in profiles:
+                logger.info("Channel %s has no flat-field profile: it is not corrected.", name)
+
+        # planes of every (well, field, timepoint, channel), sorted along z; a repeated
+        # plane id (e.g. several FLIM images) keeps its first image
+        for s in stacks.values():
+            s["planes"] = sorted({p[0]: p for p in reversed(s["planes"])}.values(), key=lambda p: p[1])
+        steps = [np.diff([p[1] for p in s["planes"]]) for s in stacks.values()]
+        steps = np.concatenate(steps) if steps else np.array([])
+        dz = float(np.median(steps)) if steps.size else 1.0
+        if dz <= 0:
+            raise ValueError("Opera planes of one field share the same PositionZ: cannot place them along z.")
+        if steps.size and np.max(np.abs(steps - dz)) > 1e-3 * dz:
+            logger.warning("Opera planes are not evenly spaced (steps %s um): using %.4g um.",
+                           sorted(set(np.round(steps, 4).tolist())), dz)
+        shape_yx = {c: OperaMosaicManager._image_size(channels.get(c, {})) for c in names}
+        sample = next((p[2] for s in stacks.values() for p in s["planes"] if p[2] is not None), None)
+        if sample is None:
+            raise FileNotFoundError(f"Every plane of {index} is marked as failed.")
+        dtype, first_shape = OperaMosaicManager._header(folder, sample)
+        py, px = voxel_yx
+        sizes = [shape_yx[c] or first_shape for c in names]
+        pitch = OperaMosaicManager._well_pitch(read_plate(index), stacks, max(max(ny * py, nx * px) for ny, nx in sizes))
+
+        # the pixels are read with micro-reader: one image per field, its t, c and z the
+        # TimepointIDs, ChannelIDs and PlaneIDs of the whole plate in order
+        m.source = index
+        try:
+            images = _field_images(m._open())
+        except (ImportError, _micro_reader_error()) as e:  # e.g. an index without a <Plate>
+            logger.warning("micro-reader cannot read %s (%s): its planes are read one TIFF file at a time.", index, e)
+            images = None
+        timepoints = sorted({key[3] for key in stacks})
+        channel_ids = sorted({key[4] for key in stacks})
+        plane_ids = sorted({p[0] for s in stacks.values() for p in s["planes"]})
+
+        tiles = []
+        missing = 0
+        for (row, col, field, timepoint, c), s in sorted(stacks.items()):
+            members = s["planes"]
+            missing += sum(p[2] is None for p in members)
+            ny, nx = shape_yx[c] or first_shape
+            sy, sx = flips[c]
+            # stage positions are relative to the well centre: place the well on the plate,
+            # A1 at the top left, as in Harmony's plate view
+            wy, wx = (row - 1) * pitch, (col - 1) * pitch
+            well = _well_name(row, col)
+            stack = f"r{row:02d}c{col:02d}f{field:02d}"
+            image = None if images is None else images.get((well, field - 1))
+            if images is None:
+                data = TiffStackArray([p[2] for p in members], (len(members), ny, nx),
+                                      dtype, folder=folder, transform=corrections[c])
+            elif image is None:  # a field without any plane (micro-reader leaves it out): zeros
+                data = TiffStackArray([None] * len(members), (len(members), ny, nx), dtype)
+            else:
+                if image.shape[:3] != (len(timepoints), len(channel_ids), len(plane_ids)):
+                    raise ValueError(f"{index}: micro-reader reads field {stack} as {image.shape[:3]} (t, c, z), "
+                                     f"the index lists {len(timepoints)} x {len(channel_ids)} x {len(plane_ids)}.")
+                data = MicroReaderTileArray(index, m.options, image.index, timepoints.index(timepoint),
+                                            channel_ids.index(c), (len(members), ny, nx), dtype,
+                                            planes=[None if p[2] is None else plane_ids.index(p[0]) for p in members],
+                                            transform=corrections[c])
+            tiles.append(Tile(
+                data=data,
+                origin=(members[0][1], wy + sy * s["y"] - (ny - 1) / 2 * py, wx + sx * s["x"] - (nx - 1) / 2 * px),
+                voxel_size=(dz, py, px),
+                channel=names[c],
+                timepoint=timepoint - 1,
+                attrs={"stack": stack, "well": well, "row": row, "col": col, "opera_field": field,
+                       "channel_id": c, "flatfield": corrections[c] is not None, "folder": str(folder)},
+            ))
+        if missing:
+            logger.warning("%d plane(s) are marked as failed in %s: they are read as zeros.", missing, index.name)
+        OperaMosaicManager._label_wells(tiles)
+        return tiles

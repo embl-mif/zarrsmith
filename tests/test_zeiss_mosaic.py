@@ -332,7 +332,7 @@ def test_z_origin_is_the_focus_position_of_the_tile(monkeypatch):
     monkeypatch.setattr(zeiss, "read_subblock_metadata",
                         lambda path, subblocks: asked.extend(subblocks) or [xml if s == "m1" else "<METADATA />"
                                                                             for s in subblocks])
-    assert ZeissMosaicManager._focus_positions("f.czi", stacks, 0, 0) == {(0, 1, 2): 12.5}
+    assert zeiss.focus_positions("f.czi", stacks, 0, 0) == {(0, 1, 2): 12.5}
     assert asked == ["m1", "m2"]  # one subblock per tile: plane 0 of channel 0
 
 

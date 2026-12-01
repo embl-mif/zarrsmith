@@ -107,17 +107,67 @@ def test_forked_workers_read_after_the_parent(ome_tiles):
     assert results == [[tile_value(k, z) for z in range(NZ)] for k in (0, 1)] * 2
 
 
-def test_plate_fields_are_per_well(tmp_path):
-    """A plate: positions are relative to each well, so every well has its own fields."""
+def _same_tiles(a, b):
+    """Two readers give the same tiles: ids, geometry, names and pixels."""
+    key = lambda t: (t.attrs["stack"], t.channel, t.group, t.timepoint, t.field, t.origin, t.voxel_size, t.shape)
+    assert [key(t) for t in a.tiles] == [key(t) for t in b.tiles]
+    assert a.fields == b.fields and a.channels == b.channels
+    for s, t in zip(a.tiles, b.tiles):
+        np.testing.assert_array_equal(s.data[:], t.data[:])
+
+
+def test_harmony_exports_are_read_as_by_the_opera_reader(tmp_path):
+    """Harmony's calibration, flat-field, failed planes, plate layout and names: as `opera`."""
+    from tests.test_opera_mosaic import write_export
+    from zarrsmith.mosaic_manager import OperaMosaicManager
+
+    root = write_export(tmp_path / "plate", timepoints=(1, 2))
+    for flatfield in (True, False):
+        m = MicroReaderMosaicManager(root, flatfield=flatfield, progress=False)
+        ref = OperaMosaicManager(root, flatfield=flatfield, progress=False)
+        _same_tiles(m, ref)
+        assert set(m.flatfields) == set(ref.flatfields)
+        m.close(), ref.close()
+
+
+def test_old_harmony_index_is_placed_as_micro_reader_says(tmp_path):
+    """An index whose resolution is in every <Image> (older Harmony), which the Opera details
+    cannot read: micro-reader's own placement, one coordinate system per well."""
     from tests.test_opera_mosaic import write_export
 
     root = write_export(tmp_path / "plate")
-    m = MicroReaderMosaicManager(root / "Images" / "Index.xml")
+    index = root / "Images" / "Index.xml"
+    resolution = '<ImageResolutionX Unit="m">1E-06</ImageResolutionX><ImageResolutionY Unit="m">1E-06</ImageResolutionY>'
+    text = index.read_text(encoding="utf-8").replace(resolution, "").replace("</Image>", resolution + "</Image>")
+    index.write_text(text, encoding="utf-8")
+    m = MicroReaderMosaicManager(index)
+    assert m.layout is None
     assert {t.attrs["coordinate_system"] for t in m.tiles} == {"well-A1", "well-B1"}
     assert all(f.startswith(("A1_field", "B1_field")) for f in m.fields)
     assert {t.attrs["stack"] for t in m.tiles if t.attrs["well"] == "B1"} == {"B1-field0"}
     assert m.channels == ["EGFP", "Brightfield"]
     m.close()
+
+
+def test_czi_files_are_read_as_by_the_zeiss_reader(tmp_path):
+    """Placement from the directory, per timepoint, scene fields and names: as `zeiss`."""
+    pyczi = pytest.importorskip("pylibCZIrw.czi")
+    from tests.test_zeiss_mosaic import _add_scene_names, _write_metadata, plane_value
+    from zarrsmith.mosaic_manager import ZeissMosaicManager
+
+    path = tmp_path / "drift.czi"
+    where = {(0, 0): (0, 0), (0, 1): (3, 2), (1, 0): (12, 0), (1, 1): (10, 5)}  # (m, t) -> (x, y)
+    with pyczi.create_czi(str(path), exist_ok=True) as f:
+        for (mi, t), location in where.items():
+            for c in range(2):
+                f.write(np.full((16, 16, 1), plane_value(0, mi, t, c, 0), np.uint16), plane={"T": t, "C": c, "Z": 0},
+                        scene=0, location=location)
+        _write_metadata(f)
+    _add_scene_names(path, ["TR1"])
+    m = MicroReaderMosaicManager(path)
+    assert m.options["plates"] is False and m.fields == ["scene0_TR1"]
+    _same_tiles(m, ZeissMosaicManager(path))
+    _same_tiles(MicroReaderMosaicManager(path, scene_index=0), ZeissMosaicManager(path, scene_index=0))
 
 
 def test_images_without_position_cannot_be_placed(plain_tiff):
