@@ -66,9 +66,13 @@ class MicroReaderMosaicManager(MosaicManager):
 
     Tiles are not registered: :meth:`register_cameras` or a transforms file does that.
     A Harmony export is better read with
-    :class:`~zarrsmith.mosaic_manager.OperaMosaicManager` (flat-field correction) and a
-    Luxendo acquisition with :class:`~zarrsmith.mosaic_manager.LuxendoMosaicManager`
-    (micro-reader gives no Luxendo positions).
+    :class:`~zarrsmith.mosaic_manager.OperaMosaicManager` (flat-field correction).
+
+    **Luxendo acquisitions** are read by zarrsmith's own reader,
+    :class:`~zarrsmith.mosaic_manager.LuxendoMosaicManager` (:attr:`delegate`), whose tiles
+    this reader then holds: micro-reader records no Luxendo position, and its 0.5 releases
+    do not open an acquisition whose stacks are split into tiles (``x00``, ``x01``). The
+    tiles, positions, cameras and fields are the same as with ``LuxendoMosaicManager``.
 
     A reader for one format subclasses it and changes the steps of :meth:`_scan`:
     :meth:`_check` (before the file is opened), :meth:`_prepare`, :meth:`_tiles_of` (the
@@ -79,6 +83,8 @@ class MicroReaderMosaicManager(MosaicManager):
     #: The reader of any layout: :func:`~zarrsmith.mosaic_manager.check_reader` lets it read
     #: an acquisition that another reader recognises (e.g. to compare the two).
     reads_any_layout = True
+    #: ... but not these: micro-reader does not read OME-Zarr stores (``zarr`` reads them).
+    unplaced_layouts = ("zarr",)
 
     def __init__(self, path, scene_index: Optional[int] = None, plates: bool = True):
         """
@@ -95,6 +101,8 @@ class MicroReaderMosaicManager(MosaicManager):
         self.scene_index = None if scene_index is None else int(scene_index)
         #: options of ``micro_reader.open``, kept by every tile to open the file again
         self.options: Dict[str, Any] = {"tiles": "separate", "plates": bool(plates)}
+        #: the zarrsmith reader that scanned a layout micro-reader cannot place, else ``None``
+        self.delegate: Optional[MosaicManager] = None
         super().__init__(path)
 
     # ------------------------------------------------------------------
@@ -114,6 +122,9 @@ class MicroReaderMosaicManager(MosaicManager):
         return self.file
 
     def _scan(self) -> List[Tile]:
+        delegated = self._scan_delegate()
+        if delegated is not None:
+            return delegated
         self._check()
         images = list(self._open().images)
         if self.scene_index is not None:
@@ -139,6 +150,23 @@ class MicroReaderMosaicManager(MosaicManager):
                              "images, so its tiles cannot be placed.")
         self._label_fields(tiles)
         return tiles
+
+    def _scan_delegate(self) -> Optional[List[Tile]]:
+        """The tiles of a layout micro-reader cannot place (a Luxendo acquisition), scanned by
+        zarrsmith's reader of it (closed with this one), or ``None`` for any other path."""
+        from .luxendo_mosaic_manager import LuxendoMosaicManager
+        from .readers import detect_microscope
+
+        if not self.reads_any_layout:  # readers of one format scan it themselves
+            return None
+        reader = {"luxendo": LuxendoMosaicManager}.get(detect_microscope(self.path))
+        if reader is None:
+            return None
+        logger.info("%s is a Luxendo acquisition, which micro-reader cannot place: read with %s.",
+                    self.path, reader.__name__)
+        self.delegate = reader(self.path)
+        self._open_files.append(self.delegate)
+        return self.delegate.tiles
 
     def _check(self) -> None:
         """Refuse a path this reader cannot read, before micro-reader opens it."""

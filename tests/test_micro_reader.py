@@ -132,7 +132,44 @@ def test_detection_and_reader_checks(ome_tiles, tmp_path):
     assert detect_microscope(tmp_path) is None  # a folder: never guessed
     with pytest.raises(WrongReaderError):
         check_reader(MOSAIC_READERS["luxendo"], tmp_path / "scan.nd2")
-    check_reader(MicroReaderMosaicManager, tmp_path / "scan.czi")  # reads any layout
+    check_reader(MicroReaderMosaicManager, tmp_path / "scan.czi")  # reads any layout...
+
+
+def test_luxendo_acquisitions_are_read_by_zarrsmith(tmp_path):
+    """micro-reader has no Luxendo positions and refuses stacks split into tiles: the
+    zarrsmith reader scans them, and the tiles are the same."""
+    pytest.importorskip("h5py")
+    from tests.test_luxendo_mosaic import _write_tile
+    from zarrsmith.mosaic_manager import LuxendoMosaicManager
+
+    raw = tmp_path / "raw"
+    for k, x in enumerate((0.0, 8.0)):  # two tiles of one stack (x00, x01), two illumination sides
+        for side in "LR":
+            _write_tile(raw / f"stack_1-x0{k}-y00_ch_GFP-{side}", "Cam_bottom_00000", f"GFP-{side}", f"1-x0{k}-y00",
+                        x, 0.0, 30.0, value=10 * k + (side == "R") + 1)
+    m = MicroReaderMosaicManager(tmp_path)
+    assert isinstance(m.delegate, LuxendoMosaicManager)
+    ref = LuxendoMosaicManager(tmp_path, progress=False)
+    assert [(t.attrs["stack"], t.channel, t.group, t.origin, t.voxel_size, t.field) for t in m.tiles] == \
+        [(t.attrs["stack"], t.channel, t.group, t.origin, t.voxel_size, t.field) for t in ref.tiles]
+    for a, b in zip(m.tiles, ref.tiles):
+        np.testing.assert_array_equal(a.data[:], b.data[:])
+    out = m.fuse(tmp_path / "f.ome.zarr", blend="max", progress=False)
+    np.testing.assert_array_equal(np.asarray(out.data[0]),
+                                  np.asarray(ref.fuse(tmp_path / "g.ome.zarr", blend="max", progress=False).data[0]))
+    m.close()
+    assert m._open_files == []
+
+
+def test_ome_zarr_folders_point_to_their_reader(tmp_path):
+    """micro-reader does not read OME-Zarr stores: the napari widget switches its microscope
+    on this error."""
+    import zarr
+
+    zarr.open_group(tmp_path / "a.ome.zarr", mode="w")
+    with pytest.raises(WrongReaderError, match="ZarrMosaicManager") as e:
+        MicroReaderMosaicManager(tmp_path)
+    assert e.value.detected == "zarr"
 
 
 def test_command_line_fuse(ome_tiles, tmp_path):
