@@ -186,10 +186,23 @@ class MicroReaderMosaicManager(MosaicManager):
                            len(unplaced), len(images), self.path.name,
                            ", ".join(im.name for im in unplaced[:5]) + (" ..." if len(unplaced) > 5 else ""))
         if not tiles:
-            raise ValueError(f"{self.path.name} ({self.file.format}): micro-reader records no position for its "
-                             "images, so its tiles cannot be placed.")
+            raise ValueError(self._no_tiles_message(images))
         self._label_fields(tiles)
         return tiles
+
+    def _no_tiles_message(self, images: Sequence[Any]) -> str:
+        """Why nothing can be fused: tiles without positions, or whole images (convert them)."""
+        if any("tile" in im.index for im in images):
+            return (f"{self.path.name} ({self.file.format}): micro-reader records no position for its tiles, so "
+                    "they cannot be placed.")
+        from ..microscope_manager.readers import detect_reader
+
+        found = detect_reader(self.file.path) or detect_reader(self.path)
+        reader = found[1] if found else "micro-reader"
+        stitched = " (cellSens stores a tiled acquisition already stitched)" if self.file.format == "vsi" else ""
+        return (f"{self.path.name} ({self.file.format}) holds no tiles to fuse: its {len(images)} image(s) are whole "
+                f"images without stage positions{stitched}. Convert it instead: zarrsmith convert -m {reader} "
+                f"(napari: the converter, format '{reader}').")
 
     def _scan_delegate(self) -> Optional[List[Tile]]:
         """The tiles of a layout micro-reader cannot place (a Luxendo acquisition), scanned by

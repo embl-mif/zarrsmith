@@ -170,9 +170,10 @@ def test_czi_files_are_read_as_by_the_zeiss_reader(tmp_path):
     _same_tiles(MicroReaderMosaicManager(path, scene_index=0), ZeissMosaicManager(path, scene_index=0))
 
 
-def test_images_without_position_cannot_be_placed(plain_tiff):
-    with pytest.raises(ValueError, match="no position"):
-        MicroReaderMosaicManager(plain_tiff)
+def test_whole_images_without_position_point_to_convert(plain_tiff):
+    """No tiles (e.g. a cellSens VSI, stored stitched): convert it, with the reader of the file."""
+    with pytest.raises(ValueError, match=r"holds no tiles to fuse.*zarrsmith convert -m opera"):
+        MicroReaderMosaicManager(plain_tiff)  # a plain .tif: the convert reader of TIFF files
 
 
 def test_detection_and_reader_checks(ome_tiles, tmp_path):
