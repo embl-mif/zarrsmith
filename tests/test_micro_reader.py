@@ -297,7 +297,7 @@ def test_manager_places_tiles_on_one_canvas(tmp_path):
         for m, x in enumerate([0, 12]):
             f.write(np.full((16, 16, 1), m + 1, np.uint16), plane={"T": 0, "C": 0, "Z": 0}, scene=0, location=(x, 0))
     m = mm.MicroReaderManager(path)
-    assert m.options == {"tiles": "mosaic"}
+    assert m.options["tiles"] == "mosaic"
     data = np.asarray(m.data[0])
     assert data.shape == (1, 1, 1, 16, 28)
     assert data[0, 0, 0, 5, 0] == 1 and data[0, 0, 0, 5, -1] == 2
@@ -312,3 +312,121 @@ def test_convert_detection_and_command_line(ome_tiles, tmp_path):
     cli.zarr_convert(ome_tiles, out, microscope="micro-reader", scene_index=1)
     z = mm.ZarrManager(out)
     assert int(np.asarray(z.data[0]).max()) == tile_value(1, NZ - 1)
+
+
+# ---------------------------------------------------------------------------
+# MicroReaderManager: what the dedicated readers read and micro-reader does not
+# ---------------------------------------------------------------------------
+
+def _same_metadata(a, b, keys=("scales", "translations", "channel_names", "channel_colors", "time_increment",
+                               "time_increment_unit", "downsampling_method", "dtype", "axes")):
+    for k in keys:
+        assert a.metadata.get(k) == pytest.approx(b.metadata.get(k)) if isinstance(a.metadata.get(k), float) \
+            else a.metadata.get(k) == b.metadata.get(k), (k, a.metadata.get(k), b.metadata.get(k))
+    assert [tuple(x.shape) for x in a.data] == [tuple(x.shape) for x in b.data]
+    np.testing.assert_array_equal(np.asarray(a.data[-1]), np.asarray(b.data[-1]))
+
+
+HARMONY_OME = """<?xml version="1.0" encoding="UTF-8"?>
+<OME xmlns="http://www.openmicroscopy.org/Schemas/OME/2016-06">
+<Instrument ID="Instrument:0"><Microscope Manufacturer="Revvity" Model="Phenix"/></Instrument>
+<Image ID="Image:0" Name="A1_F1"><Pixels ID="Pixels:0" DimensionOrder="XYZCT" Type="uint16"
+ SizeX="16" SizeY="12" SizeZ="3" SizeC="2" SizeT="1" PhysicalSizeX="0.5" PhysicalSizeY="0.5" PhysicalSizeZ="2"
+ PhysicalSizeXUnit="&#181;m" PhysicalSizeYUnit="&#181;m" PhysicalSizeZUnit="&#181;m">
+<Channel ID="Channel:0:0" Name="Alexa 488" Color="16711935" SamplesPerPixel="1"/>
+<Channel ID="Channel:0:1" Name="DAPI" Color="6750207" SamplesPerPixel="1"/>
+<TiffData IFD="0" PlaneCount="6"/></Pixels></Image></OME>"""
+
+
+@pytest.fixture
+def harmony_stitched(tmp_path):
+    """A stitched image as Harmony writes it: OME-TIFF with a 2 x 2 binned level in sub-IFDs."""
+    path = tmp_path / "A1_F1.ome.tiff"
+    full = (np.arange(2 * 3 * 12 * 16, dtype=np.uint16).reshape(2, 3, 12, 16) * 7) % 4000
+    half = full.reshape(2, 3, 6, 2, 8, 2).mean(axis=(3, 5)).round().astype(np.uint16)
+    with tifffile.TiffWriter(path) as tw:
+        tw.write(full.reshape(6, 12, 16), subifds=1, description=HARMONY_OME, metadata=None,
+                 photometric="minisblack")
+        tw.write(half.reshape(6, 6, 8), subfiletype=1, metadata=None, photometric="minisblack")
+    return path
+
+
+def test_harmony_stitched_image_as_the_opera_reader(harmony_stitched):
+    """Binned level, its position (NGFF 0.6, from 0 without the raw index), Harmony's colours."""
+    m, ref = mm.MicroReaderManager(harmony_stitched), mm.OperaManager(str(harmony_stitched))
+    assert len(m.data) == 2 and m.metadata["downsampling_method"] == "mean"
+    assert m.metadata["channel_colors"] == ["FF00FF", "66FFFF"]  # 24-bit RGB, as zarrsmith reads Harmony's
+    _same_metadata(m, ref)
+    m.close()
+
+
+def test_other_ome_tiffs_keep_the_specified_colours(harmony_stitched, tmp_path):
+    other = tmp_path / "other.ome.tiff"
+    other.write_bytes(harmony_stitched.read_bytes().replace(b'Manufacturer="Revvity"', b'Manufacturer="Acme123"'))
+    m = mm.MicroReaderManager(other)
+    assert m.metadata["channel_colors"] == ["00FF00", "0066FF"]  # OME's RGBA
+    m.close()
+
+
+def test_czi_scenes_as_the_zeiss_reader(tmp_path):
+    """Position in ZEN's pixel frame (the focus as z), the interval of the experiment, scenes."""
+    pyczi = pytest.importorskip("pylibCZIrw.czi")
+    pytest.importorskip("bioio")
+    from tests.test_zeiss_mosaic import _add_scene_names, _write_metadata, plane_value
+
+    path = tmp_path / "scan.czi"
+    with pyczi.create_czi(str(path), exist_ok=True) as f:
+        for scene, tiles in {0: [(0, 0), (12, 0)], 1: [(100, 50)]}.items():
+            for location in tiles:
+                for t in range(2):
+                    f.write(np.full((16, 16, 1), plane_value(scene, 0, t, 0, 0), np.uint16),
+                            plane={"T": t, "C": 0, "Z": 0}, scene=scene, location=location)
+        _write_metadata(f)
+    _add_scene_names(path, ["TR1", "P1"])
+    for scene in (0, 1):
+        m, ref = mm.MicroReaderManager(path, scene_index=scene), mm.ZeissManager(path, scene_index=scene)
+        assert m.scenes == list(ref.scenes)
+        _same_metadata(m, ref, keys=("translations", "channel_names", "time_increment", "dtype"))
+        assert m.metadata["scales"][0] == pytest.approx(ref.metadata["scales"][0])
+        m.close()
+
+
+def test_format_details_are_chosen_from_the_path(tmp_path):
+    from zarrsmith.microscope_manager import micro_reader_manager as mrm
+
+    position = tmp_path / "Position 3_Settings 1"
+    position.mkdir()
+    (position / "ome-tiff.companion.ome").write_text("<OME/>")
+    (position / "t0001_GFP.tif").write_bytes(b"")
+    assert type(mrm.details_for(tmp_path / "a.czi")) is mrm.CziDetails
+    assert type(mrm.details_for(tmp_path / "a.vsi")) is mrm.VsiDetails
+    assert type(mrm.details_for(tmp_path / "a.ome.tiff")) is mrm.HarmonyStitchedDetails
+    assert type(mrm.details_for(position)) is mrm.ViventisDetails
+    assert type(mrm.details_for(position / "ome-tiff.companion.ome")) is mrm.ViventisDetails
+    assert type(mrm.details_for(tmp_path / "a.nd2")) is mrm.FormatDetails
+
+
+def test_viventis_and_vsi_details(tmp_path, monkeypatch):
+    """Viventis: the stage position of the position folder; VSI: cellSens' position (read with
+    slideio, as EvidentManager does), and no slide photograph among the scenes."""
+    import json
+    from types import SimpleNamespace
+
+    from zarrsmith.microscope_manager import evident_manager, micro_reader_manager as mrm
+
+    position = tmp_path / "Position 3_Settings 1"
+    position.mkdir()
+    (tmp_path / "Settings").mkdir()
+    (tmp_path / "Settings" / "STAGE_PositionSettings.json").write_text(json.dumps(
+        [{"PositionX": 8988.5, "PositionY": 198.5, "PositionZ": -1049.0, "Name": "Position 3"}]))
+    m = SimpleNamespace(path=position / "ome-tiff.companion.ome")
+    assert mrm.ViventisDetails().position(m, None, (1.0, 1.0, 1.0)) == {"z": -1049.0, "y": 198.5, "x": 8988.5}
+
+    asked = []
+    monkeypatch.setattr(evident_manager, "vsi_stage_position",
+                        lambda path, scene: asked.append((path, scene)) or {"y": 1.0, "x": 2.0})
+    m = SimpleNamespace(path=tmp_path / "slide.vsi", scene_index=1)
+    assert mrm.VsiDetails().position(m, None, (1.0, 1.0, 1.0)) == {"y": 1.0, "x": 2.0}
+    assert asked == [(tmp_path / "slide.vsi", 1)]
+    images = [SimpleNamespace(name="001 C405"), SimpleNamespace(name="002 C405"), SimpleNamespace(name="macro")]
+    assert [im.name for im in mrm.VsiDetails().images(m, images)] == ["001 C405", "002 C405"]

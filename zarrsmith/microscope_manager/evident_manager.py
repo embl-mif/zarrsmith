@@ -124,6 +124,63 @@ class VsiSceneArray:
                 f"shape={self.shape}, dtype={self.dtype}, full_size={self.full_size})")
 
 
+def scene_volume(raw_metadata: Dict[str, Any], scene_name: str, scene_index: int,
+                 n_scenes: int) -> Optional[Dict[str, Any]]:
+    """The ``Multidimensional image volume`` subtree of a scene in the VSI metadata tree (as
+    slideio decodes it): the one whose stack is named ``scene_name``, else the
+    ``scene_index``-th when there is one volume per scene."""
+    nodes, child = EvidentManager._nodes, EvidentManager._child_value
+    volumes = list(nodes(raw_metadata, "Multidimensional image volume"))
+    for volume in volumes:
+        for stack in nodes(volume, "Multidimensional stack properties"):
+            if child(stack, "Stack name") == scene_name:
+                return volume
+    return volumes[scene_index] if len(volumes) == n_scenes else None
+
+
+def scene_stack(volume: Optional[Dict[str, Any]], scene_name: str) -> Optional[Dict[str, Any]]:
+    """The ``Multidimensional stack properties`` node of scene ``scene_name`` in ``volume``."""
+    if volume is None:
+        return None
+    nodes, child = EvidentManager._nodes, EvidentManager._child_value
+    stacks = list(nodes(volume, "Multidimensional stack properties"))
+    named = [s for s in stacks if child(s, "Stack name") == scene_name]
+    return (named or stacks or [None])[0]
+
+
+def volume_stage_position(volume: Optional[Dict[str, Any]], scene_name: str) -> Optional[Dict[str, float]]:
+    """Stage position (µm) of voxel ``[0, 0, 0]`` of a scene: see ``EvidentManager._stage_position``."""
+    stack = scene_stack(volume, scene_name)
+    if stack is None:
+        return None
+    nodes, child, number = EvidentManager._nodes, EvidentManager._child_value, EvidentManager._number
+    origin = child(stack, "RWC frame origin")
+    factor = EvidentManager._um_per_unit(child(stack, "RWC frame unit"))
+    values = re.findall(r"-?\d+(?:\.\d+)?(?:[eE][-+]?\d+)?", str(origin or ""))
+    if len(values) != 2 or factor is None:
+        return None
+    position = {"y": float(values[1]) * factor, "x": float(values[0]) * factor}
+    for frame in nodes(volume, "Frame properties"):
+        z = next((number(node) for node in nodes(frame, tag=_FRAME_Z_TAG)), None)
+        if z is not None:
+            position["z"] = z
+            break
+    return position
+
+
+def vsi_stage_position(path: str, scene_index: int) -> Optional[Dict[str, float]]:
+    """Stage position (µm) of scene ``scene_index`` of a VSI file, read with slideio as
+    :class:`EvidentManager` reads it (``None`` when it records none)."""
+    from ..utils.optional import require
+
+    slide = require("slideio").open_slide(str(path), "VSI")
+    names = [slide.get_scene(i).name for i in range(slide.num_scenes)]
+    if not 0 <= scene_index < len(names):
+        return None
+    raw = json.loads(slide.raw_metadata)
+    return volume_stage_position(scene_volume(raw, names[scene_index], scene_index, len(names)), names[scene_index])
+
+
 class EvidentManager(MicroscopeManager):
     """
     A manager class for reading Olympus/Evident ``.vsi`` datasets (cellSens).
@@ -292,12 +349,7 @@ class EvidentManager(MicroscopeManager):
 
     def _scene_volume(self) -> Optional[Dict[str, Any]]:
         """Metadata subtree (``Multidimensional image volume``) describing the selected scene."""
-        volumes = list(self._nodes(self.raw_metadata, "Multidimensional image volume"))
-        for volume in volumes:
-            for stack in self._nodes(volume, "Multidimensional stack properties"):
-                if self._child_value(stack, "Stack name") == self.scene_name:
-                    return volume
-        return volumes[self.scene_index] if len(volumes) == len(self.scenes) else None
+        return scene_volume(self.raw_metadata, self.scene_name, self.scene_index, len(self.scenes))
 
     def _channel_colors(self, volume: Optional[Dict[str, Any]]) -> Dict[str, str]:
         """Display color of each channel name, from the last entry of its display LUT."""
@@ -339,11 +391,7 @@ class EvidentManager(MicroscopeManager):
 
     def _scene_stack(self, volume: Optional[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
         """``Multidimensional stack properties`` node of the selected scene in ``volume``."""
-        if volume is None:
-            return None
-        stacks = list(self._nodes(volume, "Multidimensional stack properties"))
-        named = [s for s in stacks if self._child_value(s, "Stack name") == self.scene_name]
-        return (named or stacks or [None])[0]
+        return scene_stack(volume, self.scene_name)
 
     @staticmethod
     def _um_per_unit(unit: Any) -> Optional[float]:
@@ -359,21 +407,7 @@ class EvidentManager(MicroscopeManager):
         z is the stage Z of the first frame (tag ``2014``), recorded by multi-tile
         acquisitions only; without it z is left out (at 0).
         """
-        stack = self._scene_stack(volume)
-        if stack is None:
-            return None
-        origin = self._child_value(stack, "RWC frame origin")
-        factor = self._um_per_unit(self._child_value(stack, "RWC frame unit"))
-        values = re.findall(r"-?\d+(?:\.\d+)?(?:[eE][-+]?\d+)?", str(origin or ""))
-        if len(values) != 2 or factor is None:
-            return None
-        position = {"y": float(values[1]) * factor, "x": float(values[0]) * factor}
-        for frame in self._nodes(volume, "Frame properties"):
-            z = next((self._number(node) for node in self._nodes(frame, tag=_FRAME_Z_TAG)), None)
-            if z is not None:
-                position["z"] = z
-                break
-        return position
+        return volume_stage_position(volume, self.scene_name)
 
     def _parse_metadata(self) -> Dict[str, Any]:
         """

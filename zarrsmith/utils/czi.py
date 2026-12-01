@@ -29,6 +29,12 @@ def czi_distance(czi_metadata, axis: str, default: Optional[float] = None) -> fl
     return um
 
 
+def czi_interval(czi_metadata) -> float:
+    """Time between timepoints of the experiment in seconds (``TimeSeriesSetup``), 1 without one.
+    ``DefaultUnitFormat`` is only the unit ZEN displays it in (60 and ``min`` for 1 minute)."""
+    return float(czi_metadata.findtext(".//TimeSeriesSetup/Interval/TimeSpan/Value") or 1.0)
+
+
 #: Focus (stage z) position of a subblock, in its metadata.
 FOCUS_POSITION = re.compile(r"<FocusPosition>([^<]*)<")
 

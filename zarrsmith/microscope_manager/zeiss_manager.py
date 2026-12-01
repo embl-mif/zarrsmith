@@ -4,7 +4,7 @@ from typing import Any, Dict, List, Optional, Tuple
 from .microscope_manager import MicroscopeManager
 from ..utils.axes import UNRECORDED_SCALE_KEY
 from ..utils.optional import require
-from ..utils.czi import czi_distance, czi_has_distance, scene_position
+from ..utils.czi import czi_distance, czi_has_distance, czi_interval, scene_position
 from ..utils.metadata import ChannelInfo, build_metadata
 
 logger = logging.getLogger("zarrsmith")
@@ -102,8 +102,7 @@ class ZeissManager(MicroscopeManager):
             czi_distance(md, "X"),
         )
 
-        # In seconds: DefaultUnitFormat is only the unit ZEN displays it in (60 and "min" for 1 minute).
-        interval = float(md.findtext(".//TimeSeriesSetup/Interval/TimeSpan/Value") or 1.0)
+        interval = czi_interval(md)
 
         colors = [ch.findtext("Color") for ch in md.findall(".//DisplaySetting/Channels/Channel")]
         channels = [

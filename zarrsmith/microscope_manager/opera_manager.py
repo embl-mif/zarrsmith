@@ -12,6 +12,19 @@ from ..utils.translation import pyramid_translations
 from ..utils.units import normalize_unit
 
 
+def tiff_levels(path) -> List[da.Array]:
+    """Every resolution level stored in the TIFF at ``path`` (its first series), as lazy ``t c z y x``
+    dask arrays, full resolution first: e.g. the binned levels of a Harmony stitched OME-TIFF."""
+    with require("tifffile").TiffFile(path) as tif:
+        zgroup = zarr.open(tif.aszarr(), mode="r")
+        if isinstance(zgroup, zarr.Array):
+            pyramid = [(da.from_zarr(zgroup), tif.series[0].axes.lower())]
+        else:
+            pyramid = [(da.from_zarr(zgroup[str(i)]), tif.series[0].levels[i].axes.lower())
+                       for i in range(len(zgroup))]
+    return [to_tczyx(arr, axes) for arr, axes in pyramid]
+
+
 class OperaManager(MicroscopeManager):
     """
     Manager for reading Opera (PerkinElmer Opera Phenix) pyramidal OME-TIFF datasets.
@@ -88,23 +101,11 @@ class OperaManager(MicroscopeManager):
         list of dask.array.Array
             List of Dask arrays, each corresponding to a pyramid level, normalized to TCZYX axes order.
         """
-        with require("tifffile").TiffFile(self.path) as tif:
-            zgroup = zarr.open(tif.aszarr(), mode="r")
-
-            if isinstance(zgroup, zarr.Array):
-                pyramid = [(da.from_zarr(zgroup), tif.series[0].axes.lower())]
-            else:
-                pyramid = [
-                    (da.from_zarr(zgroup[str(i)]), tif.series[0].levels[i].axes.lower())
-                    for i in range(len(zgroup))
-                ]
-
         base_scale = self.metadata["scales"][0]
         base_tc, base_zyx = self.metadata["size"][0][:2], self.metadata["size"][0][2:]
 
         data_levels, sizes, scales = [], [], []
-        for arr, axes in pyramid:
-            arr = to_tczyx(arr, axes)
+        for arr in tiff_levels(self.path):
             level_zyx = arr.shape[2:]
             scales.append(scale_for_level(base_scale, base_zyx, level_zyx))
             sizes.append(tuple(base_tc) + tuple(level_zyx))
