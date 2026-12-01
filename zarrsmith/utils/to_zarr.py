@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 from dataclasses import replace
 from pathlib import Path
 from typing import Any, Iterable, Sequence
@@ -9,7 +10,9 @@ import numpy as np
 import zarr
 
 from .axes import normalize_axes, normalize_data_type, spatial_axes_in_order
+from .display_window import update_display_windows
 from .output_path import check_output_path
+from .translation import drop_axes, normalize_translations
 from .ngff import (
     ZarrWriteConfig,
     _resolve_format,
@@ -18,6 +21,8 @@ from .ngff import (
     _write_pyramid_v2,
     _write_pyramid_v3,
 )
+
+logger = logging.getLogger("zarrsmith")
 
 _DROPPABLE_AXES = ("t", "c", "z")
 
@@ -84,6 +89,7 @@ def _drop_singleton_axes(
             out["scales"] = [tuple(s[i] for i in keep_spatial) for s in out["scales"]]
         if out.get("units"):
             out["units"] = tuple(out["units"][i] for i in keep_spatial)
+        out["translations"] = drop_axes(normalize_translations(out.get("translations"), axes), dropped_axes)
     if "t" in dropped_axes:
         out.pop("time_increment", None)
         out.pop("time_increment_unit", None)
@@ -112,6 +118,48 @@ def _metadata_for_write(
     out["data_type"] = data_type
     return out
 
+def _set_display_windows(group: zarr.Group, metadata: dict, axes, cfg: ZarrWriteConfig) -> None:
+    """The display window of every channel: ``metadata["channel_windows"]`` where given, else
+    estimated from the written data (``cfg.display_window``), so viewers do not open the image
+    over the whole range of its data type. Intensity data only; with ``compute=False`` nothing
+    is written yet, so only the given windows are stored."""
+    if metadata.get("data_type") != "intensity":
+        return
+    given = metadata.get("channel_windows")
+    if not cfg.compute and not given:
+        return
+    windows = update_display_windows(group, axes, given, from_data=cfg.compute and cfg.display_window)
+    if any(w is not None for w in windows):
+        logger.info("Display window per channel: %s", windows)
+
+
+def _prepare_write(data_levels, metadata, cfg, *, is_label=None):
+    """The levels, axes, metadata and configuration to write: singleton axes dropped (if asked),
+    the metadata completed for the output and checked against the levels."""
+    if not data_levels:
+        raise ValueError("data_levels cannot be empty.")
+    data_levels, metadata, cfg = _drop_singleton_axes(data_levels, metadata, cfg)
+    axes = normalize_axes(metadata.get("axes"), ndim=data_levels[0].ndim)
+    effective_metadata = _metadata_for_write(metadata, axes, config=cfg, is_label=is_label)
+    _validate_metadata(data_levels, effective_metadata, axes)
+    return data_levels, axes, effective_metadata, cfg
+
+
+def _write_levels(group, data_levels, metadata, axes, cfg, *, zarr_format, ngff_version, desc, name,
+                  label_source=None):
+    """Write the pyramid levels into ``group`` (as zarr v2 or v3), then its NGFF metadata and the
+    channels' display windows. Returns the delayed writes (computed already unless ``cfg.compute``
+    is off)."""
+    if zarr_format == 3:
+        delayed = _write_pyramid_v3(root=group, data_levels=data_levels, cfg=cfg, axes=axes, desc=desc)
+    else:
+        delayed = _write_pyramid_v2(root=group, data_levels=data_levels, cfg=cfg, desc=desc)
+    _write_ngff_metadata(group, metadata, axes, data_levels[0], ngff_version=ngff_version, name=name,
+                         label_source=label_source)
+    _set_display_windows(group, metadata, axes, cfg)
+    return delayed
+
+
 def to_zarr(
     path: str | Path,
     data_levels: Sequence[da.Array],
@@ -137,14 +185,7 @@ def to_zarr(
     sources : iterable of paths
         Paths ``data_levels`` is read from: the output must not replace them.
     """
-    cfg = config or ZarrWriteConfig()
-    if not data_levels:
-        raise ValueError("data_levels cannot be empty.")
-
-    data_levels, metadata, cfg = _drop_singleton_axes(data_levels, metadata, cfg)
-    axes = normalize_axes(metadata.get("axes"), ndim=data_levels[0].ndim)
-    effective_metadata = _metadata_for_write(metadata, axes, config=cfg)
-    _validate_metadata(data_levels, effective_metadata, axes)
+    data_levels, axes, effective_metadata, cfg = _prepare_write(data_levels, metadata, config or ZarrWriteConfig())
 
     ngff_version, zarr_format = _resolve_format(cfg)
     check_output_path(path, overwrite=cfg.overwrite, sources=sources)
@@ -153,19 +194,10 @@ def to_zarr(
         mode="w" if cfg.overwrite else "w-",
         zarr_format=zarr_format,
     )
-
-    if zarr_format == 3:
-        delayed = _write_pyramid_v3(root=root, data_levels=data_levels, cfg=cfg, axes=axes, desc=Path(path).name)
-    else:
-        delayed = _write_pyramid_v2(root=root, data_levels=data_levels, cfg=cfg, desc=Path(path).name)
-
     # A standalone label store has no source image, hence no ``label_source``.
-    _write_ngff_metadata(
-        root, effective_metadata, axes, data_levels[0],
-        ngff_version=ngff_version,
-        name=effective_metadata.get("name") or "dataset",
-    )
-
+    delayed = _write_levels(root, data_levels, effective_metadata, axes, cfg, zarr_format=zarr_format,
+                            ngff_version=ngff_version, desc=Path(path).name,
+                            name=effective_metadata.get("name") or "dataset")
     return root if cfg.compute else delayed
 
 
@@ -183,19 +215,9 @@ def write_multiscale_to_group(
     Used by :class:`zarrsmith.microscope_manager.ZarrManager` for raw data, image
     subgroups and label groups.  The axes may be any subset of ``tczyx``.
     """
-    cfg = config or ZarrWriteConfig()
-    if not data_levels:
-        raise ValueError("data_levels cannot be empty.")
-
-    data_levels, metadata, cfg = _drop_singleton_axes(data_levels, metadata, cfg)
-    axes = normalize_axes(metadata.get("axes"), ndim=data_levels[0].ndim)
-    effective_metadata = _metadata_for_write(
-        metadata,
-        axes,
-        config=cfg,
-        is_label=True if is_label else None,
+    data_levels, axes, effective_metadata, cfg = _prepare_write(
+        data_levels, metadata, config or ZarrWriteConfig(), is_label=True if is_label else None
     )
-    _validate_metadata(data_levels, effective_metadata, axes)
 
     ngff_version, zarr_format = _resolve_format(cfg)
 
@@ -204,19 +226,9 @@ def write_multiscale_to_group(
             if str(key).isdigit():
                 del group[key]
 
-    if zarr_format == 3:
-        label = name or group.name.strip('/') or 'raw'
-        delayed = _write_pyramid_v3(root=group, data_levels=data_levels, cfg=cfg, axes=axes, desc=label)
-    else:
-        label = name or group.name.strip('/') or 'raw'
-        delayed = _write_pyramid_v2(root=group, data_levels=data_levels, cfg=cfg, desc=label)
-
     # Only labels nested in ``<image>/labels/<name>`` have a source image.
-    _write_ngff_metadata(
-        group, effective_metadata, axes, data_levels[0],
-        ngff_version=ngff_version,
-        name=name or effective_metadata.get("name") or "dataset",
-        label_source={"source": {"image": "../../"}} if is_label else None,
-    )
-
+    delayed = _write_levels(group, data_levels, effective_metadata, axes, cfg, zarr_format=zarr_format,
+                            ngff_version=ngff_version, desc=name or group.name.strip('/') or 'raw',
+                            name=name or effective_metadata.get("name") or "dataset",
+                            label_source={"source": {"image": "../../"}} if is_label else None)
     return group if cfg.compute else delayed

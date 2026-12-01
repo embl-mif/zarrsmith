@@ -6,7 +6,9 @@ from typing import Dict, List, Optional, Tuple
 
 import numpy as np
 
-from ..utils.czi import block_key, czi_distance, read_block_index
+from ..utils.czi import FOCUS_POSITION as _FOCUS
+from ..utils.axes import UNRECORDED_SCALE_KEY
+from ..utils.czi import block_key, czi_distance, czi_has_distance, read_block_index
 from .czi_array import CziTileArray
 from .mosaic import MosaicManager
 from .tile import Tile
@@ -14,8 +16,6 @@ from .tile import Tile
 logger = logging.getLogger("zarrsmith")
 
 _PIXEL_TYPES = {"gray8": np.uint8, "gray16": np.uint16, "gray32": np.uint32, "gray32float": np.float32}
-
-_FOCUS = re.compile(r"<FocusPosition>([^<]*)<")
 
 
 def scene_names(czi_metadata) -> Dict[int, str]:
@@ -78,7 +78,9 @@ class ZeissMosaicManager(MosaicManager):
         super().__init__(path)
 
     def _scan(self) -> List[Tile]:
-        from aicspylibczi import CziFile
+        from ..utils.optional import require
+
+        CziFile = require("aicspylibczi").CziFile
 
         if not self.path.is_file():
             raise FileNotFoundError(f"{self.path} is not a file: {type(self).__name__} reads one .czi file.")
@@ -105,6 +107,7 @@ class ZeissMosaicManager(MosaicManager):
         names = channel_names(md, sorted({key[3] for key in stacks}))
         scenes = scene_names(md)
         voxel = (czi_distance(md, "Z", default=1.0), czi_distance(md, "Y"), czi_distance(md, "X"))
+        unrecorded = {} if czi_has_distance(md, "Z") else {UNRECORDED_SCALE_KEY: ("z",)}
 
         tiles = []
         missing = 0
@@ -123,7 +126,7 @@ class ZeissMosaicManager(MosaicManager):
                 channel=names[c],
                 timepoint=t,
                 field=field,
-                attrs={"stack": f"{field}-m{m:02d}" if field else f"m{m:02d}", "scene": scene,
+                attrs={**unrecorded, "stack": f"{field}-m{m:02d}" if field else f"m{m:02d}", "scene": scene,
                        "scene_name": scenes.get(scene), "mosaic_index": m, "path": str(self.path)},
             ))
         if missing:

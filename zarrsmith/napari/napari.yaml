@@ -14,6 +14,9 @@ contributions:
     - id: zarrsmith.explorer
       python_name: zarrsmith.napari._explorer_widget:explorer_widget
       title: Objects Explorer
+    - id: zarrsmith.threshold
+      python_name: zarrsmith.napari._threshold_widget:threshold_widget
+      title: Threshold Preview
   # napari lists the widgets in this order in Plugins > ZarrSmith
   widgets:
     - command: zarrsmith.convert
@@ -22,6 +25,8 @@ contributions:
       display_name: Mosaic Fusion
     - command: zarrsmith.explorer
       display_name: Objects Explorer
+    - command: zarrsmith.threshold
+      display_name: Threshold Preview
     - command: zarrsmith.export_widget
       display_name: Export Viewer
   menus:
@@ -31,4 +36,5 @@ contributions:
           - command: zarrsmith.convert
           - command: zarrsmith.mosaic
           - command: zarrsmith.explorer
+          - command: zarrsmith.threshold
           - command: zarrsmith.export_widget

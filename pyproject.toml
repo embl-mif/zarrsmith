@@ -20,34 +20,20 @@ classifiers = [
   "Programming Language :: Python :: 3.13",
   "Operating System :: OS Independent",
 ]
+# The core: read, write and process OME-Zarr (every command except converting microscope files).
+# The microscope readers are extras: see [project.optional-dependencies].
 dependencies = [
-    "aicspylibczi>=4.0.1",
-    "async-lru>=2.3.0",
-    "bioio>=3.3.0",
-    "bioio-czi>=3.1.0,<4",
     "dask>=2026.3.0",
-    "dask-image>=2025.11.0",
-    "h5py>=3.16.0",
-    "imagecodecs>=2026.10.10",
-    "matplotlib>=3.10.8",
-    "natsort",
-    "numba>=0.64.0",
+    "matplotlib>=3.10.8",  # channel colour names (parse_color)
     "numcodecs>=0.16.5",
     "numpy>=2.4.3",
     "ome-zarr>=0.17.0",
     "pandas>=3.0.1",
-    "readlif>=0.6.6",
+    "psutil",  # free memory, to size the parallel writes
     "scikit-image>=0.26.0",
-    "scikit-learn>=1.8.0",
     "scipy>=1.17.1",
-    "slideio>=2.10.0",
-    "tifffile>=2026.3.3",
     "tqdm>=4.67.3",
-    "typer>=0.24.1",
-    "xlsxwriter>=3.2.9",
-    "xyzservices>=2025.11.0",
     "zarr>=3.1.6",
-    "zict>=3.0.0",
 ]
 
 [project.urls]
@@ -63,7 +49,21 @@ zarrsmith = "zarrsmith.cli.zarrsmith:main"
 zarrsmith = "zarrsmith.napari:napari.yaml"
 
 [project.optional-dependencies]
+# pip install zarrsmith          the core (same as zarrsmith[core])
+# pip install zarrsmith[readers] + every microscope reader (convert, and fuse of raw tiles)
+# pip install zarrsmith[napari]  + the napari widgets, with every reader
+core = []
+readers = [
+    "aicspylibczi>=4.0.1",      # Zeiss CZI tiles
+    "bioio>=3.3.0",             # Zeiss CZI
+    "bioio-czi>=3.1.0,<4",      # bioio's CZI plugin
+    "h5py>=3.16.0",             # Luxendo
+    "imagecodecs>=2026.10.10",  # compressed TIFF planes, read through tifffile
+    "slideio>=2.10.0",          # Evident/Olympus VSI
+    "tifffile>=2026.3.3",       # Opera, Viventis, Scape
+]
 napari = [
+    "zarrsmith[readers]",
     "magicgui>=0.10.1",
     "napari",
     "napari-animation",
@@ -78,8 +78,12 @@ notebooks = [
     "notebook>=7.5.5",
 ]
 dev = [
+    "zarrsmith[readers]",  # the tests cover every reader
     "pytest>=9.0.2",
     "ome-zarr-models>=1.8.1",
+    # ome-zarr-models (up to 1.9.0) calls GroupSpec.from_zarr(group, depth=0): pydantic-zarr 0.11
+    # dropped ``depth`` and 0.12 removed the method, which breaks every NGFF validation test
+    "pydantic-zarr>=0.8.2,<0.11",
     "build>=1.4.1",
     "wheel>=0.46.3",
 ]
@@ -91,7 +95,7 @@ docs = [
     "myst-parser>=5.0.0",
 ]
 all = [
-    "zarrsmith[napari,notebooks,dev,docs]",
+    "zarrsmith[readers,napari,notebooks,dev,docs]",
 ]
 
 [tool.setuptools]
@@ -110,3 +114,8 @@ fallback_version = "0.0.0"
 [tool.setuptools_scm.scm.git]
 # Ignore the legacy calendar tags (v2026.x.y) so they never become the version base.
 describe_command = "git describe --dirty --tags --long --abbrev=40 --match v*.*.* --exclude v20[0-9][0-9].*"
+
+[tool.pytest.ini_options]
+markers = [
+    "slow: takes a second or more (real estimates, registrations, resampling); skip with -m \"not slow\"",
+]

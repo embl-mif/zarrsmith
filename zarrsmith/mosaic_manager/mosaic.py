@@ -55,15 +55,47 @@ def reader_options(reader, **options) -> Dict[str, Any]:
     return {k: v for k, v in options.items() if k in accepted}
 
 
-def _link_layers(groups) -> None:
-    """Link contrast and gamma within every group of napari layers (if napari supports it)."""
-    try:
-        from napari.experimental import link_layers
-    except ImportError:  # pragma: no cover - older napari
-        return
+def _link_layers(groups, attributes=("contrast_limits", "gamma")) -> None:
+    """Link contrast and gamma within every group of napari layers: changing them on one layer
+    sets them on the others of its group.
+
+    One handler per layer and attribute, so linking ``n`` layers costs ``n`` connections.
+    (``napari.experimental.link_layers`` connects every pair, ``n**2``: 20 s for 400 tiles.)
+    The group holds weak references, so removed layers are not kept alive."""
+    import weakref
+
     for layers in groups:
-        if len(layers) > 1:
-            link_layers(list(layers), ("contrast_limits", "gamma"))
+        if len(layers) < 2:
+            continue
+        group = [weakref.ref(layer) for layer in layers]
+        busy = [False]  # setting the others emits their events too: do not follow those
+
+        def follow(event, attribute, group=group, busy=busy):
+            if busy[0]:
+                return
+            source = event.source
+            value = getattr(source, attribute)
+            busy[0] = True
+            try:
+                for ref in group:
+                    other = ref()
+                    if other is not None and other is not source and getattr(other, attribute) != value:
+                        setattr(other, attribute, value)
+            finally:
+                busy[0] = False
+
+        for layer in layers:
+            for attribute in attributes:
+                getattr(layer.events, attribute).connect(lambda event, a=attribute, f=follow: f(event, a))
+
+
+def _batched_layers(viewer):
+    """``viewer.layers.batched_update()`` where napari has it: the canvas updates its scene once,
+    when the block ends, instead of once per layer added or shown. A no-op on older napari."""
+    from contextlib import nullcontext
+
+    batched = getattr(getattr(viewer, "layers", None), "batched_update", None)
+    return batched() if callable(batched) else nullcontext()
 
 
 def _prefetch_planes(viewer, shown, workers: int = 8) -> None:
@@ -256,6 +288,7 @@ class MosaicManager(ABC):
             {
                 "axes": "zyx",
                 "scales": [t.voxel_size],
+                "translations": dict(zip("zyx", (float(v) for v in t.origin))),
                 "units": (t.units,) * 3,
                 "name": f"{t.channel} tile {i}",
             },
@@ -408,43 +441,46 @@ class MosaicManager(ABC):
         positions: Dict[tuple, Dict[int, Tile]] = {}
         for key, t in zip(series_keys(tiles), tiles):
             positions.setdefault(key, {})[t.timepoint] = t
-        for series in positions.values():
-            t = series[min(series)]
-            i = index[id(t)]
-            data, origin, starts = self._lazy_series(series, timepoints) if over_time else (self._lazy(t), t.origin, {})
-            limits = (contrast_limits or {}).get(t.channel)
-            label = t.attrs.get("stack") or i
-            # added hidden: napari would read a plane at z = 0 (on creation) before the
-            # one at the current z (on insertion); a hidden layer is read once, when shown
-            camera = t.camera if t.camera is not None and len(self.cameras) > 1 else ""
-            layer = viewer.add_image(
-                data,
-                name=f"{t.channel} {t.group or ''} {camera} [{label}]".replace("   ", " ").replace("  ", " ")
-                + (f" {t.field}" if len(self.fields) > 1 else ""),
-                scale=((1.0,) if over_time else ()) + t.voxel_size,
-                translate=((0.0,) if over_time else ()) + origin,
-                colormap=_COLORMAPS[names.index(t.channel) % len(_COLORMAPS)],
-                blending="additive",
-                contrast_limits=limits,
-                metadata={"mosaic_tile": i, "mosaic_tile_id": self.tile_id(t), "mosaic_field": t.field,
-                          "mosaic_path": str(self.path)},
-                visible=False,
-                **extra,
-            )
-            if limits is not None and np.issubdtype(t.dtype, np.integer):
-                # napari sets the slider range to the limits; allow the whole dtype range
-                info = np.iinfo(t.dtype)
-                layer.contrast_limits_range = (info.min, info.max)
-                layer.contrast_limits = limits
-            by_channel.setdefault(t.channel, []).append(layer)
-            shown.append((layer, series.get(timepoints[0]), starts.get(timepoints[0], (0,))[0]))
-        _link_layers(by_channel.values())
-        if over_time:  # napari starts the first layer of a viewer in the middle of every axis
-            viewer.dims.set_current_step(viewer.dims.ndim - 4, 0)
-            _set_axis_labels(viewer, tuple(axes), drop_channel=False)
-        _prefetch_planes(viewer, shown)
-        for layer, *_ in shown:
-            layer.visible = True
+        # one canvas update for all the tiles: napari otherwise redraws its scene graph over every
+        # layer each time one is added or shown (40 s for 200 tiles, instead of a few)
+        with _batched_layers(viewer):
+            for series in positions.values():
+                t = series[min(series)]
+                i = index[id(t)]
+                data, origin, starts = self._lazy_series(series, timepoints) if over_time else (self._lazy(t), t.origin, {})
+                limits = (contrast_limits or {}).get(t.channel)
+                label = t.attrs.get("stack") or i
+                # added hidden: napari would read a plane at z = 0 (on creation) before the
+                # one at the current z (on insertion); a hidden layer is read once, when shown
+                camera = t.camera if t.camera is not None and len(self.cameras) > 1 else ""
+                layer = viewer.add_image(
+                    data,
+                    name=f"{t.channel} {t.group or ''} {camera} [{label}]".replace("   ", " ").replace("  ", " ")
+                    + (f" {t.field}" if len(self.fields) > 1 else ""),
+                    scale=((1.0,) if over_time else ()) + t.voxel_size,
+                    translate=((0.0,) if over_time else ()) + origin,
+                    colormap=_COLORMAPS[names.index(t.channel) % len(_COLORMAPS)],
+                    blending="additive",
+                    contrast_limits=limits,
+                    metadata={"mosaic_tile": i, "mosaic_tile_id": self.tile_id(t), "mosaic_field": t.field,
+                              "mosaic_path": str(self.path)},
+                    visible=False,
+                    **extra,
+                )
+                if limits is not None and np.issubdtype(t.dtype, np.integer):
+                    # napari sets the slider range to the limits; allow the whole dtype range
+                    info = np.iinfo(t.dtype)
+                    layer.contrast_limits_range = (info.min, info.max)
+                    layer.contrast_limits = limits
+                by_channel.setdefault(t.channel, []).append(layer)
+                shown.append((layer, series.get(timepoints[0]), starts.get(timepoints[0], (0,))[0]))
+            _link_layers(by_channel.values())
+            if over_time:  # napari starts the first layer of a viewer in the middle of every axis
+                viewer.dims.set_current_step(viewer.dims.ndim - 4, 0)
+                _set_axis_labels(viewer, tuple(axes), drop_channel=False)
+            _prefetch_planes(viewer, shown)
+            for layer, *_ in shown:
+                layer.visible = True
         return viewer
 
     # ------------------------------------------------------------------
@@ -528,12 +564,16 @@ class MosaicManager(ABC):
         ``transforms`` is a path to a JSON file written by a fusion (see
         :func:`~zarrsmith.mosaic_manager.fusion.transforms_document`) or that document as a
         dict. Every listed tile (matched by :meth:`tile_id` and timepoint) gets the listed
-        ``translation`` as its ``origin`` and the listed ``flip``, in place. Tiles that are
-        not listed keep their stage positions. Returns the document.
+        ``translation`` as its ``origin`` and the listed ``flip``, in place. A tile registered
+        with a rotation (``registration`` with a ``grid``, see :meth:`register_cameras`) is
+        resampled again from its raw data. Tiles that are not listed keep their stage
+        positions. Returns the document.
         """
         from .fusion import load_transforms
+        from .registration import registered_tile
 
         doc = load_transforms(transforms)
+        self.reset_transforms()
         by_key = {(self.tile_id(t), t.timepoint): t for t in self.tiles}
         unknown = []
         for entry in doc["tiles"]:
@@ -541,9 +581,16 @@ class MosaicManager(ABC):
             if t is None:
                 unknown.append(f"{entry['id']} (t={entry['timepoint']})")
                 continue
+            method = entry.get("method") or doc.get("method") or "file"
+            reg = entry.get("registration") or {}
+            if reg.get("grid"):  # rotated: resample the raw data on the recorded grid
+                self._set_placement(t, registered_tile(t, np.array(reg["matrix"]), reg["grid"], method=method))
+                continue
             t.attrs.setdefault("stage_origin", t.origin)
             t.attrs.setdefault("stage_flip", t.flip)
-            t.attrs["transform_method"] = entry.get("method") or doc.get("method") or "file"
+            t.attrs["transform_method"] = method
+            if reg:
+                t.attrs["registration"] = reg
             t.origin = tuple(float(v) + 0.0 for v in entry["translation"])
             t.flip = tuple(bool(v) for v in entry.get("flip", t.flip))
         if unknown:
@@ -554,14 +601,75 @@ class MosaicManager(ABC):
                     listed, doc.get("method", "?"), len(by_key))
         return doc
 
+    @staticmethod
+    def _set_placement(t: Tile, placed: Tile) -> None:
+        """Copy the placement (data, origin, voxel size, flips, attrs) of ``placed`` onto ``t``."""
+        t.data, t.origin, t.voxel_size, t.flip = placed.data, placed.origin, placed.voxel_size, placed.flip
+        t.attrs = placed.attrs
+
+    @staticmethod
+    def _reset_tile(t: Tile) -> None:
+        if "stage_data" in t.attrs:
+            t.data = t.attrs.pop("stage_data")
+        if "stage_origin" in t.attrs:
+            t.origin = tuple(t.attrs.pop("stage_origin"))
+        if "stage_flip" in t.attrs:
+            t.flip = tuple(t.attrs.pop("stage_flip"))
+        t.attrs.pop("transform_method", None)
+        t.attrs.pop("registration", None)
+
+    def register_cameras(
+        self,
+        tiles: Optional[Sequence["Tile | str"]] = None,
+        field: "str | Sequence[str] | None" = None,
+        reference_camera: Optional[str] = None,
+        reference_channel: Optional[str] = None,
+        reference_timepoint=None,
+        model: str = "rigid",
+        **options,
+    ) -> Dict[tuple, Any]:
+        """Register the views of opposing cameras (MuVi SPIM) on the images, around the
+        plane where the fusion hands over from one camera to the other (see
+        :mod:`~zarrsmith.mosaic_manager.registration`).
+
+        The tiles of the other cameras are registered in place onto the reference camera
+        (default: the first camera), stack by stack, by a translation and a rotation
+        (``model="rigid"``, default) or a translation (``"translation"``). The transform is
+        measured on ``reference_channel`` (default: the first channel; a nuclear stain works
+        best) at ``reference_timepoint`` (default: the first timepoint) and applied to every
+        channel and timepoint; ``"all"`` registers every channel (or timepoint) on its own
+        images instead, see :func:`~zarrsmith.mosaic_manager.registration.register_cameras`.
+        Pass the fusion's ``reference_timepoint``, so the registration follows its geometry.
+        A translation moves the tiles; a rotation also resamples their data on the reference
+        tile's grid, lazily. Tiles start from their stage placement (an earlier registration
+        or transforms file is undone). A following :meth:`fuse` uses the registration and its
+        transforms file records it (``method`` ``"registration"``), so it can be reused with
+        :meth:`apply_transforms` without measuring again; :meth:`reset_transforms` puts the
+        tiles back at the stage positions.
+
+        ``tiles`` and ``field`` select the tiles as for :meth:`fuse` (default: every tile).
+        ``options`` go to :func:`~zarrsmith.mosaic_manager.registration.estimate_camera_registration`.
+        Returns the :class:`~zarrsmith.mosaic_manager.registration.CameraRegistration` of
+        every ``(stack, timepoint, group, camera, channel)`` measured.
+        """
+        from .registration import register_cameras
+
+        use = self.tiles if tiles is None and field is None else self.fusion_tiles(tiles, field)
+        for t in use:
+            self._reset_tile(t)
+        moved, results = register_cameras(use, reference_camera=reference_camera,
+                                          reference_channel=reference_channel,
+                                          reference_timepoint=reference_timepoint, model=model, **options)
+        for t, m in zip(use, moved):
+            if m is not t:
+                self._set_placement(t, m)
+        return results
+
     def reset_transforms(self) -> None:
-        """Undo :meth:`apply_transforms`: every tile back at the position (and flips) of the reader."""
+        """Undo :meth:`apply_transforms` and :meth:`register_cameras`: every tile back at the
+        position (flips and data) of the reader."""
         for t in self.tiles:
-            if "stage_origin" in t.attrs:
-                t.origin = tuple(t.attrs.pop("stage_origin"))
-            if "stage_flip" in t.attrs:
-                t.flip = tuple(t.attrs.pop("stage_flip"))
-            t.attrs.pop("transform_method", None)
+            self._reset_tile(t)
 
     def _resolve_tiles(self, tiles) -> List[Tile]:
         """``Tile`` objects of a list mixing tiles and tile ids."""

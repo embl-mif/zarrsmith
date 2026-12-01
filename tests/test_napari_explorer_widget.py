@@ -263,6 +263,7 @@ def test_read_dataset_of_several_images(multi_dataset):
     assert data["table"]["image_path"].tolist()[2:4] == ["images/b.ome.zarr"] * 2
 
 
+@pytest.mark.slow
 def test_widget_loads_and_goes_to_an_object(app, dataset, monkeypatch):
     viewer, explorer, plotter = _explorer(monkeypatch)
     image_path, table = dataset
@@ -340,6 +341,7 @@ def test_repeated_labels_prompt_the_user(app, dataset, monkeypatch):
     assert explorer.session is None and len(viewer.layers) == 0
 
 
+@pytest.mark.slow
 def test_widget_with_several_images(app, multi_dataset, monkeypatch):
     viewer, explorer, plotter = _explorer(monkeypatch)
     explorer.table_field.value = multi_dataset
@@ -352,6 +354,8 @@ def test_widget_with_several_images(app, multi_dataset, monkeypatch):
     assert not explorer.images.item(2).flags() & Qt.ItemFlag.ItemIsEnabled  # missing: greyed out
     assert explorer.info.text().startswith("4 objects in 2 images (1 can't be read). Shown: a")
     assert [layer.name for layer in viewer.layers] == ["a: A", "a: B", "labels"]
+
+    assert not explorer.filter.write_holder.isEnabled()  # filtered labels: one image at a time
 
     # all the objects of the two images are plotted; only those of the shown image keep their label id
     assert s.feature_rows.tolist() == [0, 1, 2, 3]
@@ -488,6 +492,7 @@ def test_format_value():
     assert ew.format_value("a") == "a"
 
 
+@pytest.mark.slow
 def test_click_in_the_viewer_marks_the_object_and_lists_its_features(app, dataset, monkeypatch):
     viewer, explorer, plotter = _explorer(monkeypatch)
     image_path, table = dataset
@@ -584,6 +589,7 @@ def _plot_event(plotter, name, point=None, offset=(0, 0), button=None):
     return MouseEvent(name, canvas.canvas, x, y, button=button)
 
 
+@pytest.mark.slow
 def test_hover_moves_the_marker_and_a_click_keeps_the_thumbnail(app, dataset, monkeypatch):
     viewer, explorer, plotter = _explorer(monkeypatch)
     image_path, table = dataset
@@ -642,3 +648,77 @@ def test_hover_moves_the_marker_and_a_click_keeps_the_thumbnail(app, dataset, mo
                           _plot_event(plotter, "button_release_event", (240, 4), offset, button=1))
         assert (explorer._selected_row is None) == (offset == (0, 0))
     assert explorer._marker == [] and not explorer.features_window.isVisible()
+
+
+# ---- measure and filter ---------------------------------------------------------------------
+
+def _wait_loaded(app, explorer):
+    _wait(app, lambda: explorer._loader is None and explorer.measure._worker is None
+          and explorer.session is not None, seconds=30)
+
+
+@pytest.mark.slow
+def test_measure_makes_the_table_at_a_level_and_loads_it(app, dataset, monkeypatch):
+    from zarrsmith.napari import _explorer_analysis as ea
+
+    viewer, explorer, plotter = _explorer(monkeypatch)
+    image_path, _ = dataset
+    explorer.image_field.value = image_path
+    explorer.measure.level.setValue(1)
+    explorer.measure.measure()
+    _wait_loaded(app, explorer)
+    path = ea.default_table_path(image_path)
+    assert field_text(explorer.table_field) == str(path) and path.exists()
+    table = pd.read_csv(path)
+    assert sorted(table["label"]) == [3, 5] and "mean_intensity_ch0_A" in table.columns
+    s = explorer.session
+    assert explorer.table_level.value() == 1 and s.table_level == 1
+    # the centroids are in voxels of level 1: object 3 sits at about (7, 3.75, 3.75) µm
+    centre, _ = s.position(int(np.flatnonzero(s.labels == 3)[0]))
+    assert centre == pytest.approx((7.0, 3.75, 3.75), abs=2.0)
+
+
+@pytest.mark.slow
+def test_filter_counts_colours_copies_and_writes(app, dataset, monkeypatch, tmp_path):
+    viewer, explorer, plotter = _explorer(monkeypatch)
+    image_path, table = dataset
+    explorer.table_field.value = table
+    explorer.image_field.value = image_path
+    explorer.load()
+    _wait_loaded(app, explorer)
+    f, s = explorer.filter, explorer.session
+    assert "area" in f._columns and "label" not in f._columns and "kind" not in f._columns
+    assert f.count.text().startswith("No limits")
+
+    f.add_limit("area", 230)
+    assert f.count.text() == "1 of 2 objects kept."
+    assert f.text.text() == "area:230:"
+    kept = dict(zip(s.layer.features["label"], s.layer.features[ea_kept()].astype(int)))
+    assert kept == {3: 1, 5: 0}  # label 3 has area 256, label 5 224
+    assert plotter.hue_axis == ea_kept()
+    f.copy()
+    assert QApplication.clipboard().text() == "area:230:"
+
+    out = tmp_path / "filtered.ome.zarr"
+    f.output.value = out
+    f.write()
+    _wait(app, lambda: f._worker is None, seconds=30)
+    labels = mm.ZarrManager(str(out), mode="r")
+    level0 = np.asarray(labels.data[0])
+    assert set(np.unique(level0)) == {0, 1} and len(labels.data) == 2
+    assert (level0.reshape(_labels().shape)[(0, *OBJECTS[3])] == 1).all()  # label 3 is now 1
+    rows = pd.read_csv(tmp_path / "filtered.csv")
+    assert rows[["label", "original_label"]].values.tolist() == [[1, 3]]
+
+    f.limits_table.selectRow(0)
+    f.remove_limit()
+    assert f.count.text().startswith("No limits") and ea_kept() not in s.layer.features.columns
+
+
+def ea_kept():
+    from zarrsmith.napari._explorer_analysis import KEPT
+    return KEPT
+
+
+def field_text(field):
+    return ew.field_path(field)

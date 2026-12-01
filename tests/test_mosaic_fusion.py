@@ -158,7 +158,7 @@ def test_mosaic_base_inspection():
 
 
 def test_h5_tiles_with_worker_processes(tmp_path):
-    import h5py
+    h5py = pytest.importorskip("h5py")  # zarrsmith[readers]
 
     from zarrsmith.mosaic_manager import H5Array
 

@@ -10,8 +10,10 @@
     "07_create_new_zarr_dataset_with_labels.ipynb",
     "08_metadata_subset_pyramid_and_channels.ipynb",
     "09_legacy_options_v04_and_troubleshooting.ipynb",
-    "10_mosaic_fusion.ipynb"
+    "10_mosaic_fusion.ipynb",
+    "11_segment_and_measure.ipynb",
+    "12_process_in_tiles.ipynb"
   ],
   "readme": "README.md",
-  "purpose": "Examples for the current ZarrSmith manager API, OME-Zarr groups, labels, mosaic fusion, and legacy options."
+  "purpose": "Examples for the current ZarrSmith manager API, OME-Zarr groups, labels, mosaic fusion, segmentation and measurement, tiled processing, and legacy options."
 }

@@ -5,10 +5,11 @@ from __future__ import annotations
 import warnings
 
 import dask.array as da
-import h5py
 import numpy as np
 import pytest
-import tifffile
+
+h5py = pytest.importorskip("h5py")  # zarrsmith[readers]
+tifffile = pytest.importorskip("tifffile")
 
 import zarrsmith.microscope_manager as mm
 from zarrsmith.utils.axes import to_tczyx
@@ -124,7 +125,7 @@ def test_parse_ome_xml_errors_and_warnings():
 
 def test_dataset_ops_roundtrip(image_pyramid, metadata):
     md = dict(metadata)
-    assert infer_downscale_factors(md) == 2
+    assert infer_downscale_factors(md)[1] == (2, 2, 2)
 
     data = reorder_channels(image_pyramid, md, [1, 0])
     assert md["channel_names"] == ["B", "A"]
@@ -286,6 +287,43 @@ def test_opera_manager(tmp_path):
     assert o.metadata["channel_names"] == ["a", "b", "c"]
     assert len(o.metadata["channel_colors"]) == 3
     assert o.metadata["units"] == ("micrometer",) * 3
+
+
+def test_opera_pyramid_levels_are_placed_as_binned(tmp_path, monkeypatch):
+    """Harmony averages 2x2 blocks in Y/X and keeps Z: each level's pixel centre moves by
+    half its pixel growth per axis, from the shape ratios (Z factor 1 -> no Z shift)."""
+    path = tmp_path / "opera.ome.tiff"
+    data = np.zeros((1, 1, 4, 16, 16), np.uint16)
+    with tifffile.TiffWriter(path, ome=True) as tw:
+        tw.write(data, subifds=1,
+                 metadata={"axes": "TCZYX", "PhysicalSizeX": 0.5813, "PhysicalSizeY": 0.5813,
+                           "PhysicalSizeZ": 3.0})
+        tw.write(data[..., ::2, ::2], subfiletype=1)
+    monkeypatch.setattr(mm.OperaManager, "_stage_position",
+                        lambda self, units: {"z": 5.0, "y": 10.0, "x": 20.0})
+    o = mm.OperaManager(path)
+    assert [a.shape for a in o.data] == [(1, 1, 4, 16, 16), (1, 1, 4, 8, 8)]
+    assert o.metadata["scales"][1] == pytest.approx((3.0, 1.1626, 1.1626))
+    t0, t1 = o.metadata["translations"]
+    assert t0 == pytest.approx({"z": 5.0, "y": 10.0, "x": 20.0})
+    assert t1 == pytest.approx({"z": 5.0, "y": 10.0 + 0.29065, "x": 20.0 + 0.29065})
+
+
+def test_opera_manager_places_binned_levels_without_a_position(tmp_path):
+    """Harmony's level 1 is the 2x2 mean of level 0: it sits half a level-0 pixel further,
+    from an origin of 0 when the stitched TIFF has no position."""
+    path = tmp_path / "opera.ome.tiff"
+    data = np.arange(2 * 4 * 8 * 8, dtype=np.uint16).reshape(1, 2, 4, 8, 8)
+    level1 = np.floor(data.reshape(1, 2, 4, 4, 2, 4, 2).mean(axis=(4, 6)) + 0.5).astype(np.uint16)
+    with tifffile.TiffWriter(path, ome=True) as tif:
+        tif.write(data, subifds=1, metadata={"axes": "TCZYX", "PhysicalSizeX": 0.5,
+                                              "PhysicalSizeY": 0.5, "PhysicalSizeZ": 3.0})
+        tif.write(level1, subfiletype=1)
+    o = mm.OperaManager(path)
+    assert [d.shape for d in o.data] == [(1, 2, 4, 8, 8), (1, 2, 4, 4, 4)]
+    assert np.array_equal(o.data[1].compute(), level1)
+    assert o.metadata["translations"] == [{"z": 0.0, "y": 0.0, "x": 0.0}, {"z": 0.0, "y": 0.25, "x": 0.25}]
+    assert o.metadata["downsampling_method"] == "mean"
 
 
 def test_scape_manager(tmp_path):

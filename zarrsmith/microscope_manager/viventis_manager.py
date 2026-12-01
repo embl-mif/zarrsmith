@@ -1,13 +1,24 @@
+import json
+import logging
+import re
 import xml.etree.ElementTree as ET
+from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 import dask.array as da
 from dask import delayed
-from tifffile import imread
 
 from .microscope_manager import MicroscopeManager
+from ..utils.axes import UNRECORDED_SCALE_KEY
+from ..utils.optional import require
 from ..utils.metadata import build_metadata
 from ..utils.ome import parse_ome_xml, xml_attr
+from ..utils.units import normalize_unit
+
+logger = logging.getLogger("zarrsmith")
+
+#: Stage positions of a Viventis acquisition, in its ``Settings`` folder.
+STAGE_POSITIONS_FILE = "STAGE_PositionSettings.json"
 
 
 class ViventisManager(MicroscopeManager):
@@ -65,13 +76,59 @@ class ViventisManager(MicroscopeManager):
         return build_metadata(
             size=[(px.size_t, px.size_c, px.size_z, px.size_y, px.size_x)],
             scales=[px.scale_zyx],
+            **{UNRECORDED_SCALE_KEY: px.unrecorded_axes},
             units=px.units_zyx,
             channels=px.channels,
             dtype=px.dtype,
             time_increment=px.time_increment,
             time_increment_unit=px.time_increment_unit,
+            translations=self._stage_position(px.units_zyx),
             plane_files=self._plane_files(px.tiffdata),
         )
+
+    def _settings_file(self) -> Optional[Path]:
+        """``STAGE_PositionSettings.json`` of the acquisition: in ``<acquisition>/Settings``,
+        next to the ``Position N_Settings M`` folders (or inside the dataset folder)."""
+        for folder in (self.path.parent, self.path):
+            candidate = folder / "Settings" / STAGE_POSITIONS_FILE
+            if candidate.is_file():
+                return candidate
+        return None
+
+    def _stage_position(self, units: Tuple[str, ...]) -> Optional[Dict[str, float]]:
+        """Stage position of this position folder, ``{"z", "y", "x"}`` in µm, or ``None``.
+
+        Viventis records the stage position of every position only in the acquisition's
+        ``Settings/STAGE_PositionSettings.json`` (the OME-XML has none), as entries with
+        ``Name`` (``"Position 3"``), ``PositionX``, ``PositionY`` and ``PositionZ`` in
+        micrometres. The entry is matched to the folder name before ``_Settings``
+        (``"Position 3_Settings 1"``). The values are used as given: whether they are the
+        centre or the corner of the field, and the stage axis directions, are not stated
+        by the file. Without the file or a matching entry the position is unknown.
+        """
+        settings = self._settings_file()
+        if settings is None:
+            return None
+        if any(normalize_unit(u) != "micrometer" for u in units):
+            logger.warning("Viventis voxel size is not in micrometers (%s): stage position not used.", units)
+            return None
+        name = re.split(r"_Settings", self.path.name, maxsplit=1)[0].strip()
+        try:
+            entries = json.loads(settings.read_text(encoding="utf-8"))
+        except (OSError, ValueError) as e:
+            logger.warning("Cannot read %s (%s): stage position not used.", settings, e)
+            return None
+        for entry in entries if isinstance(entries, list) else []:
+            if isinstance(entry, dict) and str(entry.get("Name", "")).strip() == name:
+                try:
+                    position = {ax: float(entry[f"Position{ax.upper()}"]) for ax in "zyx"}
+                except (KeyError, TypeError, ValueError):
+                    logger.warning("Entry %r of %s has no PositionX/Y/Z: stage position not used.", name, settings)
+                    return None
+                logger.info("Stage position of %r from %s: %s", name, settings.name, position)
+                return position
+        logger.info("No entry %r in %s: stage position not used.", name, settings)
+        return None
 
     def _build_dask_array(self) -> List[da.Array]:
         """
@@ -90,7 +147,7 @@ class ViventisManager(MicroscopeManager):
         if missing:
             raise ValueError(f"No TIFF file listed for (t, c) = {missing[:5]}{'...' if len(missing) > 5 else ''}.")
 
-        lazy_imread = delayed(imread)
+        lazy_imread = delayed(require("tifffile").imread)
         stack = da.stack(
             [
                 [

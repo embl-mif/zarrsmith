@@ -48,7 +48,9 @@ class CziTileArray(PlaneStackArray):
             return np.zeros(self.shape[1:], self.dtype)
         if self.blocks[z] is not None:
             return read_block(self.path, self.blocks[z], self.shape[1:], self.dtype)
-        from aicspylibczi import CziFile
+        from ..utils.optional import require
+
+        CziFile = require("aicspylibczi").CziFile
 
         with open(self.path, "rb") as f:
             plane, _ = CziFile(f).read_image(Z=self.planes[z], **self.coords)

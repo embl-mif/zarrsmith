@@ -18,6 +18,8 @@ from zarrsmith.mosaic_manager import (CziTileArray, LuxendoMosaicManager, TiffSt
 from zarrsmith.mosaic_manager import zeiss_mosaic_manager as zeiss
 from zarrsmith.utils.czi import CziBlock, block_key, read_block, read_block_index
 
+pytest.importorskip("aicspylibczi")  # zarrsmith[readers]
+pytest.importorskip("bioio")
 pyczi = pytest.importorskip("pylibCZIrw.czi")
 
 SIZE = 16  # pixels of a tile

@@ -33,8 +33,10 @@ The rendered documentation is at **[embl-mif.github.io/zarrsmith](https://embl-m
 - **Mosaics**: raw tiles shown at their stage position and fused into one OME-Zarr image (3D or projection, one timepoint or a timelapse). → [Mosaics](https://embl-mif.github.io/zarrsmith/mosaic.html)
 - **Chromatic shift correction**: the Z offset between channels measured on the sample itself, on the reference channel and timepoint you choose and applied to every timepoint, and a corrected copy with the same layout as the input. → [Chromatic shift correction](https://embl-mif.github.io/zarrsmith/chromatic-shift.html)
 - **Command line**: one-off and CSV-batch conversion, mosaic fusion, chromatic shift correction and pixel size changes. → [Command line](https://embl-mif.github.io/zarrsmith/cli.html)
-- **Napari widgets**: conversion with ROI selection, mosaic fusion, exploration of segmented objects (features plot linked with the viewer). → [Napari plugin](https://embl-mif.github.io/zarrsmith/napari-plugin.html)
+- **Napari widgets**: conversion with ROI selection, mosaic fusion, exploration of segmented objects (features plot linked with the viewer, measuring and filtering them), and a threshold preview. → [Napari plugin](https://embl-mif.github.io/zarrsmith/napari-plugin.html)
 - **Output tuning**: sharding, singleton axes, parallel writing, progress bars. → [Advanced writing options](https://embl-mif.github.io/zarrsmith/advanced.html)
+
+**Not supported yet:** reading or writing OME-Zarr at remote addresses such as `s3://…`, `gs://…` or `https://…`. Inputs and outputs must be paths on a local or mounted filesystem (e.g. the cluster filesystem); copy or mount remote data first.
 
 ## Installation
 
@@ -44,17 +46,28 @@ conda activate zarrsmith
 pip install zarrsmith
 ```
 
-Optional extras:
+`pip install zarrsmith` is the core; the microscope readers and the napari widgets are extras:
 
-```console
-pip install "zarrsmith[napari]"      # napari widgets
-pip install "zarrsmith[notebooks]"   # Jupyter, to run the example notebooks
-pip install "zarrsmith[dev]"         # tests and packaging
-pip install "zarrsmith[docs]"        # documentation build
-pip install "zarrsmith[all]"         # all of the above
-```
+| Install | Adds | For |
+|---|---|---|
+| `pip install zarrsmith` (or `zarrsmith[core]`) | the core | every command on OME-Zarr data, including `fuse` of OME-Zarr tiles |
+| `pip install "zarrsmith[readers]"` | every microscope reader: Zeiss, Evident, Opera, Viventis, Scape, Luxendo | `convert`, and `fuse` of raw microscope tiles |
+| `pip install "zarrsmith[napari]"` | napari, Qt, and every reader | the napari widgets |
+| `pip install "zarrsmith[notebooks]"` | Jupyter | running the example notebooks |
 
-Extras can be combined, e.g. `pip install "zarrsmith[napari,notebooks]"`.
+Extras combine, e.g. `pip install "zarrsmith[napari,notebooks]"`. Without the readers, `convert` says which extra to install when it opens a microscope file.
+
+### For developers
+
+Working on zarrsmith itself (tests, documentation, releases) uses three more extras, best installed from a clone in editable mode (`pip install -e ".[dev]"`):
+
+| Extra | Adds | For |
+|---|---|---|
+| `dev` | pytest, the OME-Zarr validator, packaging tools, every reader | running the tests (on every format) and building the package |
+| `docs` | Sphinx and its themes | building the documentation website |
+| `all` | every extra: readers, napari, notebooks, dev, docs | a full development setup (as `environment.yml`) |
+
+See [Contributing](https://embl-mif.github.io/zarrsmith/contributing.html) for the development workflow.
 
 Installing from source, development installs, versioning and releases: [Installation and versioning](https://embl-mif.github.io/zarrsmith/installation.html).
 
@@ -101,7 +114,7 @@ zarrsmith resample -i INPUT_ZARR -z OUTPUT_ZARR -ps 1 0.5 0.5          # change 
 | Page | Contents |
 |---|---|
 | [Command line](https://embl-mif.github.io/zarrsmith/cli.html) | `zarrsmith convert`, `zarrsmith fuse`, `zarrsmith chromatic-shift`, `zarrsmith resample` (one dataset or a CSV batch) |
-| [Napari plugin](https://embl-mif.github.io/zarrsmith/napari-plugin.html) | converter, mosaic fusion and objects explorer widgets |
+| [Napari plugin](https://embl-mif.github.io/zarrsmith/napari-plugin.html) | converter, mosaic fusion, objects explorer and threshold preview widgets |
 
 **Reference**
 
@@ -116,4 +129,4 @@ For questions or bug reports, open an
 [issue](https://github.com/embl-mif/zarrsmith/issues) on GitHub, or contact the current maintainers.
 
 > [!IMPORTANT]
-> If ZarrSmith contributes to your work, please acknowledge ZarrSmith and the EMBL Mesoscopic Imaging Facility in your publications.
+> If you use ZarrSmith in work, please acknowledge ZarrSmith and its developers at the EMBL Mesoscopic Imaging Facility and the EMBL Data Science Centre.

@@ -51,7 +51,7 @@ from qtpy.QtCore import Qt, QTimer
 from qtpy.QtGui import QCursor, QFont, QGuiApplication, QImage, QPixmap
 from qtpy.QtWidgets import (
     QAbstractItemView, QCheckBox, QComboBox, QDoubleSpinBox, QFormLayout, QFrame, QHBoxLayout, QLabel,
-    QListWidget, QListWidgetItem, QMessageBox, QPushButton, QTableWidget, QTableWidgetItem, QVBoxLayout,
+    QListWidget, QListWidgetItem, QMessageBox, QPushButton, QSpinBox, QTableWidget, QTableWidgetItem, QVBoxLayout,
     QWidget,
 )
 from scipy.spatial import cKDTree
@@ -60,7 +60,7 @@ from skimage.segmentation import find_boundaries
 import zarrsmith.microscope_manager as mm
 from zarrsmith.microscope_manager.zarr_manager import ZarrDataset
 from zarrsmith.utils.visualize import add_layers, channel_names, layer_geometry
-from ._dataset_helpers import dataset_axes
+from ._dataset_helpers import dataset_axes, spatial_axes
 from ._layout import compose_dock, enable_drag_and_drop, make_button_holder, make_section, make_title
 
 try:
@@ -190,10 +190,6 @@ class RepeatedLabelsError(ValueError):
 
 # A dataset is a ZarrManager or a ZarrDataset (a label group): ``.data`` holds its resolution levels
 # (lazy dask arrays), ``.metadata`` its axes and the voxel sizes (µm) of its spatial axes at every level.
-
-def spatial_axes(dataset):
-    return [a for a in dataset_axes(dataset) if a in "zyx"]
-
 
 def voxel_sizes(dataset):
     """Voxel size (µm) of the spatial axes, at every level."""
@@ -507,10 +503,11 @@ def open_labels(image_zarr, labels_path, notes):
     return groups[name], name
 
 
-def read_image(image_path, labels_path, rows, label_column, centroids_um=False):
+def read_image(image_path, labels_path, rows, label_column, centroids_um=False, table_level=0):
     """
     Read one image (in a background thread): its image and labels datasets, where its objects (``rows``, its rows of the
-    table) are, as centroid and thumbnail half width (µm), and the contrast limits of its channels.
+    table) are, as centroid and thumbnail half width (µm), and the contrast limits of its channels. The centroids and
+    boxes of the table are in voxels of level ``table_level`` of the labels (e.g. measured there), or in µm.
     """
     notes = []
     image_path = zarr_path(image_path)
@@ -518,7 +515,10 @@ def read_image(image_path, labels_path, rows, label_column, centroids_um=False):
     labels, labels_name = open_labels(image, labels_path, notes)
     labels = as_labels(labels, image)
 
-    spatial, voxel = spatial_axes(labels), voxel_sizes(labels)[0]
+    levels = voxel_sizes(labels)
+    if not 0 <= table_level < len(levels):
+        raise ValueError(f"the table is in voxels of level {table_level}, but the labels have {len(levels)} level(s)")
+    spatial, voxel = spatial_axes(labels), levels[table_level]
     columns = centroid_columns(rows, spatial)
     if columns is not None:
         centroid = rows[columns].to_numpy(float)
@@ -555,12 +555,12 @@ class ImageSource:
     def is_read(self):
         return self._data is not None
 
-    def read(self, table, label_column, centroids_um=False):
+    def read(self, table, label_column, centroids_um=False, table_level=0):
         """See read_image; read once (from any thread)."""
         with self._lock:
             if self._data is None:
                 self._data = read_image(self.image_path, self.labels_path, table.iloc[self.rows],
-                                        label_column, centroids_um)
+                                        label_column, centroids_um, table_level)
         return self._data
 
 
@@ -587,7 +587,7 @@ def image_sources(table, table_path):
     return sources
 
 
-def read_dataset(image_path, labels_path, table_path, label_column, centroids_um=False):
+def read_dataset(image_path, labels_path, table_path, label_column, centroids_um=False, table_level=0):
     """
     Read the table and its first usable image (runs in a background thread): a generator that yields
     progress messages and returns a dict with the cleaned table and its images (ImageSource).
@@ -610,17 +610,20 @@ def read_dataset(image_path, labels_path, table_path, label_column, centroids_um
         sources = [ImageSource(None, zarr_path(image_path), labels_path or None, np.arange(len(table)))]
     active = next(i for i, s in enumerate(sources) if s.problem is None)
     yield f"Reading {sources[active].name} ..."
-    sources[active].read(table, label_column, centroids_um)
+    sources[active].read(table, label_column, centroids_um, table_level)
     return {"table": table, "label_column": label_column, "sources": sources, "active": active,
-            "multi": multi, "centroids_um": centroids_um, "notes": notes}
+            "multi": multi, "centroids_um": centroids_um, "table_level": table_level, "notes": notes,
+            "table_path": str(table_path)}
 
 
 class Session:
     """What is loaded: the table (one row per object, sorted), its images and the layers of the shown one."""
 
-    def __init__(self, table, label_column, sources, multi=False, centroids_um=False):
+    def __init__(self, table, label_column, sources, multi=False, centroids_um=False, table_level=0,
+                 table_path=None):
         self.table, self.label_column, self.sources = table, label_column, sources
-        self.multi, self.centroids_um = multi, centroids_um
+        self.multi, self.centroids_um, self.table_level = multi, centroids_um, table_level
+        self.table_path = table_path
         self.labels = table[label_column].to_numpy()
         self.source_of_row = np.full(len(table), -1)
         for i, source in enumerate(sources):
@@ -634,7 +637,7 @@ class Session:
 
     def data(self, index):
         """What was read from an image (read now if needed: from a background thread)."""
-        return self.sources[index].read(self.table, self.label_column, self.centroids_um)
+        return self.sources[index].read(self.table, self.label_column, self.centroids_um, self.table_level)
 
     def position(self, row):
         """(centroid µm, thumbnail half width µm) of the object of a table row."""
@@ -923,6 +926,11 @@ class ObjectsExplorer(QWidget):
         self.label_column = QComboBox()
         self.label_column.setEditable(True)
         self.centroids_um = QCheckBox("Centroids of the table are in µm (not voxels)")
+        self.table_level = QSpinBox()
+        self.table_level.setRange(0, 30)
+        self.table_level.setToolTip("Pyramid level of the labels whose voxels the centroids and boxes of the table "
+                                    "are in (0: full resolution; e.g. the level the table was measured at)")
+        self.centroids_um.toggled.connect(lambda um: self.table_level.setEnabled(not um))
         self.load_button = QPushButton("Load")
         self.load_button.clicked.connect(self.load)
         self.load_holder = make_button_holder(self.load_button)
@@ -969,7 +977,12 @@ class ObjectsExplorer(QWidget):
         self.info.setWordWrap(True)
 
         data = _form(("Intensity", self.image_field.native), ("Labels", self.labels_field.native),
-                     ("Features", self.table_field.native), ("Label column", self.label_column), self.centroids_um)
+                     ("Features", self.table_field.native), ("Label column", self.label_column), self.centroids_um,
+                     ("Table voxels of level", self.table_level))
+        from ._explorer_analysis import FilterSection, MeasureSection  # they use the helpers of this module
+
+        self.measure = MeasureSection(self)
+        self.filter = FilterSection(self)
         links = _form(self.zoom, self.isolate, self.show_features, self.histograms, self.hover,
                       ("Thumbnail channel", self.channel),
                       ("Thumbnail width", self.field_of_view))
@@ -978,8 +991,10 @@ class ObjectsExplorer(QWidget):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(4, 4, 4, 4)
         layout.addWidget(make_section(make_title("Data (drop the files here):"), data, self.load_holder, self.info))
+        layout.addWidget(make_section(make_title("Measure:"), self.measure))
         layout.addWidget(self.images_section)
         layout.addWidget(make_section(make_title("Plot and viewer:"), links))
+        layout.addWidget(make_section(make_title("Filter objects:"), self.filter))
         layout.addStretch(1)
         self.setAcceptDrops(True)
 
@@ -1034,7 +1049,7 @@ class ObjectsExplorer(QWidget):
         self.info.setText("Loading ...")
         self._loader = create_worker(
             read_dataset, field_path(self.image_field), field_path(self.labels_field), field_path(self.table_field),
-            self.label_column.currentText(), self.centroids_um.isChecked(),
+            self.label_column.currentText(), self.centroids_um.isChecked(), self.table_level.value(),
             _connect={"yielded": self.info.setText, "returned": self._show, "errored": self._load_failed,
                       "finished": self._load_done})
 
@@ -1061,12 +1076,14 @@ class ObjectsExplorer(QWidget):
         for note in data["notes"]:
             print(note)
         self._clear()
-        s = Session(data["table"], data["label_column"], data["sources"], data["multi"], data["centroids_um"])
+        s = Session(data["table"], data["label_column"], data["sources"], data["multi"], data["centroids_um"],
+                    data.get("table_level", 0), data.get("table_path"))
         self.session = s
         self._ticked = {i for i, source in enumerate(s.sources) if source.problem is None}
         self._fill_image_list()
         self.images_section.setVisible(s.multi)
         self._show_image(data["active"])
+        self.filter.session_changed()  # the limits choose among the features of the new table
 
     def _fill_image_list(self):
         s = self.session
@@ -1259,6 +1276,7 @@ class ObjectsExplorer(QWidget):
                 if layer is not None and layer in self.viewer.layers:
                     self.viewer.layers.remove(layer)
         self.session = None
+        self.filter.session_changed()
 
     # ----------------------------------------------------------------- plot <-> viewer
     def _connect_plotter(self):

@@ -1,11 +1,10 @@
 import dask.array as da
+import numpy as np
+import pytest
 
 from zarrsmith.utils.pyramid import build_pyramid
 from zarrsmith.utils.write_image_region import (
     _scale_index as _scale_image_index,
-)
-from zarrsmith.utils.write_label_region import (
-    _scale_index as _scale_label_index,
 )
 
 
@@ -91,7 +90,7 @@ def test_scale_label_index_anisotropic():
     )
     shape = (1, 1, 10, 10)
 
-    scaled = _scale_label_index(index, shape, (1, 2, 2))
+    scaled = _scale_image_index(index, shape, (1, 2, 2), axes="tzyx")  # a label image: no c axis
 
     assert scaled == (
         0,
@@ -99,3 +98,33 @@ def test_scale_label_index_anisotropic():
         slice(10, 20),
         slice(15, 25),
     )
+
+
+def test_unmarked_labels_warn_but_are_not_changed(tmp_path):
+    """An integer image of 32 bits or more that is not marked as labels warns when it is averaged
+    or interpolated (it may be a segmentation from another tool), and is still processed as asked."""
+    import warnings
+
+    import zarrsmith.microscope_manager as mm
+    from zarrsmith.utils.downsampling import UnmarkedLabelsWarning
+
+    labels = np.zeros((4, 32, 32), np.uint32)
+    labels[:, :16] = 7
+    md = {"axes": "zyx", "scales": [(1.0, 1.0, 1.0)], "units": ("micrometer",) * 3}
+
+    def pyramid(dtype, data_type, method=None):
+        manager = mm.ArrayManager(labels.astype(dtype), {**md, "data_type": data_type})
+        manager.build_pyramid(num_levels=2, downscale_factor=(1, 2, 2), method=method)
+        return manager
+
+    with pytest.warns(UnmarkedLabelsWarning, match="not marked as labels"):
+        image = pyramid(np.uint32, "intensity")
+    assert image.metadata["downsampling_method"] == "mean"  # warned, not switched
+    with pytest.warns(UnmarkedLabelsWarning, match="interpolated"):
+        image.resample_dataset(2.0)
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", UnmarkedLabelsWarning)
+        pyramid(np.uint32, "label")                 # marked as labels
+        pyramid(np.uint32, "intensity", "nearest")  # nothing averaged
+        pyramid(np.uint16, "intensity")             # the usual camera images
+        pyramid(np.float32, "intensity")

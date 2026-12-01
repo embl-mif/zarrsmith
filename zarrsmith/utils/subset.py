@@ -5,6 +5,7 @@ from typing import Optional, Sequence, Union
 import dask.array as da
 
 from .axes import index_list_from_selection, normalize_axes, selection_length_and_spacing, spatial_axes_in_order
+from .translation import normalize_translations, shifted
 
 Selection = Optional[Union[int, slice, Sequence[int]]]
 
@@ -95,11 +96,30 @@ def subset_metadata(
             new_scales[scale_index] *= spacing_by_axis.get(ax, 1)
     new_metadata["scales"] = [tuple(new_scales)]
 
+    # The first kept voxel becomes voxel 0: move the origin there. Without a recorded
+    # position the source sits at the origin, so a crop records where it was cut from.
+    translations = normalize_translations(metadata.get("translations"), axes)
+    offsets = {}
+    for scale_index, ax in enumerate(spatial_axes):
+        selection = axis_map[ax]
+        if selection is None:
+            continue
+        indices = index_list_from_selection(selection, shape[axes.index(ax)])
+        if indices and indices[0]:
+            offsets[ax] = indices[0] * old_scales[scale_index]
+    if translations is not None:
+        new_metadata["translations"] = [shifted(translations[0], offsets)]
+    elif offsets:
+        new_metadata["translations"] = [shifted({ax: 0.0 for ax in spatial_axes}, offsets)]
+
     if C is not None and "c" in axes:
         c_axis = axes.index("c")
         if "channel_names" in metadata:
             new_metadata["channel_names"] = _subset_list(metadata.get("channel_names"), C, shape[c_axis])
         if "channel_colors" in metadata:
             new_metadata["channel_colors"] = _subset_list(metadata.get("channel_colors"), C, shape[c_axis])
+        windows = metadata.get("channel_windows")
+        if windows is not None and len(windows) == shape[c_axis]:
+            new_metadata["channel_windows"] = _subset_list(windows, C, shape[c_axis])
 
     return new_metadata

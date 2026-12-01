@@ -1,13 +1,15 @@
 from typing import Any, Dict, List, Optional, Tuple
 
 import dask.array as da
-import tifffile
 import zarr
 
 from .microscope_manager import MicroscopeManager
-from ..utils.axes import to_tczyx
+from ..utils.axes import UNRECORDED_SCALE_KEY, to_tczyx
+from ..utils.optional import require
 from ..utils.metadata import build_metadata, scale_for_level
 from ..utils.ome import parse_ome_xml
+from ..utils.translation import pyramid_translations
+from ..utils.units import normalize_unit
 
 
 class OperaManager(MicroscopeManager):
@@ -43,7 +45,7 @@ class OperaManager(MicroscopeManager):
         dict
             Metadata dictionary containing size, scales, units, channel info, dtype, and axes.
         """
-        with tifffile.TiffFile(self.path) as tif:
+        with require("tifffile").TiffFile(self.path) as tif:
             xml_string = tif.ome_metadata
         if not xml_string:
             raise ValueError(f"{self.path} does not contain OME-XML metadata.")
@@ -52,12 +54,27 @@ class OperaManager(MicroscopeManager):
         return build_metadata(
             size=[(px.size_t, px.size_c, px.size_z, px.size_y, px.size_x)],
             scales=[px.scale_zyx],
+            **{UNRECORDED_SCALE_KEY: px.unrecorded_axes},
             units=px.units_zyx,
+            translations=self._stage_position(px.units_zyx),
             channels=px.channels,
             dtype=px.dtype,
             time_increment=px.time_increment,
             time_increment_unit=px.time_increment_unit,
         )
+
+    def _stage_position(self, units) -> Optional[Dict[str, float]]:
+        """Position of the stitched image in µm, from the export's raw ``Images/Index.xml``.
+
+        The stitched OME-TIFF records no stage position. See
+        :func:`~zarrsmith.mosaic_manager.opera_mosaic_manager.stitched_position`;
+        ``None`` (no position) when the index is not where Harmony puts it.
+        """
+        from ..mosaic_manager.opera_mosaic_manager import stitched_position
+
+        if any(normalize_unit(u) != "micrometer" for u in units):
+            return None
+        return stitched_position(self.path)
 
     def _build_dask_array(self) -> List[da.Array]:
         """
@@ -71,7 +88,7 @@ class OperaManager(MicroscopeManager):
         list of dask.array.Array
             List of Dask arrays, each corresponding to a pyramid level, normalized to TCZYX axes order.
         """
-        with tifffile.TiffFile(self.path) as tif:
+        with require("tifffile").TiffFile(self.path) as tif:
             zgroup = zarr.open(tif.aszarr(), mode="r")
 
             if isinstance(zgroup, zarr.Array):
@@ -95,4 +112,17 @@ class OperaManager(MicroscopeManager):
 
         self.metadata["scales"] = scales
         self.metadata["size"] = sizes
+        # Harmony (Acapella) bins its pyramid levels: each pixel is the mean of a 2x2 block in
+        # Y/X (rounded half up), Z is kept. So they follow the NGFF 0.6 convention for averaged
+        # levels: each axis moves by half its pixel growth, (s_k - s0) / 2, from an origin of 0
+        # when the position is unknown. The scales come from the shape ratios, so Z (factor 1)
+        # does not move.
+        translations = self.metadata.get("translations")
+        if len(scales) > 1:
+            self.metadata["translations"] = pyramid_translations(
+                translations[0] if translations else None, scales[0], scales, self.metadata["axes"], "mean"
+            )
+            self.metadata["downsampling_method"] = "mean"
+        elif translations:
+            self.metadata["translations"] = [dict(translations[0])]
         return data_levels

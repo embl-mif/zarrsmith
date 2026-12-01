@@ -1,5 +1,7 @@
 """napari widget to inspect raw mosaic tiles and fuse them into an OME-Zarr image."""
 
+import re
+import warnings
 import sys
 from pathlib import Path
 from typing import Optional, Sequence
@@ -8,15 +10,21 @@ import numpy as np
 from magicgui import magicgui
 from napari import current_viewer
 from napari.qt.threading import thread_worker
-from qtpy.QtWidgets import QLabel, QVBoxLayout, QWidget
+from qtpy.QtWidgets import QLabel, QPushButton, QVBoxLayout, QWidget
 
 from zarrsmith import mosaic_manager as mos
 from zarrsmith.mosaic_manager.fusion import ALL_TIMEPOINTS
 from zarrsmith.mosaic_manager.tile import series_keys
-from ._batch_csv import append_batch_csv
-from ._layout import compose_dock, enable_drag_and_drop, make_button_holder, make_log_pane, make_section, make_title
+from ._batch_csv import append_batch_csv, same_path, split_zarr_name
+from ._layout import (compact_row, compose_dock, enable_drag_and_drop, make_button_holder, make_collapsible_toggle,
+                      make_log_pane, make_section, make_title)
 from ._log import EmittingStream, make_log_appender
-from ._output_check import output_allowed
+from ._output_check import confirm_batch_output, output_allowed
+from ._zarr_options import (  # noqa: F401  (re-exported: part of this module's helpers)
+    DEFAULT_CHUNK_MB, FUSION_SHARD_MB, NGFF_FORMATS, PYRAMID_METHODS, auto_channel_names,
+    channel_error, channel_option_problems, channel_warning_text, chunk_shard_layout,
+    follow_auto_value, layout_summary, parse_channel_colors, parse_channel_names,
+)
 
 #: Mosaic readers offered in the widget.
 MOSAIC_READERS = mos.MOSAIC_READERS
@@ -39,16 +47,24 @@ _MAP_COLORS = {True: ((0.2, 0.9, 0.3, 0.15), (0.2, 0.9, 0.3, 1.0)),
 #: A press that moves more than this (canvas pixels) is a pan, not a click on the tile map.
 _CLICK_TOLERANCE = 4
 
+#: Camera registration models offered (see :mod:`zarrsmith.mosaic_manager.registration`).
+REGISTER_MODELS = ("rigid", "translation")
+#: Registration channel that registers every channel on its own images.
+REGISTER_ALL = "all"
+
 #: Columns of the CSV read by ``zarrsmith fuse --batch``.
 MOSAIC_BATCH_COLUMNS = [
     "input", "microscope", "output",
     "downsample", "projection", "blend", "channels", "groups", "cameras", "fields", "tiles", "skip_tiles",
     "timepoints", "reference_timepoint", "midline_axis", "out_dtype", "read_workers", "temp_dir", "overwrite", "flatfield",
-    "transforms", "transforms_only",
-    "chunk_size", "max_size(MB)", "scene_index", "zarr_format", "downscale_factor", "subset",
+    "transforms", "transforms_only", "register_cameras", "register_model", "register_channel",
+    "chunk_size", "max_size(MB)", "scene_index", "zarr_format", "downscale_factor", "method", "subset",
     "channel_colors", "channel_names", "num_levels", "shards", "shard_target_mb", "shard_exclude_axes",
     "drop_singleton", "num_workers",
 ]
+
+#: Axes that shards never merge: the fusion writes one channel of one timepoint at a time.
+_ALWAYS_UNMERGED = ("t", "c")
 
 # ---------------------------------------------------------------------------
 # helpers (no Qt, unit tested)
@@ -147,9 +163,21 @@ def fuse_kwargs(
     levels: int,
     workers: int,
     overwrite: bool,
+    downscale_factor: Optional[Sequence[int]] = None,
+    pyramid_method: Optional[str] = None,
+    channel_names: Optional[Sequence[str]] = None,
+    channel_colors: Optional[Sequence[str]] = None,
+    write_options: Optional[dict] = None,
 ) -> dict:
-    """Map the fusion widget values onto :func:`~zarrsmith.mosaic_manager.fuse_tiles` arguments."""
-    return {
+    """Map the fusion widget values onto :func:`~zarrsmith.mosaic_manager.fuse_tiles` arguments.
+
+    ``downscale_factor`` is the pyramid ``(z, y, x)`` factor, ``pyramid_method`` a
+    :data:`PYRAMID_METHODS` value (``"auto"``: the default of the data type),
+    ``channel_names``/``channel_colors`` the output channels (``None`` or empty: the tile
+    names and the default palette) and ``write_options`` those of :func:`write_options`.
+    Options left at ``None`` are not passed, so ``fuse_tiles`` uses its defaults.
+    """
+    kwargs = {
         "channels": list(channels),
         "projection": _PROJECTIONS[projection],
         "blend": blend,
@@ -158,6 +186,104 @@ def fuse_kwargs(
         "workers": int(workers),
         "overwrite": bool(overwrite),
     }
+    if downscale_factor is not None:
+        kwargs["downscale_factor"] = tuple(int(v) for v in downscale_factor)
+    if pyramid_method is not None and pyramid_method != "auto":
+        kwargs["pyramid_method"] = pyramid_method
+    if channel_names:
+        kwargs["channel_names"] = list(channel_names)
+    if channel_colors:
+        kwargs["channel_colors"] = list(channel_colors)
+    kwargs.update(write_options or {})
+    return kwargs
+
+
+def zarr_layout(plan, *, chunk_auto: bool = True, chunk_mb: float = DEFAULT_CHUNK_MB,
+                chunk_zyx: Sequence[int] = (32, 256, 256), zarr_format: int = 3, shards: str = "auto",
+                shard_mb: float = FUSION_SHARD_MB, shard_exclude_axes: Sequence[str] = (), workers: int = 0,
+                cores: Optional[int] = None, free_mb: Optional[float] = None) -> dict:
+    """Level-0 chunks, shards and fusion workers of the output of ``plan`` (a
+    :class:`~zarrsmith.mosaic_manager.fusion.FusionPlan`), with the same functions as
+    ``zarrsmith fuse`` and :func:`~zarrsmith.mosaic_manager.fuse_tiles`.
+
+    Returns ``chunks`` (auto: :func:`auto_chunks` of ``chunk_mb`` and the plan's voxel size;
+    else ``chunk_zyx``), ``shards`` (the shard shape that ``shards="auto"`` writes for level 0,
+    ``None`` without shards: ``shards="none"`` or zarr v2), ``exclude`` (axes shards never
+    merge: always ``t`` and ``c``, plus ``shard_exclude_axes``), ``block_bytes`` and
+    ``n_blocks`` (size and number of the write blocks), ``workers``
+    (:func:`~zarrsmith.mosaic_manager.fusion.fusion_workers` of ``workers``, 0: automatic)
+    and ``auto_workers``.
+    """
+    from zarrsmith.mosaic_manager.fusion import fusion_workers
+
+    layout = chunk_shard_layout(plan.axes, plan.shape, plan.dtype, chunk_auto=chunk_auto, chunk_mb=chunk_mb,
+                                chunk_zyx=chunk_zyx, zarr_format=zarr_format, shards=shards, shard_mb=shard_mb,
+                                shard_exclude_axes=_ALWAYS_UNMERGED + tuple(shard_exclude_axes),
+                                voxel_size=plan.voxel_size)
+    block = layout["shards"] or layout["chunks"]
+    with warnings.catch_warnings():  # the estimate shows the number; fuse_tiles warns when it fuses
+        warnings.simplefilter("ignore")
+        layout["workers"] = fusion_workers(plan, block, int(workers), cores=cores, free_mb=free_mb)
+    layout["auto_workers"] = int(workers) <= 0
+    return layout
+
+
+def write_options(layout: dict, *, zarr_format: int = 3, shard_mb: float = FUSION_SHARD_MB,
+                  drop_singleton: bool = True, num_workers: int = 0) -> dict:
+    """OME-Zarr ``**write_options`` of :func:`~zarrsmith.mosaic_manager.fuse_tiles` for a
+    :func:`zarr_layout`: its chunks; ``shards="auto"`` with ``shard_mb`` (every pyramid
+    level gets its own shards) or no shards; ``num_workers`` threads to build the pyramid
+    (0: automatic, from the cores and the shard size that fits in memory)."""
+    zarr_format = int(zarr_format)
+    options = {
+        "chunks": tuple(int(c) for c in layout["chunks"]),
+        "zarr_format": zarr_format,
+        "ngff_version": "0.5" if zarr_format == 3 else "0.4",
+        "drop_singleton": bool(drop_singleton),
+        "shards": "auto" if layout["shards"] is not None else None,
+    }
+    if layout["shards"] is not None:
+        options["shard_target_mb"] = float(shard_mb)
+        options["shard_exclude_axes"] = tuple(layout["exclude"])
+    if int(num_workers) > 0:
+        options["num_workers"] = int(num_workers)
+    return options
+
+
+def register_options(*, register_cameras: bool, register_model: str, register_channel: Optional[str],
+                     reference_timepoint=None) -> Optional[dict]:
+    """:meth:`~zarrsmith.mosaic_manager.MosaicManager.register_cameras` options from the widget
+    values, or ``None`` when the cameras are not registered. ``register_channel`` is the
+    reference channel (``"all"``: every channel registered on its own; ``None``: the first);
+    ``reference_timepoint`` the fusion's (the registration is measured there, or at every
+    timepoint for ``"all"``)."""
+    if not register_cameras:
+        return None
+    options = {"model": register_model or "rigid", "reference_channel": register_channel or None}
+    if reference_timepoint is not None:
+        options["reference_timepoint"] = reference_timepoint
+    return options
+
+
+def run_fusion(mosaic, tiles, out, kwargs: dict, register: Optional[dict] = None,
+               transforms_only: bool = False, plan_kwargs: Optional[dict] = None):
+    """The background part of *Fuse to OME-Zarr*: register the camera views of ``tiles`` in
+    place (``register``: options of :meth:`MosaicManager.register_cameras
+    <zarrsmith.mosaic_manager.MosaicManager.register_cameras>`, ``None``: no registration),
+    then fuse them (``kwargs`` of :func:`~zarrsmith.mosaic_manager.fuse_tiles`) or, with
+    ``transforms_only``, only write their transforms next to ``out`` (``plan_kwargs`` of
+    :func:`~zarrsmith.mosaic_manager.plan_fusion`).
+
+    Returns ``(result, registrations)``: the fused ``ZarrManager`` (or the transforms path)
+    and the camera registrations measured (empty without ``register``).
+    """
+    registrations = mosaic.register_cameras(tiles, **register) if register else {}
+    if transforms_only:
+        plan = mos.plan_fusion(tiles, **(plan_kwargs or {}))
+        path = mos.write_transforms(mos.default_transforms_path(out),
+                                    mos.transforms_document(plan, tile_id=mosaic.tile_id, source=str(mosaic.path)))
+        return path, registrations
+    return mos.fuse_tiles(tiles, out, **kwargs), registrations
 
 
 def tile_layers(layers, mosaic_path) -> list:
@@ -360,6 +486,20 @@ def picked_tiles(mosaic, tiles, picked: Optional[Sequence[str]]):
     return [t for t in tiles if stack_id(mosaic, t) in picked]
 
 
+def _join_names(names) -> str:
+    """Space separated names for a batch CSV cell, read back by ``fuse --batch`` with ``shlex.split``.
+
+    A name with spaces or quotes is put in double quotes ("Alexa 488"): Excel keeps them, while it
+    drops a leading single quote when it saves a CSV.
+    """
+    def quote(name):
+        name = str(name)
+        if not re.search(r"[\s'\"\\]", name):
+            return name
+        return '"' + name.replace("\\", "\\\\").replace('"', '\\"') + '"'
+    return " ".join(quote(n) for n in names)
+
+
 def batch_row(*, input_path, microscope: str, output, values: dict, all_groups: Sequence[str],
               skip_ids: Sequence[str], picked: Optional[Sequence[str]] = None,
               all_stacks: Sequence[str] = (), all_fields: Sequence[str] = (),
@@ -375,7 +515,16 @@ def batch_row(*, input_path, microscope: str, output, values: dict, all_groups: 
     reader has none, and the column stays empty). The ``timepoints`` column stays empty
     (every timepoint) when ``values["timepoints"]`` is missing or covers ``all_timepoints``;
     likewise ``cameras`` with ``all_cameras``. ``transforms`` (a file, or ``None``) and
-    ``transforms_only`` are the transforms options.
+    ``transforms_only`` are the transforms options. ``register_cameras``, ``register_model``
+    and ``register_channel`` give the camera registration columns (empty when the cameras
+    are not registered; the timepoints follow the ``reference_timepoint`` column).
+
+    The OME-Zarr columns come from the additional parameters, each left empty (the
+    ``zarrsmith fuse`` default) when its value is missing: ``pyramid_z/y/x``
+    (``downscale_factor``), ``pyramid_method`` (``method``, empty for ``"auto"``), ``ngff``
+    (``zarr_format``), ``drop_singleton``, ``num_workers`` (empty for 0, automatic),
+    ``channel_names``/``channel_colors`` (lists), and ``layout``, a :func:`zarr_layout`
+    with ``shard_mb``: its chunks (``chunk_size``, in output axis order) and shards.
     """
     groups = list(values["groups"])
     fields = list(values.get("fields") or ())
@@ -383,28 +532,56 @@ def batch_row(*, input_path, microscope: str, output, values: dict, all_groups: 
     cameras = list(values.get("cameras") or ())
     reference = values.get("reference_timepoint")
     transforms = transforms_choice(values.get("transforms"))
+    register = register_options(register_cameras=bool(values.get("register_cameras")),
+                                register_model=values.get("register_model") or "rigid",
+                                register_channel=values.get("register_channel"))
+    layout = values.get("layout")
+    pyramid = [values.get(f"pyramid_{ax}") for ax in "zyx"]
+    method = values.get("pyramid_method")
+    num_workers = int(values.get("num_workers") or 0)
+    zarr_columns = {
+        "downscale_factor": " ".join(str(int(v)) for v in pyramid) if None not in pyramid else "",
+        "method": "" if method in (None, "auto") else method,
+        "zarr_format": str(NGFF_FORMATS[values["ngff"]]) if values.get("ngff") else "",
+        "drop_singleton": "" if values.get("drop_singleton") is None else str(bool(values["drop_singleton"])).lower(),
+        "num_workers": str(num_workers) if num_workers > 0 else "",
+        "channel_names": _join_names(values.get("channel_names") or ()),
+        "channel_colors": " ".join(values.get("channel_colors") or ()),
+    }
+    if layout is not None:
+        sharded = layout["shards"] is not None
+        zarr_columns.update({
+            "chunk_size": " ".join(str(int(c)) for c in layout["chunks"]),
+            "shards": "auto" if sharded else "none",
+            "shard_target_mb": str(values.get("shard_mb", FUSION_SHARD_MB)) if sharded else "",
+            "shard_exclude_axes": " ".join(layout["exclude"]) if sharded else "",
+        })
     return {
+        **zarr_columns,
         "input": str(Path(input_path)),
         "microscope": microscope,
         "output": str(Path(output)),
         "downsample": f"{values['ds_z']} {values['ds_y']} {values['ds_x']}",
         "projection": _PROJECTIONS[values["projection"]] or "none",
         "blend": values["blend"],
-        "channels": " ".join(values["channels"]),
+        "channels": _join_names(values["channels"]),
         # every group selected = the default (all); "(none)" is how the CLI sees a missing group
-        "groups": "" if set(groups) == set(all_groups) else " ".join("None" if g == NO_GROUP else g for g in groups),
-        "fields": "" if not fields or (len(all_fields) == 1 and set(fields) >= set(all_fields)) else " ".join(fields),
-        "tiles": "" if picked is None or set(picked) >= set(all_stacks) else " ".join(picked),
-        "skip_tiles": " ".join(skip_ids),
+        "groups": "" if set(groups) == set(all_groups) else _join_names("None" if g == NO_GROUP else g for g in groups),
+        "fields": "" if not fields or (len(all_fields) == 1 and set(fields) >= set(all_fields)) else _join_names(fields),
+        "tiles": "" if picked is None or set(picked) >= set(all_stacks) else _join_names(picked),
+        "skip_tiles": _join_names(skip_ids),
         "timepoints": "" if not timepoints or set(timepoints) >= set(all_timepoints) else " ".join(str(t) for t in timepoints),
         "reference_timepoint": "" if reference is None else str(reference),
         "num_levels": str(values["levels"]),
         "read_workers": str(values["workers"]),
         "overwrite": str(bool(values["overwrite"])).lower(),
         "flatfield": "" if flatfield is None else str(bool(flatfield)).lower(),
-        "cameras": "" if not cameras or set(cameras) >= set(all_cameras) else " ".join(cameras),
+        "cameras": "" if not cameras or set(cameras) >= set(all_cameras) else _join_names(cameras),
         "transforms": "" if transforms is None else str(transforms),
         "transforms_only": "true" if values.get("transforms_only") else "",
+        "register_cameras": "true" if register else "",
+        "register_model": register["model"] if register else "",
+        "register_channel": (register["reference_channel"] or "") if register else "",
     }
 
 
@@ -413,17 +590,6 @@ def shown_contrast_limits(layers, mosaic) -> dict:
     (their contrast is linked per channel), to keep it when tiles are shown again."""
     return {mosaic.tiles[layer.metadata["mosaic_tile"]].channel: tuple(float(v) for v in layer.contrast_limits)
             for layer in tile_layers(layers, mosaic.path)}
-
-
-def apply_display_windows(layers, windows, dtype) -> None:
-    """Give the image layers of a fused result its stored display windows (one per
-    channel, in layer order), with the slider over the whole dtype range."""
-    images = [layer for layer in layers if hasattr(layer, "contrast_limits")]
-    for layer, window in zip(images[-len(windows):] if windows else [], windows):
-        if np.issubdtype(np.dtype(dtype), np.integer):
-            info = np.iinfo(np.dtype(dtype))
-            layer.contrast_limits_range = (info.min, info.max)
-        layer.contrast_limits = window
 
 
 def show_first_timepoint(viewer, axes: str) -> None:
@@ -440,9 +606,10 @@ def _scan_worker(reader, path, options=None):
 
 
 @thread_worker
-def _fuse_worker(tiles, out, kwargs):
-    """Run the fusion in the background and return the written dataset."""
-    return mos.fuse_tiles(tiles, out, **kwargs)
+def _fuse_worker(mosaic, tiles, out, kwargs, register=None, transforms_only=False, plan_kwargs=None):
+    """Run :func:`run_fusion` in the background (registration, then fusion or transforms)."""
+    return run_fusion(mosaic, tiles, out, kwargs, register=register, transforms_only=transforms_only,
+                      plan_kwargs=plan_kwargs)
 
 
 # ---------------------------------------------------------------------------
@@ -470,11 +637,14 @@ def mosaic_widget():
             state["streams"] = None
 
     def _busy(busy: bool):
+        state["busy"] = busy
         load_widget.enabled = not busy
         has_mosaic = state["mosaic"] is not None
         show_widget.enabled = has_mosaic and not busy
         fuse_widget.enabled = has_mosaic and not busy
         batch_widget.enabled = has_mosaic and not busy
+        if "fields_holder" in ui:
+            ui["fields_holder"].setEnabled(has_mosaic and not busy)
         ui["fuse_holder"].setEnabled(has_mosaic and not busy)
 
     # ----- tile map: click a rectangle to pick or unpick that stack position -----
@@ -537,7 +707,8 @@ def mosaic_widget():
         call_button="Load tiles",
         microscope={"choices": list(MOSAIC_READERS)},
         input_path={"widget_type": "FileEdit", "mode": "d", "label": "Acquisition",
-                    "tooltip": "Acquisition folder (Luxendo, Opera) or .czi file (Zeiss)."},
+                    "tooltip": "Acquisition folder (Luxendo, Opera), .czi file (Zeiss), or folder of "
+                               "OME-Zarr stores (zarr), placed at their stage positions."},
         flatfield={"label": "Flat-field correction (Opera)",
                    "tooltip": "Correct the tiles with the flat-field profiles stored by Harmony, "
                               "as in the images stitched by Harmony."},
@@ -587,6 +758,12 @@ def mosaic_widget():
         fuse_widget.timepoints.visible = fuse_widget.reference_timepoint.visible = len(timepoints) > 1
         cameras = camera_labels(mosaic)
         state["transforms"] = None  # new tiles, at their stage positions
+        state["registered"] = False
+        fuse_widget.register_channel.choices = [REGISTER_ALL] + [c for c in channels if c != REGISTER_ALL]
+        fuse_widget.register_channel.value = channels[0]
+        for name in ("register_cameras", "register_model", "register_channel"):
+            getattr(fuse_widget, name).visible = bool(cameras)
+        _register_enabled()
         for w in (show_widget, fuse_widget):
             w.cameras.choices = cameras
             w.cameras.value = cameras
@@ -598,12 +775,18 @@ def mosaic_widget():
             w.fields.value = fields[:1]  # tiles of separate fields are not fused together
         show_widget.channels.value = channels[:1]  # one channel keeps napari responsive
         fuse_widget.channels.value = channels
-        fuse_widget.blend.value = "sigmoid"  # smooth between tiles and between groups
+        _follow_channel_names(reset=True)  # this mosaic's channel names, not the previous one's
+        labels = all(mos.fusion.tile_data_type(t) == "label" for t in mosaic.tiles)
+        # smooth between tiles and between groups; label ids are copied, never blended
+        fuse_widget.blend.value = "none" if labels else "sigmoid"
         lo, hi = mosaic.bounding_box()
         print(f"{len(mosaic.tiles)} tiles, channels {channels}, groups {groups}, fields {fields}")
+        if labels:
+            print("Label tiles: they are fused into a label image, without blending (blend none).")
         if cameras:
             print(f"{len(cameras)} cameras {cameras}: fused into one image, blended along z (the right view "
-                  "mirrored back); pick cameras to fuse only some of them.")
+                  "mirrored back); pick cameras to fuse only some of them. Tick 'Register cameras' to align "
+                  "the views on the images first (the stage positions alone leave a jump at the handover).")
         if len(timepoints) > 1:
             print(f"{len(timepoints)} timepoints: {timepoints}. Shown tiles have a time slider, starting on "
                   f"timepoint {timepoints[0]}; every timepoint is fused with the geometry of the reference timepoint.")
@@ -620,7 +803,6 @@ def mosaic_widget():
             print(f"Tile map: {len(tile_map.data)} stack positions, all picked. In the 2D view, click a tile "
                   "to pick or unpick it for showing and fusing; Shift + drag picks, Ctrl + drag unpicks "
                   "every tile touched by a box.")
-        batch_widget.batch_csv_path.value = input_path.parent / "mosaic_batch.csv"
         _update_output(force=True)
         _update_plan()
 
@@ -682,6 +864,22 @@ def mosaic_widget():
         cameras={"widget_type": "Select", "choices": [], "allow_multiple": True,
                  "tooltip": "Cameras to fuse. The opposing views of a MuVi SPIM are blended along z, each "
                             "camera on the side it images sharply."},
+        register_cameras={"label": "Register cameras", "widget_type": "CheckBox", "value": False,
+                          "tooltip": "Align the camera views on the images before fusing (about a minute per "
+                                     "stack): the transform between the right and the left view is measured "
+                                     "around the z centre of the stack, where the fusion hands over from one "
+                                     "camera to the other, and applied to the right view. Replaces the "
+                                     "positions of a transforms file for the fused tiles; the transforms "
+                                     "written with the output record the registration (reuse them as "
+                                     "'Transforms' to skip measuring again)."},
+        register_model={"label": "Registration model", "choices": list(REGISTER_MODELS), "value": "rigid",
+                        "tooltip": "rigid: translation and rotation (the right view is resampled on the left "
+                                   "grid). translation: the right view is only moved."},
+        register_channel={"label": "Registration channel", "widget_type": "ComboBox", "choices": [REGISTER_ALL],
+                          "tooltip": "Reference channel: the transform is measured on it (e.g. a nuclear "
+                                     "stain) and applied to every channel. 'all': every channel is "
+                                     "registered on its own images. Timepoints follow the reference "
+                                     "timepoint ('all': every timepoint registered)."},
         fields={"widget_type": "Select", "choices": [], "allow_multiple": True,
                 "tooltip": "Field to fuse: fields are groups of touching tiles. Fields are fused one at a "
                            "time; tiles from several fields are not fused."},
@@ -698,11 +896,56 @@ def mosaic_widget():
                            "tooltip": "Leave a skipped tile's position blank in every channel."},
         projection={"choices": list(_PROJECTIONS), "value": "none (3D)"},
         blend={"choices": list(mos.fusion.BLENDS), "value": "sigmoid"},
-        ds_z={"label": "Downsample Z", "min": 1, "max": 256, "value": 4},
-        ds_y={"label": "Downsample Y", "min": 1, "max": 256, "value": 8},
-        ds_x={"label": "Downsample X", "min": 1, "max": 256, "value": 8},
-        levels={"label": "Resolution levels", "min": 1, "max": 10, "value": 3},
-        workers={"label": "Workers", "min": 1, "max": 64, "value": 4},
+        ds_z={"label": "Downsample Z", "min": 1, "max": 256, "value": 1,
+              "tooltip": "Downsampling of the tiles while they are read (each output voxel is the mean of a block)."},
+        ds_y={"label": "Downsample Y", "min": 1, "max": 256, "value": 1},
+        ds_x={"label": "Downsample X", "min": 1, "max": 256, "value": 1},
+        levels={"label": "Resolution levels", "min": 1, "max": 10, "value": 3,
+                "tooltip": "Number of pyramid levels of the output. Filled in as zarrsmith fuse chooses: "
+                           "until no axis of the coarsest level is above 2048 voxels."},
+        pyramid_method={"label": "Method", "choices": list(PYRAMID_METHODS), "value": "auto",
+                        "tooltip": "Downsampling of the pyramid levels. auto: mean for intensity images, "
+                                   "nearest for labels (mean is refused for labels)."},
+        pyramid_z={"label": "Pyramid Z", "min": 1, "max": 16, "value": 2,
+                   "tooltip": "Factor between two pyramid levels (z is ignored for projections)."},
+        pyramid_y={"label": "Pyramid Y", "min": 1, "max": 16, "value": 2},
+        pyramid_x={"label": "Pyramid X", "min": 1, "max": 16, "value": 2},
+        ngff={"label": "NGFF", "choices": list(NGFF_FORMATS), "value": "0.5 (zarr v3)",
+              "tooltip": "OME-Zarr version: 0.5 (zarr v3, with shards) or 0.4 (zarr v2, no shards)."},
+        drop_singleton={"label": "Drop singleton axes", "widget_type": "CheckBox", "value": True,
+                        "tooltip": "Leave t, c and z axes of size 1 out of the output."},
+        chunk_auto={"label": "auto", "widget_type": "CheckBox", "value": True,
+                    "tooltip": "Choose the chunk shape from the output: about the given size (uncompressed), "
+                               "1 along t and c, about cubic in micrometers, at most 32 z planes. "
+                               "Untick to type it."},
+        chunk_mb={"label": "Chunk MB", "widget_type": "FloatSpinBox", "min": 0.25, "max": 1024, "step": 0.25,
+                  "value": DEFAULT_CHUNK_MB, "tooltip": "Target uncompressed size of a chunk (auto chunks)."},
+        chunk_z={"label": "Chunk Z", "min": 1, "max": 2**16, "value": 32,
+                 "tooltip": "Chunk shape (ignored along z for projections); filled in when auto is ticked."},
+        chunk_y={"label": "Chunk Y", "min": 1, "max": 2**16, "value": 256},
+        chunk_x={"label": "Chunk X", "min": 1, "max": 2**16, "value": 256},
+        shards={"label": "Sharding", "choices": ["auto", "none"], "value": "auto",
+                "tooltip": "auto: group whole chunks into shard files of at most the given size (zarr v3 only; "
+                           "every pyramid level gets its own). none: one file per chunk."},
+        shard_mb={"label": "Shard MB", "min": 1, "max": 100000, "value": FUSION_SHARD_MB,
+                  "tooltip": "Target uncompressed size of a shard. A fusion worker holds one shard at a time."},
+        shard_exclude_axes={"label": "Never merge", "widget_type": "Select", "choices": ["z", "y", "x"],
+                            "allow_multiple": True, "value": [],
+                            "tooltip": "Axes along which shards never group chunks (t and c never are: "
+                                       "the fusion writes one channel of one timepoint at a time)."},
+        workers={"label": "Fusion workers (0 = auto)", "min": 0, "max": 128, "value": 0,
+                 "tooltip": "Regions (shards) fused in parallel. 0: half of the cores (at most 16), as many "
+                            "as fit in half of the free RAM, one shard each."},
+        num_workers={"label": "Write threads (0 = auto)", "min": 0, "max": 256, "value": 0,
+                     "tooltip": "Threads building the pyramid levels. 0: half of the cores (at most 8), "
+                                "reduced so the shards being written fit in half of the free RAM."},
+        channel_names={"label": "Channel names", "widget_type": "LineEdit", "value": "",
+                       "tooltip": "Names of the output channels, separated by spaces, one per fused channel. "
+                                  "Filled in with the selected tile channels (spaces replaced by "
+                                  "underscores) until you type names of your own."},
+        channel_colors={"label": "Channel colors", "widget_type": "LineEdit", "value": "",
+                        "tooltip": "Colours of the output channels (hex codes such as FF00FF or names such as "
+                                   "magenta), separated by spaces, one per fused channel. Empty: the default palette."},
         overwrite={"label": "Overwrite output", "widget_type": "CheckBox", "value": False},
         transforms_file={"widget_type": "FileEdit", "mode": "r", "label": "Transforms (optional)",
                          "filter": "*.json",
@@ -719,6 +962,9 @@ def mosaic_widget():
         channels=(),
         groups=(),
         cameras=(),
+        register_cameras=False,
+        register_model="rigid",
+        register_channel=REGISTER_ALL,
         fields=(),
         timepoints=(),
         reference_timepoint=None,
@@ -726,11 +972,28 @@ def mosaic_widget():
         skip_all_channels=False,
         projection="none (3D)",
         blend="sigmoid",
-        ds_z=4,
-        ds_y=8,
-        ds_x=8,
+        ds_z=1,
+        ds_y=1,
+        ds_x=1,
         levels=3,
-        workers=4,
+        pyramid_method="auto",
+        pyramid_z=2,
+        pyramid_y=2,
+        pyramid_x=2,
+        ngff="0.5 (zarr v3)",
+        drop_singleton=True,
+        chunk_auto=True,
+        chunk_mb=DEFAULT_CHUNK_MB,
+        chunk_z=32,
+        chunk_y=256,
+        chunk_x=256,
+        shards="auto",
+        shard_mb=FUSION_SHARD_MB,
+        shard_exclude_axes=(),
+        workers=0,
+        num_workers=0,
+        channel_names="",
+        channel_colors="",
         overwrite=False,
         transforms_file: Path = Path(),
         transforms_only=False,
@@ -762,9 +1025,25 @@ def mosaic_widget():
             print(f"ERROR: {plan.error}")
             _release()
             return
+        try:
+            zarr_kwargs, layout = _zarr_kwargs(plan)
+            kwargs.update(zarr_kwargs)
+            kwargs["workers"] = layout["workers"]
+        except ValueError as e:
+            if not transforms_only:  # only the transforms are written: the zarr options do not matter
+                _capture()
+                print(f"Cannot fuse: {e}")
+                _release()
+                return
         out = Path(output_path)
         _capture()
-        if transforms_only:
+        register = register_options(register_cameras=register_cameras and _register_shown(),
+                                    register_model=register_model, register_channel=register_channel,
+                                    reference_timepoint=_time_options().get("reference_timepoint"))
+        if register and len({t.camera for t in tiles}) < 2:
+            print("Register cameras: the fused tiles come from one camera, nothing to register.")
+            register = None
+        if transforms_only and not register:
             try:
                 path = mos.write_transforms(mos.default_transforms_path(out),
                                             mos.transforms_document(plan, tile_id=mosaic.tile_id,
@@ -775,27 +1054,49 @@ def mosaic_widget():
             finally:
                 _release()
             return
-        if not output_allowed(out, overwrite=overwrite, sources=[state["input_path"]]):
+        if not transforms_only and not output_allowed(out, overwrite=overwrite, sources=[state["input_path"]]):
             _release()
             return
 
-        print(f"Fusing {len(plan.tiles)} tiles into {out}: {plan.summary()}")
+        if register:
+            if state.get("transforms") is not None:
+                print("Register cameras: the fused tiles start from their stage positions (the transforms "
+                      "file is not used for them).")
+            ch = register["reference_channel"]
+            on = "every channel on its own" if ch == REGISTER_ALL else (ch or mosaic.channels[0])
+            print(f"Registering the camera views ({register['model']}, on {on}) at the camera handover; "
+                  "this takes about a minute per stack and channel measured...")
+        if transforms_only:
+            print(f"Writing the transforms of {len(plan.tiles)} tiles (nothing fused).")
+        else:
+            print(f"Fusing {len(plan.tiles)} tiles into {out}: {plan.summary()}")
+            print(f"OME-Zarr {fuse_widget.ngff.value}: {layout_summary(plan.axes, plan.dtype, layout)}")
+        plan_kwargs = {k: kwargs[k] for k in ("channels", "projection", "blend", "ds", "skip")}
+        plan_kwargs.update(_time_options())
         # all the tiles, not plan.tiles: skipped tiles and the reference timepoint set the geometry
-        worker = _fuse_worker(tiles, out, kwargs)
+        worker = _fuse_worker(mosaic, tiles, out, kwargs, register=register, transforms_only=transforms_only,
+                              plan_kwargs=plan_kwargs)
+        if register:
+            state["registered"] = True  # the tiles move in place: put them back before the next use
         _busy(True)
 
         @worker.returned.connect
-        def _done(zm):
-            print(f"Fusion completed: {out}")
+        def _done(result):
+            zm, registrations = result
+            for reg in registrations.values():
+                print(f"Camera registration: {reg.summary()}")
             _busy(False)
+            if transforms_only:
+                print(f"Transforms of {len(plan.tiles)} tiles written to {zm} (nothing fused).")
+                _release()
+                return
+            print(f"Fusion completed: {out}")
             _release()
             if open_result:
                 _clear_layers()
-                tile_map = _tile_map()
-                if tile_map is not None:  # the result starts at 0, not at the stage position
-                    tile_map.visible = False
+                # the result opens at its stage position (its NGFF translation), on the tile map,
+                # with the display windows of the fusion (visualize applies the stored ones)
                 zm.visualize(viewer=viewer)
-                apply_display_windows(viewer.layers, mos.display_windows(out), zm.metadata["dtype"])
                 show_first_timepoint(viewer, "".join(zm.metadata["axes"]))
 
         @worker.errored.connect
@@ -809,6 +1110,10 @@ def mosaic_widget():
     plan_label = QLabel("Load a mosaic to see the output size.")
     plan_label.setWordWrap(True)
     plan_label.setStyleSheet("QLabel { color: #aaaaaa; }")
+    plan_warning = QLabel()  # why the plan cannot be fused, in the color of channel_warning
+    plan_warning.setWordWrap(True)
+    plan_warning.setStyleSheet("QLabel { color: #e8a33d; }")
+    plan_warning.setVisible(False)
 
     def _current_plan():
         mosaic = state["mosaic"]
@@ -834,14 +1139,125 @@ def mosaic_widget():
         when it is cleared (only when the choice changed)."""
         mosaic = state["mosaic"]
         choice = transforms_choice(fuse_widget.transforms_file.value)
-        if mosaic is None or choice == state.get("transforms"):
+        # a camera registration (done for one fusion) is undone too: the next fusion measures again;
+        # never while a fusion runs (it uses the tiles), e.g. the size estimate refreshed by napari events
+        if mosaic is None or state.get("busy") or (choice == state.get("transforms") and not state.get("registered")):
             return
         mosaic.reset_transforms()
         state["transforms"] = None
+        state["registered"] = False
         if choice is not None:
             doc = mosaic.apply_transforms(choice)
             state["transforms"] = choice
             print(f"Tiles placed with {choice.name} ({doc.get('method')}, {len(doc['tiles'])} tile(s)).")
+
+    def _zarr_format() -> int:
+        return NGFF_FORMATS[fuse_widget.ngff.value]
+
+    def _zarr_layout(plan) -> dict:
+        """Chunks, shards and fusion workers of the output of ``plan`` (see :func:`zarr_layout`)."""
+        w = fuse_widget
+        return zarr_layout(plan, chunk_auto=w.chunk_auto.value,
+                           chunk_mb=w.chunk_mb.value, chunk_zyx=(w.chunk_z.value, w.chunk_y.value, w.chunk_x.value),
+                           zarr_format=_zarr_format(), shards=w.shards.value, shard_mb=w.shard_mb.value,
+                           shard_exclude_axes=tuple(w.shard_exclude_axes.value), workers=w.workers.value)
+
+    def _channel_options(plan) -> tuple:
+        """The typed channel names and colours, checked against the fused channels (``ValueError``)."""
+        error = channel_error(channel_option_problems(fuse_widget.channel_names.value,
+                                                      fuse_widget.channel_colors.value, plan.channels))
+        if error:
+            raise ValueError(error)
+        return (parse_channel_names(fuse_widget.channel_names.value),
+                parse_channel_colors(fuse_widget.channel_colors.value))
+
+    def _follow_channel_names(*_, reset=False):
+        """Fill in the names of the selected channels (spaces -> underscores) until the user types
+        names of their own; ``reset`` (a new mosaic) replaces whatever is there."""
+        if reset:
+            fuse_widget.channel_names.value = ""
+        follow_auto_value(fuse_widget.channel_names, auto_channel_names(fuse_widget.channels.value),
+                          state, "auto_channel_names")
+
+    def _check_channel_options(*_):
+        """Warn, while typing, about channel names or colours that the fusion would refuse."""
+        problems = channel_option_problems(fuse_widget.channel_names.value, fuse_widget.channel_colors.value,
+                                           list(fuse_widget.channels.value))
+        text = channel_warning_text(problems)
+        channel_warning.setText(text)
+        channel_warning.setVisible(bool(text))
+        for name, messages in problems.items():
+            getattr(fuse_widget, name).native.setStyleSheet(
+                "QLineEdit { border: 1px solid #e8a33d; }" if messages else "")
+        return problems
+
+    channel_warning = QLabel()
+    channel_warning.setWordWrap(True)
+    channel_warning.setStyleSheet("QLabel { color: #e8a33d; }")
+    channel_warning.setVisible(False)
+
+    def _zarr_kwargs(plan) -> tuple:
+        """``(fuse_tiles options from the additional parameters, zarr layout)``; ``ValueError``
+        for channel names or colours that cannot be used, or a pyramid method refused for the data."""
+        from zarrsmith.utils.downsampling import resolve_downsampling_method
+
+        w = fuse_widget
+        names, colors = _channel_options(plan)
+        method = None if w.pyramid_method.value == "auto" else w.pyramid_method.value
+        resolve_downsampling_method(method, plan.data_type)  # e.g. mean for labels: refused before fusing
+        layout = _zarr_layout(plan)
+        options = write_options(layout, zarr_format=_zarr_format(), shard_mb=w.shard_mb.value,
+                                drop_singleton=w.drop_singleton.value, num_workers=w.num_workers.value)
+        kwargs = {"downscale_factor": (w.pyramid_z.value, w.pyramid_y.value, w.pyramid_x.value), **options}
+        if method is not None:
+            kwargs["pyramid_method"] = method
+        if names:
+            kwargs["channel_names"] = names
+        if colors:
+            kwargs["channel_colors"] = colors
+        return kwargs, layout
+
+    def _show_chunks(plan, layout) -> None:
+        """Fill in the chunk shape chosen automatically, and lock what does not apply."""
+        w = fuse_widget
+        auto = bool(w.chunk_auto.value)
+        flat = "z" not in plan.axes
+        if auto:
+            state["syncing_chunks"] = True
+            try:
+                sizes = dict(zip(plan.axes, layout["chunks"]))
+                for ax in "yx" if flat else "zyx":
+                    getattr(w, f"chunk_{ax}").value = sizes[ax]
+            finally:
+                state["syncing_chunks"] = False
+        w.chunk_mb.enabled = auto
+        w.chunk_y.enabled = w.chunk_x.enabled = not auto
+        w.chunk_z.enabled = not auto and not flat
+        w.pyramid_z.enabled = not flat
+
+    def _show_levels(plan) -> None:
+        """Fill in the number of pyramid levels zarrsmith fuse would choose, unless the user typed one
+        (the field then no longer holds the value filled in last)."""
+        from zarrsmith.mosaic_manager.fusion import default_fusion_levels
+
+        w = fuse_widget
+        if state.get("auto_levels") not in (None, w.levels.value):
+            return
+        levels = min(w.levels.max, default_fusion_levels(plan, (w.pyramid_z.value, w.pyramid_y.value,
+                                                                 w.pyramid_x.value)))
+        state["syncing_chunks"] = True  # filled in here: no new plan
+        try:
+            w.levels.value = levels
+        finally:
+            state["syncing_chunks"] = False
+        state["auto_levels"] = levels
+
+    def _sharding_enabled(*_):
+        """Shards are a zarr v3 (NGFF 0.5) feature."""
+        w = fuse_widget
+        v3 = _zarr_format() == 3
+        w.shards.enabled = v3
+        w.shard_mb.enabled = w.shard_exclude_axes.enabled = v3 and w.shards.value == "auto"
 
     def _time_options() -> dict:
         """Timepoint options of the fusion (none for a mosaic with a single timepoint)."""
@@ -862,13 +1278,40 @@ def mosaic_widget():
         return state["mosaic"].tiles_by_ids(ids) if ids else []
 
     def _update_plan(*_):
+        if state.get("syncing_chunks"):  # the chunk shape being filled in by this function
+            return
         try:
             plan = _current_plan()
         except (ValueError, KeyError, OSError) as e:
             plan_label.setText(f"Output: {e}")
+            plan_warning.setVisible(False)
             return
+        # Tiles from separate fields: shown in the warning color, like badly formatted channel options.
+        plan_warning.setText(f"ERROR: {plan.error}" if plan is not None and plan.error else "")
+        plan_warning.setVisible(bool(plan_warning.text()))
         if plan is not None:
-            plan_label.setText(f"Output: {plan.summary()}")
+            note = ""
+            if _register_shown() and fuse_widget.register_cameras.value and len(fuse_widget.cameras.value) > 1:
+                note = (f"; camera views registered on the images first ({fuse_widget.register_model.value}, "
+                        "about a minute per stack)")
+            text = f"Output: {plan.summary(with_error=False)}{note}"
+            if not plan.error:
+                try:
+                    layout = _zarr_layout(plan)
+                    _show_chunks(plan, layout)
+                    _show_levels(plan)
+                    text += f"\nZarr: {layout_summary(plan.axes, plan.dtype, layout)}"
+                except (ValueError, KeyError) as e:  # the estimate must never break the widget
+                    text += f"\nZarr: cannot estimate ({e})"
+            plan_label.setText(text)
+
+    def _register_shown() -> bool:
+        """The registration options are offered (the mosaic has several cameras)."""
+        return not fuse_widget.register_cameras.native.isHidden()
+
+    def _register_enabled(*_):
+        on = bool(fuse_widget.register_cameras.value)
+        fuse_widget.register_model.enabled = fuse_widget.register_channel.enabled = on
 
     def _update_output(*_, force=False):
         if "input_path" not in state:
@@ -884,8 +1327,16 @@ def mosaic_widget():
             state["auto_output"] = new
 
     for name in ("channels", "groups", "cameras", "fields", "timepoints", "reference_timepoint", "tiles_to_fuse",
-                 "skip_all_channels", "projection", "blend", "ds_z", "ds_y", "ds_x", "transforms_file"):
+                 "skip_all_channels", "projection", "blend", "ds_z", "ds_y", "ds_x", "transforms_file",
+                 "register_cameras", "register_model", "ngff", "chunk_auto", "chunk_mb", "chunk_z", "chunk_y",
+                 "chunk_x", "shards", "shard_mb", "shard_exclude_axes", "workers"):
         getattr(fuse_widget, name).changed.connect(_update_plan)
+    fuse_widget.register_cameras.changed.connect(_register_enabled)
+    fuse_widget.ngff.changed.connect(_sharding_enabled)
+    fuse_widget.shards.changed.connect(_sharding_enabled)
+    fuse_widget.channels.changed.connect(_follow_channel_names)
+    for name in ("channel_names", "channel_colors", "channels"):
+        getattr(fuse_widget, name).changed.connect(_check_channel_options)
     if viewer is not None:
         viewer.layers.selection.events.changed.connect(_update_plan)
         viewer.layers.events.removed.connect(_update_plan)
@@ -893,15 +1344,30 @@ def mosaic_widget():
     # ----- 4. batch CSV export (run later with zarrsmith fuse --batch) -----
     @magicgui(
         call_button="Append to batch CSV",
+        # Save dialog: browse to a folder and type a new name (or pick an existing CSV).
         batch_csv_path={"widget_type": "FileEdit", "mode": "w", "label": "Batch CSV",
-                        "filter": "*.csv"},
+                        "filter": "CSV files (*.csv)", "nullable": True,
+                        "tooltip": "CSV file the fusion is appended to (created if missing)."},
     )
-    def batch_widget(batch_csv_path: Path = Path("mosaic_batch.csv")):
+    def batch_widget(batch_csv_path: Optional[Path] = None):
+        _append_row(batch_csv_path)
+
+    def _append_row(batch_csv_path, output=None) -> bool:
+        """Append the fusion set in the widget to the batch CSV (to ``output`` if given)."""
+        if not batch_csv_path or Path(batch_csv_path).is_dir():
+            _capture()
+            print("ERROR: choose a batch CSV file first (Choose file...). The row is not appended.")
+            _release()
+            return False
         mosaic = state["mosaic"]
         values = {name: getattr(fuse_widget, name).value for name in
                   ("channels", "groups", "cameras", "fields", "projection", "blend", "ds_z", "ds_y", "ds_x",
-                   "levels", "workers", "overwrite", "transforms_only")}
+                   "levels", "workers", "overwrite", "transforms_only", "pyramid_method", "pyramid_z",
+                   "pyramid_y", "pyramid_x", "ngff", "drop_singleton", "shard_mb", "num_workers")}
         values["transforms"] = fuse_widget.transforms_file.value
+        if _register_shown():  # only for a mosaic with several cameras
+            values.update({name: getattr(fuse_widget, name).value
+                           for name in ("register_cameras", "register_model", "register_channel")})
         values.update(_time_options())
         try:
             plan = _current_plan()
@@ -912,26 +1378,70 @@ def mosaic_widget():
             print(f"ERROR: {plan.error} The row is not appended.")
             _release()
             return
+        if plan is not None:
+            try:
+                _, layout = _zarr_kwargs(plan)
+                values["channel_names"], values["channel_colors"] = _channel_options(plan)
+            except ValueError as e:
+                _capture()
+                print(f"ERROR: {e} The row is not appended.")
+                _release()
+                return
+            # the chunks the fusion would use now; the workers stay as typed (0: zarrsmith fuse
+            # chooses them with the same rule, on the machine that runs the batch)
+            values["layout"] = layout
         skip_ids = _skip_ids()
         row = batch_row(input_path=state["input_path"], microscope=state["microscope"],
-                        output=fuse_widget.output_path.value, values=values,
+                        output=output or fuse_widget.output_path.value, values=values,
                         all_groups=group_labels(mosaic), skip_ids=skip_ids, picked=_picked(),
                         all_stacks={stack_id(mosaic, t) for t in mosaic.tiles}, all_fields=mosaic.fields,
                         flatfield=state.get("flatfield"), all_timepoints=mosaic.timepoints,
                         all_cameras=camera_labels(mosaic))
         _capture()  # print into this widget's log, not wherever sys.stdout points
         try:
+            # An output the CSV already writes to: ask, and add it as _1, _2... on Yes.
+            if not confirm_batch_output(batch_csv_path, row):
+                return False
             if not output_allowed(row["output"], overwrite=values["overwrite"], sources=[state["input_path"]]):
-                return
+                return False
             path = append_batch_csv(batch_csv_path, row, MOSAIC_BATCH_COLUMNS)
             only = f", {len(row['tiles'].split())} picked stack position(s)" if row["tiles"] else ""
             blank = f", {len(skip_ids)} tile id(s) left blank" if skip_ids else ""
             print(f"Appended {Path(row['output']).name} to {path}{only}{blank}. Run it with:\n"
                   f"  zarrsmith fuse --batch \"{path}\"")
+            return True
         except OSError as e:
             print(f"Could not write the batch CSV: {e}")
+            return False
         finally:
             _release()
+
+    def _append_each_field(*_):
+        """One batch row per selected field (fields are fused one at a time), each with its
+        own output: the automatic name of that field, or the typed path with ``_<field>``."""
+        chosen = list(fuse_widget.fields.value)
+        if state["mosaic"] is None or not chosen:
+            _capture()
+            print("ERROR: select the fields to append under Fields.")
+            _release()
+            return
+        csv = batch_widget.batch_csv_path.value
+        typed = fuse_widget.output_path.value
+        own_path = state["auto_output"] is None or not same_path(typed, state["auto_output"])
+        appended = 0
+        try:
+            for field in chosen:
+                fuse_widget.fields.value = (field,)  # the plan and the automatic name follow
+                output = None
+                if own_path:
+                    parent, stem, suffix = split_zarr_name(typed)
+                    output = parent / f"{stem}_{field}{suffix or '.zarr'}"
+                appended += bool(_append_row(csv, output=output))
+        finally:
+            fuse_widget.fields.value = tuple(chosen)
+        _capture()
+        print(f"Appended {appended} of {len(chosen)} field(s) to the batch CSV.")
+        _release()
     for name in ("projection", "ds_z", "ds_y", "ds_x", "fields"):
         getattr(fuse_widget, name).changed.connect(_update_output)
 
@@ -950,8 +1460,38 @@ def mosaic_widget():
         w.native.layout().setSpacing(2)
         w.native.layout().setContentsMargins(0, 0, 0, 0)
 
+    for name in ("register_cameras", "register_model", "register_channel"):
+        getattr(fuse_widget, name).visible = False  # until a mosaic with several cameras is loaded
+    _register_enabled()
     fuse_widget.timepoints.native.setMaximumHeight(48)
     fuse_widget.timepoints.visible = fuse_widget.reference_timepoint.visible = False  # until a timelapse is loaded
+
+    # ----- additional parameters: collapsed rows of related controls, under the blend -----
+    fw = fuse_widget
+    advanced_rows = [
+        compact_row(fw, "Downsample", ("Z", "ds_z"), ("Y", "ds_y"), ("X", "ds_x")),
+        compact_row(fw, "Pyramid", ("Levels", "levels"), ("Method", "pyramid_method")),
+        compact_row(fw, "Pyramid factor", ("Z", "pyramid_z"), ("Y", "pyramid_y"), ("X", "pyramid_x")),
+        compact_row(fw, "Format", ("NGFF", "ngff"), (None, "drop_singleton")),
+        compact_row(fw, "Chunks", (None, "chunk_auto"), ("MB", "chunk_mb")),
+        compact_row(fw, "Chunk shape", ("Z", "chunk_z"), ("Y", "chunk_y"), ("X", "chunk_x")),
+        compact_row(fw, "Sharding", (None, "shards"), ("MB", "shard_mb")),
+        compact_row(fw, "Never merge", (None, "shard_exclude_axes")),
+        compact_row(fw, "Threads", ("Fusion", "workers"), ("Write", "num_workers")),
+        compact_row(fw, "Ch. names", (None, "channel_names")),
+        compact_row(fw, "Ch. colors", (None, "channel_colors")),
+    ]
+    fw.shard_exclude_axes.native.setMaximumHeight(56)
+    fw.channel_names.native.setPlaceholderText("tile channel names, e.g. GFP Alexa_488")
+    fw.channel_colors.native.setPlaceholderText("default palette, e.g. magenta 00FF00")
+    advanced_button = make_collapsible_toggle("Additional parameters", advanced_rows)
+    fuse_layout = fw.native.layout()
+    index = fuse_layout.indexOf(fw.blend.native.parent()) + 1
+    for offset, row_widget in enumerate([advanced_button] + advanced_rows):
+        fuse_layout.insertWidget(index + offset, row_widget)
+    for row_widget in advanced_rows:
+        row_widget.setVisible(False)
+    _sharding_enabled()
 
     fuse_button = fuse_widget._call_button.native
     fuse_widget.native.layout().removeWidget(fuse_button)
@@ -963,10 +1503,15 @@ def mosaic_widget():
     layout.setContentsMargins(4, 4, 4, 4)
     layout.addWidget(make_section(make_title("Mosaic loading:"), load_widget.native))
     layout.addWidget(make_section(make_title("Show tiles:"), show_widget.native))
-    layout.addWidget(make_section(make_title("Fuse to OME-Zarr:"), fuse_widget.native, plan_label,
-                                  ui["fuse_holder"]))
+    layout.addWidget(make_section(make_title("Fuse to OME-Zarr:"), fuse_widget.native, plan_label, plan_warning,
+                                  channel_warning, ui["fuse_holder"]))
     batch_widget.native.layout().setContentsMargins(0, 0, 0, 0)
-    layout.addWidget(make_section(make_title("Batch CSV export:"), batch_widget.native))
+    fields_button = QPushButton("Append each selected field")
+    fields_button.setToolTip("One row per field selected under Fields, each with its own output, "
+                             "instead of clicking Append once per field.")
+    fields_button.clicked.connect(_append_each_field)
+    ui["fields_holder"] = make_button_holder(fields_button)
+    layout.addWidget(make_section(make_title("Batch CSV export:"), batch_widget.native, ui["fields_holder"]))
     layout.addStretch(1)
 
     _busy(False)
@@ -974,5 +1519,9 @@ def mosaic_widget():
     # exposed for tests
     dock.load_widget, dock.show_widget, dock.fuse_widget = load_widget, show_widget, fuse_widget
     dock.batch_widget = batch_widget
+    dock.append_each_field = _append_each_field
     dock.plan_label, dock.state, dock.populate = plan_label, state, _populate
+    dock.advanced_button, dock.advanced_rows = advanced_button, advanced_rows
+    dock.channel_warning = channel_warning
+    dock.plan_warning = plan_warning
     return dock

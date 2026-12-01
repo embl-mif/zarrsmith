@@ -46,6 +46,7 @@ class MyManager(MicroscopeManager):
             dtype="uint16",
             time_increment=60.0,
             time_increment_unit="s",
+            translations={"z": z0, "y": y0, "x": x0},  # stage position of voxel 0, or None if unknown
         )
 
     def _build_dask_array(self) -> list:
@@ -62,6 +63,7 @@ The metadata must follow the ZarrSmith schema used across the repository:
   "size": [... per pyramid level ...],
   "chunksize": [... per pyramid level ...],
   "scales": [... per pyramid level ...],
+  "translations": [... per pyramid level, e.g. {"z": 0.0, "y": 1200.5, "x": -340.0} ...] or None,
   "units": (...),
   "axes": "tczyx",
   "channel_names": [...],
@@ -161,6 +163,18 @@ Shared helpers live in one place each, so readers, writers and the napari viewer
 | `dataset_ops` | validation and in-place edits shared by `MicroscopeManager` and `ZarrManager` (`subset_levels`, `reorder_channels`, `apply_metadata_updates`) |
 | `ngff` | `ZarrWriteConfig`, array creation (`_array_create_kwargs`), sharding, NGFF metadata (`_write_ngff_metadata`, through ome-zarr-py) and the pyramid writers |
 | `chromatic_shift` | Z chromatic shift estimation (`estimate_chromatic_shift`) and the writer of corrected stores that copies the input's array layout (`write_chromatic_shift_corrected`); see [Chromatic shift correction](chromatic-shift.md) |
+| `store_copy` | shared steps of the writers that copy a store with its structure (chromatic shift, resampling) |
+
+## Running the tests
+
+The tests need the `dev` extra (`pip install -e ".[dev]"`), which also installs every microscope reader. Without a reader's libraries, its tests are skipped, not failed.
+
+```bash
+pytest -q                  # everything (about 4.5 minutes); CI runs this
+pytest -q -m "not slow"    # skip the tests marked slow (about 1.5 minutes), while you work
+```
+
+Tests that take a second or more (real shift estimates, camera registrations, resampling) are marked `@pytest.mark.slow`; mark a new one the same way.
 
 ## Documentation
 

@@ -25,6 +25,8 @@ from .colors import (  # noqa: F401  (re-exported: historical import location)
     parse_color,
 )
 from .units import normalize_unit
+from .translation import has_translation, normalize_translations, translation_vector
+from .downsampling import downsampling_record
 from .axes import (
     DATA_TYPES,
     SPATIAL_AXIS_SET,
@@ -41,11 +43,24 @@ _NGFF_FORMATS: dict[str, type[Format]] = {"0.4": FormatV04, "0.5": FormatV05}
 # zarrsmith-specific key of older versions, dropped so it does not go stale.
 _IMAGE_METADATA_KEYS: tuple[str, ...] = ("multiscales", "omero", "image-label", "data_type")
 
+# Group attributes that belong to NGFF (or to zarr itself) rather than to the user.
+# On zarr v3 every NGFF key is inside ``ome``; on v2 they sit next to the user's keys.
+_NGFF_ATTRIBUTE_KEYS: frozenset[str] = frozenset(
+    {
+        "ome", "multiscales", "omero", "image-label", "labels", "plate", "well",
+        "bioformats2raw.layout", "data_type", "_ARRAY_DIMENSIONS",
+    }
+)
+
 # Axes that `shards="auto"` never merges chunks along by default. Timepoints
 # and channels are typically read/processed independently, so keeping each
 # one in its own shard (or unsharded chunk) preserves that access pattern;
 # the spatial axes (z/y/x) get consolidated automatically.
 DEFAULT_SHARD_EXCLUDE_AXES: tuple[str, ...] = ("t", "c")
+# Default target (uncompressed, MB) of a shard with `shards="auto"`, for zarrsmith convert,
+# allocate and the napari convert widget (fusion: FUSION_SHARD_TARGET_MB). A write thread
+# holds one shard twice (raw and encoded), so this sets the memory of every write thread.
+DEFAULT_SHARD_TARGET_MB = 512.0
 
 # Default codec: Blosc with zstd and byte shuffle, the best size/speed compromise
 # measured on uint16 light-sheet, mosaic and organoid data. Higher levels mostly
@@ -106,7 +121,7 @@ class ZarrWriteConfig:
         Zarr v3 sharding configuration, applied per pyramid level. One of:
 
         - ``"auto"`` (default): pick a shard shape per level automatically so each
-          shard is close to ``shard_target_mb`` in (uncompressed) size,
+          shard is as large as fits within ``shard_target_mb`` (uncompressed),
           grouping whole chunks along the axes with the most chunks first.
           Levels that are already small (few chunks, or a chunk already at
           or above the target size) are left unsharded.
@@ -148,6 +163,13 @@ class ZarrWriteConfig:
         notebook) while the arrays are written. Only applies when
         ``compute=True`` and a local (threaded) dask scheduler is used.
         Pass ``False`` for silent writes, e.g. in batch jobs or tests.
+    display_window
+        If ``True`` (default), the OMERO display window (``start``/``end``) of every
+        channel of intensity data is set to the 0.5th-99.9th percentile of its
+        non-zero values, sampled from the coarsest level once it is written (see
+        :mod:`zarrsmith.utils.display_window`), so viewers open it with a usable
+        contrast. ``False`` keeps the whole range of the data type. Only applies
+        when ``compute=True``.
     """
 
     ngff_version: Literal["0.4", "0.5"] | None = None
@@ -160,11 +182,12 @@ class ZarrWriteConfig:
     data_type: Literal["intensity", "label"] | None = None
     chunks: Sequence[int] | Sequence[Sequence[int]] | None = None
     shards: Literal["auto"] | Sequence[int] | Sequence[Sequence[int]] | None = "auto"
-    shard_target_mb: float = 1024.0 # in MB (1 GB)
+    shard_target_mb: float = DEFAULT_SHARD_TARGET_MB  # in MB
     shard_exclude_axes: Sequence[str] = DEFAULT_SHARD_EXCLUDE_AXES
     drop_singleton: bool = True
     num_workers: int | None = None
     progress: bool = True
+    display_window: bool = True
 
 def _infer_ngff_version(group: zarr.Group) -> str:
     """Infer the NGFF metadata layout used by an existing group."""
@@ -226,6 +249,38 @@ def _register_label_on_labels_group(root: zarr.Group, label_name: str, ngff_vers
     _drop_ngff_keys(root, fmt, ("labels",))
 
 
+def _extra_group_attributes(group: zarr.Group) -> dict[str, Any]:
+    """Group attributes that are not NGFF metadata (e.g. a pipeline's ``t_range``).
+
+    These are the top-level attributes other than ``ome`` on zarr v3, and the
+    attributes next to ``multiscales`` other than the NGFF keys on zarr v2.
+    """
+    return {k: v for k, v in group.attrs.asdict().items() if k not in _NGFF_ATTRIBUTE_KEYS}
+
+
+def _write_extra_attributes(group: zarr.Group, extra: dict[str, Any] | None) -> None:
+    """Store ``extra`` on ``group`` next to the NGFF metadata (outside ``ome`` on v3)."""
+    if not extra:
+        return
+    clash = sorted(set(extra) & _NGFF_ATTRIBUTE_KEYS)
+    if clash:
+        raise ValueError(f"Extra attributes cannot use NGFF metadata keys: {', '.join(clash)}.")
+    group.attrs.update(dict(extra))
+
+
+def _set_multiscales(group: zarr.Group, multiscales: list[dict[str, Any]], ngff_version: str) -> None:
+    """Replace the ``multiscales`` block of ``group``, leaving every other key as it is.
+
+    Written with ome-zarr-py's ``add_metadata``, so the NGFF version decides the
+    layout (flat attributes on 0.4, inside ``ome`` on 0.5).
+    """
+    fmt = _ngff_format(ngff_version)
+    entry: dict[str, Any] = {"multiscales": multiscales}
+    if fmt.zarr_format == 3:
+        entry["version"] = fmt.version
+    add_metadata(group, entry, fmt=fmt)
+
+
 def _get_group_ome_attrs(group: zarr.Group) -> dict[str, Any]:
     """Return the effective OME-NGFF metadata mapping for a group."""
     attrs = group.attrs.asdict()
@@ -277,6 +332,10 @@ def _write_ngff_metadata(
     ``level0`` is the first pyramid level (anything with ``shape``, ``ndim`` and
     ``dtype``), used for the channel count and the default display window. NGFF keys
     from an earlier write are replaced; any other key on the group is kept.
+
+    ``metadata['translations']`` (one spatial origin per level, optional) adds a
+    ``translation`` after each level's ``scale``; ``metadata['extra_attributes']``
+    (a dict, optional) is stored next to the NGFF metadata.
     """
     fmt = _ngff_format(ngff_version)
     axes = normalize_axes(axes)
@@ -287,6 +346,7 @@ def _write_ngff_metadata(
         axes=axes,
         scales=metadata["scales"],
         time_increment=metadata.get("time_increment"),
+        translations=metadata.get("translations"),
     )
     extra: dict[str, Any] = {}
     if data_type == "intensity":
@@ -295,17 +355,45 @@ def _write_ngff_metadata(
         group,
         [{"path": str(i), "coordinateTransformations": ct} for i, ct in enumerate(transforms)],
         fmt=fmt,
-        axes=list(axes),
-        axes_units=_axes_units(axes, metadata),
+        axes=_axes_entries(axes, metadata),
         name=name,
         **extra,
     )
+    _record_downsampling(group, metadata, ngff_version)
     if data_type == "label":
         add_metadata(
             group,
             {"image-label": {"version": fmt.version, **(label_source or {})}},
             fmt=fmt,
         )
+    _write_extra_attributes(group, metadata.get("extra_attributes"))
+
+
+def _record_downsampling(group: zarr.Group, metadata: dict[str, Any], ngff_version: str) -> None:
+    """Name ``metadata['downsampling_method']`` in the ``multiscales`` of a pyramid.
+
+    ome-zarr-py does not pass ``type`` through, so it is added afterwards (see
+    :func:`zarrsmith.utils.downsampling.downsampling_record`). Region writes read it
+    back to refresh the coarser levels with the same method. A single level, or a
+    pyramid of unknown method, records nothing. Labels never record ``"mean"``: an
+    image's method carried over to its labels (e.g. metadata copied from the image
+    for a label group) becomes their default, ``"nearest"``.
+    """
+    method = metadata.get("downsampling_method")
+    scales = metadata.get("scales") or []
+    if not method or len(scales) < 2:
+        return
+    if method == "mean" and normalize_data_type(metadata.get("data_type")) == "label":
+        method = "nearest"
+    factors = []
+    for fine, coarse in zip(scales[0], scales[1]):
+        ratio = float(coarse) / float(fine) if float(fine) else 1.0
+        factors.append(int(round(ratio)) if abs(ratio - round(ratio)) < 1e-6 else ratio)
+    multiscales = _get_group_multiscales(group)
+    if not multiscales:
+        return
+    multiscales[0].update(downsampling_record(method, factors))
+    _set_multiscales(group, multiscales, ngff_version)
 
 
 def _resolve_format(cfg: ZarrWriteConfig) -> tuple[str, int]:
@@ -383,9 +471,9 @@ def _resolve_num_workers(cfg: ZarrWriteConfig, block_bytes: int = 0) -> int:
         if fit < workers:
             if cfg.num_workers is not None or fit == 1:
                 warnings.warn(
-                    f"Shard-sized blocks of {block_bytes / 1024**2:.0f} MB limit write "
-                    f"parallelism to {fit} worker(s) (requested {workers}). Use smaller "
-                    "shards (shard_target_mb / shards) to write in parallel.",
+                    f"Blocks of {block_bytes / 1024**2:.0f} MB (a shard, or a chunk without "
+                    f"shards) limit write parallelism to {fit} worker(s) (requested {workers}). "
+                    "Use smaller shards (shard_target_mb / shards) or chunks to write in parallel.",
                     stacklevel=3,
                 )
             workers = fit
@@ -524,10 +612,13 @@ def _auto_shard_for_level(
     axes: Sequence[str] | None = None,
     exclude_axes: Sequence[str] = (),
 ) -> tuple[int, ...] | None:
-    """Pick a shard shape for one pyramid level targeting ``target_bytes`` per shard.
+    """Pick a shard shape for one pyramid level of at most ``target_bytes`` per shard.
 
     Whole chunks are grouped into a shard, growing the axes with the most
-    available chunks first (typically the spatial ``z``/``y``/``x`` axes).
+    available chunks first (typically the spatial ``z``/``y``/``x`` axes), one
+    chunk at a time and only while the shard stays within ``target_bytes``: the
+    target is a ceiling, so the memory a write thread or fusion worker holds (one
+    shard) never exceeds what was asked for.
     Axes whose name is in ``exclude_axes`` (requires ``axes`` to be given)
     are never grown, so e.g. timepoints or channels can be kept one-per-shard
     even while z/y/x is merged. Levels with no growable axis holding more
@@ -551,26 +642,22 @@ def _auto_shard_for_level(
     if chunk_bytes <= 0 or chunk_bytes >= target_bytes:
         return None
 
-    want_chunks = max(2, round(target_bytes / chunk_bytes))
+    max_chunks = target_bytes // chunk_bytes  # whole chunks that fit in the target
+    if max_chunks < 2:
+        return None
 
     multiplier = [1] * ndim
     order = sorted(growable, key=lambda a: chunks_per_axis[a], reverse=True)
-
-    def _total() -> int:
-        total = 1
-        for m in multiplier:
-            total *= m
-        return total
-
+    total = 1
     progressed = True
-    while _total() < want_chunks and progressed:
+    while progressed:
         progressed = False
         for axis in order:
-            if multiplier[axis] < chunks_per_axis[axis]:
-                multiplier[axis] += 1
+            m = multiplier[axis]
+            if m < chunks_per_axis[axis] and total // m * (m + 1) <= max_chunks:
+                multiplier[axis] = m + 1
+                total = total // m * (m + 1)
                 progressed = True
-                if _total() >= want_chunks:
-                    break
 
     if all(m == 1 for m in multiplier):
         return None
@@ -760,7 +847,7 @@ def _resolve_creation_shards(
     *,
     zarr_format: int,
     shards: Any = None,
-    shard_target_mb: float = 1024.0,
+    shard_target_mb: float = DEFAULT_SHARD_TARGET_MB,
     shard_exclude_axes: Sequence[str] | None = None,
 ) -> list[tuple[int, ...] | None]:
     """Per-level shard shapes for creating empty arrays from metadata.
@@ -769,10 +856,26 @@ def _resolve_creation_shards(
     when not given explicitly. Shards inherited from metadata whose rank does
     not match the new arrays (for example image metadata reused for a label
     group without channel axis) are ignored with a warning instead of failing.
+
+    Zarr v2 has no sharding: an explicit shard shape raises, while ``"auto"`` and
+    shards inherited from metadata (e.g. of a v3 template) are dropped with a warning.
     """
     inherited = shards is None and metadata.get("shards") is not None
     if shards is None:
         shards = metadata.get("shards")
+    if zarr_format == 2 and shards is not None:
+        if not inherited and not isinstance(shards, str):
+            raise ValueError(
+                f"shards={shards!r}: sharding needs zarr_format=3 (NGFF 0.5); zarr v2 has no shards."
+            )
+        if not inherited or any(s is not None for s in _as_level_list(shards)):
+            warnings.warn(
+                f"Sharding ({'inherited ' if inherited else ''}shards={shards!r}) is not supported "
+                "by zarr_format=2: the arrays are written without shards.",
+                UserWarning,
+                stacklevel=3,
+            )
+        return [None] * len(sizes)
     if inherited and not isinstance(shards, str):
         ndim = len(chunks[0])
         per_level = shards if isinstance(shards[0], (list, tuple)) else [shards]
@@ -796,6 +899,16 @@ def _resolve_creation_shards(
         axes=axes,
         exclude_axes=shard_exclude_axes,
     )
+
+
+def _as_level_list(shards: Any) -> list[Any]:
+    """A shards spec as one entry per level (a single shape counts as one level)."""
+    if shards is None or isinstance(shards, str):
+        return [shards]
+    shards = list(shards)
+    if shards and all(isinstance(s, (int, np.integer)) for s in shards):
+        return [tuple(shards)]
+    return shards
 
 
 def _create_level_arrays(
@@ -864,6 +977,13 @@ def _validate_metadata(
                 f"({len(spatial_axes)}), got {len(scale)}."
             )
 
+    # Raises on a translation that does not fit the axes or the number of levels.
+    normalize_translations(metadata.get("translations"), axes, len(data_levels))
+
+    extra = metadata.get("extra_attributes")
+    if extra is not None and not isinstance(extra, dict):
+        raise TypeError("metadata['extra_attributes'] must be a dict.")
+
     spatial_units = list(metadata.get("units", ()))
     if spatial_units and len(spatial_units) != len(spatial_axes):
         raise ValueError(
@@ -890,28 +1010,57 @@ def _axes_units(axes: Sequence[str], metadata: dict[str, Any]) -> dict[str, str]
     return {axis: unit for axis, unit in units.items() if unit}
 
 
+#: NGFF ``type`` of every axis zarrsmith writes.
+_AXIS_TYPES = {"t": "time", "c": "channel", "z": "space", "y": "space", "x": "space"}
+
+
+def _axes_entries(axes: Sequence[str], metadata: dict[str, Any]) -> list[dict[str, str]]:
+    """The NGFF ``axes`` entries: ``name``, ``type`` and, where known, ``unit``.
+
+    Built here rather than through ome-zarr-py's ``axes_units`` (0.17+), which older
+    ome-zarr-py versions silently drop.
+    """
+    units = _axes_units(axes, metadata)
+    entries = []
+    for axis in normalize_axes(axes):
+        entry = {"name": axis, "type": _AXIS_TYPES[axis]}
+        if axis in units:
+            entry["unit"] = units[axis]
+        entries.append(entry)
+    return entries
+
+
 def _build_coordinate_transformations(
     *,
     axes: tuple[str, ...] | str,
     scales: Sequence[Sequence[float]],
     time_increment: float | None,
+    translations: Sequence[dict[str, float]] | None = None,
 ) -> list[list[dict[str, Any]]]:
-    """Generate one NGFF scale transformation entry per pyramid level."""
+    """Generate the NGFF coordinate transformations of every pyramid level.
+
+    Each level gets a ``scale``, followed by a ``translation`` when ``translations``
+    (one dict per level, see :mod:`zarrsmith.utils.translation`) puts any level away
+    from the origin. A dataset without a position keeps the scale-only metadata.
+    """
     axes = normalize_axes(axes)
+    translations = normalize_translations(translations, axes, len(scales))
+    with_translation = has_translation(translations)
     out = []
-    for spatial_scale in scales:
+    for level, spatial_scale in enumerate(scales):
         spatial_iter = iter(spatial_scale)
         full_scale = []
         for ax in axes:
             if ax == "t":
                 full_scale.append(float(time_increment if time_increment is not None else 1.0))
-            elif ax == "c":
-                full_scale.append(1.0)
             elif ax in SPATIAL_AXIS_SET:
                 full_scale.append(float(next(spatial_iter)))
             else:
                 full_scale.append(1.0)
-        out.append([{"type": "scale", "scale": full_scale}])
+        transforms = [{"type": "scale", "scale": full_scale}]
+        if with_translation:
+            transforms.append({"type": "translation", "translation": translation_vector(translations[level], axes)})
+        out.append(transforms)
     return out
 
 

@@ -12,9 +12,11 @@ from .axes import normalize_axes, spatial_axis_indices, spatial_values_for_axes
 from .downsampling import (
     SpatialFactor,
     axis_names_from_multiscales,
-    downsample_nearest,
+    downsample,
     level_scale_ratios_from_multiscales,
+    recorded_downsampling_method,
     relative_level_factors_for_axes,
+    resolve_downsampling_method,
 )
 from .ngff import _get_group_multiscales, _infer_data_type_from_group
 from .zoom import _zoom_dask, _zoom_numpy
@@ -32,11 +34,15 @@ def write_image_region(
     level: int = 0,
     group_name: Optional[str] = None,
     downscale_factor: SpatialFactor | None = None,
+    aligned: bool = False,
 ):
     """Write image data into an existing OME-Zarr pyramid region.
 
     The target array axes are read from the group's multiscales metadata.  Axes
     may be any subset of ``tczyx``; selectors for missing axes are ignored.
+    With ``aligned=True`` the region must lie on the shard grid (chunk grid
+    without shards) of every level written, else ``ValueError`` is raised
+    before anything is written (see :func:`check_region_aligned`).
     """
     return _write_region(
         root=root,
@@ -47,6 +53,7 @@ def write_image_region(
         group_name=group_name,
         downscale_factor=downscale_factor,
         expected_data_type="intensity",
+        aligned=aligned,
     )
 
 
@@ -60,6 +67,7 @@ def _write_region(
     group_name: Optional[str],
     downscale_factor: SpatialFactor | None,
     expected_data_type: str | None = None,
+    aligned: bool = False,
 ):
     if mode not in ("r+", "a", "w"):
         raise PermissionError(
@@ -113,6 +121,7 @@ def _write_region(
             ref_level=level,
             axes=axes,
             level_scale_ratios=level_scale_ratios,
+            method=_store_downsampling_method(multiscales, _infer_data_type_from_group(group)),
         )
     elif isinstance(data, list):
         data_list = data
@@ -123,6 +132,14 @@ def _write_region(
             )
     else:
         raise TypeError("data must be a NumPy array, Dask array, or list of such arrays.")
+
+    selector_tuple = tuple(selectors.get(ax, slice(None)) for ax in ("t", "c", "z", "y", "x"))
+    if aligned:
+        for i, subdata in enumerate(data_list[:n_levels]):
+            arr_path = datasets[i]["path"]
+            if arr_path in group and subdata.ndim == len(axes):
+                index = _scale_index(selector_tuple, subdata.shape, level_scale_ratios[i], axes=axes)
+                check_region_aligned(group[arr_path], index, axes=axes, level=i)
 
     for i, subdata in enumerate(data_list):
         if i >= n_levels:
@@ -141,12 +158,7 @@ def _write_region(
             )
             continue
 
-        index = _scale_index(
-            (selectors.get("t", slice(None)), selectors.get("c", slice(None)), selectors.get("z", slice(None)), selectors.get("y", slice(None)), selectors.get("x", slice(None))),
-            subdata.shape,
-            level_scale_ratios[i],
-            axes=axes,
-        )
+        index = _scale_index(selector_tuple, subdata.shape, level_scale_ratios[i], axes=axes)
 
         if isinstance(subdata, da.Array):
             subdata = subdata.compute()
@@ -163,6 +175,51 @@ def _write_region(
     store = getattr(root, "store", None)
     if store is not None and hasattr(store, "flush"):
         store.flush()
+
+
+def check_region_aligned(
+    array: zarr.Array,
+    index: tuple,
+    *,
+    axes: Sequence[str] | None = None,
+    level: int | None = None,
+) -> None:
+    """Raise ``ValueError`` unless ``index`` covers whole blocks of ``array``.
+
+    A block is a shard, or a chunk when the array has no shards (always on
+    zarr v2). Every selected range must start on a block boundary and end on
+    one or at the array's end; that is what makes concurrent writes of
+    different regions safe, since no two of them touch the same file.
+    """
+    block = tuple(array.shards or array.chunks)
+    names = list(axes) if axes is not None else [str(i) for i in range(array.ndim)]
+    kind = "shard" if array.shards else "chunk"
+    where = "" if level is None else f" at level {level}"
+    for ax, sel, n, b in zip(names, index, array.shape, block):
+        if isinstance(sel, (int, np.integer)):
+            sel = int(sel) + (n if sel < 0 else 0)
+            start, stop = sel, sel + 1
+        elif isinstance(sel, slice):
+            start, stop, step = sel.indices(n)
+            if step != 1 and b != 1:
+                raise ValueError(f"Axis {ax!r}{where}: a strided selection ({sel}) cannot be aligned.")
+        elif isinstance(sel, Sequence) and not isinstance(sel, (str, bytes)):
+            values = sorted(int(v) + (n if v < 0 else 0) for v in sel)
+            if not values:
+                continue
+            start, stop = values[0], values[-1] + 1
+            if values != list(range(start, stop)):
+                if b == 1:
+                    continue
+                raise ValueError(f"Axis {ax!r}{where}: a non-contiguous selection cannot be aligned.")
+        else:
+            continue
+        if start % b or (stop % b and stop != n):
+            raise ValueError(
+                f"Region {start}:{stop} along axis {ax!r}{where} is not aligned with the {kind} "
+                f"size {b} (array shape {tuple(array.shape)}): it must start at a multiple of {b} "
+                f"and end at a multiple of {b} or at {n}."
+            )
 
 
 def _get_nested_group(root: zarr.Group, group_name: str | None) -> zarr.Group | None:
@@ -193,6 +250,24 @@ def _is_reciprocal_integer_shrink(scale: Sequence[float]) -> tuple[bool, tuple[i
     return True, tuple(factors)
 
 
+def _store_downsampling_method(multiscales: dict, data_type: str | None) -> str:
+    """The method the coarser levels of a store are refreshed with.
+
+    The one the store records (``multiscales`` ``type``, written by
+    ``build_pyramid``, ``zarrsmith pyramid`` and ``allocate``), so a region
+    write keeps the levels, and their NGFF translations, consistent. A store that
+    records none (written before this was recorded, or by another tool) keeps
+    ``"nearest"``, as region writes always did. So does a label store that records
+    ``"mean"`` (a label group made from an image's metadata): averaging would mix ids.
+    """
+    from .axes import normalize_data_type
+
+    method = recorded_downsampling_method(multiscales)
+    if method is None or (method == "mean" and normalize_data_type(data_type) == "label"):
+        return "nearest"
+    return resolve_downsampling_method(method, data_type)
+
+
 def _generate_pyramid(
     ref_data,
     total_levels: int,
@@ -201,8 +276,13 @@ def _generate_pyramid(
     axes: str | Sequence[str] = "tczyx",
     downscale_factor: SpatialFactor = 2,
     level_scale_ratios: list[tuple[float, ...]] | None = None,
+    method: str = "nearest",
 ):
-    """Generate a full pyramid from a reference level using axis-aware zoom."""
+    """Generate a full pyramid from a reference level using axis-aware zoom.
+
+    Coarser levels that shrink by whole factors are downsampled with ``method``
+    (``"nearest"``, ``"mean"`` or ``"mode"``); finer levels and other ratios are zoomed.
+    """
     axes = normalize_axes(axes, ndim=ref_data.ndim)
     if level_scale_ratios is None:
         level_scale_ratios = relative_level_factors_for_axes(total_levels, ref_level, axes, downscale_factor)
@@ -234,7 +314,7 @@ def _generate_pyramid(
         )
         is_integer_shrink, integer_factors = _is_reciprocal_integer_shrink(scale)
         if is_integer_shrink:
-            pyramid[i] = downsample_nearest(pyramid[i - 1], integer_factors, spatial_axes)
+            pyramid[i] = downsample(pyramid[i - 1], integer_factors, spatial_axes, method)
         else:
             pyramid[i] = zoom_fn(pyramid[i - 1], scale=scale, spatial_axes=spatial_axes)
 

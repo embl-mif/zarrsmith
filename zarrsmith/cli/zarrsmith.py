@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import shlex
 import sys
+import warnings
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple, Union
 
@@ -8,9 +10,12 @@ import numpy as np
 import pandas as pd
 
 import zarrsmith.microscope_manager as mm
-from zarrsmith.utils.axes import metadata_axes, metadata_axis_size
-from zarrsmith.utils.chunks import default_chunk_size, default_num_levels
-from zarrsmith.utils.ngff import DEFAULT_COMPRESSOR
+from zarrsmith.utils.axes import UNRECORDED_SCALE_KEY, metadata_axes, metadata_axis_size
+from zarrsmith.utils.chunks import (default_chunk_size, default_num_levels, layout_summary, level0_layout,
+                                    output_summary_line)
+from zarrsmith.utils.downsampling import normalize_spatial_factor
+from zarrsmith.utils.labels import resolve_channel
+from zarrsmith.utils.ngff import DEFAULT_COMPRESSOR, DEFAULT_SHARD_TARGET_MB
 from zarrsmith.utils.output_path import output_refusal
 from zarrsmith.cli.__arguments import (
     _parse_arguments,
@@ -42,16 +47,6 @@ def _check_chunk_size(chunk_size, metadata):
             f"Provide one chunk size per axis, in {axes.upper()} order."
         )
     return chunk_size
-
-
-def _normalize_downscale_factor(value):
-    if value is None:
-        return tuple([2] * 3)
-    if isinstance(value, (list, tuple)):
-        if len(value) == 1:
-            return tuple([int(value[0])] * 3)
-        return tuple(int(v) for v in value)
-    return tuple([int(value)] * 3)
 
 
 def _present(value):
@@ -109,6 +104,24 @@ def _normalize_subset(value):
         "subset must be either a dict of axis selections or a compact subset string"
     )
 
+def _channel_indices(selection, names: List[str]):
+    """A ``--subset c=`` selection with channel names replaced by their indices in ``names``
+    (as the napari converter selects channels by name); other selections are returned as they are."""
+    if isinstance(selection, str):
+        selection = [selection]
+    if not isinstance(selection, list) or not any(isinstance(v, str) for v in selection):
+        return selection
+    indices = []
+    for value in selection:
+        if isinstance(value, str):
+            if value not in names:
+                raise ValueError(f"--subset c: no channel named {value!r}; the channels are {list(names)}.")
+            indices.append(list(names).index(value))
+        else:
+            indices.append(int(value))
+    return indices
+
+
 #: How the refusals of the CLI say to allow overwriting.
 _OVERWRITE_HINT = "pass --overwrite (or fill the overwrite column of a --batch CSV)"
 
@@ -118,6 +131,21 @@ def _refuse_output(zarr_path, *, overwrite, input_path=None) -> None:
     refusal = output_refusal(zarr_path, overwrite=bool(overwrite), sources=[input_path], hint=_OVERWRITE_HINT)
     if refusal is not None:
         raise FileExistsError(refusal)
+
+
+def _report_output_path(zarr_path, *, overwrite, input_path=None) -> None:
+    """For a dry run: say whether the real run would be refused at ``zarr_path``, instead of stopping."""
+    refusal = output_refusal(zarr_path, overwrite=bool(overwrite), sources=[input_path], hint=_OVERWRITE_HINT)
+    if refusal is not None:
+        print(f"NOTE (dry run): the real run would stop here: {refusal}")
+
+
+def _print_dry_run(zarr_path, output_line: str, layout_line: str, num_levels, extra: str = "") -> None:
+    """The recap of ``--dry_run``: the lines the napari widgets show; nothing is written."""
+    n = int(num_levels)
+    print(f"\n--->Dry run: nothing written to {zarr_path}")
+    print(f"Output: {output_line}{extra}")
+    print(f"Zarr: {layout_line}, {n} pyramid level{'s' if n != 1 else ''}")
 
 
 def _warn_rows_skipped(skipped: List[str]) -> None:
@@ -147,7 +175,7 @@ def zarr_convert(
     input_path, 
     zarr_path, 
     microscope: Optional[str] = None, 
-    max_size : Optional[int] = 100, 
+    max_size : Optional[float] = None,
     chunk_size : Optional[List[int]] = None,
     scene_index : Optional[int] = None,
     channel_names : Optional[List[str]] = None,
@@ -155,6 +183,7 @@ def zarr_convert(
     zarr_format : Optional[int] = 3,
     downscale_factor: Optional[int] = 2,
     num_levels: Optional[int] = None,
+    method: Optional[str] = None,
     subset: Optional[dict] = None,
     shards: Optional[Any] = "auto",
     shard_target_mb: Optional[float] = None,
@@ -164,6 +193,7 @@ def zarr_convert(
     drop_singleton: Optional[bool] = True,
     num_workers: Optional[int] = None,
     overwrite: Optional[bool] = False,
+    dry_run: bool = False,
 ):
     """Helper function for CLI to convert a dataset to zarr given some parameters.
 
@@ -176,9 +206,10 @@ def zarr_convert(
         microscope : str
             Microscope used to acquire input data.
             One of \"luxendo\", \"opera\", \"viventis\", \"zeiss\", \"evident\", \"zarrv04\", \"zarr\".
-        max_size : Optional[int]
+        max_size : Optional[float]
             Max chunk size in MB. \n
-            Default: 100
+            Default: None (about 4 MB, about cubic in micrometers, at most 32 z planes,
+            see zarrsmith.utils.chunks.default_chunk_size)
         chunk_size : Optional[List[int]]
             Chunk size in TCZYX format, or whatever axes are present in the dataset.
             Default: None
@@ -204,6 +235,10 @@ def zarr_convert(
             Number of pyramid levels.\n
             Example: \"-nl 3\")\n
             Default: None
+        method : Optional[str]
+            Downsampling method of the pyramid levels: "mean", "nearest" or "mode".\n
+            Example: \"-me nearest\"\n
+            Default: None (mean for intensity data, nearest for labels)
         subset : Optional[dict]
             Axis subset to apply before chunk selection and pyramid generation.\n
             Example: "--subset y=10:100:2;x=20:80"\n
@@ -249,13 +284,21 @@ def zarr_convert(
             non-empty output raises ``FileExistsError``, before anything is read.
 
             Default: False
+        dry_run : bool
+            Print the output, its chunks, shards and pyramid levels (as the napari
+            widget shows them) and return without writing anything.
+
+            Default: False
     """
-    _refuse_output(zarr_path, overwrite=overwrite, input_path=input_path)
+    if dry_run:
+        _report_output_path(zarr_path, overwrite=overwrite, input_path=input_path)
+    else:
+        _refuse_output(zarr_path, overwrite=overwrite, input_path=input_path)
 
     manager, resolved_microscope = _resolve_zarr_manager(input_path, microscope)
     print(f'\n--->Using manager: {manager.__name__} ({resolved_microscope})')
 
-    downscale_factor = _normalize_downscale_factor(downscale_factor)
+    downscale_factor = _int_triplet(downscale_factor, default=(2, 2, 2))
     
     # --- Figure out chunks dimensions ---
     if resolved_microscope.lower() in ("zeiss", "evident"):
@@ -271,6 +314,8 @@ def zarr_convert(
     print("DATASET SIZE (MB):", _dataset_size_mb(dataset.metadata))
 
     subset_kwargs = _normalize_subset(subset)
+    if subset_kwargs and "C" in subset_kwargs:
+        subset_kwargs["C"] = _channel_indices(subset_kwargs["C"], list(dataset.metadata.get("channel_names") or []))
     if subset_kwargs:
         print(f"\n--->Applying subset: {subset_kwargs}")
         dataset.subset_dataset(**subset_kwargs, rebuild_pyramid=False)
@@ -287,8 +332,8 @@ def zarr_convert(
         size_mb = _dataset_size_mb(dataset.metadata) * np.prod(chunk_size) / np.prod(dataset.metadata["size"][0])
         n_chunks = {ax: int(np.ceil(size / chunk)) for ax, size, chunk in zip(metadata_axes(dataset.metadata), dataset.metadata["size"][0], chunk_size)}
     else:
-        print(f"\tUsing max_size={max_size} MB to select chunk size.")
         chunk_size, size_mb, n_chunks = default_chunk_size(dataset.metadata, max_size)
+        print(f"\tUsing max_size={max_size if max_size is not None else 'default'} MB to select chunk size.")
 
     print(f"Chunk size: {chunk_size}, {size_mb} MB.")
     print(f"N chunks: {n_chunks}.")
@@ -306,10 +351,12 @@ def zarr_convert(
     if num_levels is None:
         num_levels = default_num_levels(dataset.metadata, downscale_factor)
     print(f"Number of levels: {num_levels}.")
+    print(f"Downsampling method: {method or 'default (mean for intensity, nearest for labels)'}.")
 
     dataset.build_pyramid(
         num_levels=num_levels, 
-        downscale_factor=downscale_factor
+        downscale_factor=downscale_factor,
+        method=method,
     )
 
     # --- Modify metadata according to optional parameters ---
@@ -378,8 +425,19 @@ def zarr_convert(
     print(f"NUM_WORKERS: {num_workers if num_workers is not None else '(zarrsmith default)'}.")
     print(f"SHARDS: {shards}.")
     if shards is not None:
-        print(f"SHARD_TARGET_MB: {to_zarr_kwargs.get('shard_target_mb', '(zarrsmith default: 1024)')}.")
+        print(f"SHARD_TARGET_MB: {to_zarr_kwargs.get('shard_target_mb', f'(zarrsmith default: {DEFAULT_SHARD_TARGET_MB:g})')}.")
         print(f"SHARD_EXCLUDE_AXES: {shard_exclude_axes if shard_exclude_axes is not None else '(zarrsmith default: t, c)'}.")
+
+    if dry_run:
+        md = dataset.metadata
+        axes = metadata_axes(md)
+        layout = level0_layout(axes, md["size"][0], md["dtype"], chunk_size, zarr_format=int(zarr_format),
+                               shards=shards, shard_mb=to_zarr_kwargs.get("shard_target_mb"),
+                               shard_exclude_axes=shard_exclude_axes)
+        line = output_summary_line(axes, dict(zip(axes, md["size"][0])), md["dtype"], md["scales"][0],
+                                   md.get("units") or (), drop_singleton=drop_singleton)
+        _print_dry_run(zarr_path, line, layout_summary(axes, md["dtype"], layout), num_levels)
+        return
 
     # --- Write to OME-Zarr format ---
     print("\n--->Writing to zarr")
@@ -416,6 +474,9 @@ def _batch_row_kwargs(v, columns) -> Dict[str, Any]:
     if "num_levels" in columns and _present(v.get("num_levels")):
         kwargs["num_levels"] = int(v["num_levels"])
 
+    if "method" in columns and _present(v.get("method")):
+        kwargs["method"] = str(v["method"]).strip().lower()
+
     for key in ("subset", "shards", "shard_exclude_axes"):
         if key in columns and _present(v.get(key)):
             kwargs[key] = v[key]
@@ -445,6 +506,26 @@ def _batch_row_kwargs(v, columns) -> Dict[str, Any]:
 _NOT_CONVERSION_OPTIONS = {"runmode", "mode", "command", "renamed_to", "batch", "input_file"}
 
 
+def _options(args, *, drop_unset: bool = True) -> Dict[str, Any]:
+    """The parsed options to pass on to a command's function: not the command line's own
+    (command, mode, batch, ...), and with ``drop_unset`` not those left unset or empty, so the
+    function's defaults apply."""
+    return {
+        k: v
+        for k, v in vars(args).items()
+        if k not in _NOT_CONVERSION_OPTIONS
+        and not (drop_unset and (v is None or (isinstance(v, str) and v.strip() == "")))
+    }
+
+
+def _write_options(args) -> Dict[str, Any]:
+    """:func:`_options` for convert and fuse: an explicit chunk size wins over ``max_size``."""
+    kwargs = _options(args)
+    if "chunk_size" in kwargs:
+        kwargs.pop("max_size", None)
+    return kwargs
+
+
 def convert_batch(args):
     """Runmode to convert batch of imaged to zarr
 
@@ -470,6 +551,7 @@ def convert_batch(args):
             "zarr_path": output,
             "microscope": microscope,
             **_batch_row_kwargs(v, database.columns),
+            "dry_run": bool(getattr(args, "dry_run", False)),
         }
 
         # An output in the way only stops its own row: the others still run.
@@ -492,6 +574,7 @@ def convert_single(args):
         f'--scene_index {args.scene_index} --channel_names {args.channel_names} '
         f'--channel_colors {args.channel_colors} --zarr_format {args.zarr_format} '
         f'--num_levels {args.num_levels} --downscale_factor {args.downscale_factor} '
+        f'--method {args.method} '
         f'--chunk_size {args.chunk_size} --subset {args.subset} '
         f'--shards {args.shards} --shard_target_mb {args.shard_target_mb} '
         f'--shard_exclude_axes {args.shard_exclude_axes} '
@@ -500,14 +583,7 @@ def convert_single(args):
         f'{" --overwrite" if args.overwrite else ""}'
     )
     print(f'Converting single file.\nRunning through: {cli}')
-    exclude = _NOT_CONVERSION_OPTIONS
-    conv_kwargs = {
-        k: v
-        for k, v in vars(args).items()
-        if k not in exclude and v is not None and not (isinstance(v, str) and v.strip() == "")
-    }
-    if "chunk_size" in conv_kwargs:
-        conv_kwargs.pop("max_size", None)
+    conv_kwargs = _write_options(args)
 
     # Convert 2 zarr
     zarr_convert(**conv_kwargs)
@@ -546,21 +622,18 @@ def _resolve_mosaic_manager(input_path: str, microscope: Optional[str] = None):
 
 
 def _int_triplet(value, default=(1, 1, 1)) -> Tuple[int, int, int]:
-    """``None`` -> default, ``n`` -> ``(n, n, n)``, ``(y, x)`` -> ``(1, y, x)``, ``(z, y, x)`` as is."""
+    """``None`` -> default, ``n`` -> ``(n, n, n)``, ``(y, x)`` -> ``(1, y, x)``, ``(z, y, x)`` as is; positive integers only."""
     if value is None:
         return tuple(default)
     if isinstance(value, str):
         value = parse_downscale_factor(value)
-    if isinstance(value, (int, np.integer)):
-        return (int(value),) * 3
-    value = tuple(int(v) for v in value)
-    if len(value) == 1:
-        return value * 3
-    if len(value) == 2:
-        return (1,) + value
-    if len(value) == 3:
-        return value
-    raise ValueError(f"Expected 1, 2 or 3 integers, got {value}.")
+    if not isinstance(value, (int, np.integer)):
+        value = tuple(value)
+        if len(value) == 1:
+            value = value[0]
+        elif len(value) == 2:
+            value = (1, *value)
+    return normalize_spatial_factor(value, name="factor", allow_float=False)
 
 
 def _subset_to_crop(subset, channel_names: List[str]):
@@ -570,7 +643,7 @@ def _subset_to_crop(subset, channel_names: List[str]):
         raise ValueError("Choose the timepoints of a mosaic with --timepoints: remove t from --subset.")
     channels = list(channel_names)
     if "C" in subset:
-        sel = subset["C"]
+        sel = _channel_indices(subset["C"], channels)
         if isinstance(sel, slice):
             channels = channels[sel]
         elif isinstance(sel, list):
@@ -591,7 +664,7 @@ def mosaic_convert(
     input_path,
     zarr_path,
     microscope: Optional[str] = None,
-    max_size: Optional[float] = 100,
+    max_size: Optional[float] = None,
     chunk_size: Optional[List[int]] = None,
     scene_index: Optional[int] = None,
     channel_names: Optional[List[str]] = None,
@@ -599,6 +672,7 @@ def mosaic_convert(
     zarr_format: Optional[int] = 3,
     downscale_factor: Optional[Any] = 2,
     num_levels: Optional[int] = None,
+    method: Optional[str] = None,
     subset: Optional[Any] = None,
     shards: Optional[Any] = "auto",
     shard_target_mb: Optional[float] = None,
@@ -609,7 +683,7 @@ def mosaic_convert(
     num_workers: Optional[int] = None,
     read_downsample: Optional[Any] = None,
     projection: Optional[str] = "none",
-    blend: str = "sigmoid",
+    blend: Optional[str] = None,
     sigmoid_steepness: Optional[float] = None,
     channels: Optional[List[str]] = None,
     groups: Optional[List[str]] = None,
@@ -621,16 +695,23 @@ def mosaic_convert(
     reference_timepoint: Union[int, str, None] = None,
     midline_axis: Optional[str] = None,
     out_dtype: Optional[str] = None,
-    read_workers: int = 4,
+    data_type: Optional[str] = None,
+    label_offsets: Optional[str] = None,
+    label_mapping: Optional[str] = None,
+    read_workers: int = 0,
     temp_dir: Optional[str] = None,
     overwrite: bool = False,
     flatfield: bool = True,
     transforms: Optional[str] = None,
     transforms_only: bool = False,
+    register_cameras: bool = False,
+    register_channel: Optional[str] = None,
+    register_model: str = "rigid",
+    dry_run: bool = False,
 ):
     """Fuse a mosaic into an OME-Zarr image (CLI helper for ``zarrsmith fuse``).
 
-    The ``convert`` options (``max_size`` ... ``num_workers``) have the same meaning as in
+    The ``convert`` options (``max_size`` ... ``num_workers``, ``method``) have the same meaning as in
     :func:`zarr_convert`, applied to the fused output; ``subset`` crops it (z/y/x in
     output voxels) and selects channels (c). ``tiles`` lists the only tiles to fuse
     (ids as for ``skip_tiles``); the output then fits them. ``fields`` keeps only the
@@ -640,28 +721,52 @@ def mosaic_convert(
     is saved). ``timepoints`` and ``reference_timepoint`` choose the timepoints to fuse and
     the one whose geometry they all use (``"all"``: each at its own positions). The other options are those of
     :func:`zarrsmith.mosaic_manager.fuse_tiles`: ``read_downsample`` is its ``ds`` and
-    ``read_workers`` its ``workers``. ``flatfield`` is passed to readers that correct
+    ``read_workers`` its ``workers`` (0: automatic, see :func:`~zarrsmith.mosaic_manager.fusion.fusion_workers`). ``flatfield`` is passed to readers that correct
     the tiles (Opera); the others ignore it.
+
+    ``label_offsets`` (CSV ``store,offset``) and ``label_mapping`` (JSON ``{id: new_id}``)
+    renumber label tiles as they are read, see :func:`_relabel_tiles`; either implies
+    ``data_type="label"``.
 
     The transforms (where every tile goes) are written to
     :func:`~zarrsmith.mosaic_manager.default_transforms_path` of ``zarr_path`` before
     fusing; with ``transforms_only`` nothing else is done. ``transforms`` is such a file
     to place the tiles with instead of the stage positions (its reference timepoint is
-    used unless ``reference_timepoint`` is given).
+    used unless ``reference_timepoint`` is given). ``register_cameras`` registers the views
+    of opposing cameras on the images before fusing (``register_model`` ``"rigid"`` or
+    ``"translation"``), measured on the reference channel ``register_channel`` (default: the
+    first; ``"all"``: every channel) at the reference timepoint (every timepoint with
+    ``reference_timepoint="all"``) and applied to the others, see :meth:`MosaicManager.register_cameras
+    <zarrsmith.mosaic_manager.MosaicManager.register_cameras>`.
+
+    ``dry_run`` prints the output, its chunks, shards, pyramid levels and fusion workers (as
+    the napari widget shows them) and returns ``True`` without writing anything (camera
+    registration, which reads the images, is skipped).
     """
     from zarrsmith.mosaic_manager import (default_transforms_path, fuse_tiles, plan_fusion, reader_options,
                                           transforms_document, write_transforms)
-    from zarrsmith.mosaic_manager.fusion import SIGMOID_STEEPNESS
+    from zarrsmith.mosaic_manager.fusion import SIGMOID_STEEPNESS, default_fusion_levels
 
     transforms_only = bool(parse_bool(transforms_only)) if transforms_only is not None else False
-    if not transforms_only:
+    relabel = _present(label_offsets) or _present(label_mapping)
+    # The reader picks stores by the data type asked for; tiles renumbered as labels may come
+    # from stores that do not say they hold labels (e.g. written by another tool), so only an
+    # explicit --data_type restricts it.
+    reader_data_type = data_type
+    if relabel:
+        if data_type not in (None, "label"):
+            raise ValueError("--label_offsets/--label_mapping renumber label tiles: they need --data_type label.")
+        data_type = "label"
+    if dry_run:
+        _report_output_path(zarr_path, overwrite=overwrite, input_path=input_path)
+    elif not transforms_only:
         _refuse_output(zarr_path, overwrite=overwrite, input_path=input_path)
 
     reader, resolved = _resolve_mosaic_manager(input_path, microscope)
     print(f"\n--->Using mosaic manager: {reader.__name__} ({resolved})")
     if scene_index is not None and resolved != "zeiss":
         print(f"\tscene_index={scene_index} is ignored for {resolved} mosaics.")
-    options = reader_options(reader, flatfield=flatfield, scene_index=scene_index)
+    options = reader_options(reader, flatfield=flatfield, scene_index=scene_index, data_type=reader_data_type)
     if not flatfield and "flatfield" not in options:
         print(f"\t--no_flatfield is ignored for {resolved} mosaics (no flat-field correction).")
     mosaic = reader(input_path, **options)
@@ -698,6 +803,22 @@ def mosaic_convert(
         use = [t for t in use if str(t.camera) in wanted]
         if not use:
             raise ValueError(f"No tile of cameras {sorted(wanted)}; available: {mosaic.cameras}.")
+    if relabel:
+        _relabel_tiles(use, label_offsets if _present(label_offsets) else None,
+                       label_mapping if _present(label_mapping) else None, out_dtype or "uint32")
+
+    if register_cameras and parse_bool(register_cameras) and dry_run:
+        print("--register_cameras: skipped in a dry run (it reads the images); the output may move a little.")
+    elif register_cameras and parse_bool(register_cameras):
+        if len({t.camera for t in use}) < 2:
+            print("--register_cameras: the fused tiles come from one camera, nothing to register.")
+        else:
+            model = register_model or "rigid"
+            print(f"\n--->Registering the camera views ({model}, at the camera handover)")
+            results = mosaic.register_cameras(use, reference_channel=register_channel or None,
+                                              reference_timepoint=reference_timepoint, model=model)
+            for r in results.values():
+                print(f"\t{r.summary()}")
 
     skip = mosaic.tiles_by_ids(list(skip_tiles)) if skip_tiles else None
     if skip:
@@ -708,28 +829,30 @@ def mosaic_convert(
     crop, selected = _subset_to_crop(subset, channels or list(dict.fromkeys(t.channel for t in use)))
     plan = plan_fusion(use, ds=ds, projection=projection, blend=blend, channels=selected,
                        crop=crop, skip=skip, out_dtype=out_dtype, midline_axis=midline_axis,
-                       timepoints=timepoints, reference_timepoint=reference_timepoint)
-    print(f"\n--->Output: {plan.summary()}")
+                       timepoints=timepoints, reference_timepoint=reference_timepoint, data_type=data_type)
+    print(f"\n--->Output: {plan.summary()} ({plan.data_type} data, blend {plan.blend})")
     if plan.error:
         print(f"ERROR: {plan.error}")
         return False
     transforms_path = default_transforms_path(zarr_path)
-    if transforms_only:
+    if transforms_only and not dry_run:
         write_transforms(transforms_path, transforms_document(plan, tile_id=mosaic.tile_id, source=str(input_path)))
         print(f"Transforms written to {transforms_path} (nothing fused: --transforms_only)")
         return True
 
-    plan_md = {"axes": plan.axes, "size": [plan.shape], "dtype": str(plan.dtype)}
+    plan_md = {"axes": plan.axes, "size": [plan.shape], "dtype": str(plan.dtype), "scales": [plan.scale],
+               UNRECORDED_SCALE_KEY: tuple(ax for ax, v in plan.voxel_size.items() if v is None)}
     if chunk_size is not None:
         chunks = tuple(int(c) for c in chunk_size)
         print(f"\tUsing user-provided chunk size: {chunks}")
     else:
-        chunks, size_mb, _ = default_chunk_size(plan_md, max_size if max_size is not None else 100)
-        print(f"\tUsing max_size={max_size} MB: chunk size {chunks}, {size_mb:.1f} MB.")
+        chunks, size_mb, _ = default_chunk_size(plan_md, max_size)
+        print(f"\tUsing max_size={max_size if max_size is not None else 'default'} MB: "
+              f"chunk size {chunks}, {size_mb:.1f} MB.")
 
-    factor = _normalize_downscale_factor(downscale_factor)
+    factor = _int_triplet(downscale_factor, default=(2, 2, 2))
     if num_levels is None:
-        num_levels = default_num_levels(plan_md, factor[1:] if projection else factor)
+        num_levels = default_fusion_levels(plan, factor)  # as fuse_tiles and the napari widget
 
     shards = _normalize_shards(shards)
     shard_exclude_axes = _normalize_shard_exclude_axes(shard_exclude_axes)
@@ -749,7 +872,22 @@ def mosaic_convert(
         if shard_exclude_axes is not None:
             write_kwargs["shard_exclude_axes"] = shard_exclude_axes
 
-    print(f"PYRAMID LEVELS: {num_levels}, DOWNSCALE FACTOR: {factor}.")
+    if dry_run:
+        from zarrsmith.mosaic_manager.fusion import FUSION_SHARD_TARGET_MB, fusion_workers
+
+        target = write_kwargs.get("shard_target_mb", FUSION_SHARD_TARGET_MB)
+        layout = level0_layout(plan.axes, plan.shape, plan.dtype, chunks, zarr_format=int(zarr_format),
+                               shards=shards, shard_mb=target, shard_exclude_axes=shard_exclude_axes)
+        with warnings.catch_warnings():  # the number is shown; the real run warns
+            warnings.simplefilter("ignore")
+            layout["workers"] = fusion_workers(plan, layout["shards"] or layout["chunks"], int(read_workers))
+        layout["auto_workers"] = int(read_workers) <= 0
+        _print_dry_run(zarr_path, plan.summary(), layout_summary(plan.axes, plan.dtype, layout), num_levels,
+                       f" ({plan.data_type} data, blend {plan.blend})")
+        return True
+
+    print(f"PYRAMID LEVELS: {num_levels}, DOWNSCALE FACTOR: {factor}, "
+          f"METHOD: {method or 'default (mean for intensity, nearest for labels)'}.")
     print(f"WRITE OPTIONS: {write_kwargs}")
     print("\n--->Fusing to zarr")
     fuse_tiles(
@@ -765,8 +903,10 @@ def mosaic_convert(
         skip=skip,
         levels=int(num_levels),
         downscale_factor=factor,
+        pyramid_method=method,
         workers=int(read_workers),
         out_dtype=out_dtype,
+        data_type=data_type,
         midline_axis=midline_axis,
         sigmoid_steepness=SIGMOID_STEEPNESS if sigmoid_steepness is None else float(sigmoid_steepness),
         timepoints=timepoints,
@@ -782,18 +922,280 @@ def mosaic_convert(
     return True
 
 
+def _relabel_tiles(tiles, offsets_csv: Optional[str], mapping_json: Optional[str], dtype: str = "uint32") -> None:
+    """Renumber label tiles in place as they are read (``zarrsmith fuse --label_offsets/--label_mapping``).
+
+    ``offsets_csv`` has the columns ``store`` (a store name, with or without ``.ome.zarr``)
+    and ``offset``: every non-zero id of that store's tiles gets the offset added, so
+    tiles numbered separately do not clash. Every tile needs one. ``mapping_json``
+    (``{"id": new_id}``) is applied afterwards, e.g. the objects a label solver merged
+    across tile edges; ids it does not list are kept. Each tile is given only the
+    entries between its offset and the next larger one (the ids it can hold), so the
+    workers do not each carry the whole mapping. The tiles are marked as label data.
+    """
+    import json
+
+    from zarrsmith.mosaic_manager import RelabeledArray
+
+    offsets: Dict[str, int] = {}
+    if offsets_csv is not None:
+        table = pd.read_csv(offsets_csv)
+        missing_cols = {"store", "offset"} - set(table.columns)
+        if missing_cols:
+            raise ValueError(f"{offsets_csv} needs the columns store and offset; missing {sorted(missing_cols)}.")
+        for store, offset in zip(table["store"].astype(str), table["offset"]):
+            name = store.strip()
+            offsets[name[:-len(".ome.zarr")] if name.endswith(".ome.zarr") else name] = int(offset)
+    mapping: Dict[int, int] = {}
+    if mapping_json is not None:
+        with open(mapping_json, encoding="utf-8") as handle:
+            mapping = {int(k): int(v) for k, v in json.load(handle).items()}
+
+    def stack_of(tile) -> str:
+        name = str(tile.attrs.get("store") or tile.attrs.get("stack") or "")
+        return name[:-len(".ome.zarr")] if name.endswith(".ome.zarr") else name
+
+    if offsets:
+        unknown = sorted({stack_of(t) for t in tiles} - set(offsets))
+        if unknown:
+            raise ValueError(f"No offset for the tile store(s) {unknown} in {offsets_csv}.")
+    bounds = sorted(set(offsets.values()))
+    keys = np.array(sorted(mapping), dtype=np.int64)
+    for tile in tiles:
+        offset = offsets.get(stack_of(tile), 0)
+        if offsets:
+            i = bounds.index(offset)
+            upper = bounds[i + 1] if i + 1 < len(bounds) else None
+            lo = np.searchsorted(keys, offset, side="right")
+            hi = len(keys) if upper is None else np.searchsorted(keys, upper, side="left")
+            own = {int(k): mapping[int(k)] for k in keys[lo:hi]}
+        else:
+            own = mapping
+        tile.data = RelabeledArray(tile.data, offset=offset, mapping=own, dtype=dtype)
+        tile.attrs["data_type"] = "label"
+    print(f"Renumbered {len(tiles)} label tile(s): {len(offsets)} offset(s), {len(mapping)} mapped id(s)")
+
+
+def _apply_infer_downscale_factors(kwargs: Dict[str, Any]) -> None:
+    """``--infer_downscale_factors IMAGE --start_level K``: the number of levels and the factor of
+    IMAGE from level K on, unless --num_levels/--downscale_factor are given (in place)."""
+    from zarrsmith.utils.dataset_ops import infer_downscale_factors
+
+    like = kwargs.pop("infer_downscale_factors", None)
+    start = int(kwargs.pop("start_level", 0) or 0)
+    if like is None:
+        return
+    levels, factor = infer_downscale_factors(mm.ZarrManager(str(like), mode="r").metadata, start)
+    kwargs.setdefault("num_levels", levels)
+    kwargs.setdefault("downscale_factor", list(factor))
+    print(f"Pyramid like {like} from level {start}: {kwargs['num_levels']} level(s), "
+          f"factor {kwargs['downscale_factor']}")
+
+
+def _fusion_kwargs(args) -> Dict[str, Any]:
+    kwargs = _write_options(args)
+    _apply_infer_downscale_factors(kwargs)
+    return kwargs
+
+
 def convert_mosaic_single(args):
     """Runmode to fuse one mosaic to zarr."""
     print(f"Fusing mosaic {args.input_path} -> {args.zarr_path}")
-    kwargs = {
-        k: v
-        for k, v in vars(args).items()
-        if k not in _NOT_CONVERSION_OPTIONS and v is not None and not (isinstance(v, str) and v.strip() == "")
-    }
-    if "chunk_size" in kwargs:
-        kwargs.pop("max_size", None)
+    if not mosaic_convert(**_fusion_kwargs(args)):
+        raise SystemExit(1)
+
+
+def fuse_labels_single(args):
+    """``zarrsmith fuse-labels``: the label stores of a folder (one per tile), placed at their NGFF
+    translation, renumbered by --label_offsets/--label_mapping, fused without blending."""
+    print(f"Fusing label tiles {args.input_path} -> {args.zarr_path}")
+    kwargs = _fusion_kwargs(args)
+    kwargs["microscope"] = "zarr"
+    tiles_csv, step = kwargs.pop("tiles_csv", None), kwargs.pop("label_offset_step", None)
+    if tiles_csv is not None:
+        kwargs["label_offsets"] = _offsets_from_tiles_csv(tiles_csv, int(step), args.input_path, args.zarr_path)
+    if "label_offsets" not in kwargs and "label_mapping" not in kwargs:
+        kwargs["data_type"] = "label"  # ids already agree: read the label stores as they are
     if not mosaic_convert(**kwargs):
         raise SystemExit(1)
+
+
+def _offsets_from_tiles_csv(tiles_csv, step: int, tiles_dir, zarr_path) -> str:
+    """``fuse-labels --tiles_csv --label_offset_step``: the offsets CSV (store, tile_index * step),
+    written next to the output, after checking that the CSV and the folder list the same stores."""
+    table = pd.read_csv(tiles_csv)
+    store_column = "segmented_tile_path" if "segmented_tile_path" in table.columns else "store"
+    missing = {"tile_index", store_column} - set(table.columns)
+    if missing:
+        raise ValueError(f"{tiles_csv} needs the columns tile_index and segmented_tile_path (or store); "
+                         f"missing {sorted(missing)}.")
+    if step < 1:
+        raise ValueError(f"--label_offset_step must be >= 1, got {step}.")
+    offsets = {Path(str(s)).name: int(i) * step for s, i in zip(table[store_column], table["tile_index"])}
+    stores = {p.name for p in Path(tiles_dir).iterdir() if p.is_dir()}
+    absent, extra = sorted(set(offsets) - stores), sorted(stores - set(offsets))
+    if absent or extra:
+        raise ValueError(f"The tile stores and {tiles_csv} disagree: missing stores {absent}, "
+                         f"stores not in the CSV {extra}.")
+    out = Path(str(zarr_path)).with_suffix("").with_suffix("")
+    path = out.parent / f"{out.name}.label_offsets.csv"
+    pd.DataFrame({"store": list(offsets), "offset": list(offsets.values())}).to_csv(path, index=False)
+    print(f"Offsets of {len(offsets)} tile store(s) (tile_index * {step}): {path}")
+    return str(path)
+
+
+def _derived_write(manager, args, source_metadata) -> None:
+    """Write an image derived from an input (project, threshold, mask, filter-labels): in the
+    input's format unless --zarr_format, axes kept as they are."""
+    zarr_format = int(args.zarr_format or source_metadata.get("zarr_format") or 3)
+    manager.to_zarr(str(args.zarr_path), zarr_format=zarr_format, ngff_version="0.4" if zarr_format == 2 else "0.5",
+                    drop_singleton=False, overwrite=bool(args.overwrite))
+    print(f"Wrote {args.zarr_path}: axes {manager.metadata['axes']}, {len(manager.data)} level(s)")
+
+
+def project_single(args):
+    """``zarrsmith project``."""
+    from zarrsmith.utils.labels import project
+
+    _refuse_output(args.zarr_path, overwrite=args.overwrite, input_path=args.input_path)
+    image = mm.ZarrManager(str(args.input_path), mode="r")
+    _derived_write(project(image, axis=args.axis, method=args.projection), args, image.metadata)
+
+
+def threshold_single(args):
+    """``zarrsmith threshold``: the whole image (every level, or from --level on), or a region of it."""
+    from zarrsmith.utils.labels import resolve_channel, threshold_cutoffs, threshold_to_zarr
+
+    if not args.dry_run:
+        _refuse_output(args.zarr_path, overwrite=args.overwrite, input_path=args.input_path)
+    image = mm.ZarrManager(str(args.input_path), mode="r")
+    names = list(image.metadata.get("channel_names") or [])
+    channel = _channel_or_exit("threshold", args.channel, image)
+    otsu_level = args.level if args.otsu_level is None else args.otsu_level
+    cutoffs = threshold_cutoffs(image, channel, level=args.level, factor=args.factor, otsu_level=otsu_level,
+                                threshold=args.threshold)
+    how = "given" if args.threshold is not None else f"Otsu at level {otsu_level} x {args.factor:g}"
+    name = names[channel] if channel < len(names) else str(channel)
+    print(f"Channel {name}, threshold ({how}): {', '.join(f'{c:g}' for c in cutoffs)}"
+          + (" (per timepoint)" if len(cutoffs) > 1 else ""))
+    roi = args.roi
+    if args.dry_run:
+        print("Dry run: nothing written.")
+        return
+    record = threshold_to_zarr(image, channel, args.zarr_path, level=args.level, factor=args.factor,
+                               otsu_level=otsu_level, threshold=args.threshold, cutoffs=cutoffs, roi=roi,
+                               physical=args.physical, levels=args.levels, dtype=args.dtype,
+                               zarr_format=args.zarr_format, overwrite=bool(args.overwrite))
+    where = f"region {record['roi']} of level {args.level}" if roi else f"level {args.level}"
+    print(f"Wrote {args.zarr_path}: {record['objects']} object(s) at {where}")
+
+
+def _channel_or_exit(command: str, spec, image) -> int:
+    """The channel index of ``spec`` (an index, a name, or ``None`` for a one-channel image or one without a
+    channel axis), or exit with a one-line error instead of a traceback."""
+    from zarrsmith.utils.labels import resolve_channel
+
+    names = list(image.metadata.get("channel_names") or [])
+    try:
+        return resolve_channel(spec, names, metadata_axis_size(image.metadata, "c"))
+    except ValueError as error:
+        sys.exit(f"zarrsmith {command}: error: {error}")
+
+
+def mask_single(args):
+    """``zarrsmith mask``."""
+    from zarrsmith.utils.labels import mask_channel
+
+    _refuse_output(args.zarr_path, overwrite=args.overwrite, input_path=args.input_path)
+    image = mm.ZarrManager(str(args.input_path), mode="r")
+    labels = mm.ZarrManager(str(args.labels), mode="r")
+    channel = _channel_or_exit("mask", args.channel, image)
+    out = mask_channel(image, labels, channel, suffix=args.suffix, append=not args.masked_only)
+    print(f"Masked channel {args.channel if args.channel is not None else channel}: "
+          f"{(out.metadata.get('channel_names') or ['?'])[-1]}")
+    _derived_write(out, args, image.metadata)
+
+
+def measure_single(args):
+    """``zarrsmith measure``."""
+    from zarrsmith.utils.measure import measure_labels
+
+    image = mm.ZarrManager(str(args.input_path), mode="r")
+    labels = mm.ZarrManager(str(args.labels), mode="r")
+    table = measure_labels(image, labels, channels=args.channels, level=args.level, labels_level=args.labels_level,
+                           properties=args.properties, intensity_properties=args.intensity_properties,
+                           dataset_id=args.dataset_id)
+    table.to_csv(args.output_csv, index=False)
+    print(f"Wrote {len(table)} row(s) to {args.output_csv}")
+
+
+def filter_labels_single(args):
+    """``zarrsmith filter-labels``."""
+    from zarrsmith.utils.labels import filter_labels, parse_limits
+
+    _refuse_output(args.zarr_path, overwrite=args.overwrite, input_path=args.labels)
+    limits = parse_limits(args.filters)
+    for bound, value in (("min", args.min_area), ("max", args.max_area)):
+        if value is not None:
+            lo, hi = limits.get("area", (None, None))
+            limits["area"] = (value, hi) if bound == "min" else (lo, value)
+    table = pd.read_csv(args.table)
+    labels = mm.ZarrManager(str(args.labels), mode="r")
+    out, kept = filter_labels(labels, table, limits, relabel=not args.keep_ids)
+    _derived_write(out, args, labels.metadata)
+    kept.to_csv(args.output_csv, index=False)
+    print(f"Kept {len(kept)}/{len(table)} label(s); kept rows in {args.output_csv}")
+
+
+def _whole_voxels(value, name: str):
+    """Voxel lengths for plan_tiles must be whole: 512.0 is fine, 512.5 is refused."""
+    if value is None:
+        return None
+    if isinstance(value, dict):
+        return {ax: _whole_voxels(v, f"{name} {ax}") for ax, v in value.items()}
+    if float(value) != int(value):
+        raise ValueError(f"{name} in voxels must be a whole number, got {value}; use --physical for units.")
+    return int(value)
+
+
+def plan_tiles_single(args):
+    """``zarrsmith plan-tiles``: plan the tiles of one level of an OME-Zarr image, write the tiles CSV."""
+    from zarrsmith.utils.region import widen_to_voxels
+    from zarrsmith.utils.tiling import write_tiles_csv
+
+    image = mm.ZarrManager(str(args.input_path), mode="r")
+    level = int(args.level)
+    tile_size, overlap, halo, roi = args.tile_size, args.overlap, args.halo, args.roi
+    if not args.physical:
+        tile_size = _whole_voxels(tile_size, "--tile_size")
+        overlap = _whole_voxels(overlap, "--overlap")
+        halo = _whole_voxels(halo, "--halo")
+        if roi:
+            roi = {ax: widen_to_voxels(bounds) for ax, bounds in roi.items()}
+    plan = image.plan_tiles(level, tile_size=tile_size, overlap=overlap, halo=halo, roi=roi,
+                            physical=bool(args.physical), max_tile_voxels=args.max_tile_voxels, resize=args.resize)
+
+    counts = " x ".join(f"{plan.counts[ax]} ({ax})" for ax in plan.axes)
+    print(f"{len(plan.tiles)} tile(s): {counts}; tile size {plan.tile_size}, overlap {plan.overlap}, "
+          f"halo {plan.halo}; largest read {plan.max_load_voxels} voxels (halo included)")
+    if args.dry_run:
+        print("Dry run: nothing written.")
+        return
+    name = Path(str(args.input_path).rstrip("/")).name
+    source_id = args.source_id or (name[:-len(".ome.zarr")] if name.endswith(".ome.zarr") else Path(name).stem)
+    write_tiles_csv(plan, args.output_csv, source_id, str(args.input_path))
+    print(f"Wrote {args.output_csv}")
+
+
+def _split_names(cell, column: str) -> List[str]:
+    """Space separated names of a batch CSV cell; quote a name with spaces: "Alexa 488" Brightfield."""
+    try:
+        return shlex.split(str(cell))
+    except ValueError:
+        raise ValueError(
+            f"Unbalanced quote in the {column!r} cell {str(cell)!r} of the batch CSV. Quote names with spaces "
+            f"with double quotes, e.g. \"Alexa 488\" Brightfield (Excel drops a leading ' when it saves)."
+        ) from None
 
 
 def convert_mosaic_batch(args):
@@ -816,14 +1218,16 @@ def convert_mosaic_batch(args):
         for key in ("downsample", "read_downsample"):  # read_downsample: the earlier column name
             if key in columns and _present(v.get(key)):
                 kwargs["read_downsample"] = _int_triplet(str(v[key]))
-        if "transforms_only" in columns and _present(v.get("transforms_only")):
-            kwargs["transforms_only"] = parse_bool(v["transforms_only"])
-        for key in ("projection", "blend", "midline_axis", "out_dtype", "temp_dir", "transforms"):
+        for key in ("transforms_only", "register_cameras"):
+            if key in columns and _present(v.get(key)):
+                kwargs[key] = parse_bool(v[key])
+        for key in ("projection", "blend", "midline_axis", "out_dtype", "data_type", "label_offsets",
+                    "label_mapping", "temp_dir", "transforms", "register_model", "register_channel"):
             if key in columns and _present(v.get(key)):
                 kwargs[key] = str(v[key]).strip()
         for key in ("channels", "groups", "cameras", "fields", "tiles", "skip_tiles"):
             if key in columns and _present(v.get(key)):
-                kwargs[key] = str(v[key]).split()
+                kwargs[key] = _split_names(v[key], key)
         # float: pandas reads a number in a column with empty cells as 3.0
         if "timepoints" in columns and _present(v.get("timepoints")):
             kwargs["timepoints"] = [int(float(t)) for t in str(v["timepoints"]).split()]
@@ -835,6 +1239,7 @@ def convert_mosaic_batch(args):
             kwargs["sigmoid_steepness"] = float(v["sigmoid_steepness"])
         if "flatfield" in columns and _present(v.get("flatfield")):
             kwargs["flatfield"] = parse_bool(v["flatfield"])
+        kwargs["dry_run"] = bool(getattr(args, "dry_run", False))
         try:
             if not mosaic_convert(**kwargs):
                 not_fused.append(str(v["output"]))
@@ -859,16 +1264,6 @@ def _timepoint_cell(value) -> Union[int, str]:
     """A timepoint or ``all`` from a batch CSV cell (pandas reads 3 in a column with empty cells as 3.0)."""
     text = str(value).strip().lower()
     return "all" if text == "all" else int(float(text))
-
-
-def _channel_index(channel, channel_names: List[str]) -> int:
-    """Channel given as an index (``1``) or a name (``"cFos-647"``)."""
-    text = str(channel).strip()
-    if text.lstrip("-").isdigit():
-        return int(text)
-    if text in channel_names:
-        return channel_names.index(text)
-    raise ValueError(f"Reference channel {channel!r} not found; channels are {channel_names}.")
 
 
 def _parse_shifts(value) -> Any:
@@ -942,7 +1337,7 @@ def chromatic_shift_correct(
         report = shifts if isinstance(shifts, dict) else _parse_shifts(shifts)
         print(f"Using the given shifts: {report['shifts'] if isinstance(report, dict) else report}")
     else:
-        ref = _channel_index(reference_channel, names)
+        ref = resolve_channel(reference_channel, names, metadata_axis_size(z.metadata, "c"))
         options = {k: v for k, v in estimate_kwargs.items() if k in _ESTIMATE_OPTIONS and v is not None}
         if options.get("refine_level") == "none":
             options["refine_level"] = None
@@ -982,11 +1377,7 @@ def chromatic_shift_correct(
 
 
 def _chromatic_shift_kwargs(args) -> Dict[str, Any]:
-    kwargs = {
-        k: v
-        for k, v in vars(args).items()
-        if k not in _NOT_CONVERSION_OPTIONS and v is not None and not (isinstance(v, str) and v.strip() == "")
-    }
+    kwargs = _options(args)
     if "report" in kwargs:
         kwargs["report_path"] = kwargs.pop("report")
     return kwargs
@@ -1070,7 +1461,7 @@ def resample_zarr(
 
 def resample_single(args):
     """Runmode to resample one OME-Zarr image."""
-    resample_zarr(**{k: v for k, v in vars(args).items() if k not in _NOT_CONVERSION_OPTIONS})
+    resample_zarr(**_options(args, drop_unset=False))
 
 
 def resample_batch(args):
@@ -1098,8 +1489,88 @@ def resample_batch(args):
     _warn_rows_skipped(skipped)
 
 
+# ---------------------------------------------------------------------------
+# Empty stores and in-place pyramids: allocate / pyramid
+# ---------------------------------------------------------------------------
+
+def _single_or_tuple(values):
+    """A one-value CLI list as a scalar, else a tuple (``None`` stays ``None``)."""
+    if values is None:
+        return None
+    values = list(values)
+    return values[0] if len(values) == 1 else tuple(values)
+
+
+def allocate_single(args):
+    """Runmode creating an empty OME-Zarr image from a template or an explicit geometry."""
+    from zarrsmith.utils.allocate import allocate_zarr
+
+    _refuse_output(args.out, overwrite=args.overwrite, input_path=args.template)
+    translation = args.translation
+    if translation is not None:
+        translation = True if len(translation) == 0 else tuple(translation)
+    compression = _compression_kwargs(args.compressor, args.compressor_level)
+    units = None if args.units is None else (args.units[0] if len(args.units) == 1 else tuple(args.units))
+    root = allocate_zarr(
+        args.out,
+        template=args.template,
+        size=args.size,
+        axes=args.axes,
+        scale=_single_or_tuple(args.scale),
+        units=units,
+        time_increment=args.time_increment,
+        dtype=args.dtype,
+        data_type=args.data_type,
+        channel_names=args.channel_names,
+        channel_colors=args.channel_colors,
+        num_channels=args.num_channels,
+        crop=args.crop,
+        chunk_size=args.chunk_size,
+        shards=_normalize_shards(args.shards),
+        shard_target_mb=args.shard_target_mb,
+        num_levels=args.num_levels,
+        downscale_factor=_single_or_tuple(args.downscale_factor),
+        start_level=args.start_level,
+        translation=translation,
+        zarr_format=args.zarr_format,
+        extra_attributes=args.attrs,
+        name=args.name,
+        overwrite=args.overwrite,
+        **compression,
+    )
+    level0 = root["0"]
+    print(f"Created {args.out}: zarr v{root.metadata.zarr_format}, shape {tuple(level0.shape)}, "
+          f"dtype {level0.dtype}, chunks {tuple(level0.chunks)}, shards {level0.shards}")
+
+
+def _pyramid_groups(z, groups) -> List[Optional[str]]:
+    """Group paths of ``zarrsmith pyramid --group`` (``None`` is the root image)."""
+    if not groups:
+        return [None]
+    if any(str(g).lower() == "all" for g in groups):
+        return [None] + list(z.groups) + [f"labels/{name}" for name in z.labels]
+    return [None if g in ("/", "") else g for g in groups]
+
+
+def pyramid_single(args):
+    """Runmode building the pyramid of an OME-Zarr image in place."""
+    z = mm.ZarrManager(path=str(args.zarr_path), mode="r+")
+    for group in _pyramid_groups(z, args.group):
+        print(f"\n--->Building the pyramid of {args.zarr_path}{'' if group is None else '/' + group}")
+        z.populate_pyramid(
+            group=group,
+            num_levels=args.num_levels,
+            downscale_factor=_single_or_tuple(args.downscale_factor),
+            method=args.method,
+            start_level=args.start_level,
+            num_workers=args.num_workers,
+        )
+    print(f"Saved {args.zarr_path}")
+
+
 def main(argv=None):
-    """Entry point of the ``zarrsmith`` command: ``convert``, ``fuse``, ``chromatic-shift`` or ``resample``."""
+    """Entry point of the ``zarrsmith`` command: ``convert``, ``fuse``, ``resample``, ``chromatic-shift``,
+    ``plan-tiles``, ``allocate``, ``fuse-labels`` or ``pyramid``."""
     args = _parse_arguments(argv)
     if args.renamed_to:
         print(f"Note: `zarrsmith {args.command}` is now `{args.renamed_to}`; the old name still works for now.",
@@ -1113,6 +1584,15 @@ def main(argv=None):
         "chromatic_shift_batch": chromatic_shift_batch,
         "resample": resample_single,
         "resample_batch": resample_batch,
+        "allocate": allocate_single,
+        "pyramid": pyramid_single,
+        "plan_tiles": plan_tiles_single,
+        "fuse_labels": fuse_labels_single,
+        "project": project_single,
+        "threshold": threshold_single,
+        "mask": mask_single,
+        "measure": measure_single,
+        "filter_labels": filter_labels_single,
     }
     runners[args.mode](args)
 
