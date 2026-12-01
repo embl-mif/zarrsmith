@@ -62,14 +62,12 @@ def measure_labels(image, labels, *, channels: Sequence | None = None, level: in
 
     axes = metadata_axes(image.metadata)
     label_axes = metadata_axes(labels.metadata)
-    if "c" not in axes:
-        raise ValueError(f"The image has no channel axis: axes {axes}.")
     for name, manager, lv in (("image", image, level), ("labels", labels, labels_level)):
         if not 0 <= lv < len(manager.data):
             raise ValueError(f"The {name} level {lv} is out of range ({len(manager.data)} level(s)).")
     data, lab_data = image.data[level], labels.data[labels_level]
     names = list(image.metadata.get("channel_names") or [])
-    n_c = int(data.shape[axes.index("c")])
+    n_c = int(data.shape[axes.index("c")]) if "c" in axes else 1  # no channel axis: one channel
     chosen = [resolve_channel(c, names, n_c) for c in channels] if channels else list(range(n_c))
 
     has_t, lab_t = "t" in axes, "t" in label_axes

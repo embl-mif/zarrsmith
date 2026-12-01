@@ -1070,7 +1070,7 @@ def threshold_single(args):
         _refuse_output(args.zarr_path, overwrite=args.overwrite, input_path=args.input_path)
     image = mm.ZarrManager(str(args.input_path), mode="r")
     names = list(image.metadata.get("channel_names") or [])
-    channel = resolve_channel(args.channel, names, metadata_axis_size(image.metadata, "c"))
+    channel = _channel_or_exit("threshold", args.channel, image)
     otsu_level = args.level if args.otsu_level is None else args.otsu_level
     cutoffs = threshold_cutoffs(image, channel, level=args.level, factor=args.factor, otsu_level=otsu_level,
                                 threshold=args.threshold)
@@ -1090,6 +1090,18 @@ def threshold_single(args):
     print(f"Wrote {args.zarr_path}: {record['objects']} object(s) at {where}")
 
 
+def _channel_or_exit(command: str, spec, image) -> int:
+    """The channel index of ``spec`` (an index, a name, or ``None`` for a one-channel image or one without a
+    channel axis), or exit with a one-line error instead of a traceback."""
+    from zarrsmith.utils.labels import resolve_channel
+
+    names = list(image.metadata.get("channel_names") or [])
+    try:
+        return resolve_channel(spec, names, metadata_axis_size(image.metadata, "c"))
+    except ValueError as error:
+        sys.exit(f"zarrsmith {command}: error: {error}")
+
+
 def mask_single(args):
     """``zarrsmith mask``."""
     from zarrsmith.utils.labels import mask_channel
@@ -1097,8 +1109,10 @@ def mask_single(args):
     _refuse_output(args.zarr_path, overwrite=args.overwrite, input_path=args.input_path)
     image = mm.ZarrManager(str(args.input_path), mode="r")
     labels = mm.ZarrManager(str(args.labels), mode="r")
-    out = mask_channel(image, labels, args.channel, suffix=args.suffix, append=not args.masked_only)
-    print(f"Masked channel {args.channel}: {(out.metadata.get('channel_names') or ['?'])[-1]}")
+    channel = _channel_or_exit("mask", args.channel, image)
+    out = mask_channel(image, labels, channel, suffix=args.suffix, append=not args.masked_only)
+    print(f"Masked channel {args.channel if args.channel is not None else channel}: "
+          f"{(out.metadata.get('channel_names') or ['?'])[-1]}")
     _derived_write(out, args, image.metadata)
 
 

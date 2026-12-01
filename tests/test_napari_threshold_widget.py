@@ -124,3 +124,25 @@ def test_widget_mask_view_labels_and_writing(app, image_path, tmp_path):
     labels = mm.ZarrManager(str(out_all), mode="r")
     assert len(labels.data) == 3 and set(np.unique(np.asarray(labels.data[0]))) == {0, 1, 2, 3, 4}
     assert zarr.open_group(str(out_all), mode="r").attrs["zarrsmith_threshold"]["otsu_level"] == 0
+
+
+def test_an_image_without_a_channel_axis(tmp_path):
+    """One channel and no channel axis (as `zarrsmith convert` writes by default): the mask, the labels of
+    the view and the command work, and the command has no -c."""
+    data = np.full((8, 64, 96), 100, np.uint16)
+    for y, x, w in CUBES:
+        data[2:6, y:y + w, x:x + w] = 1000
+    md = {"axes": "zyx", "scales": [(2.0, 0.5, 0.5)], "units": ("micrometer",) * 3, "data_type": "intensity"}
+    m = mm.ArrayManager([da.from_array(data, chunks=(8, 32, 32))], md)
+    m.build_pyramid(num_levels=2, downscale_factor=(1, 2, 2))
+    path = tmp_path / "one.ome.zarr"
+    m.to_zarr(str(path), progress=False)
+
+    image, _ = tw.open_image(path)
+    cutoffs = otsu_thresholds(image, None, level=0)
+    masks = tw.mask_levels(image, 0, cutoffs)
+    assert [mk.shape for mk in masks] == [(8, 64, 96), (8, 32, 48)]
+    labels, _, n = tw.label_view(image, 0, 0, {"y": (0, 64), "x": (0, 96)}, cutoffs)
+    assert n == 4 and labels.shape == (8, 64, 96)
+    command = tw.threshold_command(path, "out.ome.zarr", None, 0, 1.0)
+    assert " -c " not in command and command.endswith("-lv 0 -fa 1")

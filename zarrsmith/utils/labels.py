@@ -40,8 +40,14 @@ def fit_shape(array, shape: Sequence[int]):
 
 
 def resolve_channel(spec, names: Sequence[str] | None, n_channels: int) -> int:
-    """A channel given by index (``2``, ``"2"``) or by name, as an index."""
+    """A channel given by index (``2``, ``"2"``) or by name, as an index. ``None`` picks the only
+    channel of a one-channel image (or one without a channel axis), and is refused otherwise."""
     names = list(names or [])
+    if spec is None:
+        if n_channels == 1:
+            return 0
+        raise ValueError(f"The image has {n_channels} channels: choose one by index (0-{n_channels - 1})"
+                         + (f" or name ({', '.join(names)})" if names else "") + ".")
     text = str(spec).strip()
     if text.lstrip("-").isdigit():
         index = int(text)
@@ -127,13 +133,13 @@ def _plane(data, axes: str, fixed: Mapping[str, int]) -> np.ndarray:
 
 
 def _channel_axes(image, channel, level: int | None = None) -> tuple[str, int]:
-    """``(axes, channel index)`` of an image that must have a channel axis (and ``level``, when given)."""
+    """``(axes, channel index)`` of an image (and a check of ``level``, when given). An image without a
+    channel axis is one channel: index 0 (``channel`` may be ``None``, ``0`` or its only name)."""
     axes = metadata_axes(image.metadata)
-    if "c" not in axes:
-        raise ValueError(f"The image has no channel axis: axes {axes}.")
     if level is not None and not 0 <= level < len(image.data):
         raise ValueError(f"level {level} is out of range for an image with {len(image.data)} level(s).")
-    c = resolve_channel(channel, image.metadata.get("channel_names"), int(image.data[0].shape[axes.index("c")]))
+    n_channels = int(image.data[0].shape[axes.index("c")]) if "c" in axes else 1
+    c = resolve_channel(channel, image.metadata.get("channel_names"), n_channels)
     return axes, c
 
 
@@ -253,12 +259,14 @@ def threshold_region(image, channel, *, level: int = 0, roi=None, physical: bool
     :meth:`~zarrsmith.utils.region.Region.to_label_image`."""
     from .region import widen_to_voxels
 
-    _, c = _channel_axes(image, channel, level)
+    axes, c = _channel_axes(image, channel, level)
     if cutoffs is None:
         cutoffs = threshold_cutoffs(image, c, level=level, factor=factor, otsu_level=otsu_level, threshold=threshold)
     selection = {ax: tuple(bounds) if physical else widen_to_voxels(bounds) for ax, bounds in (roi or {}).items()}
-    region = image.read_region(level, physical=physical, clip=True, c=c, **selection)
-    core = np.take(region.core, 0, axis=region.axes.index("c"))  # the channel
+    if "c" in axes:
+        selection["c"] = c
+    region = image.read_region(level, physical=physical, clip=True, **selection)
+    core = np.take(region.core, 0, axis=region.axes.index("c")) if "c" in region.axes else region.core
     out_axes = region.axes.replace("c", "")
     t0 = region.bounds["t"][0] if "t" in out_axes else 0
     return _label_above(core, out_axes, cutoffs, dtype, t0), region, cutoffs
@@ -300,7 +308,7 @@ def threshold_labels(image, channel, *, level: int = 0, method: str = "otsu", fa
     channel_data = da.asarray(image.data[level])[tuple(c if ax == "c" else slice(None) for ax in axes)]
     canonical = _label_above(channel_data, out_axes, cutoffs, dtype)
 
-    c_index = axes.index("c")
+    c_index = axes.index("c") if "c" in axes else None
     keep = range(len(image.data)) if levels == "all" else range(level, len(image.data))
     out_levels = []
     for k in keep:
@@ -312,8 +320,9 @@ def threshold_labels(image, channel, *, level: int = 0, method: str = "otsu", fa
             array = _resize_nearest(canonical, shape, out_axes, resize)
         out_levels.append(da.from_array(array, chunks=chunks))
 
-    for key in ("size", "chunksize"):
-        metadata[key] = _drop_axis_per_level(metadata[key], c_index)
+    if c_index is not None:
+        for key in ("size", "chunksize"):
+            metadata[key] = _drop_axis_per_level(metadata[key], c_index)
     if levels == "from_level":
         for key in ("scales", "translations"):
             if metadata.get(key):
@@ -508,10 +517,14 @@ def mask_channel(image, labels, channel, *, suffix: str = "_clean", append: bool
     otherwise the output holds only the masked channel."""
     metadata = copy.deepcopy(image.metadata)
     axes = metadata_axes(metadata)
-    if "c" not in axes:
-        raise ValueError(f"The image has no channel axis: axes {axes}.")
+    data_levels = [da.asarray(level) for level in image.data]
+    if "c" not in axes:  # one channel: give it a channel axis (after t), to add the masked one next to it
+        c_axis = 1 if axes.startswith("t") else 0
+        data_levels = [da.expand_dims(level, axis=c_axis) for level in data_levels]
+        axes = axes[:c_axis] + "c" + axes[c_axis:]
+        metadata["axes"] = axes
     c_axis = axes.index("c")
-    n_channels = int(image.data[0].shape[c_axis])
+    n_channels = int(data_levels[0].shape[c_axis])
     c = resolve_channel(channel, metadata.get("channel_names"), n_channels)
     label_axes = metadata_axes(labels.metadata)
     if len(image.data) != len(labels.data):
@@ -523,8 +536,7 @@ def mask_channel(image, labels, channel, *, suffix: str = "_clean", append: bool
         raise ValueError(f"The labels have a channel axis (axes {label_axes}).")
 
     out_levels = []
-    for level, label_level in zip(image.data, labels.data):
-        level = da.asarray(level)
+    for level, label_level in zip(data_levels, labels.data):
         channel_data = da.take(level, [c], axis=c_axis)  # keeps a c axis of 1
         target = tuple(n for i, n in enumerate(channel_data.shape) if i != c_axis)
         lab = fit_shape(da.asarray(label_level), target)

@@ -254,3 +254,50 @@ def test_threshold_command_line_otsu_level_region_dry_run_and_record(tmp_path, c
     with pytest.raises(SystemExit):  # the threshold itself takes no factor
         cli.main(["threshold", "-i", str(img), "-z", str(tmp_path / "x.ome.zarr"), "-c", "0", "--threshold", "5",
                   "-fa", "2"])
+
+
+def _one_channel(path, tmp_path):
+    """The DAPI channel of :func:`_image` alone, written as `zarrsmith convert` does by default: the channel
+    axis of size 1 is dropped, so the image is ``zyx``."""
+    two = _image(tmp_path / "two.ome.zarr")
+    md = {k: v for k, v in two.metadata.items() if k not in ("channel_names", "channel_colors", "display_windows")}
+    md.update(axes="zyx", size=[two.data[0].shape[1:]], chunksize=[(8, 16, 16)],
+              scales=[two.metadata["scales"][0]], translations=[two.metadata["translations"][0]])
+    m = mm.ArrayManager([da.asarray(two.data[0])[0]], md)
+    m.build_pyramid(num_levels=3, downscale_factor=(1, 2, 2))
+    m.to_zarr(str(path), progress=False)
+    return mm.ZarrManager(str(path), mode="r")
+
+
+def test_an_image_without_a_channel_axis_is_one_channel(tmp_path, capsys):
+    import zarr
+
+    from zarrsmith.utils.labels import threshold_region, threshold_to_zarr
+
+    one = _one_channel(tmp_path / "one.ome.zarr", tmp_path)
+    assert one.metadata["axes"] == "zyx"
+    reference = threshold_labels(mm.ZarrManager(str(tmp_path / "two.ome.zarr"), mode="r"), "DAPI")
+    for channel in (None, 0, "0"):  # nothing to choose: no channel, or its only index
+        labels = threshold_labels(one, channel)
+        assert labels.metadata["axes"] == "zyx" and len(labels.data) == 3
+        assert np.array_equal(np.asarray(labels.data[0]), np.asarray(reference.data[0]))
+    with pytest.raises(ValueError, match="out of range"):
+        threshold_labels(one, 1)
+    region_labels, region, _ = threshold_region(one, None, roi={"y": (5, 25), "x": (5, 25)})
+    assert region_labels.shape == (8, 20, 20) and region_labels.max() == 1
+    assert threshold_to_zarr(one, None, tmp_path / "rec.ome.zarr")["channel"] == "0"
+
+    # the command line: no -c needed; a several-channel image asks for one, in one line
+    cli.main(["threshold", "-i", str(tmp_path / "one.ome.zarr"), "-z", str(tmp_path / "cli.ome.zarr")])
+    assert zarr.open_group(str(tmp_path / "cli.ome.zarr"), mode="r").attrs["zarrsmith_threshold"]["objects"] == 4
+    with pytest.raises(SystemExit, match="has 2 channels: choose one"):
+        cli.main(["threshold", "-i", str(tmp_path / "two.ome.zarr"), "-z", str(tmp_path / "x.ome.zarr"), "-dr"])
+
+    # measure: the image is one channel; mask: the masked channel is added next to it, on a new channel axis
+    nuclei = mm.ZarrManager(str(tmp_path / "cli.ome.zarr"), mode="r")
+    table = measure_labels(one, nuclei)
+    assert len(table) == 4 and "mean_intensity_ch0" in "".join(table.columns)
+    masked = mask_channel(one, nuclei, None)
+    assert masked.metadata["axes"] == "czyx" and masked.data[0].shape == (2, 8, 64, 96)
+    assert np.array_equal(np.asarray(masked.data[0][0]), np.asarray(one.data[0]))
+    assert int(np.asarray(masked.data[0][1]).max()) == 1000 and int(np.asarray(masked.data[0][1]).min()) == 0

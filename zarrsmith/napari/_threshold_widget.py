@@ -64,10 +64,9 @@ MASK_LAYER, VIEW_LAYER = "threshold mask", "threshold labels (view)"
 # ---------------------------------------------------------------------------
 
 def open_image(path):
-    """The intensity OME-Zarr (runs in a background thread): the image and the contrast limits of its channels."""
+    """The intensity OME-Zarr (runs in a background thread): the image and the contrast limits of its channels.
+    An image without a channel axis is one channel."""
     image = mm.ZarrManager(str(zarr_path(path)))
-    if "c" not in dataset_axes(image):
-        raise ValueError(f"{short_name(path)} has no channel axis (axes {dataset_axes(image)})")
     return image, image_contrast_limits(image)
 
 
@@ -84,7 +83,8 @@ def mask_levels(image, channel, cutoffs):
     """The mask (1 above the threshold) of one channel on every level, lazily: dask arrays without the channel
     axis, the threshold of each timepoint applied to it."""
     axes = dataset_axes(image)
-    c = resolve_channel(channel, image.metadata.get("channel_names"), int(image.data[0].shape[axes.index("c")]))
+    n_channels = int(image.data[0].shape[axes.index("c")]) if "c" in axes else 1
+    c = resolve_channel(channel, image.metadata.get("channel_names"), n_channels)
     out_axes = axes.replace("c", "")
     levels = []
     for data in image.data:
@@ -146,8 +146,10 @@ def label_view(image, channel, level, roi, cutoffs):
 
 def threshold_command(image_path, output, channel, level, factor, otsu_level=None, roi=None) -> str:
     """The ``zarrsmith threshold`` command with these settings."""
-    parts = ["zarrsmith", "threshold", "-i", str(image_path), "-z", str(output or "LABELS.ome.zarr"),
-             "-c", str(channel), "-lv", str(level)]
+    parts = ["zarrsmith", "threshold", "-i", str(image_path), "-z", str(output or "LABELS.ome.zarr")]
+    if channel is not None:  # None: an image without a channel axis
+        parts += ["-c", str(channel)]
+    parts += ["-lv", str(level)]
     if otsu_level is not None and otsu_level != level:
         parts += ["--otsu_level", str(otsu_level)]
     parts += ["-fa", f"{factor:g}"]
@@ -418,7 +420,8 @@ class ThresholdPreview(QWidget):
         if self.image is None:
             return
         self.command.setText(threshold_command(field_path(self.image_field), field_path(self.output),
-                                               self.channel.currentText(), self.level.value(), self.factor.value(),
+                                               self.channel.currentText() if "c" in dataset_axes(self.image) else None,
+                                               self.level.value(), self.factor.value(),
                                                self.otsu_level.value(), self._command_roi()))
 
     def copy(self):

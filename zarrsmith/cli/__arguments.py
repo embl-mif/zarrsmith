@@ -1208,9 +1208,10 @@ def _add_project_arguments(parser):
 
 
 def _add_threshold_arguments(parser):
-    _derived_io(parser, input_help='OME-Zarr image with a channel axis.')
+    _derived_io(parser, input_help='OME-Zarr intensity image.')
     read = _section(parser, 'What to read')
-    _add(read, '-c', '--channel', required=True, help='Channel to threshold, by index or name.')
+    _add(read, '-c', '--channel',
+         help='Channel to threshold, by index or name. Needed when the image has more than one channel.')
     _add(read, '-lv', '--level', type=int, default=0,
          help='Pyramid level the threshold and the labelling are made at; the other levels are derived from it.')
     _add(read, '-roi', '--roi', type=parse_roi_spec,
@@ -1237,7 +1238,8 @@ def _add_mask_arguments(parser):
     _derived_io(parser, input_help='OME-Zarr intensity image.', labels=True,
                 labels_help='Label OME-Zarr image with the same pyramid as the image (no channel axis).')
     read = _section(parser, 'What to read')
-    _add(read, '-c', '--channel', required=True, help='Channel to mask, by index or name.')
+    _add(read, '-c', '--channel',
+         help='Channel to mask, by index or name. Needed when the image has more than one channel.')
     mask = _section(parser, 'Mask')
     _add(mask, '--suffix', default='_clean', help='Appended to the channel name to name the masked channel.')
     _add(mask, '--masked_only', action='store_true',
