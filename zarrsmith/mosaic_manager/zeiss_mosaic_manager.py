@@ -43,10 +43,18 @@ def czi_stacks(subblocks: Sequence[CziSubblock]) -> Dict[Tuple, dict]:
         d = s.coords
         if d.get("H", 0) != 0:  # phases are not supported: the first one is used
             continue
-        key = (d.get("S"), d.get("M", -1), d.get("T", 0), d.get("C", 0))
+        key = (d.get("S"), d.get("M", 0), d.get("T", 0), d.get("C", 0))
         stack = stacks.setdefault(key, {"coords": {k: v for k, v in d.items() if k != "Z"}, "boxes": {}})
-        stack["boxes"][d.get("Z", 0)] = s
+        z = d.get("Z", 0)
+        stack["boxes"][z] = _union(stack["boxes"][z], s) if z in stack["boxes"] else s
     return stacks
+
+
+def _union(a: CziSubblock, b: CziSubblock) -> CziSubblock:
+    """``a`` with the box of both: a plane of one image stored in several pieces (no ``M``)."""
+    x, y = min(a.x, b.x), min(a.y, b.y)
+    return a._replace(x=x, y=y, width=max(a.x + a.width, b.x + b.width) - x,
+                      height=max(a.y + a.height, b.y + b.height) - y)
 
 
 def focus_positions(path, stacks: Dict[Tuple, dict], z: int, c: int) -> Dict[Tuple, float]:
@@ -72,7 +80,8 @@ class CziLayout:
     * ``z`` from the ``FocusPosition`` of the tile's first plane (micro-reader records none);
     * voxel sizes, channel and scene names from the XML metadata of the file;
     * one field per scene (``scene0_TR1``), tile ids ``scene0_TR1-m01``;
-    * the first phase, illumination or view of a tile only; files without tiles refused.
+    * the first phase, illumination or view of a tile only;
+    * a scene of one image (a single position, or stitched by ZEN) is one tile.
     """
 
     #: micro-reader options: the scenes of a plate stay scenes (not wells and fields)
@@ -82,13 +91,6 @@ class CziLayout:
         if not m.path.is_file():
             raise FileNotFoundError(f"{m.path} is not a file: {type(m).__name__} reads one .czi file.")
         self._subblocks = [s for s in read_directory(m.path) if s.level0]
-        tiles: Dict[Optional[int], set] = {}
-        for s in self._subblocks:
-            if "M" in s.coords:
-                tiles.setdefault(s.coords.get("S"), set()).add(s.coords["M"])
-        if not any(len(t) > 1 for t in tiles.values()):  # ZEN's Stitching keeps M = 0 for every scene
-            raise ValueError(f"{m.path.name} has no tiles (no M dimension): "
-                             "read it with ZeissManager (microscope manager).")
         types = sorted({s.pixel_type for s in self._subblocks})
         if len(types) != 1 or types[0] not in PIXEL_DTYPES:
             raise ValueError(f"{m.path.name}: pixel type {types} is not supported for mosaics "
@@ -99,7 +101,7 @@ class CziLayout:
         md = read_metadata_xml(m.path)
         stacks = czi_stacks(self._subblocks)
         if m.scene_index is not None:
-            stacks = {key: s for key, s in stacks.items() if key[0] == m.scene_index}
+            stacks = {key: s for key, s in stacks.items() if (key[0] or 0) == m.scene_index}
         self._stacks_of: Dict[Tuple[int, int], Dict[Tuple, dict]] = {}
         for key, s in stacks.items():
             self._stacks_of.setdefault((0 if key[0] is None else key[0], max(key[1], 0)), {})[key] = s
@@ -163,9 +165,9 @@ class ZeissMosaicManager(MicroReaderMosaicManager):
     for a ``.czi`` file) and reads the pixels with micro-reader (every compression ZEN
     writes, JPEG XR included). Not to be confused with
     :class:`~zarrsmith.microscope_manager.ZeissManager`, which reads one scene as a single
-    image; a file without tiles, such as the output of ZEN's *Stitching*, is read with it.
-    Every tile (``M`` index) of every channel and timepoint is one tile, and its planes stay
-    on disk until read.
+    image. Every tile (``M`` index) of every channel and timepoint is one tile, and its planes
+    stay on disk until read. A scene of one image (a single position, or the output of ZEN's
+    *Stitching*) is one tile.
 
     * ``channel``: the channel name in the metadata (``AF488-T2``);
     * ``field``: the scene: ``scene0_TR1``, ``scene1_P1``, ... with the tile regions and

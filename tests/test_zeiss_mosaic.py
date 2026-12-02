@@ -16,7 +16,7 @@ from zarrsmith.cli import zarrsmith as cli
 from zarrsmith.mosaic_manager import (LuxendoMosaicManager, MicroReaderMosaicManager, MicroReaderTileArray,
                                       TiffStackArray, WrongReaderError, ZeissMosaicManager, detect_microscope)
 from zarrsmith.mosaic_manager import zeiss_mosaic_manager as zeiss
-from zarrsmith.utils.czi import read_directory, read_metadata_xml, read_subblock_metadata
+from zarrsmith.utils.czi import CziSubblock, read_directory, read_metadata_xml, read_subblock_metadata
 
 pytest.importorskip("micro_reader")  # zarrsmith[readers]: the tiles' pixels
 pytest.importorskip("aicspylibczi")  # ZeissManager
@@ -301,9 +301,38 @@ def test_scene_index_loads_one_scene(czi_path):
         ZeissMosaicManager(czi_path, scene_index=7)
 
 
-def test_file_without_tiles_points_to_the_zeiss_manager(single_path):
-    with pytest.raises(ValueError, match="ZeissManager"):
-        ZeissMosaicManager(single_path)
+@pytest.mark.parametrize("scene_index", [None, 0])
+def test_file_without_tiles_is_one_tile_per_channel(single_path, scene_index):
+    mosaic = ZeissMosaicManager(single_path, scene_index=scene_index)
+    assert [(t.channel, t.field, t.attrs["stack"]) for t in mosaic.tiles] ==         [("A", "scene0_P1", "scene0_P1-m00"), ("B", "scene0_P1", "scene0_P1-m00")]
+    assert mosaic.tiles[1].data[1].max() == plane_value(0, 0, 0, 1, 1)
+
+
+@pytest.mark.parametrize("scene_index", [None, 0])
+def test_file_without_scenes_or_tiles(tmp_path, monkeypatch, scene_index):
+    """No S and no M dimension, as a single Airyscan image."""
+    path = tmp_path / "plain.czi"
+    with pyczi.create_czi(str(path), exist_ok=True) as f:
+        f.write(np.full((SIZE, SIZE, 1), 7, np.uint16), plane={"T": 0, "C": 0, "Z": 0}, location=(30, 20))
+        _write_metadata(f)
+    plain = [s._replace(coords={k: v for k, v in s.coords.items() if k not in "SM"}) for s in read_directory(path)]
+    monkeypatch.setattr(zeiss, "read_directory", lambda p: plain)  # pylibCZIrw always writes S and M
+    mosaic = ZeissMosaicManager(path, scene_index=scene_index)
+    tile, = mosaic.tiles
+    assert tile.attrs["stack"] == "m00"
+    assert tile.origin[1:] == pytest.approx((20 * 0.2, 30 * 0.2))
+    assert tile.data[:].min() == 7
+    out = tmp_path / "fused.ome.zarr"
+    mosaic.fuse(out, levels=1, workers=1)
+    assert np.asarray(mm.ZarrManager(out).data[0]).squeeze().shape == (SIZE, SIZE)
+
+
+def test_plane_stored_in_pieces_is_one_box():
+    """Subblocks of one plane without an M index: the box covers them all."""
+    piece = CziSubblock({"C": 0, "Z": 0}, 10, 5, 8, 8, 1, 0, True, 0, 0)
+    stacks = zeiss.czi_stacks([piece, piece._replace(x=18, y=3)])
+    box = stacks[None, 0, 0, 0]["boxes"][0]
+    assert (box.x, box.y, box.width, box.height) == (10, 3, 16, 10)
 
 
 def test_folder_is_refused(tmp_path):
@@ -355,17 +384,20 @@ def test_tiles_that_move_between_timepoints(tmp_path):
         np.testing.assert_array_equal(tile.data[0], expected)
 
 
-def test_stitched_file_is_not_a_mosaic(tmp_path):
-    """ZEN's Stitching keeps an M index, 0 for the one image of every scene: not tiles."""
+def test_scenes_of_one_tile_are_accepted(tmp_path):
+    """One image per scene (single positions, or ZEN's Stitching): M is 0 in every scene."""
     path = tmp_path / "stitched.czi"
     with pyczi.create_czi(str(path), exist_ok=True) as f:
         for scene, location in enumerate([(0, 0), (100, 50)]):
-            f.write(np.zeros((SIZE, SIZE, 1), np.uint16), plane={"T": 0, "C": 0, "Z": 0}, scene=scene,
+            f.write(np.full((SIZE, SIZE, 1), scene + 1, np.uint16), plane={"T": 0, "C": 0, "Z": 0}, scene=scene,
                     location=location)
         _write_metadata(f)
     assert {s.coords.get("M", 0) for s in read_directory(path)} == {0}
-    with pytest.raises(ValueError, match="ZeissManager"):
-        ZeissMosaicManager(path)
+    for reader in (ZeissMosaicManager, MicroReaderMosaicManager):
+        mosaic = reader(path)
+        assert mosaic.fields == ["scene0", "scene1"]
+        assert [int(t.data[:].min()) for t in mosaic.tiles] == [1, 2]
+        assert mosaic.tiles[1].origin[1:] == pytest.approx((50 * 0.2, 100 * 0.2))
 
 
 def test_plane_stacks_share_their_reading_code(tmp_path):
