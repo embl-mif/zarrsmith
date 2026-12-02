@@ -127,6 +127,28 @@ input,microscope,output,downsample,projection,blend,num_levels,shards
 /path/to/acquisition_1,luxendo,/path/to/acq1_MIP.ome.zarr,1 8 8,max,midline,,none
 ```
 
+### Parallel jobs
+
+A large output, or a long time-lapse, can be fused by several jobs at once, for example a cluster job array. `fuse` and `fuse-labels` do it in three steps, each given the same input and options; only `-tp` and `--write_regions` differ between the jobs:
+
+```console
+# 1. the output, with every pyramid level and its metadata, empty
+zarrsmith fuse -i /path/to/acquisition -z out.ome.zarr -rds 2 4 4 --allocate_only
+
+# 2. one job per share of the level-0 regions (here job K of 8), and/or per set of timepoints (-tp)
+zarrsmith fuse -i /path/to/acquisition -z out.ome.zarr -rds 2 4 4 --write_regions K/8
+
+# 3. once every job is done: the coarser levels and the display windows
+zarrsmith pyramid -z out.ome.zarr
+```
+
+| Option | Does | Default |
+|---|---|---|
+| `-ao`, `--allocate_only` | create the output, with every pyramid level and its metadata, and the transforms file; write no data | off |
+| `-wr`, `--write_regions` | fuse into the output of `--allocate_only` instead of creating it: write share `K/N` of its level-0 regions (`K` from 1 to `N`, e.g. `${SLURM_ARRAY_TASK_ID}/8` in a job array) for `-tp` (any of the output's timepoints), nothing else. Without `K/N` it writes every region, for jobs split by timepoint only | off: create the output |
+
+Level 0 is cut into regions of whole write blocks (shards, or chunks without shards), the same in every job, so jobs never write the same file; shares `1/N` ... `N/N` have no region in common and together cover the timepoints they are given. The output records what it was allocated for (grid, voxel size, origin, dtype, data type, blending, downsampling and region size) and the timepoints it holds: a job with other tiles or options is refused before it writes anything. `zarrsmith pyramid` then builds the allocated levels with the recorded downsampling method and sets the display windows from the coarsest level. The result is the image a single `fuse` writes, except that its display windows are estimated from the coarsest level rather than from the fused values.
+
 ## Change the pixel size
 
 `resample` writes a copy of an OME-Zarr image with a new pixel size, and rescales the data accordingly. Other formats go through `convert` first:
@@ -303,10 +325,32 @@ zarrsmith fuse-labels -i tiles/ -z merged.ome.zarr -lo offsets.csv -lm mapping.j
 |---|---|---|
 | `-i`, `--input_path` / `-z`, `--zarr_path` | the folder of tile stores, and the merged image | none, required |
 | `-lo`, `--label_offsets` | CSV with the columns `store` (store name, with or without `.ome.zarr`) and `offset`, added to every non-zero id of that store; every store needs one | none |
-| `-lm`, `--label_mapping` | JSON `{"id": new_id}` applied after the offsets, e.g. the objects a tile edge cut in two, merged by a label solver; ids not listed are kept | none |
+| `-lo` optional columns | `t_min`: the timepoint of the store's first `t` index (its timepoints are `t_min`, `t_min + 1`, ...); `tile`: the tile the store holds, shared by the stores of one tile at different timepoints | timepoints from 0, the store name |
+| `-lm`, `--label_mapping` | JSON `{"id": new_id}` applied after the offsets, e.g. the objects a tile edge cut in two, merged by a label solver; ids not listed are kept. One JSON for every timepoint, or one per timepoint as `T=JSON` | none |
 | `-dt`, `--dtype` | output dtype, an integer type | `uint32` |
-| `--tiles_csv` / `--label_offset_step` | instead of `-lo`: a CSV with the columns `tile_index` and `segmented_tile_path` (or `store`) of every tile, e.g. the tiles CSV of `plan-tiles` with the segmented store of each tile; each store gets the offset `tile_index * step` (written next to the output as `<name>.label_offsets.csv`) | |
+| `--tiles_csv` / `--label_offset_step` | instead of `-lo`: a CSV with the columns `tile_index` and `segmented_tile_path` (or `store`) of every tile store, e.g. the tiles CSV of `plan-tiles` with the segmented store of each tile; each store gets the offset `tile_index * step` (written next to the output as `<name>.label_offsets.csv`). Optional column `t_min` as for `-lo`; the stores of one `tile_index` are one tile over time | |
+| `-tp`, `--timepoints` | the timepoints to fuse (with `t_min`, those of the time-lapse) | all of the stores |
+| `-ao`, `-wr` | fuse in parallel jobs, see [Parallel jobs](#parallel-jobs) | |
 | `-idf`, `--infer_downscale_factors` / `-sl`, `--start_level` | make the pyramid follow this image from that level on: the same number of levels below it and the same factor, so level `k` of the labels matches level `start + k` of the image; `-nl`/`-df` override it | the convert defaults |
+
+### Time-lapses
+
+A time-lapse segmented tile by tile gives tile stores with a `t` axis, often one store per tile and batch of timepoints. Give every store its first timepoint (`t_min`) and objects are merged across tile edges within each timepoint, with one mapping per timepoint (an object at timepoint 0 is not the same as one with the same ids at timepoint 1). Only the mappings of the fused timepoints (`-tp`) are needed. To fuse a long time-lapse in [parallel jobs](#parallel-jobs), put every store in one folder and give every step the same arguments:
+
+```console
+# 1. the merged image, every timepoint, empty
+zarrsmith fuse-labels -i tiles/ -z merged.ome.zarr --tiles_csv tiles.csv --label_offset_step 100000 \
+    -lm 0=mapping_t0.json ... 99=mapping_t99.json --allocate_only
+
+# 2. one job per batch of timepoints (here 40-49), all its regions; --write_regions K/N would split a batch further
+zarrsmith fuse-labels -i tiles/ -z merged.ome.zarr --tiles_csv tiles.csv --label_offset_step 100000 \
+    -lm 40=mapping_t40.json ... 49=mapping_t49.json --write_regions -tp 40 41 42 43 44 45 46 47 48 49
+
+# 3. once every job is done (labels: nearest, as recorded)
+zarrsmith pyramid -z merged.ome.zarr
+```
+
+Every job reads the metadata of every store, so all of them compute the same grid; each reads the pixels of its own timepoints only.
 
 The storage, performance and run options of `fuse` apply too (`--help-all`). Labels are never blended: every voxel is copied from one tile, overlaps are cut in their middle, and the pyramid levels sample voxels instead of averaging them. Each tile is given only the mapping entries between its offset and the next larger one, so the ids of a tile must stay below the next tile's offset (see [Renumbering label tiles](mosaic.md#renumbering-label-tiles)). Without `--label_offsets` and `--label_mapping` the ids must already agree across tiles, and only stores marked as labels are read.
 

@@ -39,6 +39,40 @@ def _run(monkeypatch, *argv):
     cli.main()
 
 
+def test_fuse_in_parallel_jobs_writes_what_one_run_writes(acquisition, tmp_path, monkeypatch):
+    # chunks of 4 x 8 x 8 without shards: several regions per channel; -me nearest (not the default for
+    # intensities) checks that zarrsmith pyramid follows the method recorded at allocation
+    base = ("fuse", "-i", str(acquisition), "-sh", "none", "-cs", "1", "4", "8", "8", "-nl", "2", "-me", "nearest")
+    single, parallel = tmp_path / "single.ome.zarr", tmp_path / "parallel.ome.zarr"
+    _run(monkeypatch, *base, "-z", str(single))
+    _run(monkeypatch, *base, "-z", str(parallel), "--allocate_only")
+    assert not mm.ZarrManager(str(parallel)).data[0].compute().any()
+
+    for k in (3, 1, 2):  # any order
+        _run(monkeypatch, *base, "-z", str(parallel), "--write_regions", f"{k}/3")
+        if k == 3:
+            level0 = mm.ZarrManager(str(parallel)).data[0].compute()
+            assert 0 < np.count_nonzero(level0) < np.count_nonzero(mm.ZarrManager(str(single)).data[0].compute())
+    _run(monkeypatch, "pyramid", "-z", str(parallel))
+
+    one, jobs = mm.ZarrManager(str(single)), mm.ZarrManager(str(parallel))
+    assert len(one.data) == len(jobs.data) == 2
+    for a, b in zip(one.data, jobs.data):
+        np.testing.assert_array_equal(a.compute(), b.compute())
+    full = (0.0, float(np.iinfo(jobs.data[0].dtype).max))
+    assert all(w != full for w in fusion.display_windows(parallel))  # set by zarrsmith pyramid
+
+
+def test_fuse_parallel_options_are_refused_out_of_place(acquisition, tmp_path, monkeypatch):
+    out = str(tmp_path / "out.ome.zarr")
+    with pytest.raises(FileNotFoundError, match="make it first with --allocate_only"):
+        _run(monkeypatch, "fuse", "-i", str(acquisition), "-z", out, "--write_regions", "1/2")
+    with pytest.raises(ValueError, match="give one of them"):
+        _run(monkeypatch, "fuse", "-i", str(acquisition), "-z", out, "--allocate_only", "--write_regions", "1/2")
+    with pytest.raises(SystemExit):
+        _run(monkeypatch, "fuse", "-i", str(acquisition), "-z", out, "--write_regions", "3/2")
+
+
 def test_fuse_3d_with_convert_options(acquisition, tmp_path, monkeypatch):
     out = tmp_path / "out_3D.ome.zarr"
     _run(monkeypatch, "fuse", "-i", str(acquisition), "-z", str(out),

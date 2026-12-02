@@ -27,8 +27,10 @@ from .downsampling import (
     downsample_numpy,
     downsampling_record,
     normalize_spatial_factor_for_axes,
+    recorded_downsampling_method,
     resolve_downsampling_method,
 )
+from .display_window import recorded_windows, update_display_windows
 from .translation import pyramid_translations
 from .ngff import (
     ZarrWriteConfig,
@@ -190,6 +192,7 @@ def populate_pyramid(
     start_level: int | str = 0,
     num_workers: int | None = None,
     progress: bool = True,
+    display_windows: bool = False,
 ) -> zarr.Group:
     """Create or overwrite the levels after ``start_level`` of an image, from that level.
 
@@ -217,8 +220,13 @@ def populate_pyramid(
         axis (e.g. ``(1, 2, 2)`` to keep Z). ``None`` takes it from the shapes of the
         start level and the existing level after it, else 2.
     method
-        ``"mean"``, ``"nearest"`` or ``"mode"``. ``None`` picks ``"nearest"`` for
-        label images and ``"mean"`` otherwise; ``"mean"`` is refused for labels.
+        ``"mean"``, ``"nearest"`` or ``"mode"``. ``None`` takes the method the image
+        records (e.g. chosen when it was allocated), else ``"nearest"`` for label images
+        and ``"mean"`` otherwise; ``"mean"`` is refused for labels.
+    display_windows
+        Afterwards, set the display window of every channel of an intensity image that
+        still has the writer's default (the whole range of the data type) from the
+        coarsest level; windows someone chose are kept.
     num_workers, progress
         As in :class:`~zarrsmith.utils.ngff.ZarrWriteConfig`.
 
@@ -252,7 +260,8 @@ def populate_pyramid(
     source = group[kept_paths[-1]]
     axes = normalize_axes(axis_names_from_multiscales(multiscales) or None, ndim=level0.ndim)
     spatial_axes = spatial_axis_indices(axes)
-    method = resolve_downsampling_method(method, _infer_data_type_from_group(group), dtype=level0.dtype)
+    method = resolve_downsampling_method(method or recorded_downsampling_method(multiscales),
+                                         _infer_data_type_from_group(group), dtype=level0.dtype)
     # Levels already laid out (e.g. by allocate from a template) set the defaults.
     existing = _existing_level_factors(group, datasets, start, spatial_axes)
     if downscale_factor is None:
@@ -351,4 +360,6 @@ def populate_pyramid(
             multiscales.pop("type")
         multiscales.pop("metadata", None)
     _set_multiscales(group, multiscales_all, ngff_version)
+    if display_windows and _infer_data_type_from_group(group) == "intensity":
+        update_display_windows(group, axes, recorded_windows(group, level0.dtype))
     return group

@@ -41,7 +41,7 @@ from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 from concurrent.futures.process import BrokenProcessPool
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Callable, Dict, Iterator, List, Optional, Sequence, Tuple, Union
+from typing import Any, Callable, Dict, Iterator, List, Optional, Sequence, Tuple, Union
 
 import numpy as np
 import zarr
@@ -54,6 +54,7 @@ from ..utils.downsampling import resolve_downsampling_method
 from ..utils.ngff import ZarrWriteConfig, _resolve_format
 from ..utils.output_path import has_content, has_zarr_name, output_refusal
 from ..utils.populate_pyramid import populate_pyramid
+from ..utils.remote import refuse_remote_output
 from ..utils.to_zarr import _drop_axes_from_config_shapes
 from ..utils.display_window import (DISPLAY_PERCENTILES, read_display_windows, window_from_values,
                                     write_display_windows)
@@ -879,6 +880,78 @@ def _fuse_level0(regions, arr, *, ds, projection, blend, dtype, steepness: float
     return {c: np.concatenate(v) for c, v in samples.items()}
 
 
+def check_write_regions(write_regions) -> Optional[Tuple[int, int]]:
+    """``write_regions`` as ``(k, n)`` with ``1 <= k <= n`` (share ``k`` of ``n``), or ``None``."""
+    if write_regions is None:
+        return None
+    k, n = (int(v) for v in write_regions)
+    if not 1 <= k <= n:
+        raise ValueError(f"write_regions must be (k, n) with 1 <= k <= n, got {tuple(write_regions)}.")
+    return k, n
+
+
+def _write_level0(plan: "FusionPlan", level0, block: Sequence[int], drop: Sequence[int], *, ds, projection,
+                  blend, dtype, steepness: float, workers: int, executor: str, progress: bool,
+                  time_index: Optional[Callable[[int], int]] = None, region: Optional[Sequence[int]] = None,
+                  write_regions: Optional[Tuple[int, int]] = None) -> Dict[int, np.ndarray]:
+    """Fuse the plan's tiles into ``level0``, region by region; return a sample of values per channel.
+
+    ``block`` is the write block of ``level0`` (its shards, or chunks) in ``plan.axes`` order,
+    with 1 along the axes ``level0`` has not. A region is a whole write block, so workers never
+    write the same file; it is merged ``piece`` at a time to bound the memory. ``drop`` are the
+    positions, in the ``(t,) c, (z,) y, x`` index of a region, of the axes ``level0`` has not;
+    ``time_index`` the position of a timepoint on its ``t`` axis (default: its place among the
+    fused timepoints). ``region`` is the ``(z, y, x)`` size of the regions (default: from
+    :func:`fusion_regions`). ``write_regions=(k, n)`` writes only share ``k`` of ``n`` of the
+    regions of every timepoint and channel, a contiguous run of them: separate jobs given the
+    same plan and ``region`` write ``write_regions=(1, n)`` ... ``(n, n)`` without sharing a
+    region, and together write them all.
+    """
+    n_other = len(plan.axes) - len(plan.scale)
+    if any(b != 1 for b in block[:n_other]):
+        raise ValueError(f"Chunks and shards must be 1 along {plan.axes[:n_other]!r} to fuse, got "
+                         f"{tuple(block)} for axes {plan.axes!r} (see shard_exclude_axes).")
+    flat = projection is not None
+    depth = plan.grid_shape[0]
+    computed, piece, _ = fusion_regions(plan, block)
+    region = computed if region is None else tuple(int(r) for r in region)
+    cy, cx = piece[1:]
+    axis = "zyx".index(plan.midline_axis)
+
+    def layout_blocks(layout: Dict[str, List[_Placed]]) -> List[tuple]:
+        blocks = []
+        for ci, n in enumerate(plan.channels):
+            cells = _layout_blocks(ci, n, layout[n], tuple(plan.shape[-2:]), depth, region, blend, axis,
+                                   plan.blend_by, plan.group_order)
+            if write_regions is not None:  # a contiguous run of the cells, in the order they are listed
+                k, count = write_regions
+                cells = cells[(k - 1) * len(cells) // count:k * len(cells) // count]
+            blocks += cells
+        return blocks
+
+    regions = _RegionSeries((lambda tp: layout_blocks(plan.layouts[tp])) if plan.per_timepoint
+                            else layout_blocks(plan.layout), plan, piece, time_index=time_index)
+    logger.info("Fusing %d regions of up to %s voxels (z, y, x), %s at a time", len(regions),
+                ("-",) + region[1:] if flat else region, ("-", cy, cx) if flat else piece)
+    workers = fusion_workers(plan, block, workers, n_regions=len(regions))
+
+    auto = executor == "auto"
+    if auto:
+        picklable = all(getattr(t.data, "picklable", False) for t in plan.tiles)
+        executor = "process" if workers > 1 and picklable else "thread"
+    options = dict(ds=ds, projection=projection, blend=blend, dtype=dtype,
+                   steepness=float(steepness), workers=workers, progress=progress, drop=tuple(drop))
+    try:
+        return _fuse_level0(regions, level0, executor=executor, **options)
+    except (BrokenProcessPool, RuntimeError) as e:
+        if not (auto and executor == "process"):
+            raise
+        # e.g. worker processes cannot be spawned from this interpreter (some GUI
+        # launchers); every region is rewritten as a whole, so redoing them is safe.
+        logger.warning("Worker processes failed (%s); retrying with threads.", e)
+        return _fuse_level0(regions, level0, executor="thread", **options)
+
+
 class _RegionSeries:
     """The regions of every fused timepoint, built when they are read, since there can
     be many timepoints.
@@ -891,11 +964,15 @@ class _RegionSeries:
     """
 
     def __init__(self, blocks: Union[Sequence[tuple], Callable[[int], Sequence[tuple]]], plan: "FusionPlan",
-                 piece: Optional[Tuple[int, int, int]] = None):
+                 piece: Optional[Tuple[int, int, int]] = None,
+                 time_index: Optional[Callable[[int], int]] = None):
         self.blocks = blocks
         self.plan = plan
         self.piece = piece  # (z, y, x) size each region is merged by (see _Region.piece)
         self.stacked = "t" in plan.axes
+        # position of a timepoint on the output's t axis: its place among the fused timepoints by
+        # default; ``time_index`` when fusing into an allocated output (see fuse_tiles(write_regions=...))
+        self.time_index = time_index
         self.samples = max(1, _WINDOW_SAMPLES // len(plan.timepoints))
         self.total = sum(any(plan.frames[tp][b[1]][i] is not None for i in b[6])
                          for tp in plan.timepoints for b in self._blocks(tp))
@@ -912,8 +989,10 @@ class _RegionSeries:
             for ci, channel, bounds, zrange, midline, transitions, indices in self._blocks(tp):
                 inside = [frame[channel][i] for i in indices if frame[channel][i] is not None]
                 if inside:
+                    t_index = (self.time_index(tp) if self.time_index is not None
+                               else ti if self.stacked else None)
                     yield _Region(ci, bounds, inside, midline, transitions, zrange,
-                                  ti if self.stacked else None, self.samples, self.plan.blend_by, self.piece)
+                                  t_index, self.samples, self.plan.blend_by, self.piece)
 
 
 def _display_windows(samples: Dict[int, np.ndarray], n_channels: int, dtype) -> List[Tuple[float, float]]:
@@ -934,12 +1013,33 @@ def tile_sources(tiles: Sequence[Tile]) -> List[str]:
     return sorted(found)
 
 
-def _write_provenance(path, plan: "FusionPlan") -> None:
-    """Record which acquired timepoints the output's ``t`` axis holds and the reference."""
-    zarr.open_group(str(path), mode="r+").attrs[PROVENANCE_KEY] = {
-        "timepoints": list(plan.timepoints),
-        "reference_timepoint": plan.reference_timepoint,
-    }
+def _write_provenance(path, plan: "FusionPlan", allocation: Optional[Dict[str, Any]] = None) -> None:
+    """Record which acquired timepoints the output's ``t`` axis holds and the reference, and for an
+    output made by ``fuse_tiles(allocate_only=True)`` its ``allocation`` (see :func:`_allocation_record`)."""
+    record = {"timepoints": list(plan.timepoints), "reference_timepoint": plan.reference_timepoint}
+    if allocation is not None:
+        record["allocation"] = allocation
+    zarr.open_group(str(path), mode="r+").attrs[PROVENANCE_KEY] = record
+
+
+def _allocation_record(plan: "FusionPlan", region: Sequence[int]) -> Dict[str, Any]:
+    """What an output allocated for ``plan`` was made for: its grid (shape of the channels and
+    spatial axes, voxel size, origin), dtype, data type, blending and read downsampling, and the
+    ``region`` size every job cuts level 0 into. Jobs that fuse into it must match it; their
+    timepoints may be any of the output's."""
+    n_spatial = len(plan.scale)
+    return {"axes": plan.axes.replace("t", ""), "shape": [int(s) for s in plan.shape[-(n_spatial + 1):]],
+            "scale": [float(s) for s in plan.scale], "origin": [float(o) for o in plan.origin],
+            "dtype": str(plan.dtype), "data_type": plan.data_type, "blend": plan.blend,
+            "ds": [int(d) for d in plan.ds], "region": [int(r) for r in region]}
+
+
+def _same_record_value(a, b) -> bool:
+    numbers = (int, float, np.integer, np.floating)
+    if isinstance(a, list) and isinstance(b, list) and len(a) == len(b) and all(
+            isinstance(v, numbers) for v in a + b):
+        return bool(np.allclose(a, b, rtol=1e-6, atol=1e-9))
+    return a == b
 
 
 def _write_sources(path, plan: "FusionPlan") -> None:
@@ -1007,6 +1107,7 @@ class FusionPlan:
     group_order: Dict[Optional[str], float] = dataclasses.field(default_factory=dict)
     midline_axis: str = "x"  # axis along which the groups are blended
     data_type: str = "intensity"  # "intensity" or "label" (see tile_data_type)
+    projection: Optional[str] = None  # "max" or "sum" for a 2D projection, None for a 3D volume
 
     @property
     def cameras(self) -> List[Optional[str]]:
@@ -1325,6 +1426,7 @@ def plan_fusion(
         group_order=order,
         midline_axis=midline_axis,
         data_type=data_type,
+        projection=projection,
     )
 
 
@@ -1523,6 +1625,46 @@ def load_transforms(transforms) -> Dict:
 # public entry point
 # ---------------------------------------------------------------------------
 
+def _open_allocated(plan: "FusionPlan", out):
+    """For ``fuse_tiles(write_regions=...)``: ``(level0, block, drop, time_index, region, manager)`` of
+    ``out``, an output made for ``plan``'s tiles by ``fuse_tiles(allocate_only=True)``; see
+    :func:`_write_level0` for the values. Refused when ``out`` records another grid, dtype, data
+    type, blending or read downsampling (another plan), or does not hold the plan's timepoints."""
+    from ..microscope_manager.zarr_manager import ZarrManager
+
+    refuse_remote_output(out)
+    out = Path(out)
+    if not has_content(out):
+        raise FileNotFoundError(f"{out} does not exist: make it first with allocate_only=True "
+                                "(zarrsmith fuse --allocate_only, with the same tiles and options).")
+    root = zarr.open_group(str(out), mode="r+")
+    record = root.attrs.asdict().get(PROVENANCE_KEY) or {}
+    allocated = record.get("allocation")
+    if not allocated:
+        raise ValueError(f"{out} was not made by allocate_only=True (zarrsmith fuse --allocate_only), so its "
+                         "grid may not be the tiles': fusing into it is refused.")
+    expected = _allocation_record(plan, allocated["region"])
+    differ = [k for k in expected if not _same_record_value(expected[k], allocated.get(k))]
+    if differ:
+        found = "; ".join(f"{k} {allocated.get(k)}, now {expected[k]}" for k in differ)
+        raise ValueError(f"{out} was allocated for other tiles or options ({found}). Give every job the tiles "
+                         "and options of the allocation: only the timepoints and write_regions may differ.")
+    recorded = [int(tp) for tp in record.get("timepoints") or []]
+    outside = [tp for tp in plan.timepoints if tp not in recorded]
+    if outside:
+        raise ValueError(f"Timepoint(s) {outside} are not in {out}, which holds timepoint(s) {recorded}.")
+
+    zm = ZarrManager(str(out), mode="r")
+    level0 = root[zm._get_multiscales(zm.root)[0]["datasets"][0]["path"]]
+    axes = "".join(zm.metadata["axes"]).lower()
+    # the index of a region is (t,) c, (z,) y, x; the allocation left out singleton t, c and z
+    key_axes = ("t" if "t" in axes else "") + plan.axes.replace("t", "")
+    drop = [i for i, ax in enumerate(key_axes) if ax not in axes]
+    time_index = {tp: recorded.index(tp) for tp in plan.timepoints}.__getitem__ if "t" in axes else None
+    store_block = dict(zip(axes, level0.shards or level0.chunks))
+    block = [store_block.get(ax, 1) for ax in plan.axes]
+    return level0, block, drop, time_index, allocated["region"], zm
+
 def fuse_tiles(
     tiles: Sequence[Tile],
     out: str | Path,
@@ -1554,6 +1696,9 @@ def fuse_tiles(
     transforms_path: str | Path | bool | None = True,
     tile_id: Optional[Callable[[Tile], str]] = None,
     source: Optional[str] = None,
+    allocate_only: bool = False,
+    write_regions: Optional[Tuple[int, int]] = None,
+    plan: Optional["FusionPlan"] = None,
     **write_options,
 ):
     """Fuse ``tiles`` into an OME-Zarr image and return it as a ``ZarrManager``.
@@ -1694,8 +1839,34 @@ def fuse_tiles(
     tile_id, source
         Name of every tile in the transforms (default: ``channel/stack[/camera]``) and
         the mosaic they come from; :meth:`MosaicManager.fuse` sets both.
+    plan
+        The :func:`plan_fusion` of ``tiles``, when the caller already made it (e.g. to show it
+        first): it is fused as it is, without planning again. It holds the planning arguments
+        (``ds``, ``projection``, ``blend``, ``channels``, ``crop``, ``skip``, ``out_dtype``,
+        ``midline_axis``, ``timepoints``, ``reference_timepoint``, ``data_type``), so giving any
+        of them too raises ``TypeError``. Make it after anything that moves the tiles (camera
+        registration, a transforms file).
     progress
         Show progress bars.
+    allocate_only, write_regions
+        Fuse in parallel jobs, in three steps:
+
+        1. ``allocate_only=True`` creates ``out`` as this call would, with every pyramid level,
+           its metadata and the transforms, but writes no data: level 0 and the coarser levels
+           stay empty (0). ``out`` records the timepoints it holds and what it was made for.
+        2. Jobs given the same tiles and options, except ``timepoints`` and ``write_regions``,
+           each run with ``write_regions=(k, n)``: they write into ``out`` share ``k`` of ``n``
+           (``k`` from 1 to ``n``) of the level-0 regions of their timepoints (any of ``out``'s),
+           and change nothing else. Level 0 is cut into regions of whole write blocks (shards,
+           or chunks), the same in every job, so jobs never write the same file, and shares
+           ``(1, n)`` ... ``(n, n)`` together cover every timepoint they are given;
+           ``(1, 1)`` writes every region, for jobs split by timepoint only. ``out`` must have
+           been allocated for the same grid, dtype, data type, blending and ``ds``.
+        3. ``populate_pyramid`` (``zarrsmith pyramid``) once every job is done: it builds the
+           allocated levels with the recorded method and sets the display windows.
+
+        The result is the image a single call makes, except for the display windows, which
+        step 3 estimates from the coarsest level instead of from the fused values.
     **write_options
         Any other :meth:`~zarrsmith.microscope_manager.MicroscopeManager.to_zarr`
         option, as for ``zarrsmith convert``: ``chunks``, ``shards``, ``shard_target_mb``,
@@ -1745,9 +1916,16 @@ def fuse_tiles(
     if not sigmoid_steepness > 0:
         raise ValueError(f"sigmoid_steepness must be positive, got {sigmoid_steepness!r}.")
     _check_write_options(write_options)
-    plan = plan_fusion(tiles, ds=ds, projection=projection, blend=blend, channels=channels,
-                       crop=crop, skip=skip, out_dtype=out_dtype, midline_axis=midline_axis,
-                       timepoints=timepoints, reference_timepoint=reference_timepoint, data_type=data_type)
+    planning = dict(ds=ds, projection=projection, blend=blend, channels=channels, crop=crop, skip=skip,
+                    out_dtype=out_dtype, midline_axis=midline_axis, timepoints=timepoints,
+                    reference_timepoint=reference_timepoint, data_type=data_type)
+    if plan is None:
+        plan = plan_fusion(tiles, **planning)
+    else:  # made by the caller: the planning arguments are in it, and given again they could disagree
+        given = [k for k, v in planning.items() if v is not None and not (k == "ds" and tuple(v) == (1, 1, 1))]
+        if given:
+            raise TypeError(f"plan holds the planning arguments: give either plan or {', '.join(given)}.")
+        projection = plan.projection
     data_type = plan.data_type
     resolve_downsampling_method(pyramid_method, data_type, dtype=plan.dtype)  # before hours of fusion, not after
     check_single_field([p.tile for ps in plan.layout.values() for p in ps])
@@ -1757,6 +1935,16 @@ def fuse_tiles(
     for label, values in (("channel_names", channel_names), ("channel_colors", channel_colors)):
         if values is not None and len(values) != n_ch:
             raise ValueError(f"{label} has {len(values)} entries but {n_ch} channels are fused ({names}).")
+    write_regions = check_write_regions(write_regions)
+    if allocate_only and write_regions is not None:
+        raise ValueError("allocate_only creates the output and write_regions fuses into it: give one of them.")
+    if write_regions is not None:
+        level0, block, drop, time_index, region, zm = _open_allocated(plan, out)
+        logger.info("Fusing timepoint(s) %s, regions %d of %d, into %s", plan.timepoints, *write_regions, out)
+        _write_level0(plan, level0, block, drop, ds=ds, projection=projection, blend=blend, dtype=out_dtype,
+                      steepness=float(sigmoid_steepness), workers=workers, executor=executor,
+                      progress=progress, time_index=time_index, region=region, write_regions=write_regions)
+        return zm
 
     chunks = write_options.get("chunks")
     if chunks is None:  # the default chunks of zarrsmith convert, from the output's voxel size
@@ -1831,60 +2019,30 @@ def fuse_tiles(
                              shard_target_mb=cfg.shard_target_mb, shard_exclude_axes=cfg.shard_exclude_axes)
         level0 = root["0"]
 
-        # ----- 2. level 0, region by region, straight into the output -----
-        # A region is a whole write block (a shard, or whole chunks) of level 0, so workers
-        # never write the same file; it is merged `piece` at a time to bound the memory.
         block = list(level0.shards or level0.chunks)
         for i in drop:
             block.insert(i, 1)
-        n_other = len(plan.axes) - len(plan.scale)
-        if any(b != 1 for b in block[:n_other]):
-            raise ValueError(f"Chunks and shards must be 1 along {plan.axes[:n_other]!r} to fuse, got "
-                             f"{tuple(block)} for axes {plan.axes!r} (see shard_exclude_axes).")
-        depth = plan.grid_shape[0]
-        region, piece, _ = fusion_regions(plan, block)
-        cy, cx = piece[1:]
-        axis = "zyx".index(plan.midline_axis)
+        allocation = None
+        if allocate_only:  # level 0 is written by jobs fusing into it (write_regions), see _open_allocated
+            allocation = _allocation_record(plan, fusion_regions(plan, block)[0])
+        else:
+            # ----- 2. level 0, region by region, straight into the output -----
+            samples = _write_level0(plan, level0, block, drop, ds=ds, projection=projection, blend=blend,
+                                    dtype=out_dtype, steepness=float(sigmoid_steepness), workers=workers,
+                                    executor=executor, progress=progress)
+            windows = _display_windows(samples, n_ch, out_dtype)
 
-        def layout_blocks(layout: Dict[str, List[_Placed]]) -> List[tuple]:
-            return [b for ci, n in enumerate(names)
-                    for b in _layout_blocks(ci, n, layout[n], tuple(plan.shape[-2:]), depth, region, blend, axis,
-                                            plan.blend_by, plan.group_order)]
-
-        regions = _RegionSeries((lambda tp: layout_blocks(plan.layouts[tp])) if plan.per_timepoint
-                                else layout_blocks(plan.layout), plan, piece)
-        logger.info("Fusing %d regions of up to %s voxels (z, y, x), %s at a time", len(regions),
-                    ("-",) + region[1:] if flat else region, ("-", cy, cx) if flat else piece)
-        workers = fusion_workers(plan, block, workers, n_regions=len(regions))
-
-        auto = executor == "auto"
-        if auto:
-            picklable = all(getattr(t.data, "picklable", False) for t in plan.tiles)
-            executor = "process" if workers > 1 and picklable else "thread"
-        options = dict(ds=ds, projection=projection, blend=blend, dtype=out_dtype,
-                       steepness=float(sigmoid_steepness), workers=workers, progress=progress, drop=drop)
-        try:
-            samples = _fuse_level0(regions, level0, executor=executor, **options)
-        except (BrokenProcessPool, RuntimeError) as e:
-            if not (auto and executor == "process"):
-                raise
-            # e.g. worker processes cannot be spawned from this interpreter (some GUI
-            # launchers); every region is rewritten as a whole, so redoing them is safe.
-            logger.warning("Worker processes failed (%s); retrying with threads.", e)
-            samples = _fuse_level0(regions, level0, executor="thread", **options)
-        windows = _display_windows(samples, n_ch, out_dtype)
-
-        # ----- 3. the coarser levels, in place, from level 0 on disk -----
-        if len(metadata["size"]) > 1:
-            populate_pyramid(root, num_levels=len(metadata["size"]), downscale_factor=factor,
-                             method=pyramid_method, num_workers=cfg.num_workers, progress=progress)
-        if data_type == "intensity":
-            # Sensible display range for viewers (the writer's default is the whole dtype range).
-            _write_display_windows(target, windows)
-            logger.info("Display window per channel: %s", windows)
+            # ----- 3. the coarser levels, in place, from level 0 on disk -----
+            if len(metadata["size"]) > 1:
+                populate_pyramid(root, num_levels=len(metadata["size"]), downscale_factor=factor,
+                                 method=pyramid_method, num_workers=cfg.num_workers, progress=progress)
+            if data_type == "intensity":
+                # Sensible display range for viewers (the writer's default is the whole dtype range).
+                _write_display_windows(target, windows)
+                logger.info("Display window per channel: %s", windows)
         _write_sources(target, plan)
-        if plan.n_available > 1:
-            _write_provenance(target, plan)
+        if allocation is not None or plan.n_available > 1:
+            _write_provenance(target, plan, allocation)
         done = True
     finally:
         if not done:

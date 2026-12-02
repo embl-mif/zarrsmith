@@ -9,6 +9,7 @@ import textwrap
 from zarrsmith import __version__
 from zarrsmith.utils.colors import parse_color as _parse_color
 from zarrsmith.utils.ngff import DEFAULT_SHARD_TARGET_MB
+from zarrsmith.utils.remote import is_remote, remote_output_refusal
 
 
 class MultilineDefaultsHelpFormatter(
@@ -21,12 +22,40 @@ class MultilineDefaultsHelpFormatter(
 
 # Valid type of's
 def valid_input_path(x):
-    """Validate an existing input file or directory argument."""
+    """Validate an existing input file or directory argument; a remote address (https://, s3://, gs://...)
+    is passed on as it is, and read where the command supports it."""
+    if x is not None and is_remote(x):
+        return str(x).strip()
     if x is not None:
         if os.path.isdir(x) or os.path.isfile(x):
             return os.path.abspath(x)
         raise argparse.ArgumentTypeError(f'Input path {x} is not a valid directory')
     return None
+
+
+def local_output_path(x):
+    """An output path, made absolute; a remote address is refused (ZarrSmith only reads remote stores)."""
+    refusal = remote_output_refusal(x)
+    if refusal is not None:
+        raise argparse.ArgumentTypeError(refusal)
+    return os.path.abspath(x)
+
+
+def parse_label_mapping(value: str):
+    """A --label_mapping value: ``JSON`` (every timepoint) or ``T=JSON`` (timepoint T), as ``(T or None, path)``."""
+    head, sep, tail = str(value).partition("=")
+    timepoint, path = (int(head), tail) if sep and head.strip().isdigit() else (None, value)
+    if not os.path.isfile(path):
+        raise argparse.ArgumentTypeError(f"Label mapping {path} is not a file.")
+    return timepoint, os.path.abspath(path)
+
+
+def parse_write_regions(value: str):
+    """A --write_regions value ``K/N`` (share K of N of the regions, K from 1 to N) as ``(K, N)``."""
+    head, sep, tail = str(value).partition("/")
+    if not (sep and head.strip().isdigit() and tail.strip().isdigit()) or not 1 <= int(head) <= int(tail):
+        raise argparse.ArgumentTypeError(f"--write_regions must be K/N with 1 <= K <= N (e.g. 3/8), got {value!r}.")
+    return int(head), int(tail)
 
 
 def parse_color(value: str) -> str:
@@ -329,7 +358,7 @@ def _finish_help(parser, command, show_all):
 # ---- Sections shared by several commands -----------------------------------------------
 
 def _io_section(parser, *, input_help, output_help='Path to the output .ome.zarr.', batch=True,
-                required=False, output_type=os.path.abspath, input_type=None):
+                required=False, output_type=local_output_path, input_type=None):
     group = _section(parser, 'Input and output' + (' (or --batch)' if batch and not required else ''))
     _add(group, '-i', '--input_path', required=required, type=input_type or valid_input_path, help=input_help)
     _add(group, '-z', '--zarr_path', required=required, type=output_type, help=output_help)
@@ -337,6 +366,32 @@ def _io_section(parser, *, input_help, output_help='Path to the output .ome.zarr
         _add(group, '--batch', metavar='CSV', type=valid_input_path,
              help='Run every row of this CSV file instead (see the description above).')
     return group
+
+
+PARALLEL_HELP = """\
+    Parallel jobs: fuse one large output in several jobs (e.g. a cluster job array), in three steps.
+    Give every step the same input and options; only --timepoints and --write_regions may differ.
+      1. --allocate_only creates the output, with every pyramid level and its metadata, empty.
+      2. Every job runs with --write_regions K/N, and with --timepoints to split the timepoints too:
+         level 0 is cut into regions of whole shards (chunks without shards), and job K of N writes
+         share K of them into the output, nothing else. Jobs never write the same file, and shares
+         1/N ... N/N together cover the timepoints they are given. A job split by timepoint only
+         writes every region of its timepoints: --write_regions (no K/N) --timepoints 40 41 ...
+      3. zarrsmith pyramid -z OUTPUT, once every job is done, builds the levels and display windows.
+"""
+
+
+def _parallel_section(parser):
+    group = _section(parser, 'Parallel jobs (see the description)')
+    _add(group, '-ao', '--allocate_only', action='store_true',
+         help='Create the output, with every pyramid level and its metadata, without fusing anything: jobs then '
+              'fuse into it with --write_regions.')
+    _add(group, '-wr', '--write_regions', type=parse_write_regions, metavar='K/N', nargs='?', const=(1, 1),
+         help='Fuse into the output made by --allocate_only (same input and options) instead of creating it: write '
+              'share K of N of its level-0 regions (K from 1 to N), or all of them without K/N, for --timepoints '
+              '(default: all of the output\'s), nothing else. E.g. 3/8 in the third of eight jobs '
+              '(${SLURM_ARRAY_TASK_ID}/8 in a job array); no K/N for jobs split by timepoint only. Then run '
+              'zarrsmith pyramid.')
 
 
 def _pyramid_section(parser, *, infer=False, start_level=False, defaults=None, method=True,
@@ -515,6 +570,8 @@ FUSE_HELP = """\
     mirrored back, and they are blended along z, each camera on the side it images sharply. Tile ids
     then end with the camera (DAPI/0-x00-y00/right); DAPI/0-x00-y00 still names both cameras.
 
+    A large output can be fused by several jobs at once: see Parallel jobs below.
+
     Before fusing, the position of every tile at every timepoint is written to
     <output>.transforms.json (fused.ome.zarr -> fused.transforms.json). -tfo only writes this file;
     -tf FILE fuses with the positions of such a file instead of the stage positions.
@@ -535,7 +592,8 @@ FUSE_HELP = """\
     separated; put a name that contains spaces in double quotes in channels, groups, cameras, fields, tiles and
     skip_tiles, e.g. "Alexa 488" Brightfield.
     The napari "Mosaic Fusion" widget writes such files with "Append to batch CSV".
-"""
+
+""" + PARALLEL_HELP
 
 FUSE_MICROSCOPES = ['luxendo', 'opera', 'zeiss', 'zarr']
 
@@ -647,6 +705,8 @@ def _add_fuse_arguments(parser, *, legacy=False):
               'timepoint with -rtp all.')
 
     _pyramid_section(parser, infer=not legacy)
+    if not legacy:
+        _parallel_section(parser)
     _storage_section(parser, **_MOSAIC_STORAGE_HELP)
     _channel_metadata_section(parser, names_help='Names of the output channels. Example: -cn autofluo cfos')
     _performance_section(parser, read_workers=True, temp_dir=True)
@@ -667,13 +727,23 @@ FUSE_LABELS_HELP = """\
       zarrsmith fuse-labels -i tiles/ -z merged.ome.zarr -lo offsets.csv -lm mapping.json \\
           --infer_downscale_factors image.ome.zarr --start_level 1
       zarrsmith fuse-labels -i tiles/ -z merged.ome.zarr        (ids already agree across tiles)
+      zarrsmith fuse-labels -i tiles/ -z merged.ome.zarr --tiles_csv tiles.csv --label_offset_step 100000 \\
+          -lm 0=mapping_t0.json 1=mapping_t1.json ...                  (a time-lapse, one mapping per timepoint)
 
     --label_offsets is a CSV with the columns store (the store name, with or without .ome.zarr) and
     offset, added to every non-zero id of that store; every store needs one. --label_mapping is a JSON
     {"id": new_id} applied after the offsets; ids not listed are kept. Each tile is given only the
     mapping entries between its offset and the next larger one, so the ids of a tile must stay below
     the next tile's offset. Without either, only stores marked as labels are read, as they are.
-"""
+
+    Time-lapses: a store's t axis gives the timepoints 0, 1, ... of its tile, or t_min, t_min + 1, ...
+    with a t_min column in --label_offsets (or --tiles_csv). The stores of one tile at different
+    timepoints (e.g. segmented in batches of timepoints) name that tile in a tile column (--tiles_csv:
+    tile_index): they are fused as one position over time. Objects are merged across tile edges
+    within a timepoint: give one mapping per timepoint as T=JSON (T the timepoint), or one JSON for
+    every timepoint. Only the mappings of the fused timepoints (--timepoints) are needed.
+
+""" + PARALLEL_HELP
 
 
 def _add_fuse_labels_arguments(parser):
@@ -682,15 +752,20 @@ def _add_fuse_labels_arguments(parser):
     labels = _section(parser, 'Labels')
     _add(labels, '-lo', '--label_offsets', metavar='CSV', type=valid_input_path,
          help='CSV store,offset: the offset added to every non-zero id of each store.')
-    _add(labels, '-lm', '--label_mapping', metavar='JSON', type=valid_input_path,
-         help='JSON {"id": new_id}, applied after the offsets (e.g. objects merged across tile edges).')
+    _add(labels, '-lm', '--label_mapping', metavar='[T=]JSON', nargs='+', type=parse_label_mapping,
+         help='JSON {"id": new_id}, applied after the offsets (e.g. objects merged across tile edges): one for '
+              'every timepoint, or one per timepoint as T=JSON.')
     _add(labels, '--tiles_csv', metavar='CSV', type=valid_input_path,
          help='Instead of --label_offsets: a CSV with the columns tile_index and segmented_tile_path (or store) of '
-              'every tile; each store gets the offset tile_index * --label_offset_step.')
+              'every tile store; each store gets the offset tile_index * --label_offset_step. Optional column '
+              't_min: the timepoint of the store\'s first t index (stores of one tile_index are one tile over time).')
     _add(labels, '--label_offset_step', type=int, metavar='N',
          help='With --tiles_csv: the step between the offsets of consecutive tiles.')
     _add(labels, '-dt', '--dtype', dest='out_dtype', default='uint32', help='Output dtype (an integer type).')
+    _add(labels, '-tp', '--timepoints', nargs='+', type=int,
+         help='Timepoints to fuse (with t_min, the time-lapse\'s timepoints). Default: all of the stores.')
     _pyramid_section(parser, infer=True)
+    _parallel_section(parser)
     _storage_section(parser, **_MOSAIC_STORAGE_HELP,
                      shard_target_help='Target uncompressed shard size in MB, used when --shards auto. Default: 256 '
                                        '(each fusion worker holds one shard).')
@@ -766,7 +841,7 @@ def parse_roi_spec(value):
 def _add_plan_tiles_arguments(parser):
     io = _section(parser, 'Input and output')
     _add(io, '-i', '--input_path', required=True, type=valid_input_path, help='OME-Zarr image to tile.')
-    _add(io, '-oc', '--output_csv', required=True, type=os.path.abspath, help='Path of the tiles CSV.')
+    _add(io, '-oc', '--output_csv', required=True, type=local_output_path, help='Path of the tiles CSV.')
     _add(io, '-id', '--source_id',
          help='source_dataset_id of the rows (dataset_id is <id>__<tile_id>). Default: the store name without '
               '.ome.zarr.')
@@ -852,7 +927,7 @@ def _add_chromatic_shift_arguments(parser):
     io = _io_section(parser, input_help='Path to the input OME-Zarr image.', batch=False,
                      output_help='Path to the corrected .ome.zarr. Leave out to only measure the shift.')
     io.title = 'Input and output (or --batch)'
-    _add(io, '-r', '--report', type=os.path.abspath, help='Save the estimate report (JSON) to this file.')
+    _add(io, '-r', '--report', type=local_output_path, help='Save the estimate report (JSON) to this file.')
     _add(io, '--batch', metavar='CSV', type=valid_input_path,
          help='Run every row of this CSV file instead (see the description above).')
 
@@ -1027,8 +1102,8 @@ def _add_allocate_arguments(parser):
     _add(src, '-ti', '--time_increment', type=float, help="Time step. Default: the template's, else 1.")
 
     out = _section(parser, 'Output')
-    _add(out, '-z', '--zarr_path', dest='out', type=os.path.abspath, help='Path of the new .ome.zarr.')
-    _deprecated(out, '-o', '--out', dest='out', new='-z/--zarr_path', type=os.path.abspath)
+    _add(out, '-z', '--zarr_path', dest='out', type=local_output_path, help='Path of the new .ome.zarr.')
+    _deprecated(out, '-o', '--out', dest='out', new='-z/--zarr_path', type=local_output_path)
     _add(out, '-dt', '--dtype', help="Data type, e.g. uint16, uint32, float32. Default: the template's.")
     _add(out, '-dty', '--data_type', choices=['intensity', 'label'],
          help="intensity (images, probabilities) or label. Default: the template's.")
@@ -1188,7 +1263,7 @@ def _derived_io(parser, *, input_help, labels=False, labels_help='Label OME-Zarr
     if labels:
         _add(io, '-l', '--labels', required=True, type=valid_input_path, help=labels_help)
     if output:
-        _add(io, '-z', '--zarr_path', required=True, type=os.path.abspath, help=output_help)
+        _add(io, '-z', '--zarr_path', required=True, type=local_output_path, help=output_help)
     return io
 
 
@@ -1250,7 +1325,7 @@ def _add_mask_arguments(parser):
 
 def _add_measure_arguments(parser):
     io = _derived_io(parser, input_help='OME-Zarr intensity image.', labels=True, output=False)
-    _add(io, '-oc', '--output_csv', required=True, type=os.path.abspath, help='Path of the features CSV.')
+    _add(io, '-oc', '--output_csv', required=True, type=local_output_path, help='Path of the features CSV.')
     read = _section(parser, 'What to read')
     _add(read, '-ch', '--channels', nargs='+', help='Channels to measure, by index or name. Default: all.')
     _add(read, '-lv', '--level', type=int, default=0, help='Pyramid level of the intensity image.')
@@ -1269,8 +1344,8 @@ def _add_filter_labels_arguments(parser):
     _add(io, '-l', '--labels', required=True, type=valid_input_path, help='Label OME-Zarr image to filter.')
     _add(io, '-tb', '--table', required=True, type=valid_input_path,
          help='CSV of measurements with a label column (and timepoint for labels with a t axis).')
-    _add(io, '-z', '--zarr_path', required=True, type=os.path.abspath, help='Path of the filtered label .ome.zarr.')
-    _add(io, '-oc', '--output_csv', required=True, type=os.path.abspath, help='Path of the CSV of the kept rows.')
+    _add(io, '-z', '--zarr_path', required=True, type=local_output_path, help='Path of the filtered label .ome.zarr.')
+    _add(io, '-oc', '--output_csv', required=True, type=local_output_path, help='Path of the CSV of the kept rows.')
     lim = _section(parser, 'Limits')
     _add(lim, '--min_area', type=float, help='Smallest area kept (the area column, in voxels).')
     _add(lim, '--max_area', type=float, help='Largest area kept.')
