@@ -1,0 +1,959 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" data-content_root="./">
+<head>
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Command line &mdash; ZarrSmith 0.7.1.dev2+g9d70743f7 documentation</title>
+      <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=b86133f3" />
+      <link rel="stylesheet" type="text/css" href="_static/css/theme.css?v=9edc463e" />
+      <link rel="stylesheet" type="text/css" href="_static/graphviz.css?v=4ae1632d" />
+
+  
+      <script src="_static/jquery.js?v=5d32c60e"></script>
+      <script src="_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="_static/documentation_options.js?v=5bc44ce7"></script>
+      <script src="_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="_static/js/theme.js"></script>
+    <link rel="index" title="Index" href="genindex.html" />
+    <link rel="search" title="Search" href="search.html" />
+    <link rel="next" title="Napari plugin" href="napari-plugin.html" />
+    <link rel="prev" title="Advanced writing options" href="advanced.html" /> 
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="index.html" class="icon icon-home">
+            ZarrSmith
+              <img src="_static/zarrsmith-icon.svg" class="logo" alt="Logo"/>
+          </a>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <p class="caption" role="heading"><span class="caption-text">Getting started</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="installation.html">Installation and versioning</a></li>
+<li class="toctree-l1"><a class="reference internal" href="readers.html">Readers and conventions</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Working with data</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="python-api.html">Python API</a></li>
+<li class="toctree-l1"><a class="reference internal" href="mosaic.html">Mosaics: raw tiles and fusion</a></li>
+<li class="toctree-l1"><a class="reference internal" href="chromatic-shift.html">Chromatic shift correction</a></li>
+<li class="toctree-l1"><a class="reference internal" href="advanced.html">Advanced writing options</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Interfaces</span></p>
+<ul class="current">
+<li class="toctree-l1 current"><a class="current reference internal" href="#">Command line</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="#convert-a-dataset">Convert a dataset</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#fuse-a-mosaic">Fuse a mosaic</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#change-the-pixel-size">Change the pixel size</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#correct-the-chromatic-shift">Correct the chromatic shift</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#plan-tiles">Plan tiles</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#create-an-empty-image-and-build-its-pyramid">Create an empty image and build its pyramid</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#stitch-label-tiles">Stitch label tiles</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#segment-and-measure">Segment and measure</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#old-command-names-and-flags">Old command names and flags</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="napari-plugin.html">Napari plugin</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Reference</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="api_reference.html">API reference</a></li>
+<li class="toctree-l1"><a class="reference internal" href="contributing.html">Contributing and extending ZarrSmith</a></li>
+<li class="toctree-l1"><a class="reference internal" href="autoapi/index.html">API Reference</a></li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="index.html">ZarrSmith</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="index.html" class="icon icon-home" aria-label="Home"></a></li>
+      <li class="breadcrumb-item active">Command line</li>
+      <li class="wy-breadcrumbs-aside">
+            <a href="_sources/cli.md.txt" rel="nofollow"> View page source</a>
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+             
+  <section id="command-line">
+<h1>Command line<a class="headerlink" href="#command-line" title="Link to this heading"></a></h1>
+<p>The <code class="docutils literal notranslate"><span class="pre">zarrsmith</span></code> commands, grouped by the stage of a pipeline they belong to (<code class="docutils literal notranslate"><span class="pre">zarrsmith</span> <span class="pre">-h</span></code> lists them the same way):</p>
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Stage</p></th>
+<th class="head"><p>Command</p></th>
+<th class="head"><p>Does</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>Make an OME-Zarr</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">zarrsmith</span> <span class="pre">convert</span></code></p></td>
+<td><p>convert a dataset to OME-Zarr, or every dataset listed in a CSV file with <code class="docutils literal notranslate"><span class="pre">--batch</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">zarrsmith</span> <span class="pre">fuse</span></code></p></td>
+<td><p>fuse the raw tiles of a microscope mosaic into one OME-Zarr image, or every mosaic listed in a CSV file with <code class="docutils literal notranslate"><span class="pre">--batch</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p>Correct an OME-Zarr</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">zarrsmith</span> <span class="pre">resample</span></code></p></td>
+<td><p>change the pixel size of an OME-Zarr image, or of every image listed in a CSV file with <code class="docutils literal notranslate"><span class="pre">--batch</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">zarrsmith</span> <span class="pre">chromatic-shift</span></code></p></td>
+<td><p>measure and correct the Z chromatic shift between the channels of an OME-Zarr image, or of every image listed in a CSV file with <code class="docutils literal notranslate"><span class="pre">--batch</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p>Process an OME-Zarr in tiles</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">zarrsmith</span> <span class="pre">plan-tiles</span></code></p></td>
+<td><p>cut one level of an image into overlapping tiles: a CSV of tile bounds and neighbours, for parallel jobs</p></td>
+</tr>
+<tr class="row-odd"><td><p></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">zarrsmith</span> <span class="pre">allocate</span></code></p></td>
+<td><p>create an empty OME-Zarr image from a template image, or from an explicit size, to fill tile by tile</p></td>
+</tr>
+<tr class="row-even"><td><p></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">zarrsmith</span> <span class="pre">fuse-labels</span></code></p></td>
+<td><p>stitch the label stores of a segmentation run tile by tile into one label image</p></td>
+</tr>
+<tr class="row-odd"><td><p></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">zarrsmith</span> <span class="pre">pyramid</span></code></p></td>
+<td><p>build or rebuild the pyramid levels of an OME-Zarr image in place, from level 0</p></td>
+</tr>
+<tr class="row-even"><td><p>Segment and measure</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">zarrsmith</span> <span class="pre">project</span></code></p></td>
+<td><p>max (or sum, mean) projection along a spatial axis, on every pyramid level</p></td>
+</tr>
+<tr class="row-odd"><td><p></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">zarrsmith</span> <span class="pre">threshold</span></code></p></td>
+<td><p>label the objects of one channel: Otsu threshold and connected components</p></td>
+</tr>
+<tr class="row-even"><td><p></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">zarrsmith</span> <span class="pre">mask</span></code></p></td>
+<td><p>zero one channel outside the objects of a label image, and add it as a new channel</p></td>
+</tr>
+<tr class="row-odd"><td><p></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">zarrsmith</span> <span class="pre">measure</span></code></p></td>
+<td><p>regionprops of every label against the channels of an image, to a CSV</p></td>
+</tr>
+<tr class="row-even"><td><p></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">zarrsmith</span> <span class="pre">filter-labels</span></code></p></td>
+<td><p>keep the labels whose measurements are within limits, renumbered 1..N</p></td>
+</tr>
+</tbody>
+</table>
+<p><code class="docutils literal notranslate"><span class="pre">zarrsmith</span> <span class="pre">&lt;command&gt;</span> <span class="pre">-h</span></code> shows the options of a command, with examples and the batch CSV columns, and <code class="docutils literal notranslate"><span class="pre">zarrsmith</span> <span class="pre">&lt;command&gt;</span> <span class="pre">--help-all</span></code> every option. <code class="docutils literal notranslate"><span class="pre">zarrsmith</span> <span class="pre">--version</span></code> prints the installed version.</p>
+<p>Every command lists its options in the same sections, in the same order, so an option reads the same wherever it appears:</p>
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Section</p></th>
+<th class="head"><p>Holds</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>Input and output</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">-i</span></code>, <code class="docutils literal notranslate"><span class="pre">-z</span></code>, <code class="docutils literal notranslate"><span class="pre">--batch</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p>What to read</p></td>
+<td><p>the reader and the part of the input: <code class="docutils literal notranslate"><span class="pre">-m</span></code>, <code class="docutils literal notranslate"><span class="pre">--scene_index</span></code>, <code class="docutils literal notranslate"><span class="pre">--subset</span></code>; for <code class="docutils literal notranslate"><span class="pre">fuse</span></code> the channels, groups, cameras, fields, tiles and timepoints</p></td>
+</tr>
+<tr class="row-even"><td><p>the command’s own sections</p></td>
+<td><p>e.g. <em>Fusion</em> and <em>Tile positions</em> for <code class="docutils literal notranslate"><span class="pre">fuse</span></code>, <em>Estimate</em> and <em>Corrected image</em> for <code class="docutils literal notranslate"><span class="pre">chromatic-shift</span></code>, <em>Tiles</em> for <code class="docutils literal notranslate"><span class="pre">plan-tiles</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p>Pyramid</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">-nl</span></code>, <code class="docutils literal notranslate"><span class="pre">-df</span></code>, <code class="docutils literal notranslate"><span class="pre">-me</span></code>, and for <code class="docutils literal notranslate"><span class="pre">fuse</span></code>/<code class="docutils literal notranslate"><span class="pre">fuse-labels</span></code> <code class="docutils literal notranslate"><span class="pre">--infer_downscale_factors</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p>Storage layout</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">-zf</span></code>, <code class="docutils literal notranslate"><span class="pre">-cs</span></code>, <code class="docutils literal notranslate"><span class="pre">-ms</span></code>, shards, compression, <code class="docutils literal notranslate"><span class="pre">-ds</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p>Channel metadata</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">-cn</span></code>, <code class="docutils literal notranslate"><span class="pre">-cc</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p>Performance</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">-nw</span></code>, <code class="docutils literal notranslate"><span class="pre">-rw</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p>Run</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">-dr</span></code>, <code class="docutils literal notranslate"><span class="pre">-ow</span></code></p></td>
+</tr>
+</tbody>
+</table>
+<p><code class="docutils literal notranslate"><span class="pre">-h</span></code> leaves out the options most runs do not need (most of <em>Storage layout</em>, <em>Channel metadata</em>, <em>Performance</em>, and a few fine-tuning options) and says how many there are; they work all the same, and <code class="docutils literal notranslate"><span class="pre">--help-all</span></code> shows them. A short flag means the same option in every command.</p>
+<p>Each command that writes an image runs either one dataset (<code class="docutils literal notranslate"><span class="pre">-i</span> <span class="pre">INPUT</span> <span class="pre">-z</span> <span class="pre">OUTPUT</span></code>) or a CSV file (<code class="docutils literal notranslate"><span class="pre">--batch</span> <span class="pre">FILE.csv</span></code>), never both (<code class="docutils literal notranslate"><span class="pre">chromatic-shift</span></code> can also run with <code class="docutils literal notranslate"><span class="pre">-i</span></code> alone, to only measure). In a batch file, one row is one run and the columns take the place of the options.</p>
+<section id="convert-a-dataset">
+<h2>Convert a dataset<a class="headerlink" href="#convert-a-dataset" title="Link to this heading"></a></h2>
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="go">zarrsmith convert -i INPUT_PATH -m MICROSCOPE -z OUTPUT_ZARR</span>
+<span class="go">zarrsmith convert --batch datasets.csv</span>
+</pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">-m</span></code> is one of <code class="docutils literal notranslate"><span class="pre">luxendo</span></code>, <code class="docutils literal notranslate"><span class="pre">opera</span></code>, <code class="docutils literal notranslate"><span class="pre">viventis</span></code>, <code class="docutils literal notranslate"><span class="pre">zeiss</span></code>, <code class="docutils literal notranslate"><span class="pre">evident</span></code>, <code class="docutils literal notranslate"><span class="pre">zarr</span></code>, <code class="docutils literal notranslate"><span class="pre">zarrv04</span></code>, <code class="docutils literal notranslate"><span class="pre">scape</span></code>; leave it out to detect it from the input path. The options (<code class="docutils literal notranslate"><span class="pre">-h</span></code> shows the common ones, <code class="docutils literal notranslate"><span class="pre">--help-all</span></code> all of them):</p>
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Flag</p></th>
+<th class="head"><p>Meaning</p></th>
+<th class="head"><p>Default</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">-cs</span></code>, <code class="docutils literal notranslate"><span class="pre">--chunk_size</span></code></p></td>
+<td><p>chunk size, one value per axis of the dataset</p></td>
+<td><p>chosen from <code class="docutils literal notranslate"><span class="pre">-ms</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">-ms</span></code>, <code class="docutils literal notranslate"><span class="pre">--max_size</span></code></p></td>
+<td><p>max chunk size in MB, uncompressed (ignored with <code class="docutils literal notranslate"><span class="pre">-cs</span></code>). A chunk is what a reader fetches: t and c are 1, and the chunk is about cubic in micrometers, from the voxel size, with at most 32 z planes so that viewing one plane reads at most 32 (32 × 256 × 256 for uint16; 16 × 256 × 512 when the z step is 16 times the pixel size). A voxel size the file does not record counts as unknown: the chunk is then cubic in voxels, up to 32 planes; the shards group them into files of at most 512 MB</p></td>
+<td><p>about 4</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">-si</span></code>, <code class="docutils literal notranslate"><span class="pre">--scene_index</span></code></p></td>
+<td><p>scene of a <code class="docutils literal notranslate"><span class="pre">.czi</span></code> or <code class="docutils literal notranslate"><span class="pre">.vsi</span></code> file</p></td>
+<td><p>the first scene</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">-cn</span></code>, <code class="docutils literal notranslate"><span class="pre">--channel_names</span></code> / <code class="docutils literal notranslate"><span class="pre">-cc</span></code>, <code class="docutils literal notranslate"><span class="pre">--channel_colors</span></code></p></td>
+<td><p>names and colours (hex or matplotlib names) of the channels</p></td>
+<td><p>those of the input</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">-zf</span></code>, <code class="docutils literal notranslate"><span class="pre">--zarr_format</span></code></p></td>
+<td><p>2 (NGFF 0.4) or 3 (NGFF 0.5)</p></td>
+<td><p>3</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">-df</span></code>, <code class="docutils literal notranslate"><span class="pre">--downscale_factor</span></code></p></td>
+<td><p>pyramid factor: one value, or <code class="docutils literal notranslate"><span class="pre">Z</span> <span class="pre">Y</span> <span class="pre">X</span></code>. Each level averages blocks of the level above (intensity data) or keeps one pixel per block (labels), as <code class="docutils literal notranslate"><span class="pre">zarrsmith</span> <span class="pre">pyramid</span></code> does</p></td>
+<td><p>2 on every spatial axis</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">-nl</span></code>, <code class="docutils literal notranslate"><span class="pre">--num_levels</span></code></p></td>
+<td><p>number of pyramid levels</p></td>
+<td><p>until no spatial axis of the coarsest level is over 2048 pixels</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">-me</span></code>, <code class="docutils literal notranslate"><span class="pre">--method</span></code></p></td>
+<td><p>downsampling of the pyramid levels: <code class="docutils literal notranslate"><span class="pre">mean</span></code>, <code class="docutils literal notranslate"><span class="pre">nearest</span></code> or <code class="docutils literal notranslate"><span class="pre">mode</span></code> (<code class="docutils literal notranslate"><span class="pre">mean</span></code> is refused for labels); batch column <code class="docutils literal notranslate"><span class="pre">method</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">mean</span></code> for intensity data, <code class="docutils literal notranslate"><span class="pre">nearest</span></code> for labels</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">-s</span></code>, <code class="docutils literal notranslate"><span class="pre">--subset</span></code></p></td>
+<td><p>crop or select before writing, e.g. <code class="docutils literal notranslate"><span class="pre">&quot;y=10:100:2;x=20:80;c=0,2&quot;</span></code>; channels also by name, <code class="docutils literal notranslate"><span class="pre">&quot;c=DAPI,GFP&quot;</span></code> (a number is always an index)</p></td>
+<td><p>everything</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">-sh</span></code>, <code class="docutils literal notranslate"><span class="pre">--shards</span></code> / <code class="docutils literal notranslate"><span class="pre">-stm</span></code>, <code class="docutils literal notranslate"><span class="pre">--shard_target_mb</span></code> / <code class="docutils literal notranslate"><span class="pre">-sea</span></code>, <code class="docutils literal notranslate"><span class="pre">--shard_exclude_axes</span></code></p></td>
+<td><p>sharding (see <a class="reference internal" href="advanced.html"><span class="std std-doc">Advanced writing options</span></a>)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">auto</span></code>, 512 MB (256 MB for <code class="docutils literal notranslate"><span class="pre">fuse</span></code>), <code class="docutils literal notranslate"><span class="pre">t</span> <span class="pre">c</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">-cp</span></code>, <code class="docutils literal notranslate"><span class="pre">--compressor</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">blosc</span></code>, <code class="docutils literal notranslate"><span class="pre">gzip</span></code> (zarr v2 only) or <code class="docutils literal notranslate"><span class="pre">none</span></code>; see <a class="reference internal" href="advanced.html#compression"><span class="std std-ref">Compression</span></a></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">blosc</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">-cpl</span></code>, <code class="docutils literal notranslate"><span class="pre">--compressor_level</span></code></p></td>
+<td><p>compression level, 0 to 9</p></td>
+<td><p>1</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">-ds</span></code>, <code class="docutils literal notranslate"><span class="pre">--drop_singleton</span></code></p></td>
+<td><p>drop size-1 <code class="docutils literal notranslate"><span class="pre">t</span></code>/<code class="docutils literal notranslate"><span class="pre">c</span></code>/<code class="docutils literal notranslate"><span class="pre">z</span></code> axes</p></td>
+<td><p>true</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">-nw</span></code>, <code class="docutils literal notranslate"><span class="pre">--num_workers</span></code></p></td>
+<td><p>write threads</p></td>
+<td><p>half the cores, at most 8</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">-ow</span></code>, <code class="docutils literal notranslate"><span class="pre">--overwrite</span></code></p></td>
+<td><p>replace an existing output (see <a class="reference internal" href="advanced.html#existing-outputs"><span class="std std-ref">Existing outputs</span></a>)</p></td>
+<td><p>off</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">-dr</span></code>, <code class="docutils literal notranslate"><span class="pre">--dry_run</span></code></p></td>
+<td><p>print the output (axes, size, voxel), its chunks and shards (size and count) and the pyramid levels, the recap the napari converter shows, and stop: nothing is written. With <code class="docutils literal notranslate"><span class="pre">--batch</span></code>, for every row. Also for <code class="docutils literal notranslate"><span class="pre">fuse</span></code>, with the fusion workers (camera registration is skipped)</p></td>
+<td><p>off</p></td>
+</tr>
+</tbody>
+</table>
+<p>The batch CSV has the columns <code class="docutils literal notranslate"><span class="pre">input</span></code>, <code class="docutils literal notranslate"><span class="pre">microscope</span></code>, <code class="docutils literal notranslate"><span class="pre">output</span></code>, plus any of <code class="docutils literal notranslate"><span class="pre">chunk_size</span></code>, <code class="docutils literal notranslate"><span class="pre">max_size(MB)</span></code>, <code class="docutils literal notranslate"><span class="pre">scene_index</span></code>, <code class="docutils literal notranslate"><span class="pre">zarr_format</span></code>, <code class="docutils literal notranslate"><span class="pre">downscale_factor</span></code>, <code class="docutils literal notranslate"><span class="pre">subset</span></code>, <code class="docutils literal notranslate"><span class="pre">channel_colors</span></code>, <code class="docutils literal notranslate"><span class="pre">channel_names</span></code>, <code class="docutils literal notranslate"><span class="pre">num_levels</span></code>, <code class="docutils literal notranslate"><span class="pre">shards</span></code>, <code class="docutils literal notranslate"><span class="pre">shard_target_mb</span></code>, <code class="docutils literal notranslate"><span class="pre">shard_exclude_axes</span></code>, <code class="docutils literal notranslate"><span class="pre">compressor</span></code>, <code class="docutils literal notranslate"><span class="pre">compressor_level</span></code>, <code class="docutils literal notranslate"><span class="pre">drop_singleton</span></code>, <code class="docutils literal notranslate"><span class="pre">num_workers</span></code>, <code class="docutils literal notranslate"><span class="pre">overwrite</span></code>. The napari converter writes such rows with <em>Append to batch CSV</em>.</p>
+<p>An existing non-empty output is refused unless <code class="docutils literal notranslate"><span class="pre">--overwrite</span></code> is given, and only a Zarr store is ever replaced. With <code class="docutils literal notranslate"><span class="pre">--batch</span></code>, overwriting is set per row in the <code class="docutils literal notranslate"><span class="pre">overwrite</span></code> column (<code class="docutils literal notranslate"><span class="pre">--overwrite</span></code> is not accepted); a row whose output is in the way is skipped with a warning, the other rows still run, and the skipped rows are listed at the end. This also applies to <code class="docutils literal notranslate"><span class="pre">fuse</span></code>, <code class="docutils literal notranslate"><span class="pre">chromatic-shift</span></code> and <code class="docutils literal notranslate"><span class="pre">resample</span></code>.</p>
+</section>
+<section id="fuse-a-mosaic">
+<h2>Fuse a mosaic<a class="headerlink" href="#fuse-a-mosaic" title="Link to this heading"></a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">fuse</span></code> fuses the raw tiles of a mosaic (see <a class="reference internal" href="mosaic.html"><span class="std std-doc">Mosaics</span></a>) into one OME-Zarr image. Label tiles of a segmentation run tile by tile are stitched with <a class="reference internal" href="#stitch-label-tiles"><code class="docutils literal notranslate"><span class="pre">fuse-labels</span></code></a> instead:</p>
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp"># </span>3D,<span class="w"> </span>downsampled<span class="w"> </span><span class="m">4</span><span class="w"> </span><span class="o">(</span>z<span class="o">)</span><span class="w"> </span>x<span class="w"> </span><span class="m">8</span><span class="w"> </span><span class="o">(</span>y<span class="o">)</span><span class="w"> </span>x<span class="w"> </span><span class="m">8</span><span class="w"> </span><span class="o">(</span>x<span class="o">)</span>,<span class="w"> </span>smooth<span class="w"> </span><span class="o">(</span>sigmoid<span class="o">)</span><span class="w"> </span>transitions<span class="w"> </span>between<span class="w"> </span>tiles<span class="w"> </span>and<span class="w"> </span>illumination<span class="w"> </span>sides
+<span class="go">zarrsmith fuse -i /path/to/2026-10-14_103957 -z acq_3D.ome.zarr -rds 4 8 8 -nl 3</span>
+
+<span class="gp"># </span>2D<span class="w"> </span>maximum<span class="w"> </span>projection,<span class="w"> </span>downsampled<span class="w"> </span><span class="m">8</span><span class="w"> </span>x<span class="w"> </span><span class="m">8</span><span class="w"> </span><span class="k">in</span><span class="w"> </span>y/x,<span class="w"> </span>sharp<span class="w"> </span>cut<span class="w"> </span>between<span class="w"> </span>illumination<span class="w"> </span>sides
+<span class="go">zarrsmith fuse -i /path/to/2026-10-14_103957 -z acq_MIP.ome.zarr -rds 1 8 8 -p max -b midline</span>
+
+<span class="gp"># </span>where<span class="w"> </span>are<span class="w"> </span>the<span class="w"> </span>tiles?<span class="w"> </span><span class="o">(</span>overlaps<span class="w"> </span>are<span class="w"> </span>brighter<span class="o">)</span>
+<span class="go">zarrsmith fuse -i /path/to/2026-10-14_103957 -z acq_tiles.ome.zarr -rds 1 8 8 -p max -b sum</span>
+
+<span class="gp"># </span>many<span class="w"> </span>mosaics<span class="w"> </span>from<span class="w"> </span>a<span class="w"> </span>CSV<span class="w"> </span>file
+<span class="go">zarrsmith fuse --batch mosaics.csv</span>
+</pre></div>
+</div>
+<p>The fusion options:</p>
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Flag</p></th>
+<th class="head"><p>Meaning</p></th>
+<th class="head"><p>Default</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">-m</span></code>, <code class="docutils literal notranslate"><span class="pre">--microscope</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">luxendo</span></code>, <code class="docutils literal notranslate"><span class="pre">opera</span></code>, <code class="docutils literal notranslate"><span class="pre">zeiss</span></code>, <code class="docutils literal notranslate"><span class="pre">zarr</span></code> (a folder of OME-Zarr stores placed at their NGFF translation)</p></td>
+<td><p>auto-detected for raw Luxendo acquisitions, Opera Harmony exports (<code class="docutils literal notranslate"><span class="pre">Images/Index.xml</span></code>), Zeiss <code class="docutils literal notranslate"><span class="pre">.czi</span></code> files and folders of OME-Zarr stores</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">-rds</span></code>, <code class="docutils literal notranslate"><span class="pre">--downsample</span></code></p></td>
+<td><p>downsampling while reading (block mean): one value or <code class="docutils literal notranslate"><span class="pre">Z</span> <span class="pre">Y</span> <span class="pre">X</span></code></p></td>
+<td><p>1 (full resolution)</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">-p</span></code>, <code class="docutils literal notranslate"><span class="pre">--projection</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">none</span></code> (3D), <code class="docutils literal notranslate"><span class="pre">max</span></code> or <code class="docutils literal notranslate"><span class="pre">sum</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">none</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">-b</span></code>, <code class="docutils literal notranslate"><span class="pre">--blend</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">sigmoid</span></code>, <code class="docutils literal notranslate"><span class="pre">max</span></code>, <code class="docutils literal notranslate"><span class="pre">sum</span></code>, <code class="docutils literal notranslate"><span class="pre">midline</span></code> or <code class="docutils literal notranslate"><span class="pre">none</span></code> (no blending, for labels; see <a class="reference internal" href="mosaic.html#fusion-options"><span class="std std-ref">Fusion options</span></a>)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">sigmoid</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">-ss</span></code>, <code class="docutils literal notranslate"><span class="pre">--sigmoid_steepness</span></code></p></td>
+<td><p>steepness of the <code class="docutils literal notranslate"><span class="pre">sigmoid</span></code> transition, higher is sharper</p></td>
+<td><p>4</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">-ch</span></code>, <code class="docutils literal notranslate"><span class="pre">--channels</span></code> / <code class="docutils literal notranslate"><span class="pre">-gr</span></code>, <code class="docutils literal notranslate"><span class="pre">--groups</span></code></p></td>
+<td><p>tile channels and groups (e.g. <code class="docutils literal notranslate"><span class="pre">L</span> <span class="pre">R</span></code>) to fuse. Quote a name with spaces: <code class="docutils literal notranslate"><span class="pre">-ch</span> <span class="pre">&quot;Alexa</span> <span class="pre">488&quot;</span></code> on the command line, <code class="docutils literal notranslate"><span class="pre">&quot;Alexa</span> <span class="pre">488&quot;</span> <span class="pre">Brightfield</span></code> in a <code class="docutils literal notranslate"><span class="pre">--batch</span></code> CSV cell (double quotes: Excel drops a leading <code class="docutils literal notranslate"><span class="pre">'</span></code> when it saves)</p></td>
+<td><p>all</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">-cam</span></code>, <code class="docutils literal notranslate"><span class="pre">--cameras</span></code></p></td>
+<td><p>cameras to fuse (MuVi SPIM: <code class="docutils literal notranslate"><span class="pre">left</span> <span class="pre">right</span></code>); several are blended into one image, see <a class="reference internal" href="mosaic.html#muvi-spim-two-opposing-cameras"><span class="std std-ref">MuVi SPIM</span></a></p></td>
+<td><p>all</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">-fi</span></code>, <code class="docutils literal notranslate"><span class="pre">--fields</span></code></p></td>
+<td><p>the field to fuse (groups of touching tiles, <code class="docutils literal notranslate"><span class="pre">field0</span></code>, <code class="docutils literal notranslate"><span class="pre">field1</span></code>, … listed when the mosaic is loaded). Tiles from several fields are not fused: an error is printed (see <a class="reference internal" href="mosaic.html#fields"><span class="std std-ref">Fields</span></a>)</p></td>
+<td><p>the first field, unless <code class="docutils literal notranslate"><span class="pre">-tl</span></code> is given</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">-tl</span></code>, <code class="docutils literal notranslate"><span class="pre">--tiles</span></code></p></td>
+<td><p>only fuse these tiles, and fit the output to them: stacks such as <code class="docutils literal notranslate"><span class="pre">1-x00-y00</span></code> (every channel), or <code class="docutils literal notranslate"><span class="pre">channel/stack</span></code> ids</p></td>
+<td><p>all</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">-st</span></code>, <code class="docutils literal notranslate"><span class="pre">--skip_tiles</span></code></p></td>
+<td><p>tiles to leave blank (the output keeps its size): <code class="docutils literal notranslate"><span class="pre">channel/stack</span></code> ids such as <code class="docutils literal notranslate"><span class="pre">cFos-647/1-x00-y00</span></code>, or a stack such as <code class="docutils literal notranslate"><span class="pre">1-x00-y00</span></code> for every channel</p></td>
+<td><p>none</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">-tp</span></code>, <code class="docutils literal notranslate"><span class="pre">--timepoints</span></code></p></td>
+<td><p>timepoints to fuse; more than one gives an output with a <code class="docutils literal notranslate"><span class="pre">t</span></code> axis, see <a class="reference internal" href="mosaic.html#timepoints"><span class="std std-ref">Timepoints</span></a></p></td>
+<td><p>all</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">-rtp</span></code>, <code class="docutils literal notranslate"><span class="pre">--reference_timepoint</span></code></p></td>
+<td><p>timepoint whose tiles set the geometry of every timepoint, or <code class="docutils literal notranslate"><span class="pre">all</span></code> to place every timepoint at <a class="reference internal" href="mosaic.html#own-positions-per-timepoint"><span class="std std-ref">its own positions</span></a></p></td>
+<td><p>the first timepoint</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">-nff</span></code>, <code class="docutils literal notranslate"><span class="pre">--no_flatfield</span></code></p></td>
+<td><p>Opera: do not apply Harmony’s flat-field correction (see <a class="reference internal" href="mosaic.html#opera-harmony-exports"><span class="std std-ref">Opera</span></a>)</p></td>
+<td><p>off (the correction is applied)</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">-ma</span></code>, <code class="docutils literal notranslate"><span class="pre">--midline_axis</span></code></p></td>
+<td><p>axis along which <code class="docutils literal notranslate"><span class="pre">sigmoid</span></code>/<code class="docutils literal notranslate"><span class="pre">midline</span></code> separate the tile groups (or cameras): <code class="docutils literal notranslate"><span class="pre">x</span></code>, <code class="docutils literal notranslate"><span class="pre">y</span></code> or <code class="docutils literal notranslate"><span class="pre">z</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">z</span></code> for several cameras in 3D, <code class="docutils literal notranslate"><span class="pre">x</span></code> otherwise</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">-tf</span></code>, <code class="docutils literal notranslate"><span class="pre">--transforms</span></code></p></td>
+<td><p>a <a class="reference internal" href="mosaic.html#transforms-file"><span class="std std-ref">transforms file</span></a> giving the tile positions to use instead of the stage positions</p></td>
+<td><p>the stage positions</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">-tfo</span></code>, <code class="docutils literal notranslate"><span class="pre">--transforms_only</span></code></p></td>
+<td><p>only write <code class="docutils literal notranslate"><span class="pre">&lt;output&gt;.transforms.json</span></code> (every fusion writes it first), fuse nothing</p></td>
+<td><p>off</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">-rc</span></code>, <code class="docutils literal notranslate"><span class="pre">--register_cameras</span></code></p></td>
+<td><p>MuVi SPIM: register the right camera view onto the left one on the images, at the camera handover (z centre of the stack), instead of the stage position alone; see <a class="reference internal" href="mosaic.html#registering-the-camera-views"><span class="std std-ref">mosaic.md</span></a></p></td>
+<td><p>off</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">-rm</span></code>, <code class="docutils literal notranslate"><span class="pre">--register_model</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">rigid</span></code> (translation and rotation; the right view is resampled) or <code class="docutils literal notranslate"><span class="pre">translation</span></code> (only moved)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">rigid</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">-rch</span></code>, <code class="docutils literal notranslate"><span class="pre">--register_channel</span></code></p></td>
+<td><p>reference channel of <code class="docutils literal notranslate"><span class="pre">--register_cameras</span></code> (e.g. a nuclear stain): the transform is measured on it and applied to every channel; <code class="docutils literal notranslate"><span class="pre">all</span></code> registers every channel on its own images. Timepoints follow <code class="docutils literal notranslate"><span class="pre">-rtp</span></code>: measured at the reference timepoint and applied to all, or at every timepoint with <code class="docutils literal notranslate"><span class="pre">-rtp</span> <span class="pre">all</span></code></p></td>
+<td><p>the first channel</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">-dt</span></code>, <code class="docutils literal notranslate"><span class="pre">--dtype</span></code></p></td>
+<td><p>output dtype</p></td>
+<td><p>the input dtype (<code class="docutils literal notranslate"><span class="pre">float32</span></code> with <code class="docutils literal notranslate"><span class="pre">-b</span> <span class="pre">sum</span></code>)</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">-dty</span></code>, <code class="docutils literal notranslate"><span class="pre">--data_type</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">intensity</span></code> or <code class="docutils literal notranslate"><span class="pre">label</span></code> (a label image; needs <code class="docutils literal notranslate"><span class="pre">-b</span> <span class="pre">none</span></code>, the default for labels, and an integer dtype). For a folder of OME-Zarr stores it also picks which stores are read</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">label</span></code> when every tile is label data (a folder of label stores), else <code class="docutils literal notranslate"><span class="pre">intensity</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">-idf</span></code>, <code class="docutils literal notranslate"><span class="pre">--infer_downscale_factors</span></code> / <code class="docutils literal notranslate"><span class="pre">-sl</span></code>, <code class="docutils literal notranslate"><span class="pre">--start_level</span></code></p></td>
+<td><p>make the pyramid follow another OME-Zarr image from a level on: its number of levels below that level and its factor (see <a class="reference internal" href="#stitch-label-tiles">Stitch label tiles</a>); <code class="docutils literal notranslate"><span class="pre">-nl</span></code>/<code class="docutils literal notranslate"><span class="pre">-df</span></code> override it</p></td>
+<td><p>the convert defaults</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">-rw</span></code>, <code class="docutils literal notranslate"><span class="pre">--read_workers</span></code></p></td>
+<td><p>regions fused in parallel processes; 0 chooses from the cores (half of them, at most 16), the number of regions and the free memory, as the napari widget does. Not to be confused with <code class="docutils literal notranslate"><span class="pre">-nw</span></code> (write threads)</p></td>
+<td><p>0</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">-td</span></code>, <code class="docutils literal notranslate"><span class="pre">--temp_dir</span></code></p></td>
+<td><p>deprecated and ignored: level 0 is fused directly into the output</p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">-ow</span></code>, <code class="docutils literal notranslate"><span class="pre">--overwrite</span></code></p></td>
+<td><p>replace an existing output, once the fusion has succeeded</p></td>
+<td><p>off</p></td>
+</tr>
+</tbody>
+</table>
+<p>Every output option of <code class="docutils literal notranslate"><span class="pre">convert</span></code> is available too, applied to the fused output, with the same defaults. Two read differently for a mosaic: <code class="docutils literal notranslate"><span class="pre">-cs</span></code> is given in <code class="docutils literal notranslate"><span class="pre">C</span> <span class="pre">Z</span> <span class="pre">Y</span> <span class="pre">X</span></code> order (<code class="docutils literal notranslate"><span class="pre">C</span> <span class="pre">Y</span> <span class="pre">X</span></code> for projections, after <code class="docutils literal notranslate"><span class="pre">T</span></code> for several timepoints), and <code class="docutils literal notranslate"><span class="pre">-s/--subset</span></code> crops the fused output (<code class="docutils literal notranslate"><span class="pre">z</span></code>/<code class="docutils literal notranslate"><span class="pre">y</span></code>/<code class="docutils literal notranslate"><span class="pre">x</span></code> in output voxels, after <code class="docutils literal notranslate"><span class="pre">-rds</span></code>) and selects channels (<code class="docutils literal notranslate"><span class="pre">c</span></code>), e.g. <code class="docutils literal notranslate"><span class="pre">&quot;z=0:100;y=200:900;c=1&quot;</span></code>; timepoints are chosen with <code class="docutils literal notranslate"><span class="pre">-tp</span></code>. <code class="docutils literal notranslate"><span class="pre">-si</span></code> loads one scene of a Zeiss mosaic (default: every scene, one field each), ignored for the others.</p>
+<p>The batch CSV has the columns <code class="docutils literal notranslate"><span class="pre">input</span></code>, <code class="docutils literal notranslate"><span class="pre">microscope</span></code>, <code class="docutils literal notranslate"><span class="pre">output</span></code>, plus any of the output columns of <code class="docutils literal notranslate"><span class="pre">convert</span> <span class="pre">--batch</span></code> and of the fusion columns <code class="docutils literal notranslate"><span class="pre">downsample</span></code>, <code class="docutils literal notranslate"><span class="pre">projection</span></code>, <code class="docutils literal notranslate"><span class="pre">blend</span></code>, <code class="docutils literal notranslate"><span class="pre">sigmoid_steepness</span></code>, <code class="docutils literal notranslate"><span class="pre">channels</span></code>, <code class="docutils literal notranslate"><span class="pre">groups</span></code>, <code class="docutils literal notranslate"><span class="pre">cameras</span></code>, <code class="docutils literal notranslate"><span class="pre">fields</span></code>, <code class="docutils literal notranslate"><span class="pre">tiles</span></code>, <code class="docutils literal notranslate"><span class="pre">skip_tiles</span></code>, <code class="docutils literal notranslate"><span class="pre">timepoints</span></code>, <code class="docutils literal notranslate"><span class="pre">reference_timepoint</span></code>, <code class="docutils literal notranslate"><span class="pre">midline_axis</span></code>, <code class="docutils literal notranslate"><span class="pre">out_dtype</span></code>, <code class="docutils literal notranslate"><span class="pre">read_workers</span></code>, <code class="docutils literal notranslate"><span class="pre">temp_dir</span></code>, <code class="docutils literal notranslate"><span class="pre">transforms</span></code>, <code class="docutils literal notranslate"><span class="pre">transforms_only</span></code>, <code class="docutils literal notranslate"><span class="pre">register_cameras</span></code>, <code class="docutils literal notranslate"><span class="pre">register_model</span></code>, <code class="docutils literal notranslate"><span class="pre">register_channel</span></code>, <code class="docutils literal notranslate"><span class="pre">overwrite</span></code>. Leave a cell empty for the default; lists are space separated. (<code class="docutils literal notranslate"><span class="pre">label_offsets</span></code> and <code class="docutils literal notranslate"><span class="pre">label_mapping</span></code> columns still work; <code class="docutils literal notranslate"><span class="pre">fuse-labels</span></code> is the command for label tiles.) A row asking for tiles from several fields is not fused; the other rows still run, and the rows that were not fused are listed at the end. The napari <em>Mosaic Fusion</em> widget writes such rows with <em>Append to batch CSV</em>.</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>input,microscope,output,downsample,projection,blend,num_levels,shards
+/path/to/acquisition_1,luxendo,/path/to/acq1_3D.ome.zarr,4 8 8,none,sigmoid,3,auto
+/path/to/acquisition_1,luxendo,/path/to/acq1_MIP.ome.zarr,1 8 8,max,midline,,none
+</pre></div>
+</div>
+</section>
+<section id="change-the-pixel-size">
+<h2>Change the pixel size<a class="headerlink" href="#change-the-pixel-size" title="Link to this heading"></a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">resample</span></code> writes a copy of an OME-Zarr image with a new pixel size, and rescales the data accordingly. Other formats go through <code class="docutils literal notranslate"><span class="pre">convert</span></code> first:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>zarrsmith<span class="w"> </span>resample<span class="w"> </span>-i<span class="w"> </span>INPUT_ZARR<span class="w"> </span>-z<span class="w"> </span>OUTPUT_ZARR<span class="w"> </span>-ps<span class="w"> </span><span class="m">1</span><span class="w">              </span><span class="c1"># the same size on every spatial axis</span>
+zarrsmith<span class="w"> </span>resample<span class="w"> </span>-i<span class="w"> </span>INPUT_ZARR<span class="w"> </span>-z<span class="w"> </span>OUTPUT_ZARR<span class="w"> </span>-ps<span class="w"> </span><span class="m">1</span><span class="w"> </span><span class="m">0</span>.5<span class="w"> </span><span class="m">0</span>.5<span class="w">      </span><span class="c1"># Z Y X</span>
+zarrsmith<span class="w"> </span>resample<span class="w"> </span>--batch<span class="w"> </span>images.csv
+</pre></div>
+</div>
+<p>The output has the compression and number of pyramid levels of the input. Its chunks and shards start from those of the input and are adjusted to divide each new level evenly, so they are never larger than the input’s and store almost no padding. Image groups and labels are resampled too, unless <code class="docutils literal notranslate"><span class="pre">-ig</span> <span class="pre">false</span></code> or <code class="docutils literal notranslate"><span class="pre">-il</span> <span class="pre">false</span></code> is given. Images use linear interpolation, with anti-aliasing on the axes that shrink; labels use nearest neighbour.</p>
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Option</p></th>
+<th class="head"><p>Does</p></th>
+<th class="head"><p>Default</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">-ps</span></code>, <code class="docutils literal notranslate"><span class="pre">--pixel_size</span></code></p></td>
+<td><p>the new pixel size in the units of the dataset: one value, or three in <code class="docutils literal notranslate"><span class="pre">Z</span> <span class="pre">Y</span> <span class="pre">X</span></code> order</p></td>
+<td><p>none, required</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">-f</span></code>, <code class="docutils literal notranslate"><span class="pre">--fast</span></code></p></td>
+<td><p>read images from the coarsest pyramid level still fine enough, instead of level 0</p></td>
+<td><p>off (level 0)</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">-ig</span></code>, <code class="docutils literal notranslate"><span class="pre">--include_groups</span></code> / <code class="docutils literal notranslate"><span class="pre">-il</span></code>, <code class="docutils literal notranslate"><span class="pre">--include_labels</span></code></p></td>
+<td><p>also resample image groups and labels (<code class="docutils literal notranslate"><span class="pre">true</span></code> or <code class="docutils literal notranslate"><span class="pre">false</span></code>)</p></td>
+<td><p>true</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">-nw</span></code>, <code class="docutils literal notranslate"><span class="pre">--num_workers</span></code></p></td>
+<td><p>number of write threads</p></td>
+<td><p>half the cores, at most 8, fewer if memory requires it</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">-ow</span></code>, <code class="docutils literal notranslate"><span class="pre">--overwrite</span></code></p></td>
+<td><p>replace an existing output</p></td>
+<td><p>off</p></td>
+</tr>
+</tbody>
+</table>
+<p><code class="docutils literal notranslate"><span class="pre">--fast</span></code> reads much less data when shrinking, but pyramid levels are usually built by skipping pixels, so the result keeps their aliasing. Leave it out for data you will measure. Labels always read the coarsest suitable level, because they have no intensities to average.</p>
+<p>Large datasets are written one batch at a time, each as large as the free memory allows, in whole chunks or shards. Memory use therefore depends on the batch size rather than on the number of timepoints or the size of the volume. Only the blocks of one batch run in parallel, so a block as large as the batch (very large shards with little memory) runs on one thread.</p>
+<p>The batch CSV has the columns <code class="docutils literal notranslate"><span class="pre">input</span></code>, <code class="docutils literal notranslate"><span class="pre">output</span></code>, <code class="docutils literal notranslate"><span class="pre">pixel_size</span></code>, plus any of <code class="docutils literal notranslate"><span class="pre">fast</span></code>, <code class="docutils literal notranslate"><span class="pre">include_groups</span></code>, <code class="docutils literal notranslate"><span class="pre">include_labels</span></code>, <code class="docutils literal notranslate"><span class="pre">overwrite</span></code>, <code class="docutils literal notranslate"><span class="pre">num_workers</span></code>.</p>
+</section>
+<section id="correct-the-chromatic-shift">
+<h2>Correct the chromatic shift<a class="headerlink" href="#correct-the-chromatic-shift" title="Link to this heading"></a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">chromatic-shift</span></code> measures the Z offset between the channels of an OME-Zarr image on the sample itself and writes a corrected copy with the same chunks, shards, compression and metadata as the input (see <a class="reference internal" href="chromatic-shift.html"><span class="std std-doc">Chromatic shift correction</span></a>):</p>
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp"># </span>measure,<span class="w"> </span>save<span class="w"> </span>the<span class="w"> </span>report<span class="w"> </span>and<span class="w"> </span>write<span class="w"> </span>the<span class="w"> </span>corrected<span class="w"> </span>image
+<span class="go">zarrsmith chromatic-shift -i brain.ome.zarr -z brain_csc.ome.zarr -r shift.json</span>
+
+<span class="gp"># </span>only<span class="w"> </span>measure
+<span class="go">zarrsmith chromatic-shift -i brain.ome.zarr -r shift.json</span>
+
+<span class="gp"># </span>apply<span class="w"> </span>known<span class="w"> </span>shifts<span class="w"> </span><span class="o">(</span>one<span class="w"> </span>per<span class="w"> </span>channel<span class="o">)</span>,<span class="w"> </span>or<span class="w"> </span>the<span class="w"> </span>shifts<span class="w"> </span>of<span class="w"> </span>an<span class="w"> </span>earlier<span class="w"> </span>report
+<span class="go">zarrsmith chromatic-shift -i brain.ome.zarr -z brain_csc.ome.zarr -sf 0 104.4</span>
+<span class="go">zarrsmith chromatic-shift -i other.ome.zarr -z other_csc.ome.zarr -sf shift.json</span>
+
+<span class="gp"># </span>many<span class="w"> </span>images<span class="w"> </span>from<span class="w"> </span>a<span class="w"> </span>CSV<span class="w"> </span>file
+<span class="go">zarrsmith chromatic-shift --batch images.csv</span>
+</pre></div>
+</div>
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Flag</p></th>
+<th class="head"><p>Meaning</p></th>
+<th class="head"><p>Default</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">-i</span></code>, <code class="docutils literal notranslate"><span class="pre">--input_path</span></code></p></td>
+<td><p>input OME-Zarr image</p></td>
+<td><p>none, required (or <code class="docutils literal notranslate"><span class="pre">--batch</span></code>)</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">-z</span></code>, <code class="docutils literal notranslate"><span class="pre">--zarr_path</span></code></p></td>
+<td><p>corrected OME-Zarr image</p></td>
+<td><p>none: only measure</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">-r</span></code>, <code class="docutils literal notranslate"><span class="pre">--report</span></code></p></td>
+<td><p>save the estimate report (JSON)</p></td>
+<td><p>no report</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">-sf</span></code>, <code class="docutils literal notranslate"><span class="pre">--shifts</span></code></p></td>
+<td><p>skip the estimate: one shift per channel in the Z unit, or a JSON report</p></td>
+<td><p>none: the shift is measured</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">-ref</span></code>, <code class="docutils literal notranslate"><span class="pre">--reference_channel</span></code></p></td>
+<td><p>reference channel, as an index or a name</p></td>
+<td><p>0</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">-tp</span></code>, <code class="docutils literal notranslate"><span class="pre">--timepoints</span></code></p></td>
+<td><p>timepoint the shift is measured on, an index along the <code class="docutils literal notranslate"><span class="pre">t</span></code> axis; every timepoint gets the same shift</p></td>
+<td><p>0</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">-mxs</span></code>, <code class="docutils literal notranslate"><span class="pre">--max_shift</span></code></p></td>
+<td><p>largest shift searched, in the Z unit</p></td>
+<td><p>10% of the stack depth</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">-cl</span></code>, <code class="docutils literal notranslate"><span class="pre">--coarse_level</span></code></p></td>
+<td><p>pyramid level of the coarse estimate</p></td>
+<td><p>the coarsest level with at least 16 Z planes and 32 pixels in Y and X</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">-rl</span></code>, <code class="docutils literal notranslate"><span class="pre">--refine_level</span></code></p></td>
+<td><p>pyramid level of the refinement crops; <code class="docutils literal notranslate"><span class="pre">none</span></code> skips refinement</p></td>
+<td><p>0</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">-nr</span></code>, <code class="docutils literal notranslate"><span class="pre">--n_regions</span></code></p></td>
+<td><p>number of refinement crops</p></td>
+<td><p>32</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">-cy</span></code>, <code class="docutils literal notranslate"><span class="pre">--crop_yx</span></code></p></td>
+<td><p>crop width in Y and X, in pixels</p></td>
+<td><p>64</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">-mzn</span></code>, <code class="docutils literal notranslate"><span class="pre">--min_z_normal</span></code></p></td>
+<td><p>how flat a surface must be to count as Z-facing (1 = flat)</p></td>
+<td><p>0.7</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">-mc</span></code>, <code class="docutils literal notranslate"><span class="pre">--min_correlation</span></code></p></td>
+<td><p>crops with a lower correlation peak are left out</p></td>
+<td><p>0.2</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">-th</span></code>, <code class="docutils literal notranslate"><span class="pre">--threshold</span></code></p></td>
+<td><p>sample mask threshold on the 0–1 rescaled coarse image</p></td>
+<td><p>Otsu</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">-fw</span></code>, <code class="docutils literal notranslate"><span class="pre">--fail_on_warning</span></code></p></td>
+<td><p>exit with an error, writing only the report, when the estimate has warnings</p></td>
+<td><p>off</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">-e</span></code>, <code class="docutils literal notranslate"><span class="pre">--extent</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">union</span></code>, <code class="docutils literal notranslate"><span class="pre">same</span></code> or <code class="docutils literal notranslate"><span class="pre">intersection</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">union</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">-o</span></code>, <code class="docutils literal notranslate"><span class="pre">--order</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">1</span></code> (linear) or <code class="docutils literal notranslate"><span class="pre">0</span></code> (whole planes, values untouched)</p></td>
+<td><p>1</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">-ig</span></code>, <code class="docutils literal notranslate"><span class="pre">-il</span></code></p></td>
+<td><p>also write image subgroups / labels (<code class="docutils literal notranslate"><span class="pre">true</span></code> or <code class="docutils literal notranslate"><span class="pre">false</span></code>)</p></td>
+<td><p>true</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">-ow</span></code>, <code class="docutils literal notranslate"><span class="pre">--overwrite</span></code></p></td>
+<td><p>replace an existing output and report</p></td>
+<td><p>off</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">-nw</span></code>, <code class="docutils literal notranslate"><span class="pre">--num_workers</span></code></p></td>
+<td><p>write threads</p></td>
+<td><p>half the cores, at most 8</p></td>
+</tr>
+</tbody>
+</table>
+<p>In a pipeline (e.g. a Nextflow process), use <code class="docutils literal notranslate"><span class="pre">-r</span></code> to keep the report next to the output and <code class="docutils literal notranslate"><span class="pre">--fail_on_warning</span></code> so that a doubtful estimate (search limit reached, no usable crop) fails the step instead of producing a wrongly corrected image.</p>
+<p>The batch CSV has the columns <code class="docutils literal notranslate"><span class="pre">input</span></code>, <code class="docutils literal notranslate"><span class="pre">output</span></code> (empty: only measure), plus any of <code class="docutils literal notranslate"><span class="pre">report</span></code>, <code class="docutils literal notranslate"><span class="pre">shifts</span></code>, <code class="docutils literal notranslate"><span class="pre">reference_channel</span></code>, <code class="docutils literal notranslate"><span class="pre">timepoint</span></code>, <code class="docutils literal notranslate"><span class="pre">max_shift</span></code>, <code class="docutils literal notranslate"><span class="pre">coarse_level</span></code>, <code class="docutils literal notranslate"><span class="pre">refine_level</span></code>, <code class="docutils literal notranslate"><span class="pre">n_regions</span></code>, <code class="docutils literal notranslate"><span class="pre">crop_yx</span></code>, <code class="docutils literal notranslate"><span class="pre">min_z_normal</span></code>, <code class="docutils literal notranslate"><span class="pre">min_correlation</span></code>, <code class="docutils literal notranslate"><span class="pre">threshold</span></code>, <code class="docutils literal notranslate"><span class="pre">extent</span></code>, <code class="docutils literal notranslate"><span class="pre">order</span></code>, <code class="docutils literal notranslate"><span class="pre">include_groups</span></code>, <code class="docutils literal notranslate"><span class="pre">include_labels</span></code>, <code class="docutils literal notranslate"><span class="pre">overwrite</span></code>, <code class="docutils literal notranslate"><span class="pre">num_workers</span></code>, <code class="docutils literal notranslate"><span class="pre">fail_on_warning</span></code>. Leave a cell empty for the default; shifts are space separated.</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>input,output,report,reference_channel,max_shift
+/path/to/a.ome.zarr,/path/to/a_csc.ome.zarr,/path/to/a_csc.json,cFos-647,150
+/path/to/b.ome.zarr,,/path/to/b_shift.json,0,
+</pre></div>
+</div>
+</section>
+<section id="plan-tiles">
+<h2>Plan tiles<a class="headerlink" href="#plan-tiles" title="Link to this heading"></a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">plan-tiles</span></code> cuts one level of an OME-Zarr image into overlapping tiles for parallel jobs (e.g. a segmentation on a GPU) and writes them to a CSV, one row per tile:</p>
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp"># </span><span class="m">512</span>-voxel<span class="w"> </span>tiles<span class="w"> </span>along<span class="w"> </span>every<span class="w"> </span>axis,<span class="w"> </span>overlapping<span class="w"> </span>by<span class="w"> </span><span class="m">32</span>,<span class="w"> </span>each<span class="w"> </span>job<span class="w"> </span>reading<span class="w"> </span><span class="m">16</span><span class="w"> </span>more<span class="w"> </span>voxels<span class="w"> </span>around<span class="w"> </span>its<span class="w"> </span>tile
+<span class="go">zarrsmith plan-tiles -i image.ome.zarr -oc tiles.csv -ts 512 -ov 32 -ha 16</span>
+
+<span class="gp"># </span>tiles<span class="w"> </span>of<span class="w"> </span>level<span class="w"> </span><span class="m">1</span>,<span class="w"> </span>only<span class="w"> </span>cut<span class="w"> </span><span class="k">in</span><span class="w"> </span>y<span class="w"> </span>and<span class="w"> </span>x
+<span class="go">zarrsmith plan-tiles -i image.ome.zarr -oc tiles.csv -ts "y=1024;x=1024" -ov 32 -lv 1</span>
+
+<span class="gp"># </span>as<span class="w"> </span>large<span class="w"> </span>as<span class="w"> </span>fit<span class="w"> </span>a<span class="w"> </span>memory<span class="w"> </span>budget:<span class="w"> </span>at<span class="w"> </span>most<span class="w"> </span><span class="m">300</span><span class="w"> </span>M<span class="w"> </span>voxels<span class="w"> </span><span class="nb">read</span><span class="w"> </span>per<span class="w"> </span>tile,<span class="w"> </span>halo<span class="w"> </span>included
+<span class="go">zarrsmith plan-tiles -i image.ome.zarr -oc tiles.csv -mtv 300000000 -ov 16 -ha 20</span>
+</pre></div>
+</div>
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Option</p></th>
+<th class="head"><p>Does</p></th>
+<th class="head"><p>Default</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">-i</span></code>, <code class="docutils literal notranslate"><span class="pre">--input_path</span></code> / <code class="docutils literal notranslate"><span class="pre">-oc</span></code>, <code class="docutils literal notranslate"><span class="pre">--output_csv</span></code></p></td>
+<td><p>the image, and the tiles CSV</p></td>
+<td><p>none, required</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">-id</span></code>, <code class="docutils literal notranslate"><span class="pre">--source_id</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">source_dataset_id</span></code> of the rows; <code class="docutils literal notranslate"><span class="pre">dataset_id</span></code> is <code class="docutils literal notranslate"><span class="pre">&lt;id&gt;__&lt;tile_id&gt;</span></code></p></td>
+<td><p>the store name without <code class="docutils literal notranslate"><span class="pre">.ome.zarr</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">-lv</span></code>, <code class="docutils literal notranslate"><span class="pre">--level</span></code></p></td>
+<td><p>pyramid level to tile; the bounds are in its voxels</p></td>
+<td><p>0</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">-ts</span></code>, <code class="docutils literal notranslate"><span class="pre">--tile_size</span></code></p></td>
+<td><p>one value for every spatial axis, or per axis, e.g. <code class="docutils literal notranslate"><span class="pre">&quot;y=1024;x=1024&quot;</span></code></p></td>
+<td><p>an axis is left whole</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">-ov</span></code>, <code class="docutils literal notranslate"><span class="pre">--overlap</span></code> / <code class="docutils literal notranslate"><span class="pre">-ha</span></code>, <code class="docutils literal notranslate"><span class="pre">--halo</span></code></p></td>
+<td><p>overlap between neighbouring tiles, and the context a job reads around its tile (one value, or per axis)</p></td>
+<td><p>0</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">-mtv</span></code>, <code class="docutils literal notranslate"><span class="pre">--max_tile_voxels</span></code></p></td>
+<td><p>most voxels one tile may read, halo included: axes without a tile size are cut to fit it, choosing the tile counts with the least cut area</p></td>
+<td><p>no limit</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">-rs</span></code>, <code class="docutils literal notranslate"><span class="pre">--resize</span></code></p></td>
+<td><p>linear factor by which the job enlarges each tile (e.g. <code class="docutils literal notranslate"><span class="pre">30</span> <span class="pre">/</span> <span class="pre">diameter</span></code> for Cellpose): the budget is checked on <code class="docutils literal notranslate"><span class="pre">voxels</span> <span class="pre">*</span> <span class="pre">resize</span> <span class="pre">**</span> <span class="pre">ndim</span></code></p></td>
+<td><p>1</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">-roi</span></code>, <code class="docutils literal notranslate"><span class="pre">--roi</span></code></p></td>
+<td><p>part of the level to tile, e.g. <code class="docutils literal notranslate"><span class="pre">&quot;z=0:40;y=100:900&quot;</span></code></p></td>
+<td><p>the whole level</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">-pu</span></code>, <code class="docutils literal notranslate"><span class="pre">--physical</span></code></p></td>
+<td><p>sizes, overlap, halo and ROI in physical units (the NGFF translation is the centre of the first voxel)</p></td>
+<td><p>voxels of <code class="docutils literal notranslate"><span class="pre">--level</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">-dr</span></code>, <code class="docutils literal notranslate"><span class="pre">--dry_run</span></code></p></td>
+<td><p>print the plan, write nothing</p></td>
+<td><p>off</p></td>
+</tr>
+</tbody>
+</table>
+<p>A last tile smaller than the halo (at least 2 voxels) is merged into the one before it. Tiles are numbered from 1, <code class="docutils literal notranslate"><span class="pre">x</span></code> fastest, then <code class="docutils literal notranslate"><span class="pre">y</span></code>, then <code class="docutils literal notranslate"><span class="pre">z</span></code>. The CSV has the columns <code class="docutils literal notranslate"><span class="pre">dataset_id</span></code>, <code class="docutils literal notranslate"><span class="pre">source_dataset_id</span></code>, <code class="docutils literal notranslate"><span class="pre">tile_id</span></code>, <code class="docutils literal notranslate"><span class="pre">tile_index</span></code>, <code class="docutils literal notranslate"><span class="pre">input_uri</span></code>, <code class="docutils literal notranslate"><span class="pre">x_min</span></code> … <code class="docutils literal notranslate"><span class="pre">z_max</span></code> (half-open), <code class="docutils literal notranslate"><span class="pre">resolution_level</span></code>, <code class="docutils literal notranslate"><span class="pre">tile_overlap_&lt;ax&gt;</span></code> and <code class="docutils literal notranslate"><span class="pre">tile_size_&lt;ax&gt;</span></code> (the planned values: an axis left whole reports its ROI length and overlap 0), and the forward neighbours of each tile, <code class="docutils literal notranslate"><span class="pre">right_*</span></code> (next along <code class="docutils literal notranslate"><span class="pre">x</span></code>), <code class="docutils literal notranslate"><span class="pre">bottom_*</span></code> (along <code class="docutils literal notranslate"><span class="pre">y</span></code>) and <code class="docutils literal notranslate"><span class="pre">behind_*</span></code> (along <code class="docutils literal notranslate"><span class="pre">z</span></code>), as <code class="docutils literal notranslate"><span class="pre">dataset_id</span></code> and <code class="docutils literal notranslate"><span class="pre">tile_index</span></code>, blank at the end of an axis, so each pair of touching tiles is listed once.</p>
+</section>
+<section id="create-an-empty-image-and-build-its-pyramid">
+<h2>Create an empty image and build its pyramid<a class="headerlink" href="#create-an-empty-image-and-build-its-pyramid" title="Link to this heading"></a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">allocate</span></code> and <code class="docutils literal notranslate"><span class="pre">pyramid</span></code> split writing an image into three steps, for pipelines where several jobs write tiles of the same output (e.g. a pixel classifier writing probabilities):</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span class="c1"># 1. an empty image with the geometry and pyramid levels of raw.ome.zarr, float32, 3 channels</span>
+zarrsmith<span class="w"> </span>allocate<span class="w"> </span>-t<span class="w"> </span>raw.ome.zarr<span class="w"> </span>-z<span class="w"> </span>prob.ome.zarr<span class="w"> </span>--dtype<span class="w"> </span>float32<span class="w"> </span>--num_channels<span class="w"> </span><span class="m">3</span>
+
+<span class="c1"># 2. jobs write tiles of level 0, e.g. with ZarrManager(..., mode="r+").write_image_region(tile, ..., aligned=True)</span>
+
+<span class="c1"># 3. fill the other levels from level 0 on disk (same levels and factors as raw.ome.zarr)</span>
+zarrsmith<span class="w"> </span>pyramid<span class="w"> </span>-z<span class="w"> </span>prob.ome.zarr
+</pre></div>
+</div>
+<p>From a template, the output keeps its axes, level-0 size, dtype, pixel size, units, origin (<code class="docutils literal notranslate"><span class="pre">translation</span></code>), channels, chunks, shards, pyramid levels and zarr format, unless an option changes them. <code class="docutils literal notranslate"><span class="pre">--start_level</span> <span class="pre">1</span></code> makes level 1 of the template the output’s level 0 (e.g. to segment at a coarser resolution); <code class="docutils literal notranslate"><span class="pre">--crop</span></code> is then in level-1 pixels. Without a template, <code class="docutils literal notranslate"><span class="pre">--axes</span></code>, <code class="docutils literal notranslate"><span class="pre">--size</span></code> and optionally <code class="docutils literal notranslate"><span class="pre">--scale</span></code>, <code class="docutils literal notranslate"><span class="pre">--units</span></code> and <code class="docutils literal notranslate"><span class="pre">--time_increment</span></code> describe it:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>zarrsmith<span class="w"> </span>allocate<span class="w"> </span>-z<span class="w"> </span>new.ome.zarr<span class="w"> </span>--axes<span class="w"> </span>tczyx<span class="w"> </span>--size<span class="w"> </span><span class="m">5</span><span class="w"> </span><span class="m">2</span><span class="w"> </span><span class="m">100</span><span class="w"> </span><span class="m">2048</span><span class="w"> </span><span class="m">2048</span><span class="w"> </span>--scale<span class="w"> </span><span class="m">2</span><span class="w"> </span><span class="m">0</span>.5<span class="w"> </span><span class="m">0</span>.5
+</pre></div>
+</div>
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Option</p></th>
+<th class="head"><p>Does</p></th>
+<th class="head"><p>Default</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">-t</span></code>, <code class="docutils literal notranslate"><span class="pre">--template</span></code></p></td>
+<td><p>OME-Zarr image whose root image gives the geometry</p></td>
+<td><p>none</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">-z</span></code>, <code class="docutils literal notranslate"><span class="pre">--zarr_path</span></code></p></td>
+<td><p>the new store</p></td>
+<td><p>none, required</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">-dt</span></code>, <code class="docutils literal notranslate"><span class="pre">--dtype</span></code> / <code class="docutils literal notranslate"><span class="pre">-dty</span></code>, <code class="docutils literal notranslate"><span class="pre">--data_type</span></code></p></td>
+<td><p>dtype, and <code class="docutils literal notranslate"><span class="pre">intensity</span></code> or <code class="docutils literal notranslate"><span class="pre">label</span></code>; a label output drops the template’s channel axis unless channels are given</p></td>
+<td><p>the template’s</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">-cn</span></code>, <code class="docutils literal notranslate"><span class="pre">--channel_names</span></code> / <code class="docutils literal notranslate"><span class="pre">-nc</span></code>, <code class="docutils literal notranslate"><span class="pre">--num_channels</span></code> / <code class="docutils literal notranslate"><span class="pre">-cc</span></code>, <code class="docutils literal notranslate"><span class="pre">--channel_colors</span></code></p></td>
+<td><p>the channels of the output (adds a <code class="docutils literal notranslate"><span class="pre">c</span></code> axis if needed)</p></td>
+<td><p>the template’s</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">-cr</span></code>, <code class="docutils literal notranslate"><span class="pre">--crop</span></code></p></td>
+<td><p>the part of the template to keep, e.g. <code class="docutils literal notranslate"><span class="pre">&quot;t=0:10;y=512:1536&quot;</span></code>; it moves the origin, so the output gets a translation</p></td>
+<td><p>the whole template</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">-cs</span></code>, <code class="docutils literal notranslate"><span class="pre">--chunk_size</span></code> / <code class="docutils literal notranslate"><span class="pre">-sh</span></code>, <code class="docutils literal notranslate"><span class="pre">--shards</span></code></p></td>
+<td><p>level-0 chunks and shards, one value per output axis (<code class="docutils literal notranslate"><span class="pre">--shards</span> <span class="pre">auto</span></code> or <code class="docutils literal notranslate"><span class="pre">none</span></code> also work)</p></td>
+<td><p>the template’s; <code class="docutils literal notranslate"><span class="pre">auto</span></code> shards without a template</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">-sl</span></code>, <code class="docutils literal notranslate"><span class="pre">--start_level</span></code></p></td>
+<td><p>level of the template (index or path) that becomes the output’s level 0; <code class="docutils literal notranslate"><span class="pre">--crop</span></code> is in its pixels</p></td>
+<td><p>0</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">-nl</span></code>, <code class="docutils literal notranslate"><span class="pre">--num_levels</span></code> / <code class="docutils literal notranslate"><span class="pre">-df</span></code>, <code class="docutils literal notranslate"><span class="pre">--downscale_factor</span></code></p></td>
+<td><p>levels to create, and the factor between them</p></td>
+<td><p>the template’s levels from <code class="docutils literal notranslate"><span class="pre">--start_level</span></code> on; 1 level without a template</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">-tr</span></code>, <code class="docutils literal notranslate"><span class="pre">--translation</span></code></p></td>
+<td><p>without a value: keep the template’s origin (moved by <code class="docutils literal notranslate"><span class="pre">--crop</span></code>); with one value per spatial axis: the level-0 origin. An all-zero origin is not written, which NGFF reads the same way</p></td>
+<td><p>written when the template has one, the crop moves the origin, or the coarser levels are averaged (intensity data with more than one level), from an origin of 0 when the template has none</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">-zf</span></code>, <code class="docutils literal notranslate"><span class="pre">--zarr_format</span></code></p></td>
+<td><p>2 (NGFF 0.4) or 3 (NGFF 0.5)</p></td>
+<td><p>the template’s, else 3</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">-at</span></code>, <code class="docutils literal notranslate"><span class="pre">--attrs</span></code></p></td>
+<td><p>custom group attributes, as JSON or a <code class="docutils literal notranslate"><span class="pre">.json</span></code> file, e.g. <code class="docutils literal notranslate"><span class="pre">'{&quot;t_range&quot;:</span> <span class="pre">[0,</span> <span class="pre">10]}'</span></code></p></td>
+<td><p>none</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">-cp</span></code>, <code class="docutils literal notranslate"><span class="pre">--compressor</span></code> / <code class="docutils literal notranslate"><span class="pre">-cpl</span></code>, <code class="docutils literal notranslate"><span class="pre">--compressor_level</span></code></p></td>
+<td><p>codec</p></td>
+<td><p>blosc, level 1</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">-ow</span></code>, <code class="docutils literal notranslate"><span class="pre">--overwrite</span></code></p></td>
+<td><p>replace an existing output</p></td>
+<td><p>off</p></td>
+</tr>
+</tbody>
+</table>
+<p>Zarr v2 has no shards: an explicit <code class="docutils literal notranslate"><span class="pre">--shards</span></code> shape is refused, <code class="docutils literal notranslate"><span class="pre">--shards</span> <span class="pre">auto</span></code> is dropped with a warning, and a v3 template’s shards are not carried over. Parallel jobs must write tiles that start and end on the shard grid (the chunk grid on zarr v2 or without shards), so no two jobs write the same file; <code class="docutils literal notranslate"><span class="pre">aligned=True</span></code> raises an error for any other tile.</p>
+<p><code class="docutils literal notranslate"><span class="pre">pyramid</span></code> creates or replaces the levels after <code class="docutils literal notranslate"><span class="pre">--start_level</span></code> (default 0) of the root image (or of <code class="docutils literal notranslate"><span class="pre">--group</span> <span class="pre">labels/nuclei</span></code>, or of every image with <code class="docutils literal notranslate"><span class="pre">--group</span> <span class="pre">all</span></code>). The start level and the levels above it are kept as they are. Each new level is computed from the level above it, one task per output shard (chunk on zarr v2), with the zarr format, codecs and chunk layout of level 0, and the <code class="docutils literal notranslate"><span class="pre">multiscales</span></code> metadata is updated. Running it again replaces the levels cleanly. <code class="docutils literal notranslate"><span class="pre">zarrsmith</span> <span class="pre">pyramid</span> <span class="pre">-z</span> <span class="pre">img.ome.zarr</span> <span class="pre">--start_level</span> <span class="pre">2</span> <span class="pre">--num_levels</span> <span class="pre">6</span></code> keeps levels 0-2 and rebuilds 3-5 from level 2.</p>
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Option</p></th>
+<th class="head"><p>Does</p></th>
+<th class="head"><p>Default</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">-z</span></code>, <code class="docutils literal notranslate"><span class="pre">--zarr_path</span></code></p></td>
+<td><p>the store to update</p></td>
+<td><p>none, required</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">-g</span></code>, <code class="docutils literal notranslate"><span class="pre">--group</span></code></p></td>
+<td><p>image(s) to process: group paths, or <code class="docutils literal notranslate"><span class="pre">all</span></code></p></td>
+<td><p>the root image</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">-nl</span></code>, <code class="docutils literal notranslate"><span class="pre">--num_levels</span></code></p></td>
+<td><p>total number of levels, level 0 included</p></td>
+<td><p>the levels the image already has (e.g. allocated from a template); with one level, until no spatial axis is above 2048 pixels</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">-df</span></code>, <code class="docutils literal notranslate"><span class="pre">--downscale_factor</span></code></p></td>
+<td><p>one value, or one per spatial axis (<code class="docutils literal notranslate"><span class="pre">1</span> <span class="pre">2</span> <span class="pre">2</span></code> keeps Z)</p></td>
+<td><p>the factor between the existing levels, else 2</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">-me</span></code>, <code class="docutils literal notranslate"><span class="pre">--method</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">mean</span></code> (average), <code class="docutils literal notranslate"><span class="pre">nearest</span></code> (one pixel per block) or <code class="docutils literal notranslate"><span class="pre">mode</span></code> (most frequent value, smoother label pyramids)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">mean</span></code> for intensity data, <code class="docutils literal notranslate"><span class="pre">nearest</span></code> for labels</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">-sl</span></code>, <code class="docutils literal notranslate"><span class="pre">--start_level</span></code></p></td>
+<td><p>level to build from, by index or path; it and the levels above it are kept</p></td>
+<td><p>0</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">-nw</span></code>, <code class="docutils literal notranslate"><span class="pre">--num_workers</span></code></p></td>
+<td><p>number of threads</p></td>
+<td><p>half the cores, at most 8</p></td>
+</tr>
+</tbody>
+</table>
+<p>Translations follow the NGFF 0.6 convention, where a pixel’s position is its centre: with <code class="docutils literal notranslate"><span class="pre">mean</span></code> and <code class="docutils literal notranslate"><span class="pre">mode</span></code> a coarse pixel sits at the centre of the block it summarizes, so level <code class="docutils literal notranslate"><span class="pre">k</span></code> is at <code class="docutils literal notranslate"><span class="pre">t_s</span> <span class="pre">+</span> <span class="pre">(s_k</span> <span class="pre">-</span> <span class="pre">s_s)</span> <span class="pre">/</span> <span class="pre">2</span></code> (<code class="docutils literal notranslate"><span class="pre">s_k</span></code> its pixel size, <code class="docutils literal notranslate"><span class="pre">s</span></code> the start level); with <code class="docutils literal notranslate"><span class="pre">nearest</span></code> it keeps the origin of the start level.</p>
+</section>
+<section id="stitch-label-tiles">
+<h2>Stitch label tiles<a class="headerlink" href="#stitch-label-tiles" title="Link to this heading"></a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">fuse-labels</span></code> stitches the label stores of a segmentation run tile by tile (one OME-Zarr store per tile, each at its own NGFF translation) into one label image:</p>
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="go">zarrsmith fuse-labels -i tiles/ -z merged.ome.zarr -lo offsets.csv -lm mapping.json</span>
+
+<span class="gp"># </span>the<span class="w"> </span>pyramid<span class="w"> </span>of<span class="w"> </span>the<span class="w"> </span>labels<span class="w"> </span>follows<span class="w"> </span>the<span class="w"> </span>segmented<span class="w"> </span>image<span class="w"> </span>from<span class="w"> </span>level<span class="w"> </span><span class="m">1</span><span class="w"> </span>on<span class="w"> </span><span class="o">(</span>it<span class="w"> </span>was<span class="w"> </span>segmented<span class="w"> </span>at<span class="w"> </span>level<span class="w"> </span><span class="m">1</span><span class="o">)</span>
+<span class="go">zarrsmith fuse-labels -i tiles/ -z merged.ome.zarr -lo offsets.csv -lm mapping.json \</span>
+<span class="go">    --infer_downscale_factors image.ome.zarr --start_level 1</span>
+</pre></div>
+</div>
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Option</p></th>
+<th class="head"><p>Does</p></th>
+<th class="head"><p>Default</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">-i</span></code>, <code class="docutils literal notranslate"><span class="pre">--input_path</span></code> / <code class="docutils literal notranslate"><span class="pre">-z</span></code>, <code class="docutils literal notranslate"><span class="pre">--zarr_path</span></code></p></td>
+<td><p>the folder of tile stores, and the merged image</p></td>
+<td><p>none, required</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">-lo</span></code>, <code class="docutils literal notranslate"><span class="pre">--label_offsets</span></code></p></td>
+<td><p>CSV with the columns <code class="docutils literal notranslate"><span class="pre">store</span></code> (store name, with or without <code class="docutils literal notranslate"><span class="pre">.ome.zarr</span></code>) and <code class="docutils literal notranslate"><span class="pre">offset</span></code>, added to every non-zero id of that store; every store needs one</p></td>
+<td><p>none</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">-lm</span></code>, <code class="docutils literal notranslate"><span class="pre">--label_mapping</span></code></p></td>
+<td><p>JSON <code class="docutils literal notranslate"><span class="pre">{&quot;id&quot;:</span> <span class="pre">new_id}</span></code> applied after the offsets, e.g. the objects a tile edge cut in two, merged by a label solver; ids not listed are kept</p></td>
+<td><p>none</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">-dt</span></code>, <code class="docutils literal notranslate"><span class="pre">--dtype</span></code></p></td>
+<td><p>output dtype, an integer type</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">uint32</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">--tiles_csv</span></code> / <code class="docutils literal notranslate"><span class="pre">--label_offset_step</span></code></p></td>
+<td><p>instead of <code class="docutils literal notranslate"><span class="pre">-lo</span></code>: a CSV with the columns <code class="docutils literal notranslate"><span class="pre">tile_index</span></code> and <code class="docutils literal notranslate"><span class="pre">segmented_tile_path</span></code> (or <code class="docutils literal notranslate"><span class="pre">store</span></code>) of every tile, e.g. the tiles CSV of <code class="docutils literal notranslate"><span class="pre">plan-tiles</span></code> with the segmented store of each tile; each store gets the offset <code class="docutils literal notranslate"><span class="pre">tile_index</span> <span class="pre">*</span> <span class="pre">step</span></code> (written next to the output as <code class="docutils literal notranslate"><span class="pre">&lt;name&gt;.label_offsets.csv</span></code>)</p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">-idf</span></code>, <code class="docutils literal notranslate"><span class="pre">--infer_downscale_factors</span></code> / <code class="docutils literal notranslate"><span class="pre">-sl</span></code>, <code class="docutils literal notranslate"><span class="pre">--start_level</span></code></p></td>
+<td><p>make the pyramid follow this image from that level on: the same number of levels below it and the same factor, so level <code class="docutils literal notranslate"><span class="pre">k</span></code> of the labels matches level <code class="docutils literal notranslate"><span class="pre">start</span> <span class="pre">+</span> <span class="pre">k</span></code> of the image; <code class="docutils literal notranslate"><span class="pre">-nl</span></code>/<code class="docutils literal notranslate"><span class="pre">-df</span></code> override it</p></td>
+<td><p>the convert defaults</p></td>
+</tr>
+</tbody>
+</table>
+<p>The storage, performance and run options of <code class="docutils literal notranslate"><span class="pre">fuse</span></code> apply too (<code class="docutils literal notranslate"><span class="pre">--help-all</span></code>). Labels are never blended: every voxel is copied from one tile, overlaps are cut in their middle, and the pyramid levels sample voxels instead of averaging them. Each tile is given only the mapping entries between its offset and the next larger one, so the ids of a tile must stay below the next tile’s offset (see <a class="reference internal" href="mosaic.html#renumbering-label-tiles"><span class="std std-ref">Renumbering label tiles</span></a>). Without <code class="docutils literal notranslate"><span class="pre">--label_offsets</span></code> and <code class="docutils literal notranslate"><span class="pre">--label_mapping</span></code> the ids must already agree across tiles, and only stores marked as labels are read.</p>
+</section>
+<section id="segment-and-measure">
+<h2>Segment and measure<a class="headerlink" href="#segment-and-measure" title="Link to this heading"></a></h2>
+<p>These commands derive images and tables from an OME-Zarr image, keeping its pyramid level for level, so their outputs line up with it and with each other. An output is written in the format of its input (<code class="docutils literal notranslate"><span class="pre">-zf</span></code> changes it) and is not replaced without <code class="docutils literal notranslate"><span class="pre">--overwrite</span></code>.</p>
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="go">zarrsmith project -i stack.ome.zarr -z mip.ome.zarr                              # max over z, every level</span>
+<span class="go">zarrsmith threshold -i mip.ome.zarr -z nuclei.ome.zarr -c DAPI -lv 1 -fa 1.1     # Otsu x 1.1 at level 1</span>
+<span class="go">zarrsmith measure -i mip.ome.zarr -l nuclei.ome.zarr -oc features.csv</span>
+<span class="go">zarrsmith filter-labels -l nuclei.ome.zarr -tb features.csv -z kept.ome.zarr -oc kept.csv --min_area 50 \</span>
+<span class="go">    --filters "solidity:0.8:"</span>
+<span class="go">zarrsmith mask -i mip.ome.zarr -l kept.ome.zarr -c DAPI -z mip_clean.ome.zarr    # adds DAPI_clean</span>
+</pre></div>
+</div>
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Command</p></th>
+<th class="head"><p>Options</p></th>
+<th class="head"><p>Default</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">project</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">-p</span></code>, <code class="docutils literal notranslate"><span class="pre">--projection</span></code> <code class="docutils literal notranslate"><span class="pre">max</span></code>, <code class="docutils literal notranslate"><span class="pre">sum</span></code> or <code class="docutils literal notranslate"><span class="pre">mean</span></code>; <code class="docutils literal notranslate"><span class="pre">--axis</span></code> the spatial axis to remove (also from the scales, units and translations)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">max</span></code>, <code class="docutils literal notranslate"><span class="pre">z</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">threshold</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">-c</span></code>, <code class="docutils literal notranslate"><span class="pre">--channel</span></code> (index or name; not needed for an image with one channel, or without a channel axis, which is one channel); <code class="docutils literal notranslate"><span class="pre">-lv</span></code>, <code class="docutils literal notranslate"><span class="pre">--level</span></code> where the threshold and the labelling are made, the other levels being that labelling resized with nearest neighbour, so an object keeps its id on every level; <code class="docutils literal notranslate"><span class="pre">-fa</span></code>, <code class="docutils literal notranslate"><span class="pre">--factor</span></code> on the Otsu threshold; <code class="docutils literal notranslate"><span class="pre">--otsu_level</span></code> the level the Otsu value is computed at; <code class="docutils literal notranslate"><span class="pre">--threshold</span></code> the threshold itself (one value, or one per timepoint) instead of Otsu x factor; <code class="docutils literal notranslate"><span class="pre">-roi</span></code>, <code class="docutils literal notranslate"><span class="pre">--roi</span> <span class="pre">&quot;y=0:1024;x=0:1024&quot;</span></code> labels only that region (<code class="docutils literal notranslate"><span class="pre">-pu</span></code> for physical units); <code class="docutils literal notranslate"><span class="pre">-dt</span></code>, <code class="docutils literal notranslate"><span class="pre">--dtype</span></code>; <code class="docutils literal notranslate"><span class="pre">--levels</span> <span class="pre">all</span></code> (every level of the image, the finer ones upsampled) or <code class="docutils literal notranslate"><span class="pre">from_level</span></code>; <code class="docutils literal notranslate"><span class="pre">-dr</span></code> prints the threshold and writes nothing</p></td>
+<td><p>level 0, Otsu at <code class="docutils literal notranslate"><span class="pre">--level</span></code>, factor 1, the whole image, <code class="docutils literal notranslate"><span class="pre">uint32</span></code>, <code class="docutils literal notranslate"><span class="pre">all</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">mask</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">-l</span></code>, <code class="docutils literal notranslate"><span class="pre">--labels</span></code> (same pyramid as the image; a level rounded differently is cropped or padded); <code class="docutils literal notranslate"><span class="pre">-c</span></code>, <code class="docutils literal notranslate"><span class="pre">--channel</span></code> (not needed for one channel; an image without a channel axis gets one, holding the image and the masked copy); <code class="docutils literal notranslate"><span class="pre">--suffix</span></code> of the new channel’s name; <code class="docutils literal notranslate"><span class="pre">--masked_only</span></code> writes only the masked channel</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">_clean</span></code>, every channel plus the masked one</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">measure</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">-l</span></code>, <code class="docutils literal notranslate"><span class="pre">--labels</span></code>; <code class="docutils literal notranslate"><span class="pre">-oc</span></code>, <code class="docutils literal notranslate"><span class="pre">--output_csv</span></code>; <code class="docutils literal notranslate"><span class="pre">-ch</span></code>, <code class="docutils literal notranslate"><span class="pre">--channels</span></code> (indices or names); <code class="docutils literal notranslate"><span class="pre">-lv</span></code>/<code class="docutils literal notranslate"><span class="pre">-llv</span></code> the levels of the image and of the labels; <code class="docutils literal notranslate"><span class="pre">--properties</span></code> / <code class="docutils literal notranslate"><span class="pre">--intensity_properties</span></code> extra regionprops properties; <code class="docutils literal notranslate"><span class="pre">--dataset_id</span></code> a first column</p></td>
+<td><p>every channel, level 0</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">filter-labels</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">-l</span></code>, <code class="docutils literal notranslate"><span class="pre">--labels</span></code>; <code class="docutils literal notranslate"><span class="pre">-tb</span></code>, <code class="docutils literal notranslate"><span class="pre">--table</span></code> (a CSV with a <code class="docutils literal notranslate"><span class="pre">label</span></code> column, and <code class="docutils literal notranslate"><span class="pre">timepoint</span></code> for labels with a <code class="docutils literal notranslate"><span class="pre">t</span></code> axis); <code class="docutils literal notranslate"><span class="pre">-z</span></code> and <code class="docutils literal notranslate"><span class="pre">-oc</span></code> the filtered labels and the kept rows (with <code class="docutils literal notranslate"><span class="pre">original_label</span></code>); <code class="docutils literal notranslate"><span class="pre">--min_area</span></code>/<code class="docutils literal notranslate"><span class="pre">--max_area</span></code>; <code class="docutils literal notranslate"><span class="pre">--filters</span> <span class="pre">&quot;property:min:max;...&quot;</span></code> on any column; <code class="docutils literal notranslate"><span class="pre">--keep_ids</span></code> keeps the ids instead of renumbering</p></td>
+<td><p>renumbered 1..N per timepoint</p></td>
+</tr>
+</tbody>
+</table>
+<p><code class="docutils literal notranslate"><span class="pre">threshold</span></code> computes the Otsu value over the whole level, chunk by chunk, so the image is never in memory at once (the value is the one <code class="docutils literal notranslate"><span class="pre">skimage.filters.threshold_otsu</span></code> gives for the whole level); only the labelling holds <code class="docutils literal notranslate"><span class="pre">--level</span></code> in memory. A coarser <code class="docutils literal notranslate"><span class="pre">--otsu_level</span></code> gives nearly the same value faster. With <code class="docutils literal notranslate"><span class="pre">--roi</span></code>, only the region is read and labelled, with the threshold of the whole image, so it is segmented as the whole image would be (objects are cut at its border); the output is the region, placed at its position, with the pyramid of the image from <code class="docutils literal notranslate"><span class="pre">--level</span></code> on. Every output records what was done in its attributes, <code class="docutils literal notranslate"><span class="pre">zarrsmith_threshold</span></code>: the method, channel, levels, factor, the threshold per timepoint, the region and the number of objects.</p>
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="go">zarrsmith threshold -i big.ome.zarr -z x.ome.zarr -c DAPI --otsu_level 3 -dr            # only the threshold</span>
+<span class="go">zarrsmith threshold -i big.ome.zarr -z test.ome.zarr -c DAPI --otsu_level 3 -roi "y=0:2048;x=0:2048"</span>
+</pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">measure</span></code> writes one row per label (and timepoint): <code class="docutils literal notranslate"><span class="pre">label</span></code>, <code class="docutils literal notranslate"><span class="pre">area</span></code>, <code class="docutils literal notranslate"><span class="pre">bbox-*</span></code>, <code class="docutils literal notranslate"><span class="pre">centroid-*</span></code>, <code class="docutils literal notranslate"><span class="pre">solidity</span></code>, <code class="docutils literal notranslate"><span class="pre">extent</span></code> (2D also <code class="docutils literal notranslate"><span class="pre">perimeter</span></code>, <code class="docutils literal notranslate"><span class="pre">orientation</span></code>, <code class="docutils literal notranslate"><span class="pre">eccentricity</span></code>, axis lengths and <code class="docutils literal notranslate"><span class="pre">form_factor</span></code>), and per channel <code class="docutils literal notranslate"><span class="pre">mean_intensity</span></code>, <code class="docutils literal notranslate"><span class="pre">min_intensity</span></code>, <code class="docutils literal notranslate"><span class="pre">max_intensity</span></code> as <code class="docutils literal notranslate"><span class="pre">&lt;property&gt;_ch&lt;i&gt;_&lt;name&gt;</span></code>. A <code class="docutils literal notranslate"><span class="pre">t</span></code> of 1 on the image alone is dropped.</p>
+</section>
+<section id="old-command-names-and-flags">
+<h2>Old command names and flags<a class="headerlink" href="#old-command-names-and-flags" title="Link to this heading"></a></h2>
+<p>The commands used to have other names. They still work, with their original options, and print a one-line notice with the new name:</p>
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Old</p></th>
+<th class="head"><p>New</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">zarrsmith</span> <span class="pre">2zarr</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">zarrsmith</span> <span class="pre">convert</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">zarrsmith</span> <span class="pre">batch2zarr</span> <span class="pre">-i</span> <span class="pre">FILE.csv</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">zarrsmith</span> <span class="pre">convert</span> <span class="pre">--batch</span> <span class="pre">FILE.csv</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">zarrsmith</span> <span class="pre">mosaic2zarr</span></code> (<code class="docutils literal notranslate"><span class="pre">-ow</span> <span class="pre">true</span></code>)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">zarrsmith</span> <span class="pre">fuse</span></code> (<code class="docutils literal notranslate"><span class="pre">--overwrite</span></code>)</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">zarrsmith</span> <span class="pre">batch-mosaic2zarr</span> <span class="pre">-i</span> <span class="pre">FILE.csv</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">zarrsmith</span> <span class="pre">fuse</span> <span class="pre">--batch</span> <span class="pre">FILE.csv</span></code></p></td>
+</tr>
+</tbody>
+</table>
+<p>Batch CSV files written before the rename (with a <code class="docutils literal notranslate"><span class="pre">read_downsample</span></code> column) still run.</p>
+<p>Some short flags changed so that each means the same option in every command. The old spellings still work for now and print a note with the new one:</p>
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Command</p></th>
+<th class="head"><p>Old</p></th>
+<th class="head"><p>New</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">fuse</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">-t</span></code> (tiles), <code class="docutils literal notranslate"><span class="pre">-f</span></code> (fields), <code class="docutils literal notranslate"><span class="pre">-g</span></code> (groups)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">-tl</span></code>, <code class="docutils literal notranslate"><span class="pre">-fi</span></code>, <code class="docutils literal notranslate"><span class="pre">-gr</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">fuse</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">-od</span></code>, <code class="docutils literal notranslate"><span class="pre">--out_dtype</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">-dt</span></code>, <code class="docutils literal notranslate"><span class="pre">--dtype</span></code> (<code class="docutils literal notranslate"><span class="pre">-dt</span> <span class="pre">label</span></code> / <code class="docutils literal notranslate"><span class="pre">-dt</span> <span class="pre">intensity</span></code> still set the data type)</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">fuse</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">-dt</span></code>, <code class="docutils literal notranslate"><span class="pre">--data_type</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">-dty</span></code>, <code class="docutils literal notranslate"><span class="pre">--data_type</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">fuse</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">-lo</span></code>, <code class="docutils literal notranslate"><span class="pre">-lm</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">zarrsmith</span> <span class="pre">fuse-labels</span> <span class="pre">-lo</span> <span class="pre">...</span> <span class="pre">-lm</span> <span class="pre">...</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">chromatic-shift</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">-rc</span></code>, <code class="docutils literal notranslate"><span class="pre">--timepoint</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">-ref</span></code>, <code class="docutils literal notranslate"><span class="pre">--timepoints</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">allocate</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">-o</span></code>, <code class="docutils literal notranslate"><span class="pre">--out</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">-z</span></code>, <code class="docutils literal notranslate"><span class="pre">--zarr_path</span></code></p></td>
+</tr>
+</tbody>
+</table>
+<p>Long option names did not change, so batch CSV columns are the same.</p>
+</section>
+</section>
+
+
+           </div>
+          </div>
+          <footer><div class="rst-footer-buttons" role="navigation" aria-label="Footer">
+        <a href="advanced.html" class="btn btn-neutral float-left" title="Advanced writing options" accesskey="p" rel="prev"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> Previous</a>
+        <a href="napari-plugin.html" class="btn btn-neutral float-right" title="Napari plugin" accesskey="n" rel="next">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
+    </div>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Copyright 2023, European Molecular Biology Laboratory (EMBL).</p>
+  </div>
+
+  Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    provided by <a href="https://readthedocs.org">Read the Docs</a>.
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>

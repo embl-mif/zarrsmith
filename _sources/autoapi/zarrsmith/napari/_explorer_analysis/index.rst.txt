@@ -1,0 +1,224 @@
+zarrsmith.napari._explorer_analysis
+===================================
+
+.. py:module:: zarrsmith.napari._explorer_analysis
+
+.. autoapi-nested-parse::
+
+   The Measure and Filter sections of the Objects Explorer.
+
+   Both run the same code as the command line (``zarrsmith measure``, ``zarrsmith filter-labels``), with
+   the same settings, so what is found here can be run as it is by a pipeline:
+
+   * **Measure** makes the features table from the intensity and labels OME-Zarr of the panel (when there
+     is no table yet), at a chosen pyramid level, writes it as a CSV and loads it.
+   * **Filter** keeps the objects within limits on any feature: the kept objects are counted and coloured
+     in the plot and the viewer (feature ``kept``: 1 kept, 0 left out), the limits are given as the text of
+     ``--filters`` / the pipeline's ``filter_properties`` (to copy), and the filtered labels (renumbered
+     1..N, every pyramid level) can be written with the CSV of the kept rows.
+
+
+
+Attributes
+----------
+
+.. autoapisummary::
+
+   zarrsmith.napari._explorer_analysis.KEPT
+
+
+Classes
+-------
+
+.. autoapisummary::
+
+   zarrsmith.napari._explorer_analysis.MeasureSection
+   zarrsmith.napari._explorer_analysis.FilterSection
+
+
+Functions
+---------
+
+.. autoapisummary::
+
+   zarrsmith.napari._explorer_analysis.default_table_path
+   zarrsmith.napari._explorer_analysis.measure_features
+   zarrsmith.napari._explorer_analysis.kept_rows_path
+   zarrsmith.napari._explorer_analysis.write_filtered_labels
+   zarrsmith.napari._explorer_analysis._is_number_column
+   zarrsmith.napari._explorer_analysis._number
+
+
+Module Contents
+---------------
+
+.. py:data:: KEPT
+   :value: 'kept'
+
+
+.. py:function:: default_table_path(image_path) -> pathlib.Path
+
+   Where Measure writes the table when none is given: ``<intensity name>_features.csv`` beside it.
+
+
+.. py:function:: measure_features(image_path, labels_path, table_path, level=0, channels=None)
+
+   ``zarrsmith measure`` of the panel's files at pyramid ``level`` (of both the intensity and the
+   labels), written to ``table_path``. Returns ``(table_path, number of rows)``.
+
+
+.. py:function:: kept_rows_path(zarr_output) -> pathlib.Path
+
+   The CSV of the kept rows written next to the filtered labels: ``<name>.csv``.
+
+
+.. py:function:: write_filtered_labels(labels, table, limits, zarr_output, *, zarr_format=3, overwrite=False)
+
+   ``zarrsmith filter-labels``: the labels within ``limits`` of ``table``, renumbered 1..N on every
+   level, written to ``zarr_output`` (and the kept rows to :func:`kept_rows_path`). Returns
+   ``(number of kept objects, CSV path)``.
+
+
+.. py:function:: _is_number_column(values) -> bool
+
+   Whether a column of the table holds numbers a limit can apply to (not categories or booleans).
+
+
+.. py:function:: _number(text)
+
+   A bound typed in a cell: ``None`` when empty, else a float (``ValueError`` if not a number).
+
+
+.. py:class:: MeasureSection(explorer)
+
+   Bases: :py:obj:`qtpy.QtWidgets.QWidget`
+
+
+   Make the features table from the intensity and labels of the panel, then load it.
+
+
+   .. py:attribute:: explorer
+
+
+   .. py:attribute:: _worker
+      :value: None
+
+
+
+   .. py:attribute:: level
+
+
+   .. py:attribute:: channels
+
+
+   .. py:attribute:: button
+
+
+   .. py:attribute:: holder
+
+
+   .. py:method:: table_path()
+
+      The table field when it names a new .csv, else :func:`default_table_path` (``None``: cancelled).
+
+
+
+   .. py:method:: measure()
+
+
+   .. py:method:: _measured(result)
+
+
+   .. py:method:: _failed(error)
+
+
+   .. py:method:: _finished()
+
+
+.. py:class:: FilterSection(explorer)
+
+   Bases: :py:obj:`qtpy.QtWidgets.QWidget`
+
+
+   Limits on the features: the kept objects, the limits as text, and the filtered labels.
+
+
+   .. py:attribute:: explorer
+
+
+   .. py:attribute:: _worker
+      :value: None
+
+
+
+   .. py:attribute:: _columns
+      :value: []
+
+
+
+   .. py:attribute:: limits_table
+
+
+   .. py:attribute:: colour
+
+
+   .. py:attribute:: count
+
+
+   .. py:attribute:: text
+
+
+   .. py:attribute:: output
+
+
+   .. py:attribute:: overwrite
+
+
+   .. py:attribute:: write_button
+
+
+   .. py:attribute:: write_holder
+
+
+   .. py:method:: session_changed()
+
+      A table was loaded (or cleared): its numeric features become the choices of the limits.
+
+
+
+   .. py:method:: add_limit(column=None, low=None, high=None)
+
+      A row of limits (``column`` and the bounds may be given, e.g. by a script).
+
+
+
+   .. py:method:: remove_limit()
+
+
+   .. py:method:: limits()
+
+      ``{feature: (min, max)}`` of the rows (a bound that is not a number is ignored and marked).
+
+
+
+   .. py:method:: update()
+
+      Count the kept objects, give the limits as text and colour by kept (when asked).
+
+
+
+   .. py:method:: copy()
+
+
+   .. py:method:: write()
+
+
+   .. py:method:: _written(result)
+
+
+   .. py:method:: _failed(error)
+
+
+   .. py:method:: _finished()
+
+

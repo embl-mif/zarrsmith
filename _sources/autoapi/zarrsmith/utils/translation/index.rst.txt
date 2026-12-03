@@ -1,0 +1,108 @@
+zarrsmith.utils.translation
+===========================
+
+.. py:module:: zarrsmith.utils.translation
+
+.. autoapi-nested-parse::
+
+   Physical position (NGFF ``translation``) of a dataset.
+
+   ZarrSmith keeps the position of a dataset in ``metadata["translations"]``: one dict
+   per pyramid level, keyed by spatial axis, giving the physical position (in the units
+   of ``metadata["units"]``) of the centre of voxel ``[0, ..., 0]``::
+
+       metadata["translations"] = [{"z": -1049.0, "y": 198.5, "x": 8988.5}, ...]
+
+   An axis missing from a dict is at ``0.0``. ``None`` (or no key at all) means the
+   position is unknown: no NGFF ``translation`` is written, exactly as before
+   translations were supported. An all-zero translation is not written either, which
+   NGFF reads the same way (no translation is the identity).
+
+   Coarser levels follow the NGFF 0.6 convention (see :func:`pyramid_translations`):
+   a pixel's centre is its position, so a level whose pixels summarize blocks of the
+   finer level ("mean", "mode", binning) sits half a block further:
+   ``t_k = t_0 + (s_k - s_0) / 2``. A "nearest" level, which keeps the first pixel of
+   every block, keeps the translation of level 0.
+
+
+
+Attributes
+----------
+
+.. autoapisummary::
+
+   zarrsmith.utils.translation.Translation
+
+
+Functions
+---------
+
+.. autoapisummary::
+
+   zarrsmith.utils.translation._as_dict
+   zarrsmith.utils.translation.normalize_translations
+   zarrsmith.utils.translation.has_translation
+   zarrsmith.utils.translation.translation_vector
+   zarrsmith.utils.translation.pyramid_translations
+   zarrsmith.utils.translation.shifted
+   zarrsmith.utils.translation.drop_axes
+
+
+Module Contents
+---------------
+
+.. py:data:: Translation
+
+.. py:function:: _as_dict(value: Any, spatial_axes: Sequence[str]) -> Translation
+
+   One level's translation as a dict over ``spatial_axes`` (missing axes are 0).
+
+
+.. py:function:: normalize_translations(translations: Any, axes: str | Sequence[str], n_levels: Optional[int] = None) -> Optional[List[Translation]]
+
+   ``translations`` as one dict per level over the spatial axes of ``axes``, or ``None``.
+
+   Accepts ``None``; one translation for every level (a dict or a sequence of numbers
+   in spatial axis order); or a list with one translation per level. With
+   ``n_levels``, a single translation is repeated for every level and a list of
+   another length raises.
+
+
+.. py:function:: has_translation(translations: Optional[Sequence[Mapping[str, float]]]) -> bool
+
+   Whether any level is away from the origin.
+
+
+.. py:function:: translation_vector(translation: Mapping[str, float], axes: str | Sequence[str]) -> List[float]
+
+   The NGFF ``translation`` list over all ``axes`` (``0.0`` for ``t``, ``c`` and missing axes).
+
+
+.. py:function:: pyramid_translations(translation: Optional[Mapping[str, float]], source_scale: Sequence[float], level_scales: Sequence[Sequence[float]], axes: str | Sequence[str], method: str = 'mean') -> Optional[List[Translation]]
+
+   The translation of every level of a pyramid, by the NGFF 0.6 convention.
+
+   ``translation`` is the position of the level whose pixel size is
+   ``source_scale``; ``level_scales`` are the pixel sizes of the levels to place
+   (both in spatial axis order, like ``metadata["scales"]``). NGFF 0.6 puts a
+   pixel's position at its centre, so for block-summarizing methods (``"mean"``,
+   ``"mode"``, a vendor's binned levels) each level moves by half the growth of its
+   pixel: ``t_k = t + (s_k - s) / 2``, as in the 0.6 multiscales note
+   ``(pixel-size-at-resolution-N - pixel-size-at-resolution-0) / 2``.
+   ``"nearest"`` keeps the first pixel of every block, so every level keeps ``t``.
+
+   ``None`` stays ``None`` for ``"nearest"``; for the other methods an unknown
+   position counts as the origin, since the coarser levels still need the offset
+   to line up with level 0.
+
+
+.. py:function:: shifted(translation: Mapping[str, float], offsets: Mapping[str, float]) -> Translation
+
+   ``translation`` moved by ``offsets`` (same units), axis by axis.
+
+
+.. py:function:: drop_axes(translations: Optional[Sequence[Mapping[str, float]]], axes: Sequence[str]) -> Optional[List[Translation]]
+
+   ``translations`` without the entries of ``axes`` (e.g. a dropped singleton ``z``).
+
+

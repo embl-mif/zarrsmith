@@ -1,0 +1,82 @@
+zarrsmith.utils.write_image_region
+==================================
+
+.. py:module:: zarrsmith.utils.write_image_region
+
+
+Functions
+---------
+
+.. autoapisummary::
+
+   zarrsmith.utils.write_image_region.write_image_region
+   zarrsmith.utils.write_image_region._write_region
+   zarrsmith.utils.write_image_region.check_region_aligned
+   zarrsmith.utils.write_image_region._get_nested_group
+   zarrsmith.utils.write_image_region._is_reciprocal_integer_shrink
+   zarrsmith.utils.write_image_region._store_downsampling_method
+   zarrsmith.utils.write_image_region._generate_pyramid
+   zarrsmith.utils.write_image_region._scale_index
+
+
+Module Contents
+---------------
+
+.. py:function:: write_image_region(root: zarr.Group, mode: str, data: Union[numpy.ndarray, dask.array.Array, list[Union[numpy.ndarray, dask.array.Array]]], t: int | slice = slice(None), c: int | slice = slice(None), z: int | slice = slice(None), y: int | slice = slice(None), x: int | slice = slice(None), level: int = 0, group_name: Optional[str] = None, downscale_factor: zarrsmith.utils.downsampling.SpatialFactor | None = None, aligned: bool = False)
+
+   Write image data into an existing OME-Zarr pyramid region.
+
+   The target array axes are read from the group's multiscales metadata.  Axes
+   may be any subset of ``tczyx``; selectors for missing axes are ignored.
+   With ``aligned=True`` the region must lie on the shard grid (chunk grid
+   without shards) of every level written, else ``ValueError`` is raised
+   before anything is written (see :func:`check_region_aligned`).
+
+
+.. py:function:: _write_region(*, root: zarr.Group, mode: str, data: Union[numpy.ndarray, dask.array.Array, list[Union[numpy.ndarray, dask.array.Array]]], selectors: dict[str, int | slice], level: int, group_name: Optional[str], downscale_factor: zarrsmith.utils.downsampling.SpatialFactor | None, expected_data_type: str | None = None, aligned: bool = False)
+
+.. py:function:: check_region_aligned(array: zarr.Array, index: tuple, *, axes: collections.abc.Sequence[str] | None = None, level: int | None = None) -> None
+
+   Raise ``ValueError`` unless ``index`` covers whole blocks of ``array``.
+
+   A block is a shard, or a chunk when the array has no shards (always on
+   zarr v2). Every selected range must start on a block boundary and end on
+   one or at the array's end; that is what makes concurrent writes of
+   different regions safe, since no two of them touch the same file.
+
+
+.. py:function:: _get_nested_group(root: zarr.Group, group_name: str | None) -> zarr.Group | None
+
+   Resolve a potentially nested group path such as ``labels/nuclei``.
+
+
+.. py:function:: _is_reciprocal_integer_shrink(scale: collections.abc.Sequence[float]) -> tuple[bool, tuple[int, ...]]
+
+   Return integer downsampling factors for shrink scales such as 1, 1/2, 1/4.
+
+
+.. py:function:: _store_downsampling_method(multiscales: dict, data_type: str | None) -> str
+
+   The method the coarser levels of a store are refreshed with.
+
+   The one the store records (``multiscales`` ``type``, written by
+   ``build_pyramid``, ``zarrsmith pyramid`` and ``allocate``), so a region
+   write keeps the levels, and their NGFF translations, consistent. A store that
+   records none (written before this was recorded, or by another tool) keeps
+   ``"nearest"``, as region writes always did. So does a label store that records
+   ``"mean"`` (a label group made from an image's metadata): averaging would mix ids.
+
+
+.. py:function:: _generate_pyramid(ref_data, total_levels: int, ref_level: int = 0, *, axes: str | collections.abc.Sequence[str] = 'tczyx', downscale_factor: zarrsmith.utils.downsampling.SpatialFactor = 2, level_scale_ratios: list[tuple[float, ...]] | None = None, method: str = 'nearest')
+
+   Generate a full pyramid from a reference level using axis-aware zoom.
+
+   Coarser levels that shrink by whole factors are downsampled with ``method``
+   (``"nearest"``, ``"mean"`` or ``"mode"``); finer levels and other ratios are zoomed.
+
+
+.. py:function:: _scale_index(index_tuple, shape, scale_factor: zarrsmith.utils.downsampling.SpatialFactor, axes: str | collections.abc.Sequence[str] = 'tczyx')
+
+   Scale spatial selectors for an array with arbitrary ``tczyx`` axes.
+
+

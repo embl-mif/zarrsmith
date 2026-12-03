@@ -1,0 +1,334 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" data-content_root="../../../../">
+<head>
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>zarrsmith.utils.chunks &mdash; ZarrSmith 0.7.1.dev2+g9d70743f7 documentation</title>
+      <link rel="stylesheet" type="text/css" href="../../../../_static/pygments.css?v=b86133f3" />
+      <link rel="stylesheet" type="text/css" href="../../../../_static/css/theme.css?v=9edc463e" />
+      <link rel="stylesheet" type="text/css" href="../../../../_static/graphviz.css?v=4ae1632d" />
+
+  
+      <script src="../../../../_static/jquery.js?v=5d32c60e"></script>
+      <script src="../../../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="../../../../_static/documentation_options.js?v=5bc44ce7"></script>
+      <script src="../../../../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="../../../../_static/js/theme.js"></script>
+    <link rel="index" title="Index" href="../../../../genindex.html" />
+    <link rel="search" title="Search" href="../../../../search.html" />
+    <link rel="next" title="zarrsmith.utils.colors" href="../colors/index.html" />
+    <link rel="prev" title="zarrsmith.utils.chromatic_shift" href="../chromatic_shift/index.html" /> 
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="../../../../index.html" class="icon icon-home">
+            ZarrSmith
+              <img src="../../../../_static/zarrsmith-icon.svg" class="logo" alt="Logo"/>
+          </a>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../../../../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <p class="caption" role="heading"><span class="caption-text">Getting started</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../../installation.html">Installation and versioning</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../readers.html">Readers and conventions</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Working with data</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../../python-api.html">Python API</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../mosaic.html">Mosaics: raw tiles and fusion</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../chromatic-shift.html">Chromatic shift correction</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../advanced.html">Advanced writing options</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Interfaces</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../../cli.html">Command line</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../napari-plugin.html">Napari plugin</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Reference</span></p>
+<ul class="current">
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_reference.html">API reference</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../contributing.html">Contributing and extending ZarrSmith</a></li>
+<li class="toctree-l1 current"><a class="reference internal" href="../../../index.html">API Reference</a><ul class="current">
+<li class="toctree-l2 current"><a class="reference internal" href="../../index.html">zarrsmith</a><ul class="current">
+<li class="toctree-l3 current"><a class="reference internal" href="../../index.html#submodules">Submodules</a><ul class="current">
+<li class="toctree-l4"><a class="reference internal" href="../../_version/index.html">zarrsmith._version</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../cli/index.html">zarrsmith.cli</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../microscope_manager/index.html">zarrsmith.microscope_manager</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../mosaic_manager/index.html">zarrsmith.mosaic_manager</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../napari/index.html">zarrsmith.napari</a></li>
+<li class="toctree-l4 current"><a class="reference internal" href="../index.html">zarrsmith.utils</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../index.html#attributes">Attributes</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../index.html#package-contents">Package Contents</a></li>
+</ul>
+</li>
+</ul>
+</li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../../../../index.html">ZarrSmith</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="../../../../index.html" class="icon icon-home" aria-label="Home"></a></li>
+          <li class="breadcrumb-item"><a href="../../../../api_reference.html">API reference</a></li>
+          <li class="breadcrumb-item"><a href="../../index.html">zarrsmith</a></li>
+          <li class="breadcrumb-item"><a href="../index.html">zarrsmith.utils</a></li>
+      <li class="breadcrumb-item active">zarrsmith.utils.chunks</li>
+      <li class="wy-breadcrumbs-aside">
+            <a href="../../../../_sources/autoapi/zarrsmith/utils/chunks/index.rst.txt" rel="nofollow"> View page source</a>
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+             
+  <section id="module-zarrsmith.utils.chunks">
+<span id="zarrsmith-utils-chunks"></span><h1>zarrsmith.utils.chunks<a class="headerlink" href="#module-zarrsmith.utils.chunks" title="Link to this heading"></a></h1>
+<p>Chunk / shape helpers shared by the pyramid builder, the Zarr writer, the CLI and napari.</p>
+<section id="attributes">
+<h2>Attributes<a class="headerlink" href="#attributes" title="Link to this heading"></a></h2>
+<table class="autosummary longtable docutils align-default">
+<tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.utils.chunks.MAX_COARSEST_SIZE" title="zarrsmith.utils.chunks.MAX_COARSEST_SIZE"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MAX_COARSEST_SIZE</span></code></a></p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#zarrsmith.utils.chunks.DEFAULT_CHUNK_MB" title="zarrsmith.utils.chunks.DEFAULT_CHUNK_MB"><code class="xref py py-obj docutils literal notranslate"><span class="pre">DEFAULT_CHUNK_MB</span></code></a></p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.utils.chunks.DEFAULT_MAX_CHUNK_PLANES" title="zarrsmith.utils.chunks.DEFAULT_MAX_CHUNK_PLANES"><code class="xref py py-obj docutils literal notranslate"><span class="pre">DEFAULT_MAX_CHUNK_PLANES</span></code></a></p></td>
+<td><p></p></td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="functions">
+<h2>Functions<a class="headerlink" href="#functions" title="Link to this heading"></a></h2>
+<table class="autosummary longtable docutils align-default">
+<tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.utils.chunks.shape_tuple" title="zarrsmith.utils.chunks.shape_tuple"><code class="xref py py-obj docutils literal notranslate"><span class="pre">shape_tuple</span></code></a>(value, ndim) → tuple[int, ...] | None</p></td>
+<td><p>Return a positive shape tuple of length <code class="docutils literal notranslate"><span class="pre">ndim</span></code> from <code class="docutils literal notranslate"><span class="pre">value</span></code>, or <code class="docutils literal notranslate"><span class="pre">None</span></code>.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#zarrsmith.utils.chunks.get_chunks" title="zarrsmith.utils.chunks.get_chunks"><code class="xref py py-obj docutils literal notranslate"><span class="pre">get_chunks</span></code></a>(arr) → tuple[int, ...]</p></td>
+<td><p>Return one normalized chunk tuple for a dask array.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.utils.chunks.rechunk_to_shape" title="zarrsmith.utils.chunks.rechunk_to_shape"><code class="xref py py-obj docutils literal notranslate"><span class="pre">rechunk_to_shape</span></code></a>(arr, chunks) → dask.array.Array</p></td>
+<td><p>Rechunk <code class="docutils literal notranslate"><span class="pre">arr</span></code> to <code class="docutils literal notranslate"><span class="pre">chunks</span></code>, clipped so no axis exceeds the array's extent.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#zarrsmith.utils.chunks._physical_size" title="zarrsmith.utils.chunks._physical_size"><code class="xref py py-obj docutils literal notranslate"><span class="pre">_physical_size</span></code></a>(axes, voxel_size) → dict[str, float]</p></td>
+<td><p>Voxel size of each spatial axis of <code class="docutils literal notranslate"><span class="pre">axes</span></code> from <code class="docutils literal notranslate"><span class="pre">voxel_size</span></code> (a mapping axis -&gt; size,</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.utils.chunks.auto_chunk_shape" title="zarrsmith.utils.chunks.auto_chunk_shape"><code class="xref py py-obj docutils literal notranslate"><span class="pre">auto_chunk_shape</span></code></a>(axes, shape, dtype[, target_mb, ...]) → tuple[int, ...]</p></td>
+<td><p>Chunk shape of about <code class="docutils literal notranslate"><span class="pre">target_mb</span></code> (default <a class="reference internal" href="#zarrsmith.utils.chunks.DEFAULT_CHUNK_MB" title="zarrsmith.utils.chunks.DEFAULT_CHUNK_MB"><code class="xref py py-data docutils literal notranslate"><span class="pre">DEFAULT_CHUNK_MB</span></code></a>) uncompressed, in <code class="docutils literal notranslate"><span class="pre">axes</span></code> order.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#zarrsmith.utils.chunks.default_chunk_size" title="zarrsmith.utils.chunks.default_chunk_size"><code class="xref py py-obj docutils literal notranslate"><span class="pre">default_chunk_size</span></code></a>(metadata[, max_size_mb])</p></td>
+<td><p>Default chunk shape of a dataset (<code class="docutils literal notranslate"><span class="pre">metadata['axes']</span></code>, <code class="docutils literal notranslate"><span class="pre">['size']</span></code>, <code class="docutils literal notranslate"><span class="pre">['dtype']</span></code> and,</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.utils.chunks.default_num_levels" title="zarrsmith.utils.chunks.default_num_levels"><code class="xref py py-obj docutils literal notranslate"><span class="pre">default_num_levels</span></code></a>(metadata[, downscale_factor]) → int</p></td>
+<td><p>Default number of pyramid levels: until no spatial axis of the coarsest level is above</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#zarrsmith.utils.chunks.manual_chunks" title="zarrsmith.utils.chunks.manual_chunks"><code class="xref py py-obj docutils literal notranslate"><span class="pre">manual_chunks</span></code></a>(axes, shape, zyx) → tuple[int, ...]</p></td>
+<td><p>Chunk shape in <code class="docutils literal notranslate"><span class="pre">axes</span></code> order from a <code class="docutils literal notranslate"><span class="pre">(z,</span> <span class="pre">y,</span> <span class="pre">x)</span></code> chunk: 1 along <code class="docutils literal notranslate"><span class="pre">t</span></code> and <code class="docutils literal notranslate"><span class="pre">c</span></code>,</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.utils.chunks.block_count" title="zarrsmith.utils.chunks.block_count"><code class="xref py py-obj docutils literal notranslate"><span class="pre">block_count</span></code></a>(shape, block) → int</p></td>
+<td><p>Number of <code class="docutils literal notranslate"><span class="pre">block</span></code>-shaped pieces that tile <code class="docutils literal notranslate"><span class="pre">shape</span></code>.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#zarrsmith.utils.chunks.level0_layout" title="zarrsmith.utils.chunks.level0_layout"><code class="xref py py-obj docutils literal notranslate"><span class="pre">level0_layout</span></code></a>(axes, shape, dtype, chunks, *[, ...]) → dict</p></td>
+<td><p>Level-0 chunks and shards that the OME-Zarr writer makes for <code class="docutils literal notranslate"><span class="pre">chunks</span></code> and the sharding</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.utils.chunks.chunk_shard_layout" title="zarrsmith.utils.chunks.chunk_shard_layout"><code class="xref py py-obj docutils literal notranslate"><span class="pre">chunk_shard_layout</span></code></a>(axes, shape, dtype, *[, ...]) → dict</p></td>
+<td><p><a class="reference internal" href="#zarrsmith.utils.chunks.level0_layout" title="zarrsmith.utils.chunks.level0_layout"><code class="xref py py-func docutils literal notranslate"><span class="pre">level0_layout()</span></code></a> with the chunks chosen as the napari widgets do: automatic</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#zarrsmith.utils.chunks.layout_summary" title="zarrsmith.utils.chunks.layout_summary"><code class="xref py py-obj docutils literal notranslate"><span class="pre">layout_summary</span></code></a>(axes, dtype, layout) → str</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">chunks</span> <span class="pre">32x256x256</span> <span class="pre">(4.0</span> <span class="pre">MB),</span> <span class="pre">shards</span> <span class="pre">160x1280x1280</span> <span class="pre">(500</span> <span class="pre">MB,</span> <span class="pre">24</span> <span class="pre">shards)</span></code>, followed by</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.utils.chunks.output_summary_line" title="zarrsmith.utils.chunks.output_summary_line"><code class="xref py py-obj docutils literal notranslate"><span class="pre">output_summary_line</span></code></a>(axes, sizes, dtype, voxel_size[, ...]) → str</p></td>
+<td><p>One line such as <a href="#id1"><span class="problematic" id="id2">``</span></a>2 ch x 301 x 1880 x 2566 px (czyx), 2.90 GB, voxel 2 x 0.325 x 0.325</p></td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="module-contents">
+<h2>Module Contents<a class="headerlink" href="#module-contents" title="Link to this heading"></a></h2>
+<dl class="py data">
+<dt class="sig sig-object py" id="zarrsmith.utils.chunks.MAX_COARSEST_SIZE">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.chunks.</span></span><span class="sig-name descname"><span class="pre">MAX_COARSEST_SIZE</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">2048</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/chunks.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.chunks.MAX_COARSEST_SIZE" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.chunks.shape_tuple">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.chunks.</span></span><span class="sig-name descname"><span class="pre">shape_tuple</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">value</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Any</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">ndim</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">int</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">tuple</span><span class="p"><span class="pre">[</span></span><span class="pre">int</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="p"><span class="pre">...</span></span><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/chunks.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.chunks.shape_tuple" title="Link to this definition"></a></dt>
+<dd><p>Return a positive shape tuple of length <code class="docutils literal notranslate"><span class="pre">ndim</span></code> from <code class="docutils literal notranslate"><span class="pre">value</span></code>, or <code class="docutils literal notranslate"><span class="pre">None</span></code>.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.chunks.get_chunks">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.chunks.</span></span><span class="sig-name descname"><span class="pre">get_chunks</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">arr</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">dask.array.Array</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">tuple</span><span class="p"><span class="pre">[</span></span><span class="pre">int</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="p"><span class="pre">...</span></span><span class="p"><span class="pre">]</span></span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/chunks.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.chunks.get_chunks" title="Link to this definition"></a></dt>
+<dd><p>Return one normalized chunk tuple for a dask array.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.chunks.rechunk_to_shape">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.chunks.</span></span><span class="sig-name descname"><span class="pre">rechunk_to_shape</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">arr</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">dask.array.Array</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">chunks</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">collections.abc.Sequence</span><span class="p"><span class="pre">[</span></span><span class="pre">int</span><span class="p"><span class="pre">]</span></span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">dask.array.Array</span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/chunks.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.chunks.rechunk_to_shape" title="Link to this definition"></a></dt>
+<dd><p>Rechunk <code class="docutils literal notranslate"><span class="pre">arr</span></code> to <code class="docutils literal notranslate"><span class="pre">chunks</span></code>, clipped so no axis exceeds the array’s extent.</p>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="zarrsmith.utils.chunks.DEFAULT_CHUNK_MB">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.chunks.</span></span><span class="sig-name descname"><span class="pre">DEFAULT_CHUNK_MB</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">4.0</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/chunks.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.chunks.DEFAULT_CHUNK_MB" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="zarrsmith.utils.chunks.DEFAULT_MAX_CHUNK_PLANES">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.chunks.</span></span><span class="sig-name descname"><span class="pre">DEFAULT_MAX_CHUNK_PLANES</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">32</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/chunks.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.chunks.DEFAULT_MAX_CHUNK_PLANES" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.chunks._physical_size">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.chunks.</span></span><span class="sig-name descname"><span class="pre">_physical_size</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">axes</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">voxel_size</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">dict</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">float</span><span class="p"><span class="pre">]</span></span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/chunks.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.chunks._physical_size" title="Link to this definition"></a></dt>
+<dd><p>Voxel size of each spatial axis of <code class="docutils literal notranslate"><span class="pre">axes</span></code> from <code class="docutils literal notranslate"><span class="pre">voxel_size</span></code> (a mapping axis -&gt; size,
+or the sizes of the spatial axes in order), 1.0 where it is unknown (<code class="docutils literal notranslate"><span class="pre">None</span></code>) or unusable.
+With an unknown size, chunks are counted in voxels along that axis.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.chunks.auto_chunk_shape">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.chunks.</span></span><span class="sig-name descname"><span class="pre">auto_chunk_shape</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">axes</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">shape</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">collections.abc.Sequence</span><span class="p"><span class="pre">[</span></span><span class="pre">int</span><span class="p"><span class="pre">]</span></span></span></em>, <em class="sig-param"><span class="n"><span class="pre">dtype</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">target_mb</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">float</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">voxel_size</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">tuple</span><span class="p"><span class="pre">[</span></span><span class="pre">int</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="p"><span class="pre">...</span></span><span class="p"><span class="pre">]</span></span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/chunks.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.chunks.auto_chunk_shape" title="Link to this definition"></a></dt>
+<dd><p>Chunk shape of about <code class="docutils literal notranslate"><span class="pre">target_mb</span></code> (default <a class="reference internal" href="#zarrsmith.utils.chunks.DEFAULT_CHUNK_MB" title="zarrsmith.utils.chunks.DEFAULT_CHUNK_MB"><code class="xref py py-data docutils literal notranslate"><span class="pre">DEFAULT_CHUNK_MB</span></code></a>) uncompressed, in <code class="docutils literal notranslate"><span class="pre">axes</span></code> order.</p>
+<p>Chunks are 1 along <code class="docutils literal notranslate"><span class="pre">t</span></code> and <code class="docutils literal notranslate"><span class="pre">c</span></code> and about cubic in physical units: the spatial size
+that is smallest in micrometers (<code class="docutils literal notranslate"><span class="pre">voxel_size</span></code>, a mapping axis -&gt; size or the sizes of
+the spatial axes in order; <code class="docutils literal notranslate"><span class="pre">None</span></code> for an unknown size, the chunk is then cubic in voxels)
+is doubled, one at a time, while the chunk stays within <code class="docutils literal notranslate"><span class="pre">target_mb</span></code>. Z holds at most
+<a class="reference internal" href="#zarrsmith.utils.chunks.DEFAULT_MAX_CHUNK_PLANES" title="zarrsmith.utils.chunks.DEFAULT_MAX_CHUNK_PLANES"><code class="xref py py-data docutils literal notranslate"><span class="pre">DEFAULT_MAX_CHUNK_PLANES</span></code></a> planes, so a viewer showing one plane does not read many.
+For uint16 at 4 MB: <code class="docutils literal notranslate"><span class="pre">32</span> <span class="pre">x</span> <span class="pre">256</span> <span class="pre">x</span> <span class="pre">256</span></code> (z steps up to 8 times the pixel size, or unknown),
+<code class="docutils literal notranslate"><span class="pre">16</span> <span class="pre">x</span> <span class="pre">256</span> <span class="pre">x</span> <span class="pre">512</span></code> (z steps 16 times the pixel size); <code class="docutils literal notranslate"><span class="pre">1024</span> <span class="pre">x</span> <span class="pre">2048</span></code> in 2D. An axis
+smaller than the chunk would be takes the whole image, and the others grow instead.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.chunks.default_chunk_size">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.chunks.</span></span><span class="sig-name descname"><span class="pre">default_chunk_size</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">metadata</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">dict</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">Any</span><span class="p"><span class="pre">]</span></span></span></em>, <em class="sig-param"><span class="n"><span class="pre">max_size_mb</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">float</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/chunks.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.chunks.default_chunk_size" title="Link to this definition"></a></dt>
+<dd><p>Default chunk shape of a dataset (<code class="docutils literal notranslate"><span class="pre">metadata['axes']</span></code>, <code class="docutils literal notranslate"><span class="pre">['size']</span></code>, <code class="docutils literal notranslate"><span class="pre">['dtype']</span></code> and,
+when present, <code class="docutils literal notranslate"><span class="pre">['scales']</span></code>): <a class="reference internal" href="#zarrsmith.utils.chunks.auto_chunk_shape" title="zarrsmith.utils.chunks.auto_chunk_shape"><code class="xref py py-func docutils literal notranslate"><span class="pre">auto_chunk_shape()</span></code></a> of level 0, about <code class="docutils literal notranslate"><span class="pre">max_size_mb</span></code>
+(default <a class="reference internal" href="#zarrsmith.utils.chunks.DEFAULT_CHUNK_MB" title="zarrsmith.utils.chunks.DEFAULT_CHUNK_MB"><code class="xref py py-data docutils literal notranslate"><span class="pre">DEFAULT_CHUNK_MB</span></code></a>, 4 MB) uncompressed, with the level-0 voxel sizes the
+file recorded (<a class="reference internal" href="../axes/index.html#zarrsmith.utils.axes.recorded_voxel_size" title="zarrsmith.utils.axes.recorded_voxel_size"><code class="xref py py-func docutils literal notranslate"><span class="pre">recorded_voxel_size()</span></code></a>).
+Returns <code class="docutils literal notranslate"><span class="pre">(chunks,</span> <span class="pre">chunk</span> <span class="pre">size</span> <span class="pre">in</span> <span class="pre">MB,</span> <span class="pre">number</span> <span class="pre">of</span> <span class="pre">chunks</span> <span class="pre">along</span> <span class="pre">z,</span> <span class="pre">y,</span> <span class="pre">x)</span></code>.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.chunks.default_num_levels">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.chunks.</span></span><span class="sig-name descname"><span class="pre">default_num_levels</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">metadata</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">dict</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">Any</span><span class="p"><span class="pre">]</span></span></span></em>, <em class="sig-param"><span class="n"><span class="pre">downscale_factor</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Any</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">2</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">int</span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/chunks.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.chunks.default_num_levels" title="Link to this definition"></a></dt>
+<dd><p>Default number of pyramid levels: until no spatial axis of the coarsest level is above
+MAX_COARSEST_SIZE voxels. <code class="docutils literal notranslate"><span class="pre">downscale_factor</span></code>: one value, or one per spatial axis (or Z, Y, X).</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.chunks.manual_chunks">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.chunks.</span></span><span class="sig-name descname"><span class="pre">manual_chunks</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">axes</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">shape</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">collections.abc.Sequence</span><span class="p"><span class="pre">[</span></span><span class="pre">int</span><span class="p"><span class="pre">]</span></span></span></em>, <em class="sig-param"><span class="n"><span class="pre">zyx</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">collections.abc.Sequence</span><span class="p"><span class="pre">[</span></span><span class="pre">int</span><span class="p"><span class="pre">]</span></span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">tuple</span><span class="p"><span class="pre">[</span></span><span class="pre">int</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="p"><span class="pre">...</span></span><span class="p"><span class="pre">]</span></span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/chunks.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.chunks.manual_chunks" title="Link to this definition"></a></dt>
+<dd><p>Chunk shape in <code class="docutils literal notranslate"><span class="pre">axes</span></code> order from a <code class="docutils literal notranslate"><span class="pre">(z,</span> <span class="pre">y,</span> <span class="pre">x)</span></code> chunk: 1 along <code class="docutils literal notranslate"><span class="pre">t</span></code> and <code class="docutils literal notranslate"><span class="pre">c</span></code>,
+clipped to the image (z is ignored without a z axis).</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.chunks.block_count">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.chunks.</span></span><span class="sig-name descname"><span class="pre">block_count</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">shape</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">collections.abc.Sequence</span><span class="p"><span class="pre">[</span></span><span class="pre">int</span><span class="p"><span class="pre">]</span></span></span></em>, <em class="sig-param"><span class="n"><span class="pre">block</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">collections.abc.Sequence</span><span class="p"><span class="pre">[</span></span><span class="pre">int</span><span class="p"><span class="pre">]</span></span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">int</span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/chunks.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.chunks.block_count" title="Link to this definition"></a></dt>
+<dd><p>Number of <code class="docutils literal notranslate"><span class="pre">block</span></code>-shaped pieces that tile <code class="docutils literal notranslate"><span class="pre">shape</span></code>.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.chunks.level0_layout">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.chunks.</span></span><span class="sig-name descname"><span class="pre">level0_layout</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">axes</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">shape</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">collections.abc.Sequence</span><span class="p"><span class="pre">[</span></span><span class="pre">int</span><span class="p"><span class="pre">]</span></span></span></em>, <em class="sig-param"><span class="n"><span class="pre">dtype</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">chunks</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">collections.abc.Sequence</span><span class="p"><span class="pre">[</span></span><span class="pre">int</span><span class="p"><span class="pre">]</span></span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">zarr_format</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">int</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">3</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">shards</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Any</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">'auto'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">shard_mb</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">float</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">shard_exclude_axes</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">collections.abc.Sequence</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">dict</span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/chunks.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.chunks.level0_layout" title="Link to this definition"></a></dt>
+<dd><p>Level-0 chunks and shards that the OME-Zarr writer makes for <code class="docutils literal notranslate"><span class="pre">chunks</span></code> and the sharding
+options (<code class="docutils literal notranslate"><span class="pre">shards</span></code>: <code class="docutils literal notranslate"><span class="pre">&quot;auto&quot;</span></code>, a shard shape in <code class="docutils literal notranslate"><span class="pre">axes</span></code> order, or <code class="docutils literal notranslate"><span class="pre">None</span></code>; <code class="docutils literal notranslate"><span class="pre">shard_mb</span></code>
+and <code class="docutils literal notranslate"><span class="pre">shard_exclude_axes</span></code> default to the writer’s), computed with the writer’s functions.</p>
+<p>Returns <code class="docutils literal notranslate"><span class="pre">chunks</span></code>, <code class="docutils literal notranslate"><span class="pre">shards</span></code> (<code class="docutils literal notranslate"><span class="pre">None</span></code> without shards, or for zarr v2), <code class="docutils literal notranslate"><span class="pre">exclude</span></code> (axes
+shards never merge), <code class="docutils literal notranslate"><span class="pre">block_bytes</span></code> and <code class="docutils literal notranslate"><span class="pre">n_blocks</span></code> (size and number of the write blocks:
+shards, or chunks without shards).</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.chunks.chunk_shard_layout">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.chunks.</span></span><span class="sig-name descname"><span class="pre">chunk_shard_layout</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">axes</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">shape</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">collections.abc.Sequence</span><span class="p"><span class="pre">[</span></span><span class="pre">int</span><span class="p"><span class="pre">]</span></span></span></em>, <em class="sig-param"><span class="n"><span class="pre">dtype</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">chunk_auto</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">bool</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">chunk_mb</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">float</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">DEFAULT_CHUNK_MB</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">chunk_zyx</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">collections.abc.Sequence</span><span class="p"><span class="pre">[</span></span><span class="pre">int</span><span class="p"><span class="pre">]</span></span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">(32,</span> <span class="pre">256,</span> <span class="pre">256)</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">zarr_format</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">int</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">3</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">shards</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">'auto'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">shard_mb</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">float</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">shard_exclude_axes</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">collections.abc.Sequence</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">]</span></span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">('t',</span> <span class="pre">'c')</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">voxel_size</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">dict</span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/chunks.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.chunks.chunk_shard_layout" title="Link to this definition"></a></dt>
+<dd><p><a class="reference internal" href="#zarrsmith.utils.chunks.level0_layout" title="zarrsmith.utils.chunks.level0_layout"><code class="xref py py-func docutils literal notranslate"><span class="pre">level0_layout()</span></code></a> with the chunks chosen as the napari widgets do: automatic
+(<a class="reference internal" href="#zarrsmith.utils.chunks.auto_chunk_shape" title="zarrsmith.utils.chunks.auto_chunk_shape"><code class="xref py py-func docutils literal notranslate"><span class="pre">auto_chunk_shape()</span></code></a> of <code class="docutils literal notranslate"><span class="pre">chunk_mb</span></code> and <code class="docutils literal notranslate"><span class="pre">voxel_size</span></code>) or <code class="docutils literal notranslate"><span class="pre">chunk_zyx</span></code>.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.chunks.layout_summary">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.chunks.</span></span><span class="sig-name descname"><span class="pre">layout_summary</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">axes</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">dtype</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">layout</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">dict</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">str</span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/chunks.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.chunks.layout_summary" title="Link to this definition"></a></dt>
+<dd><p><code class="docutils literal notranslate"><span class="pre">chunks</span> <span class="pre">32x256x256</span> <span class="pre">(4.0</span> <span class="pre">MB),</span> <span class="pre">shards</span> <span class="pre">160x1280x1280</span> <span class="pre">(500</span> <span class="pre">MB,</span> <span class="pre">24</span> <span class="pre">shards)</span></code>, followed by
+<code class="docutils literal notranslate"><span class="pre">,</span> <span class="pre">8</span> <span class="pre">fusion</span> <span class="pre">workers</span> <span class="pre">(auto)</span></code> when <code class="docutils literal notranslate"><span class="pre">layout</span></code> has <code class="docutils literal notranslate"><span class="pre">workers</span></code>.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.chunks.output_summary_line">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.chunks.</span></span><span class="sig-name descname"><span class="pre">output_summary_line</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">axes</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">sizes</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">dict</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">dtype</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">voxel_size</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">collections.abc.Sequence</span><span class="p"><span class="pre">[</span></span><span class="pre">float</span><span class="p"><span class="pre">]</span></span></span></em>, <em class="sig-param"><span class="n"><span class="pre">units</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">collections.abc.Sequence</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">]</span></span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">drop_singleton</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">bool</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">True</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">str</span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/chunks.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.chunks.output_summary_line" title="Link to this definition"></a></dt>
+<dd><p>One line such as <code class="docutils literal notranslate"><span class="pre">2</span> <span class="pre">ch</span> <span class="pre">x</span> <span class="pre">301</span> <span class="pre">x</span> <span class="pre">1880</span> <span class="pre">x</span> <span class="pre">2566</span> <span class="pre">px</span> <span class="pre">(czyx),</span> <span class="pre">2.90</span> <span class="pre">GB,</span> <span class="pre">voxel</span> <span class="pre">2</span> <span class="pre">x</span> <span class="pre">0.325</span> <span class="pre">x</span> <span class="pre">0.325</span>
+<span class="pre">micrometer</span></code> (MB below 0.1 GB), in the format of the mosaic fusion plan: <code class="docutils literal notranslate"><span class="pre">sizes</span></code> maps every
+axis of <code class="docutils literal notranslate"><span class="pre">axes</span></code> to its size, <code class="docutils literal notranslate"><span class="pre">voxel_size</span></code> and <code class="docutils literal notranslate"><span class="pre">units</span></code> are those of the spatial axes, and
+with <code class="docutils literal notranslate"><span class="pre">drop_singleton</span></code> the t/c/z axes of size 1 are left out as the writer does.</p>
+</dd></dl>
+
+</section>
+</section>
+
+
+           </div>
+          </div>
+          <footer><div class="rst-footer-buttons" role="navigation" aria-label="Footer">
+        <a href="../chromatic_shift/index.html" class="btn btn-neutral float-left" title="zarrsmith.utils.chromatic_shift" accesskey="p" rel="prev"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> Previous</a>
+        <a href="../colors/index.html" class="btn btn-neutral float-right" title="zarrsmith.utils.colors" accesskey="n" rel="next">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
+    </div>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Copyright 2023, European Molecular Biology Laboratory (EMBL).</p>
+  </div>
+
+  Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    provided by <a href="https://readthedocs.org">Read the Docs</a>.
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>

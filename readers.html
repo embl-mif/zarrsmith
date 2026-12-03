@@ -1,0 +1,214 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" data-content_root="./">
+<head>
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Readers and conventions &mdash; ZarrSmith 0.7.1.dev2+g9d70743f7 documentation</title>
+      <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=b86133f3" />
+      <link rel="stylesheet" type="text/css" href="_static/css/theme.css?v=9edc463e" />
+      <link rel="stylesheet" type="text/css" href="_static/graphviz.css?v=4ae1632d" />
+
+  
+      <script src="_static/jquery.js?v=5d32c60e"></script>
+      <script src="_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="_static/documentation_options.js?v=5bc44ce7"></script>
+      <script src="_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="_static/js/theme.js"></script>
+    <link rel="index" title="Index" href="genindex.html" />
+    <link rel="search" title="Search" href="search.html" />
+    <link rel="next" title="Python API" href="python-api.html" />
+    <link rel="prev" title="Installation and versioning" href="installation.html" /> 
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="index.html" class="icon icon-home">
+            ZarrSmith
+              <img src="_static/zarrsmith-icon.svg" class="logo" alt="Logo"/>
+          </a>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <p class="caption" role="heading"><span class="caption-text">Getting started</span></p>
+<ul class="current">
+<li class="toctree-l1"><a class="reference internal" href="installation.html">Installation and versioning</a></li>
+<li class="toctree-l1 current"><a class="current reference internal" href="#">Readers and conventions</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="#position-translation">Position (translation)</a></li>
+</ul>
+</li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Working with data</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="python-api.html">Python API</a></li>
+<li class="toctree-l1"><a class="reference internal" href="mosaic.html">Mosaics: raw tiles and fusion</a></li>
+<li class="toctree-l1"><a class="reference internal" href="chromatic-shift.html">Chromatic shift correction</a></li>
+<li class="toctree-l1"><a class="reference internal" href="advanced.html">Advanced writing options</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Interfaces</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="cli.html">Command line</a></li>
+<li class="toctree-l1"><a class="reference internal" href="napari-plugin.html">Napari plugin</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Reference</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="api_reference.html">API reference</a></li>
+<li class="toctree-l1"><a class="reference internal" href="contributing.html">Contributing and extending ZarrSmith</a></li>
+<li class="toctree-l1"><a class="reference internal" href="autoapi/index.html">API Reference</a></li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="index.html">ZarrSmith</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="index.html" class="icon icon-home" aria-label="Home"></a></li>
+      <li class="breadcrumb-item active">Readers and conventions</li>
+      <li class="wy-breadcrumbs-aside">
+            <a href="_sources/readers.md.txt" rel="nofollow"> View page source</a>
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+             
+  <section id="readers-and-conventions">
+<h1>Readers and conventions<a class="headerlink" href="#readers-and-conventions" title="Link to this heading"></a></h1>
+<p>The microscope managers in <code class="docutils literal notranslate"><span class="pre">zarrsmith.microscope_manager</span></code> read a dataset and normalize it to one shared API.</p>
+<p>The main reader classes currently exposed by <code class="docutils literal notranslate"><span class="pre">zarrsmith.microscope_manager</span></code> are:</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">ArrayManager</span></code> — wrap an in-memory NumPy or Dask array using ZarrSmith metadata conventions.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">LuxendoManager</span></code> — Luxendo XML + HDF5 datasets.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">OperaManager</span></code> — Opera Phenix / Opera PE OME-TIFF style datasets.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">ScapeManager</span></code> — Leica SCAPE OME-TIFF + XLIF datasets.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">ViventisManager</span></code> — Viventis LS1 datasets.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">ZeissManager</span></code> — Zeiss CZI datasets.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">EvidentManager</span></code> — Olympus/Evident cellSens VSI datasets: the <code class="docutils literal notranslate"><span class="pre">.vsi</span></code> file plus its <code class="docutils literal notranslate"><span class="pre">_&lt;name&gt;_/</span></code> folder of <code class="docutils literal notranslate"><span class="pre">.ets</span></code> pixel data, read with slideio. Tiled acquisitions are stored stitched and are read as one image; select a scene with <code class="docutils literal notranslate"><span class="pre">scene_index</span></code> or <code class="docutils literal notranslate"><span class="pre">scene_name</span></code>. The lower-resolution levels that cellSens stores for large images (downsampled in Y and X only) are exposed as extra pyramid levels, so the raw file renders quickly in napari 3D; pass <code class="docutils literal notranslate"><span class="pre">native_levels=False</span></code> to read the full resolution only. Single-tile acquisitions usually have no stored levels.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">ZarrManager</span></code> — NGFF v0.4/v0.5 OME-Zarr datasets.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">ZarrV04Manager</span></code> — compatibility reader for older v0.4-style datasets.</p></li>
+</ul>
+<p>All file-based readers share the same conventions:</p>
+<ul>
+<li><p>The dataset location is the first argument (<code class="docutils literal notranslate"><span class="pre">path</span></code>; for <code class="docutils literal notranslate"><span class="pre">ScapeManager</span></code> the OME-TIFF file) and <code class="docutils literal notranslate"><span class="pre">chunks</span></code> is an optional TCZYX tuple. When omitted, <code class="docutils literal notranslate"><span class="pre">chunks</span></code> defaults to the manager’s <code class="docutils literal notranslate"><span class="pre">DEFAULT_CHUNKS</span></code> (<code class="docutils literal notranslate"><span class="pre">(1,</span> <span class="pre">1,</span> <span class="pre">8,</span> <span class="pre">4096,</span> <span class="pre">4096)</span></code> for most readers, <code class="docutils literal notranslate"><span class="pre">(1,</span> <span class="pre">1,</span> <span class="pre">8,</span> <span class="pre">1024,</span> <span class="pre">1024)</span></code> for <code class="docutils literal notranslate"><span class="pre">ScapeManager</span></code>, <code class="docutils literal notranslate"><span class="pre">(1,</span> <span class="pre">1,</span> <span class="pre">8,</span> <span class="pre">2048,</span> <span class="pre">2048)</span></code> for <code class="docutils literal notranslate"><span class="pre">EvidentManager</span></code>, the native chunking for <code class="docutils literal notranslate"><span class="pre">ZeissManager</span></code>).</p></li>
+<li><p>The dataset is read in the constructor, so <code class="docutils literal notranslate"><span class="pre">.data</span></code> (one lazy dask array per pyramid level) and <code class="docutils literal notranslate"><span class="pre">.metadata</span></code> are available immediately. <code class="docutils literal notranslate"><span class="pre">read()</span></code> returns <code class="docutils literal notranslate"><span class="pre">None</span></code>.</p></li>
+<li><p>Managers can be used as context managers, which closes any open file handle (HDF5 files for <code class="docutils literal notranslate"><span class="pre">LuxendoManager</span></code>) on exit:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="k">with</span> <span class="n">mm</span><span class="o">.</span><span class="n">LuxendoManager</span><span class="p">(</span><span class="s2">"path/to/luxendo_folder"</span><span class="p">)</span> <span class="k">as</span> <span class="n">lux</span><span class="p">:</span>
+    <span class="n">lux</span><span class="o">.</span><span class="n">to_zarr</span><span class="p">(</span><span class="s2">"output.zarr"</span><span class="p">)</span>
+</pre></div>
+</div>
+</li>
+<li><p>The metadata uses one spelling everywhere: channel colors are <code class="docutils literal notranslate"><span class="pre">RRGGBB</span></code> hex strings (no <code class="docutils literal notranslate"><span class="pre">#</span></code>), spatial units are NGFF names such as <code class="docutils literal notranslate"><span class="pre">&quot;micrometer&quot;</span></code>, and time units are e.g. <code class="docutils literal notranslate"><span class="pre">&quot;second&quot;</span></code>.</p></li>
+<li><p>Progress messages (opened scenes, subsets, metadata updates, the Zarr tree printed when opening a store) go through the standard <code class="docutils literal notranslate"><span class="pre">logging</span></code> module under the <code class="docutils literal notranslate"><span class="pre">&quot;zarrsmith&quot;</span></code> logger and are silent by default. Show them with:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">logging</span>
+<span class="n">logging</span><span class="o">.</span><span class="n">basicConfig</span><span class="p">(</span><span class="nb">format</span><span class="o">=</span><span class="s2">"</span><span class="si">%(message)s</span><span class="s2">"</span><span class="p">)</span>
+<span class="n">logging</span><span class="o">.</span><span class="n">getLogger</span><span class="p">(</span><span class="s2">"zarrsmith"</span><span class="p">)</span><span class="o">.</span><span class="n">setLevel</span><span class="p">(</span><span class="n">logging</span><span class="o">.</span><span class="n">INFO</span><span class="p">)</span>
+</pre></div>
+</div>
+</li>
+</ul>
+<p>To support a new acquisition system, see <a class="reference internal" href="contributing.html#adding-a-microscope-manager"><span class="std std-ref">Adding a microscope manager</span></a>; for acquisitions saved as separate tiles, see <a class="reference internal" href="mosaic.html"><span class="std std-doc">Mosaics</span></a>.</p>
+<section id="position-translation">
+<h2>Position (translation)<a class="headerlink" href="#position-translation" title="Link to this heading"></a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">metadata[&quot;translations&quot;]</span></code> holds where a dataset was acquired: one dict per pyramid level, keyed by spatial axis, with the physical position (in the units of <code class="docutils literal notranslate"><span class="pre">metadata[&quot;units&quot;]</span></code>, µm for the vendor readers) of the centre of voxel <code class="docutils literal notranslate"><span class="pre">[0,</span> <span class="pre">0,</span> <span class="pre">0]</span></code>, e.g. <code class="docutils literal notranslate"><span class="pre">[{&quot;z&quot;:</span> <span class="pre">-1049.0,</span> <span class="pre">&quot;y&quot;:</span> <span class="pre">198.5,</span> <span class="pre">&quot;x&quot;:</span> <span class="pre">8988.5}]</span></code>. Coarser levels follow the NGFF 0.6 convention, where a pixel’s position is its centre: a level that averages or bins blocks of the level above (<code class="docutils literal notranslate"><span class="pre">mean</span></code>, <code class="docutils literal notranslate"><span class="pre">mode</span></code>, a vendor’s binned pyramid such as Opera’s) sits at <code class="docutils literal notranslate"><span class="pre">t0</span> <span class="pre">+</span> <span class="pre">(s_k</span> <span class="pre">-</span> <span class="pre">s0)</span> <span class="pre">/</span> <span class="pre">2</span></code>, <code class="docutils literal notranslate"><span class="pre">s_k</span></code> being its pixel size, and a <code class="docutils literal notranslate"><span class="pre">nearest</span></code> level keeps the position of level 0. It is written as the NGFF <code class="docutils literal notranslate"><span class="pre">translation</span></code> after the <code class="docutils literal notranslate"><span class="pre">scale</span></code> of every level, so that viewers place datasets acquired at different stage positions side by side, and <code class="docutils literal notranslate"><span class="pre">ZarrManager</span></code> reads it back (combined with a <code class="docutils literal notranslate"><span class="pre">coordinateTransformations</span></code> of the multiscale itself, which some writers use). <code class="docutils literal notranslate"><span class="pre">None</span></code> means the position is unknown: no <code class="docutils literal notranslate"><span class="pre">translation</span></code> is written, as before, unless the coarser levels are averaged (<code class="docutils literal notranslate"><span class="pre">mean</span></code>/<code class="docutils literal notranslate"><span class="pre">mode</span></code> pyramids, Opera’s binned levels). Those still need their offset from level 0, so they are placed from an origin of 0, which NGFF reads the same as no translation. Subsetting moves the position to the first kept voxel, a dropped singleton axis drops its entry, resampling keeps it, and pyramids place their levels as above.</p>
+<p>Where each reader finds it:</p>
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Reader</p></th>
+<th class="head"><p>Source</p></th>
+<th class="head"><p>Without it</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">LuxendoManager</span></code></p></td>
+<td><p>BigDataViewer <code class="docutils literal notranslate"><span class="pre">&lt;ViewRegistrations&gt;</span></code> of the XML (translation of the composed affine of the first view; a rotation is not stored)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">None</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">ZeissManager</span></code></p></td>
+<td><p>Corner of the scene’s bounding box in the pixel frame of the CZI × voxel size, and the lowest <code class="docutils literal notranslate"><span class="pre">FocusPosition</span></code> of its first plane: the frame of <code class="docutils literal notranslate"><span class="pre">ZeissMosaicManager</span></code>, so a scene and the fusion of its tiles overlay. Files stitched by ZEN keep only the offsets between their scenes.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">None</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">OperaManager</span></code></p></td>
+<td><p>The stitched <code class="docutils literal notranslate"><span class="pre">stitchresult/&lt;well&gt;_F&lt;n&gt;.ome.tiff</span></code> has none: the raw <code class="docutils literal notranslate"><span class="pre">Images/Index.xml</span></code> of the export is looked up two folders up, and the corner of the well’s fields is placed as <code class="docutils literal notranslate"><span class="pre">OperaMosaicManager</span></code> places them (well on the plate, <code class="docutils literal notranslate"><span class="pre">y</span></code> flipped, relative <code class="docutils literal notranslate"><span class="pre">PositionZ</span></code>). <code class="docutils literal notranslate"><span class="pre">stitchresult/FieldTables.json</span></code>, when present, selects the fields of cluster <code class="docutils literal notranslate"><span class="pre">F&lt;n&gt;</span></code>. Harmony refines the field positions by about 2 µm.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">None</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">ViventisManager</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">&lt;acquisition&gt;/Settings/STAGE_PositionSettings.json</span></code>, entry named like the folder (<code class="docutils literal notranslate"><span class="pre">Position</span> <span class="pre">3</span></code> for <code class="docutils literal notranslate"><span class="pre">Position</span> <span class="pre">3_Settings</span> <span class="pre">1</span></code>), used as given: the file does not say whether it is the centre or the corner of the field.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">None</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">EvidentManager</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">RWC</span> <span class="pre">frame</span> <span class="pre">origin</span></code> of the scene (x, y) and the stage Z of its first frame (multi-tile acquisitions only; z is 0 otherwise)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">None</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">ScapeManager</span></code></p></td>
+<td><p>not read yet</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">None</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">ArrayManager</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">translations</span></code> in the metadata you pass: a dict, a sequence in spatial axis order, or one per level</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">None</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">ZarrManager</span></code></p></td>
+<td><p>the NGFF <code class="docutils literal notranslate"><span class="pre">translation</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">None</span></code></p></td>
+</tr>
+</tbody>
+</table>
+<p>Set or clear it on any manager with <code class="docutils literal notranslate"><span class="pre">update_metadata({&quot;translations&quot;:</span> <span class="pre">{&quot;y&quot;:</span> <span class="pre">10.0,</span> <span class="pre">&quot;x&quot;:</span> <span class="pre">-5.0}})</span></code> (<code class="docutils literal notranslate"><span class="pre">None</span></code> clears it). <code class="docutils literal notranslate"><span class="pre">visualize()</span></code> places the napari layers at the position; the objects explorer works in the voxel frame of the image and ignores it.</p>
+</section>
+</section>
+
+
+           </div>
+          </div>
+          <footer><div class="rst-footer-buttons" role="navigation" aria-label="Footer">
+        <a href="installation.html" class="btn btn-neutral float-left" title="Installation and versioning" accesskey="p" rel="prev"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> Previous</a>
+        <a href="python-api.html" class="btn btn-neutral float-right" title="Python API" accesskey="n" rel="next">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
+    </div>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Copyright 2023, European Molecular Biology Laboratory (EMBL).</p>
+  </div>
+
+  Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    provided by <a href="https://readthedocs.org">Read the Docs</a>.
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>

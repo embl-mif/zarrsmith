@@ -1,0 +1,419 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" data-content_root="./">
+<head>
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Python API &mdash; ZarrSmith 0.7.1.dev2+g9d70743f7 documentation</title>
+      <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=b86133f3" />
+      <link rel="stylesheet" type="text/css" href="_static/css/theme.css?v=9edc463e" />
+      <link rel="stylesheet" type="text/css" href="_static/graphviz.css?v=4ae1632d" />
+
+  
+      <script src="_static/jquery.js?v=5d32c60e"></script>
+      <script src="_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="_static/documentation_options.js?v=5bc44ce7"></script>
+      <script src="_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="_static/js/theme.js"></script>
+    <link rel="index" title="Index" href="genindex.html" />
+    <link rel="search" title="Search" href="search.html" />
+    <link rel="next" title="Mosaics: raw tiles and fusion" href="mosaic.html" />
+    <link rel="prev" title="Readers and conventions" href="readers.html" /> 
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="index.html" class="icon icon-home">
+            ZarrSmith
+              <img src="_static/zarrsmith-icon.svg" class="logo" alt="Logo"/>
+          </a>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <p class="caption" role="heading"><span class="caption-text">Getting started</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="installation.html">Installation and versioning</a></li>
+<li class="toctree-l1"><a class="reference internal" href="readers.html">Readers and conventions</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Working with data</span></p>
+<ul class="current">
+<li class="toctree-l1 current"><a class="current reference internal" href="#">Python API</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="#read-build-a-pyramid-and-export">Read, build a pyramid and export</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#create-an-empty-zarr-dataset-from-metadata">Create an empty zarr dataset from metadata</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#axis-aware-zarrmanager-metadata">Axis-aware ZarrManager metadata</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#update-a-region-in-an-existing-zarr-image">Update a region in an existing zarr image</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#read-a-region-with-a-halo">Read a region with a halo</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#plan-tiles-for-parallel-processing">Plan tiles for parallel processing</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="#cut-only-when-a-tile-would-not-fit">Cut only when a tile would not fit</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="#project-threshold-mask-measure-and-filter-labels">Project, threshold, mask, measure and filter labels</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#allocate-an-image-and-build-its-pyramid-in-place">Allocate an image and build its pyramid in place</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#origins-and-custom-attributes">Origins and custom attributes</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#display-window">Display window</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#update-the-metadata-of-a-store-in-place">Update the metadata of a store in place</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#change-the-pixel-size">Change the pixel size</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#correct-the-chromatic-shift-between-channels">Correct the chromatic shift between channels</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="mosaic.html">Mosaics: raw tiles and fusion</a></li>
+<li class="toctree-l1"><a class="reference internal" href="chromatic-shift.html">Chromatic shift correction</a></li>
+<li class="toctree-l1"><a class="reference internal" href="advanced.html">Advanced writing options</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Interfaces</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="cli.html">Command line</a></li>
+<li class="toctree-l1"><a class="reference internal" href="napari-plugin.html">Napari plugin</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Reference</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="api_reference.html">API reference</a></li>
+<li class="toctree-l1"><a class="reference internal" href="contributing.html">Contributing and extending ZarrSmith</a></li>
+<li class="toctree-l1"><a class="reference internal" href="autoapi/index.html">API Reference</a></li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="index.html">ZarrSmith</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="index.html" class="icon icon-home" aria-label="Home"></a></li>
+      <li class="breadcrumb-item active">Python API</li>
+      <li class="wy-breadcrumbs-aside">
+            <a href="_sources/python-api.md.txt" rel="nofollow"> View page source</a>
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+             
+  <section id="python-api">
+<h1>Python API<a class="headerlink" href="#python-api" title="Link to this heading"></a></h1>
+<p>Typical Python usage of the managers and of the zarr writing helpers.</p>
+<section id="read-build-a-pyramid-and-export">
+<h2>Read, build a pyramid and export<a class="headerlink" href="#read-build-a-pyramid-and-export" title="Link to this heading"></a></h2>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">zarrsmith.microscope_manager</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">mm</span>
+
+<span class="c1"># Read a source dataset</span>
+<span class="n">source</span> <span class="o">=</span> <span class="n">mm</span><span class="o">.</span><span class="n">ViventisManager</span><span class="p">(</span><span class="s2">"path/to/Position_1"</span><span class="p">)</span>
+
+<span class="c1"># Build a pyramid in memory</span>
+<span class="n">source</span><span class="o">.</span><span class="n">build_pyramid</span><span class="p">(</span><span class="n">num_levels</span><span class="o">=</span><span class="mi">3</span><span class="p">)</span>
+
+<span class="c1"># Export to OME-Zarr (default: NGFF v0.5 / zarr v3)</span>
+<span class="c1"># An existing output is refused; see "Existing outputs" in Advanced writing options</span>
+<span class="n">source</span><span class="o">.</span><span class="n">to_zarr</span><span class="p">(</span><span class="s2">"output.zarr"</span><span class="p">)</span>
+
+<span class="c1"># Re-open the written zarr dataset</span>
+<span class="n">z</span> <span class="o">=</span> <span class="n">mm</span><span class="o">.</span><span class="n">ZarrManager</span><span class="p">(</span><span class="s2">"output.zarr"</span><span class="p">)</span>
+<span class="n">viewer</span> <span class="o">=</span> <span class="n">z</span><span class="o">.</span><span class="n">visualize</span><span class="p">(</span><span class="n">start_level</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="n">in_memory</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+</pre></div>
+</div>
+</section>
+<section id="create-an-empty-zarr-dataset-from-metadata">
+<h2>Create an empty zarr dataset from metadata<a class="headerlink" href="#create-an-empty-zarr-dataset-from-metadata" title="Link to this heading"></a></h2>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">zarrsmith.microscope_manager</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">mm</span>
+
+<span class="n">z</span> <span class="o">=</span> <span class="n">mm</span><span class="o">.</span><span class="n">ZarrManager</span><span class="p">(</span>
+    <span class="s2">"empty.zarr"</span><span class="p">,</span>
+    <span class="n">mode</span><span class="o">=</span><span class="s2">"a"</span><span class="p">,</span>
+    <span class="n">metadata</span><span class="o">=</span><span class="p">{</span>
+        <span class="s2">"size"</span><span class="p">:</span> <span class="p">[(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="mi">16</span><span class="p">,</span> <span class="mi">256</span><span class="p">,</span> <span class="mi">256</span><span class="p">)],</span>
+        <span class="s2">"chunksize"</span><span class="p">:</span> <span class="p">[(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">16</span><span class="p">,</span> <span class="mi">128</span><span class="p">,</span> <span class="mi">128</span><span class="p">)],</span>
+        <span class="s2">"scales"</span><span class="p">:</span> <span class="p">[(</span><span class="mf">2.0</span><span class="p">,</span> <span class="mf">0.5</span><span class="p">,</span> <span class="mf">0.5</span><span class="p">)],</span>
+        <span class="s2">"units"</span><span class="p">:</span> <span class="p">(</span><span class="s2">"micrometer"</span><span class="p">,</span> <span class="s2">"micrometer"</span><span class="p">,</span> <span class="s2">"micrometer"</span><span class="p">),</span>
+        <span class="s2">"axes"</span><span class="p">:</span> <span class="s2">"tczyx"</span><span class="p">,</span>
+        <span class="s2">"channel_names"</span><span class="p">:</span> <span class="p">[</span><span class="s2">"GFP"</span><span class="p">,</span> <span class="s2">"RFP"</span><span class="p">],</span>
+        <span class="s2">"channel_colors"</span><span class="p">:</span> <span class="p">[</span><span class="s2">"00FF00"</span><span class="p">,</span> <span class="s2">"FF0000"</span><span class="p">],</span>
+        <span class="s2">"time_increment"</span><span class="p">:</span> <span class="mf">1.0</span><span class="p">,</span>
+        <span class="s2">"time_increment_unit"</span><span class="p">:</span> <span class="s2">"second"</span><span class="p">,</span>
+        <span class="s2">"dtype"</span><span class="p">:</span> <span class="s2">"uint16"</span><span class="p">,</span>
+    <span class="p">},</span>
+<span class="p">)</span>
+</pre></div>
+</div>
+</section>
+<section id="axis-aware-zarrmanager-metadata">
+<h2>Axis-aware ZarrManager metadata<a class="headerlink" href="#axis-aware-zarrmanager-metadata" title="Link to this heading"></a></h2>
+<p>Most microscope-specific managers still normalize data to legacy <code class="docutils literal notranslate"><span class="pre">tczyx</span></code>, but <code class="docutils literal notranslate"><span class="pre">ZarrManager</span></code> and <code class="docutils literal notranslate"><span class="pre">ArrayManager</span></code> can now write and read any unique subset of the image axes <code class="docutils literal notranslate"><span class="pre">t</span></code>, <code class="docutils literal notranslate"><span class="pre">c</span></code>, <code class="docutils literal notranslate"><span class="pre">z</span></code>, <code class="docutils literal notranslate"><span class="pre">y</span></code>, and <code class="docutils literal notranslate"><span class="pre">x</span></code>.</p>
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<p>The axes string must have one label per array dimension and may not contain non-image axes such as tiles, ROIs, scenes, or wells.</p>
+</div>
+<p>For example, a two-dimensional YX intensity image can be written as:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">dask.array</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">da</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">zarrsmith.microscope_manager</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">mm</span>
+
+<span class="n">img</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">((</span><span class="mi">512</span><span class="p">,</span> <span class="mi">512</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">uint16</span><span class="p">)</span>
+<span class="n">levels</span> <span class="o">=</span> <span class="p">[</span><span class="n">da</span><span class="o">.</span><span class="n">from_array</span><span class="p">(</span><span class="n">img</span><span class="p">,</span> <span class="n">chunks</span><span class="o">=</span><span class="p">(</span><span class="mi">256</span><span class="p">,</span> <span class="mi">256</span><span class="p">))]</span>
+<span class="n">metadata</span> <span class="o">=</span> <span class="p">{</span>
+    <span class="s2">"axes"</span><span class="p">:</span> <span class="s2">"yx"</span><span class="p">,</span>
+    <span class="s2">"size"</span><span class="p">:</span> <span class="p">[(</span><span class="mi">512</span><span class="p">,</span> <span class="mi">512</span><span class="p">)],</span>
+    <span class="s2">"chunksize"</span><span class="p">:</span> <span class="p">[(</span><span class="mi">256</span><span class="p">,</span> <span class="mi">256</span><span class="p">)],</span>
+    <span class="s2">"scales"</span><span class="p">:</span> <span class="p">[(</span><span class="mf">0.5</span><span class="p">,</span> <span class="mf">0.5</span><span class="p">)],</span>       <span class="c1"># follows the spatial axes in axes order</span>
+    <span class="s2">"units"</span><span class="p">:</span> <span class="p">(</span><span class="s2">"micrometer"</span><span class="p">,</span> <span class="s2">"micrometer"</span><span class="p">),</span>
+    <span class="s2">"dtype"</span><span class="p">:</span> <span class="s2">"uint16"</span><span class="p">,</span>
+    <span class="s2">"data_type"</span><span class="p">:</span> <span class="s2">"intensity"</span><span class="p">,</span>    <span class="c1"># or "label"</span>
+<span class="p">}</span>
+
+<span class="n">mm</span><span class="o">.</span><span class="n">ArrayManager</span><span class="p">(</span><span class="n">levels</span><span class="p">,</span> <span class="n">metadata</span><span class="p">)</span><span class="o">.</span><span class="n">to_zarr</span><span class="p">(</span><span class="s2">"yx_image.zarr"</span><span class="p">)</span>
+</pre></div>
+</div>
+<p>Use <code class="docutils literal notranslate"><span class="pre">data_type=&quot;label&quot;</span></code> for segmentation, mask, or annotation data. Label arrays must use an integer dtype. Label groups get the standard NGFF <code class="docutils literal notranslate"><span class="pre">image-label</span></code> block (pointing to the source image when the label is nested under <code class="docutils literal notranslate"><span class="pre">&lt;image&gt;/labels/&lt;name&gt;</span></code>) and are listed on the <code class="docutils literal notranslate"><span class="pre">labels</span></code> group; that is how readers tell labels from intensity images. The NGFF metadata is written with <a class="reference external" href="https://github.com/ome/ome-zarr-py">ome-zarr-py</a>: under <code class="docutils literal notranslate"><span class="pre">attrs[&quot;ome&quot;]</span></code> for NGFF v0.5/Zarr v3, whose arrays also carry <code class="docutils literal notranslate"><span class="pre">dimension_names</span></code> in their <code class="docutils literal notranslate"><span class="pre">zarr.json</span></code>, and directly on the group attributes for NGFF v0.4/Zarr v2.</p>
+<p>Legacy calls that create labels from an intensity image metadata dictionary still work:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">z</span> <span class="o">=</span> <span class="n">mm</span><span class="o">.</span><span class="n">ZarrManager</span><span class="p">(</span><span class="s2">"image.zarr"</span><span class="p">,</span> <span class="n">mode</span><span class="o">=</span><span class="s2">"a"</span><span class="p">)</span>
+<span class="n">z</span><span class="o">.</span><span class="n">create_empty_group</span><span class="p">(</span><span class="s2">"nuclei"</span><span class="p">,</span> <span class="n">image_metadata</span><span class="p">,</span> <span class="n">is_label</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+</pre></div>
+</div>
+<p>When <code class="docutils literal notranslate"><span class="pre">image_metadata[&quot;axes&quot;]</span> <span class="pre">==</span> <span class="pre">&quot;tczyx&quot;</span></code>, this legacy <code class="docutils literal notranslate"><span class="pre">is_label=True</span></code> form creates a <code class="docutils literal notranslate"><span class="pre">tzyx</span></code> label group by dropping the intensity channel axis. New callers that really want channelled label data can pass explicit label metadata instead:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">label_metadata</span> <span class="o">=</span> <span class="p">{</span><span class="o">**</span><span class="n">image_metadata</span><span class="p">,</span> <span class="s2">"data_type"</span><span class="p">:</span> <span class="s2">"label"</span><span class="p">}</span>
+<span class="n">z</span><span class="o">.</span><span class="n">create_empty_group</span><span class="p">(</span><span class="s2">"classes"</span><span class="p">,</span> <span class="n">label_metadata</span><span class="p">,</span> <span class="n">data_type</span><span class="o">=</span><span class="s2">"label"</span><span class="p">)</span>
+</pre></div>
+</div>
+</section>
+<section id="update-a-region-in-an-existing-zarr-image">
+<h2>Update a region in an existing zarr image<a class="headerlink" href="#update-a-region-in-an-existing-zarr-image" title="Link to this heading"></a></h2>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">zarrsmith.microscope_manager</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">mm</span>
+
+<span class="n">z</span> <span class="o">=</span> <span class="n">mm</span><span class="o">.</span><span class="n">ZarrManager</span><span class="p">(</span><span class="s2">"output.zarr"</span><span class="p">,</span> <span class="n">mode</span><span class="o">=</span><span class="s2">"a"</span><span class="p">)</span>
+<span class="n">patch</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">full</span><span class="p">((</span><span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="mi">64</span><span class="p">,</span> <span class="mi">64</span><span class="p">),</span> <span class="mi">999</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">uint16</span><span class="p">)</span>
+
+<span class="n">z</span><span class="o">.</span><span class="n">write_image_region</span><span class="p">(</span>
+    <span class="n">patch</span><span class="p">,</span>
+    <span class="n">t</span><span class="o">=</span><span class="nb">slice</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">),</span>
+    <span class="n">c</span><span class="o">=</span><span class="nb">slice</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">),</span>
+    <span class="n">z</span><span class="o">=</span><span class="nb">slice</span><span class="p">(</span><span class="mi">10</span><span class="p">,</span> <span class="mi">12</span><span class="p">),</span>
+    <span class="n">y</span><span class="o">=</span><span class="nb">slice</span><span class="p">(</span><span class="mi">100</span><span class="p">,</span> <span class="mi">164</span><span class="p">),</span>
+    <span class="n">x</span><span class="o">=</span><span class="nb">slice</span><span class="p">(</span><span class="mi">100</span><span class="p">,</span> <span class="mi">164</span><span class="p">),</span>
+    <span class="n">level</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span>
+<span class="p">)</span>
+</pre></div>
+</div>
+<p>With <code class="docutils literal notranslate"><span class="pre">aligned=True</span></code>, <code class="docutils literal notranslate"><span class="pre">write_image_region</span></code> and <code class="docutils literal notranslate"><span class="pre">write_label_region</span></code> raise <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> unless the region starts and ends on the shard grid (the chunk grid on zarr v2 or without shards) of every level they write. Only such regions are safe to write from several processes at once.</p>
+</section>
+<section id="read-a-region-with-a-halo">
+<h2>Read a region with a halo<a class="headerlink" href="#read-a-region-with-a-halo" title="Link to this heading"></a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">read_region</span></code> reads one region of a level, plus a halo on the spatial axes (clipped at the image edge), e.g. to segment a tile with context and keep only its core:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">z</span> <span class="o">=</span> <span class="n">mm</span><span class="o">.</span><span class="n">ZarrManager</span><span class="p">(</span><span class="s2">"raw.ome.zarr"</span><span class="p">)</span>
+<span class="n">r</span> <span class="o">=</span> <span class="n">z</span><span class="o">.</span><span class="n">read_region</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="n">t</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="n">c</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span> <span class="n">z</span><span class="o">=</span><span class="p">(</span><span class="mi">10</span><span class="p">,</span> <span class="mi">20</span><span class="p">),</span> <span class="n">y</span><span class="o">=</span><span class="p">(</span><span class="mi">512</span><span class="p">,</span> <span class="mi">1024</span><span class="p">),</span> <span class="n">x</span><span class="o">=</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">512</span><span class="p">),</span> <span class="n">halo</span><span class="o">=</span><span class="mi">16</span><span class="p">)</span>  <span class="c1"># level 1, pixels</span>
+<span class="n">r</span><span class="o">.</span><span class="n">data</span>    <span class="c1"># the block read, halo included</span>
+<span class="n">r</span><span class="o">.</span><span class="n">core</span>    <span class="c1"># the region alone (r.data[r.crop])</span>
+<span class="n">r</span><span class="o">.</span><span class="n">bounds</span><span class="p">,</span> <span class="n">r</span><span class="o">.</span><span class="n">window</span><span class="p">,</span> <span class="n">r</span><span class="o">.</span><span class="n">halo</span>   <span class="c1"># pixel bounds of the region and of the block; halo actually read</span>
+
+<span class="c1"># bounds and halo in physical units, with the level's scale and translation</span>
+<span class="n">r</span> <span class="o">=</span> <span class="n">z</span><span class="o">.</span><span class="n">read_region</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="n">y</span><span class="o">=</span><span class="p">(</span><span class="mf">250.0</span><span class="p">,</span> <span class="mf">500.0</span><span class="p">),</span> <span class="n">x</span><span class="o">=</span><span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="mf">250.0</span><span class="p">),</span> <span class="n">halo</span><span class="o">=</span><span class="mf">8.0</span><span class="p">,</span> <span class="n">physical</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="n">r</span><span class="o">.</span><span class="n">core_translation</span><span class="p">()</span>  <span class="c1"># translation of an image holding only the core</span>
+</pre></div>
+</div>
+<p>Labels segmented from a region can be written as their own label image, placed where the region is and following the image it was read from:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">r</span> <span class="o">=</span> <span class="n">z</span><span class="o">.</span><span class="n">read_region</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="n">z</span><span class="o">=</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">40</span><span class="p">),</span> <span class="n">y</span><span class="o">=</span><span class="p">(</span><span class="mi">512</span><span class="p">,</span> <span class="mi">1024</span><span class="p">),</span> <span class="n">x</span><span class="o">=</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">512</span><span class="p">),</span> <span class="n">halo</span><span class="o">=</span><span class="mi">16</span><span class="p">)</span>
+<span class="n">labels</span> <span class="o">=</span> <span class="n">segment</span><span class="p">(</span><span class="n">r</span><span class="o">.</span><span class="n">data</span><span class="p">)</span>                                  <span class="c1"># the block, halo included (or only r.core)</span>
+<span class="n">r</span><span class="o">.</span><span class="n">to_label_image</span><span class="p">(</span><span class="n">labels</span><span class="p">,</span> <span class="s2">"tile_labels.ome.zarr"</span><span class="p">)</span>          <span class="c1"># cropped to the core, uint32, marked as labels</span>
+<span class="n">r</span><span class="o">.</span><span class="n">to_label_image</span><span class="p">(</span><span class="n">labels</span><span class="p">,</span> <span class="s2">"tile_labels.ome.zarr"</span><span class="p">,</span> <span class="n">num_levels</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">overwrite</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>  <span class="c1"># level 0 only</span>
+</pre></div>
+</div>
+<p>The image sits at <code class="docutils literal notranslate"><span class="pre">r.core_translation()</span></code> with the voxel size of the level read. Its units, time step, chunks (clipped to the labels) and format come from the source image (NGFF 0.4 / zarr v2 for a 0.4 source, else 0.5 / zarr v3; <code class="docutils literal notranslate"><span class="pre">ngff_version</span></code>/<code class="docutils literal notranslate"><span class="pre">zarr_format</span></code> override it). Its pyramid follows the source from the level read on, sampled with <code class="docutils literal notranslate"><span class="pre">method=&quot;nearest&quot;</span></code> (or <code class="docutils literal notranslate"><span class="pre">&quot;mode&quot;</span></code>) so ids are never mixed: <code class="docutils literal notranslate"><span class="pre">zarrsmith.utils.dataset_ops.infer_downscale_factors(metadata,</span> <span class="pre">start_level)</span></code> gives that number of levels and factor for any image. With a <code class="docutils literal notranslate"><span class="pre">t</span></code> axis in the region, the labels may keep it or hold one timepoint. Other keywords (<code class="docutils literal notranslate"><span class="pre">shards</span></code>, <code class="docutils literal notranslate"><span class="pre">compressor</span></code>, …) go to the writer.</p>
+<p><code class="docutils literal notranslate"><span class="pre">group=&quot;seg&quot;</span></code> or <code class="docutils literal notranslate"><span class="pre">group=&quot;labels/nuclei&quot;</span></code> reads another image of the store. The conversions are also available on their own in <code class="docutils literal notranslate"><span class="pre">zarrsmith.utils.region</span></code>: <code class="docutils literal notranslate"><span class="pre">physical_to_pixel_bounds</span></code>, <code class="docutils literal notranslate"><span class="pre">pixel_to_physical_bounds</span></code>, <code class="docutils literal notranslate"><span class="pre">physical_to_pixels</span></code> and <code class="docutils literal notranslate"><span class="pre">halo_window</span></code>. Positions follow NGFF 0.6, where a translation is the centre of the first pixel: pixel <code class="docutils literal notranslate"><span class="pre">i</span></code> covers <code class="docutils literal notranslate"><span class="pre">[t</span> <span class="pre">+</span> <span class="pre">(i</span> <span class="pre">-</span> <span class="pre">1/2)</span> <span class="pre">s,</span> <span class="pre">t</span> <span class="pre">+</span> <span class="pre">(i</span> <span class="pre">+</span> <span class="pre">1/2)</span> <span class="pre">s)</span></code>, and physical bounds take every pixel they overlap.</p>
+</section>
+<section id="plan-tiles-for-parallel-processing">
+<h2>Plan tiles for parallel processing<a class="headerlink" href="#plan-tiles-for-parallel-processing" title="Link to this heading"></a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">plan_tiles</span></code> cuts the spatial axes of one level into overlapping tiles, and gives the layout of an output that every tile can write to in parallel:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">zarrsmith.utils.allocate</span><span class="w"> </span><span class="kn">import</span> <span class="n">allocate_zarr</span>
+
+<span class="n">raw</span> <span class="o">=</span> <span class="n">mm</span><span class="o">.</span><span class="n">ZarrManager</span><span class="p">(</span><span class="s2">"raw.ome.zarr"</span><span class="p">)</span>
+<span class="n">plan</span> <span class="o">=</span> <span class="n">raw</span><span class="o">.</span><span class="n">plan_tiles</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="n">tile_size</span><span class="o">=</span><span class="p">{</span><span class="s2">"y"</span><span class="p">:</span> <span class="mi">1024</span><span class="p">,</span> <span class="s2">"x"</span><span class="p">:</span> <span class="mi">1024</span><span class="p">},</span> <span class="n">overlap</span><span class="o">=</span><span class="mi">64</span><span class="p">,</span> <span class="n">halo</span><span class="o">=</span><span class="mi">32</span><span class="p">)</span>  <span class="c1"># z is not split</span>
+<span class="n">plan</span><span class="o">.</span><span class="n">tiles</span>            <span class="c1"># Tile(index, grid, bounds) in level-1 pixels, numbered from 1 in z, y, x order</span>
+<span class="n">plan</span><span class="o">.</span><span class="n">rows</span><span class="p">()</span>           <span class="c1"># one dict per tile (bounds, tile size, overlap), e.g. for a CSV</span>
+<span class="n">plan</span><span class="o">.</span><span class="n">neighbors</span><span class="p">(</span><span class="n">tile</span><span class="p">)</span>  <span class="c1"># the next tile along z, y and x (None at the end of an axis)</span>
+<span class="c1"># the tiles CSV of `zarrsmith plan-tiles`: bounds, planned size and overlap, forward neighbours</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">zarrsmith.utils.tiling</span><span class="w"> </span><span class="kn">import</span> <span class="n">write_tiles_csv</span>
+<span class="n">write_tiles_csv</span><span class="p">(</span><span class="n">plan</span><span class="p">,</span> <span class="s2">"tiles.csv"</span><span class="p">,</span> <span class="n">source_id</span><span class="o">=</span><span class="s2">"raw"</span><span class="p">,</span> <span class="n">input_uri</span><span class="o">=</span><span class="s2">"raw.ome.zarr"</span><span class="p">)</span>
+
+<span class="n">allocate_zarr</span><span class="p">(</span><span class="s2">"seg.ome.zarr"</span><span class="p">,</span> <span class="n">template</span><span class="o">=</span><span class="s2">"raw.ome.zarr"</span><span class="p">,</span> <span class="n">data_type</span><span class="o">=</span><span class="s2">"label"</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="s2">"uint32"</span><span class="p">,</span>
+              <span class="o">**</span><span class="n">plan</span><span class="o">.</span><span class="n">allocate_kwargs</span><span class="p">(</span><span class="s2">"tzyx"</span><span class="p">))</span>  <span class="c1"># level 1, cropped to the ROI, shard = stride, one level</span>
+
+<span class="n">seg</span> <span class="o">=</span> <span class="n">mm</span><span class="o">.</span><span class="n">ZarrManager</span><span class="p">(</span><span class="s2">"seg.ome.zarr"</span><span class="p">,</span> <span class="n">mode</span><span class="o">=</span><span class="s2">"r+"</span><span class="p">)</span>
+<span class="k">for</span> <span class="n">tile</span> <span class="ow">in</span> <span class="n">plan</span><span class="o">.</span><span class="n">tiles</span><span class="p">:</span>                        <span class="c1"># in practice, one job per tile</span>
+    <span class="n">core</span> <span class="o">=</span> <span class="n">plan</span><span class="o">.</span><span class="n">core</span><span class="p">(</span><span class="n">tile</span><span class="p">)</span>                     <span class="c1"># the part this tile writes: up to the next tile's start</span>
+    <span class="n">r</span> <span class="o">=</span> <span class="n">raw</span><span class="o">.</span><span class="n">read_region</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="n">c</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="n">halo</span><span class="o">=</span><span class="n">plan</span><span class="o">.</span><span class="n">halo</span><span class="p">,</span> <span class="o">**</span><span class="n">core</span><span class="p">)</span>
+    <span class="n">labels</span> <span class="o">=</span> <span class="n">segment</span><span class="p">(</span><span class="n">r</span><span class="o">.</span><span class="n">data</span><span class="p">)[</span><span class="n">r</span><span class="o">.</span><span class="n">crop</span><span class="p">]</span>           <span class="c1"># segment with context, keep the core</span>
+    <span class="n">seg</span><span class="o">.</span><span class="n">write_label_region</span><span class="p">(</span><span class="n">labels</span><span class="p">,</span> <span class="n">aligned</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="o">**</span><span class="n">plan</span><span class="o">.</span><span class="n">write_region</span><span class="p">(</span><span class="n">tile</span><span class="p">))</span>
+<span class="n">seg</span><span class="o">.</span><span class="n">populate_pyramid</span><span class="p">(</span><span class="n">num_levels</span><span class="o">=</span><span class="mi">4</span><span class="p">,</span> <span class="n">downscale_factor</span><span class="o">=</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="mi">2</span><span class="p">))</span>  <span class="c1"># e.g.; once every tile is written</span>
+</pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">allocate_kwargs</span></code> allocates <strong>one level</strong> (<code class="docutils literal notranslate"><span class="pre">num_levels=1</span></code>; pass another number, or <code class="docutils literal notranslate"><span class="pre">None</span></code> for the template’s levels, to change it), and the pyramid is built once every tile is written: a block of a coarser level spans several tiles, so the tiles cannot write it in parallel, and <code class="docutils literal notranslate"><span class="pre">aligned=True</span></code> refuses a write to an output with more levels. Give <code class="docutils literal notranslate"><span class="pre">populate_pyramid</span></code> the source’s factors (here not along z). <a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/examples/12_process_in_tiles.ipynb">Notebook 12</a> runs this on synthetic data, and the variant with one store per tile stitched by <code class="docutils literal notranslate"><span class="pre">zarrsmith</span> <span class="pre">fuse-labels</span></code>.</p>
+<p>Only z, y and x are tiled. By default (<code class="docutils literal notranslate"><span class="pre">split=&quot;t&quot;</span></code>) each write block holds one timepoint, so jobs can be split per tile and per timepoint: each writes <code class="docutils literal notranslate"><span class="pre">t=slice(k,</span> <span class="pre">k</span> <span class="pre">+</span> <span class="pre">1)</span></code> with <code class="docutils literal notranslate"><span class="pre">aligned=True</span></code> and holds one timepoint of its tile in memory. A job writing every timepoint of its tile writes several whole blocks, which is safe too. <code class="docutils literal notranslate"><span class="pre">split=&quot;&quot;</span></code> puts every timepoint of a tile in one block (fewer, larger files, but one job per tile); <code class="docutils literal notranslate"><span class="pre">split=&quot;tc&quot;</span></code> also splits channels. <code class="docutils literal notranslate"><span class="pre">crop={&quot;t&quot;:</span> <span class="pre">(0,</span> <span class="pre">5)}</span></code> keeps part of <code class="docutils literal notranslate"><span class="pre">t</span></code>.</p>
+<p>An axis without a tile size is not split: one tile spans the whole region of interest (<code class="docutils literal notranslate"><span class="pre">roi=</span></code>, the whole level by default). Tiles start every <code class="docutils literal notranslate"><span class="pre">stride</span> <span class="pre">=</span> <span class="pre">tile_size</span> <span class="pre">-</span> <span class="pre">overlap</span></code> pixels; each tile writes its <em>core</em>, from its start to the next tile’s start, so cores cover the ROI once. <code class="docutils literal notranslate"><span class="pre">allocate_kwargs</span></code> makes the output’s write block (the shard on zarr v3, with inner chunks dividing it; the chunk on zarr v2) equal to the stride on tiled axes and to the whole axis on the others, so each core is whole blocks and <code class="docutils literal notranslate"><span class="pre">aligned=True</span></code> passes. With <code class="docutils literal notranslate"><span class="pre">physical=True</span></code>, <code class="docutils literal notranslate"><span class="pre">roi</span></code>, <code class="docutils literal notranslate"><span class="pre">tile_size</span></code>, <code class="docutils literal notranslate"><span class="pre">overlap</span></code> and <code class="docutils literal notranslate"><span class="pre">halo</span></code> are in physical units. A last tile shorter than the halo (and than 2 pixels) is folded into the one before it.</p>
+<section id="cut-only-when-a-tile-would-not-fit">
+<h3>Cut only when a tile would not fit<a class="headerlink" href="#cut-only-when-a-tile-would-not-fit" title="Link to this heading"></a></h3>
+<p><code class="docutils literal notranslate"><span class="pre">max_tile_voxels</span></code> sets the most voxels one job may read for a tile, halo included, for example what fits in GPU memory. The image stays one tile if it fits; otherwise the axes without a <code class="docutils literal notranslate"><span class="pre">tile_size</span></code> are cut into as few tiles of about equal size as fit:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">plan</span> <span class="o">=</span> <span class="n">raw</span><span class="o">.</span><span class="n">plan_tiles</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">overlap</span><span class="o">=</span><span class="mi">64</span><span class="p">,</span> <span class="n">halo</span><span class="o">=</span><span class="mi">32</span><span class="p">,</span> <span class="n">max_tile_voxels</span><span class="o">=</span><span class="mi">400_000_000</span><span class="p">)</span>  <span class="c1"># e.g. Cellpose 3D on a full A100</span>
+<span class="n">plan</span> <span class="o">=</span> <span class="n">raw</span><span class="o">.</span><span class="n">plan_tiles</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">overlap</span><span class="o">=</span><span class="mi">64</span><span class="p">,</span> <span class="n">halo</span><span class="o">=</span><span class="mi">32</span><span class="p">,</span> <span class="n">max_tile_voxels</span><span class="o">=</span><span class="mi">400_000_000</span><span class="p">,</span>
+                      <span class="n">resize</span><span class="o">=</span><span class="mi">30</span> <span class="o">/</span> <span class="mi">15</span><span class="p">)</span>                                     <span class="c1"># Cellpose with diameter=15</span>
+<span class="n">plan</span><span class="o">.</span><span class="n">max_load_voxels</span>   <span class="c1"># largest tile read, halo included</span>
+</pre></div>
+</div>
+<ul class="simple">
+<li><p>The budget is per timepoint and channel: t and c are never tiled.</p></li>
+<li><p>Of every way to cut the axes, the plan with the least area between tiles wins, then the one with the fewest tiles. A short axis such as z usually stays whole, and tiles are compact instead of thin slabs (less overlap, halo and merging).</p></li>
+<li><p>Strides are multiples of a power of two: up to the default inner chunk (16 along z, 256 along y and x), and at most an eighth of the stride so rounding wastes little of the budget. <code class="docutils literal notranslate"><span class="pre">allocate_kwargs</span></code> then picks inner chunks that divide the stride.</p></li>
+<li><p>A <code class="docutils literal notranslate"><span class="pre">tile_size</span></code> given for an axis is kept and counts towards the budget.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">resize</span></code> is the factor by which the tool enlarges each tile before processing: the budget is checked against <code class="docutils literal notranslate"><span class="pre">voxels</span> <span class="pre">*</span> <span class="pre">resize</span> <span class="pre">**</span> <span class="pre">ndim</span></code>. Cellpose rescales objects to about 30 pixels, so use <code class="docutils literal notranslate"><span class="pre">30</span> <span class="pre">/</span> <span class="pre">diameter</span></code>.</p></li>
+</ul>
+</section>
+</section>
+<section id="project-threshold-mask-measure-and-filter-labels">
+<h2>Project, threshold, mask, measure and filter labels<a class="headerlink" href="#project-threshold-mask-measure-and-filter-labels" title="Link to this heading"></a></h2>
+<p>The functions behind <code class="docutils literal notranslate"><span class="pre">zarrsmith</span> <span class="pre">project</span></code>, <code class="docutils literal notranslate"><span class="pre">threshold</span></code>, <code class="docutils literal notranslate"><span class="pre">mask</span></code>, <code class="docutils literal notranslate"><span class="pre">measure</span></code> and <code class="docutils literal notranslate"><span class="pre">filter-labels</span></code> take opened images and return an <code class="docutils literal notranslate"><span class="pre">ArrayManager</span></code> (or a table), keeping the pyramid of the input level for level. <a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/examples/11_segment_and_measure.ipynb">Notebook 11</a> runs them on synthetic data:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">zarrsmith.utils.labels</span><span class="w"> </span><span class="kn">import</span> <span class="n">project</span><span class="p">,</span> <span class="n">threshold_labels</span><span class="p">,</span> <span class="n">mask_channel</span><span class="p">,</span> <span class="n">filter_labels</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">zarrsmith.utils.measure</span><span class="w"> </span><span class="kn">import</span> <span class="n">measure_labels</span>
+
+<span class="n">img</span> <span class="o">=</span> <span class="n">mm</span><span class="o">.</span><span class="n">ZarrManager</span><span class="p">(</span><span class="s2">"stack.ome.zarr"</span><span class="p">)</span>
+<span class="n">mip</span> <span class="o">=</span> <span class="n">project</span><span class="p">(</span><span class="n">img</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="s2">"z"</span><span class="p">,</span> <span class="n">method</span><span class="o">=</span><span class="s2">"max"</span><span class="p">)</span>                     <span class="c1"># lazy, every level</span>
+<span class="n">mip</span><span class="o">.</span><span class="n">to_zarr</span><span class="p">(</span><span class="s2">"mip.ome.zarr"</span><span class="p">)</span>
+<span class="n">mip</span> <span class="o">=</span> <span class="n">mm</span><span class="o">.</span><span class="n">ZarrManager</span><span class="p">(</span><span class="s2">"mip.ome.zarr"</span><span class="p">)</span>
+<span class="n">labels</span> <span class="o">=</span> <span class="n">threshold_labels</span><span class="p">(</span><span class="n">mip</span><span class="p">,</span> <span class="s2">"DAPI"</span><span class="p">,</span> <span class="n">level</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">factor</span><span class="o">=</span><span class="mf">1.1</span><span class="p">)</span>    <span class="c1"># Otsu, connected components; same ids on every level</span>
+<span class="n">labels</span><span class="o">.</span><span class="n">to_zarr</span><span class="p">(</span><span class="s2">"nuclei.ome.zarr"</span><span class="p">)</span>
+<span class="n">nuclei</span> <span class="o">=</span> <span class="n">mm</span><span class="o">.</span><span class="n">ZarrManager</span><span class="p">(</span><span class="s2">"nuclei.ome.zarr"</span><span class="p">)</span>
+<span class="n">table</span> <span class="o">=</span> <span class="n">measure_labels</span><span class="p">(</span><span class="n">mip</span><span class="p">,</span> <span class="n">nuclei</span><span class="p">,</span> <span class="n">channels</span><span class="o">=</span><span class="p">[</span><span class="s2">"DAPI"</span><span class="p">,</span> <span class="s2">"GFP"</span><span class="p">])</span>  <span class="c1"># a DataFrame, one row per label</span>
+<span class="n">kept_labels</span><span class="p">,</span> <span class="n">kept_rows</span> <span class="o">=</span> <span class="n">filter_labels</span><span class="p">(</span><span class="n">nuclei</span><span class="p">,</span> <span class="n">table</span><span class="p">,</span> <span class="p">{</span><span class="s2">"area"</span><span class="p">:</span> <span class="p">(</span><span class="mi">50</span><span class="p">,</span> <span class="kc">None</span><span class="p">),</span> <span class="s2">"solidity"</span><span class="p">:</span> <span class="p">(</span><span class="mf">0.8</span><span class="p">,</span> <span class="kc">None</span><span class="p">)})</span>
+<span class="n">clean</span> <span class="o">=</span> <span class="n">mask_channel</span><span class="p">(</span><span class="n">mip</span><span class="p">,</span> <span class="n">nuclei</span><span class="p">,</span> <span class="s2">"DAPI"</span><span class="p">)</span>                      <span class="c1"># every channel plus DAPI_clean</span>
+</pre></div>
+</div>
+<p>The threshold of <code class="docutils literal notranslate"><span class="pre">threshold_labels</span></code> is global and its labelling local, and the two steps are available on their own, for images of any size:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">zarrsmith.utils.labels</span><span class="w"> </span><span class="kn">import</span> <span class="n">otsu_value</span><span class="p">,</span> <span class="n">otsu_thresholds</span><span class="p">,</span> <span class="n">threshold_cutoffs</span><span class="p">,</span> <span class="n">threshold_region</span><span class="p">,</span> <span class="n">threshold_to_zarr</span>
+
+<span class="n">otsu_value</span><span class="p">(</span><span class="n">dask_array</span><span class="p">)</span>                                     <span class="c1"># = skimage threshold_otsu of the whole array, chunk by chunk</span>
+<span class="n">otsu_thresholds</span><span class="p">(</span><span class="n">img</span><span class="p">,</span> <span class="s2">"DAPI"</span><span class="p">,</span> <span class="n">level</span><span class="o">=</span><span class="mi">3</span><span class="p">)</span>                      <span class="c1"># per timepoint, over the whole level 3</span>
+<span class="n">cutoffs</span> <span class="o">=</span> <span class="n">threshold_cutoffs</span><span class="p">(</span><span class="n">img</span><span class="p">,</span> <span class="s2">"DAPI"</span><span class="p">,</span> <span class="n">factor</span><span class="o">=</span><span class="mf">1.1</span><span class="p">,</span> <span class="n">otsu_level</span><span class="o">=</span><span class="mi">3</span><span class="p">)</span>     <span class="c1"># or threshold=500 (one, or one per timepoint)</span>
+<span class="n">labels</span><span class="p">,</span> <span class="n">region</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">threshold_region</span><span class="p">(</span><span class="n">img</span><span class="p">,</span> <span class="s2">"DAPI"</span><span class="p">,</span> <span class="n">level</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="n">roi</span><span class="o">=</span><span class="p">{</span><span class="s2">"y"</span><span class="p">:</span> <span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">2048</span><span class="p">),</span> <span class="s2">"x"</span><span class="p">:</span> <span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">2048</span><span class="p">)},</span> <span class="n">cutoffs</span><span class="o">=</span><span class="n">cutoffs</span><span class="p">)</span>
+<span class="n">region</span><span class="o">.</span><span class="n">to_label_image</span><span class="p">(</span><span class="n">labels</span><span class="p">,</span> <span class="s2">"test.ome.zarr"</span><span class="p">)</span>             <span class="c1"># the region, placed at its position</span>
+<span class="n">threshold_to_zarr</span><span class="p">(</span><span class="n">img</span><span class="p">,</span> <span class="s2">"DAPI"</span><span class="p">,</span> <span class="s2">"nuclei.ome.zarr"</span><span class="p">,</span> <span class="n">level</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">otsu_level</span><span class="o">=</span><span class="mi">3</span><span class="p">)</span>   <span class="c1"># what `zarrsmith threshold` runs</span>
+</pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">format_limits</span></code> and <code class="docutils literal notranslate"><span class="pre">limits_mask</span></code> are the other way of <code class="docutils literal notranslate"><span class="pre">parse_limits</span></code> and the per-row test of <code class="docutils literal notranslate"><span class="pre">filter_labels</span></code>. <code class="docutils literal notranslate"><span class="pre">format_roi</span></code> writes a region as the <code class="docutils literal notranslate"><span class="pre">--roi</span></code> text (<code class="docutils literal notranslate"><span class="pre">&quot;y=0:2048;x=0:2048&quot;</span></code>); <code class="docutils literal notranslate"><span class="pre">threshold_cutoffs(...,</span> <span class="pre">otsu=values)</span></code> applies the factor to Otsu values already computed (what the napari preview does when the factor changes).</p>
+<p><code class="docutils literal notranslate"><span class="pre">fit_shape(array,</span> <span class="pre">shape)</span></code> crops or zero-pads an array at the high end of each axis (levels of separately built pyramids can differ by a pixel), and <code class="docutils literal notranslate"><span class="pre">resolve_channel(spec,</span> <span class="pre">names,</span> <span class="pre">n)</span></code> turns a channel index or name into an index.</p>
+</section>
+<section id="allocate-an-image-and-build-its-pyramid-in-place">
+<h2>Allocate an image and build its pyramid in place<a class="headerlink" href="#allocate-an-image-and-build-its-pyramid-in-place" title="Link to this heading"></a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">allocate_zarr</span></code> creates an empty image from a template (what <a class="reference internal" href="cli.html"><span class="std std-doc"><code class="docutils literal notranslate"><span class="pre">zarrsmith</span> <span class="pre">allocate</span></code></span></a> runs), with the template’s pyramid levels by default. <code class="docutils literal notranslate"><span class="pre">populate_pyramid</span></code> fills or replaces the levels on disk after <code class="docutils literal notranslate"><span class="pre">start_level</span></code> (default 0, an index or a dataset path), from that level, one task per output shard (chunk on zarr v2). The start level and the levels above it are kept; <code class="docutils literal notranslate"><span class="pre">num_levels</span></code> counts every level from level 0. Without <code class="docutils literal notranslate"><span class="pre">num_levels</span></code> or <code class="docutils literal notranslate"><span class="pre">downscale_factor</span></code>, it keeps the levels the image already has:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">zarrsmith.utils.allocate</span><span class="w"> </span><span class="kn">import</span> <span class="n">allocate_zarr</span>
+
+<span class="n">allocate_zarr</span><span class="p">(</span><span class="s2">"seg.ome.zarr"</span><span class="p">,</span> <span class="n">template</span><span class="o">=</span><span class="s2">"raw.ome.zarr"</span><span class="p">,</span> <span class="n">data_type</span><span class="o">=</span><span class="s2">"label"</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="s2">"uint32"</span><span class="p">,</span>
+              <span class="n">crop</span><span class="o">=</span><span class="p">{</span><span class="s2">"t"</span><span class="p">:</span> <span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">10</span><span class="p">)},</span> <span class="n">extra_attributes</span><span class="o">=</span><span class="p">{</span><span class="s2">"t_range"</span><span class="p">:</span> <span class="p">[</span><span class="mi">0</span><span class="p">,</span> <span class="mi">10</span><span class="p">]})</span>
+<span class="c1"># translation= takes the stored format, {"z": .., "y": .., "x": ..}; axes left out keep the template's origin</span>
+<span class="c1"># start_level=1 makes level 1 of the template the output's level 0 (crop is then in level-1 pixels)</span>
+
+<span class="n">z</span> <span class="o">=</span> <span class="n">mm</span><span class="o">.</span><span class="n">ZarrManager</span><span class="p">(</span><span class="s2">"seg.ome.zarr"</span><span class="p">,</span> <span class="n">mode</span><span class="o">=</span><span class="s2">"r+"</span><span class="p">)</span>
+<span class="n">z</span><span class="o">.</span><span class="n">write_label_region</span><span class="p">(</span><span class="n">labels</span><span class="p">,</span> <span class="n">aligned</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="n">z</span><span class="o">.</span><span class="n">populate_pyramid</span><span class="p">()</span>                              <span class="c1"># the levels allocate laid out, from the template</span>
+<span class="n">z</span><span class="o">.</span><span class="n">populate_pyramid</span><span class="p">(</span><span class="n">num_levels</span><span class="o">=</span><span class="mi">4</span><span class="p">,</span> <span class="n">method</span><span class="o">=</span><span class="s2">"mode"</span><span class="p">)</span>  <span class="c1"># also group="labels/nuclei"</span>
+<span class="n">z</span><span class="o">.</span><span class="n">populate_pyramid</span><span class="p">(</span><span class="n">num_levels</span><span class="o">=</span><span class="mi">6</span><span class="p">,</span> <span class="n">start_level</span><span class="o">=</span><span class="mi">2</span><span class="p">)</span>   <span class="c1"># keep levels 0-2, rebuild 3-5 from level 2</span>
+</pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">method</span></code> is <code class="docutils literal notranslate"><span class="pre">&quot;mean&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;nearest&quot;</span></code> or <code class="docutils literal notranslate"><span class="pre">&quot;mode&quot;</span></code>; by default <code class="docutils literal notranslate"><span class="pre">&quot;nearest&quot;</span></code> for labels and <code class="docutils literal notranslate"><span class="pre">&quot;mean&quot;</span></code> otherwise. The lazy <code class="docutils literal notranslate"><span class="pre">build_pyramid</span></code> (what <code class="docutils literal notranslate"><span class="pre">zarrsmith</span> <span class="pre">convert</span></code> and the napari Convert widget use; <code class="docutils literal notranslate"><span class="pre">-me/--method</span></code> and <em>Downsampling</em> there) takes <code class="docutils literal notranslate"><span class="pre">method</span></code> too, with the same default, as does <code class="docutils literal notranslate"><span class="pre">fuse_tiles</span></code> (<code class="docutils literal notranslate"><span class="pre">pyramid_method</span></code>, which fills the levels in place like <code class="docutils literal notranslate"><span class="pre">populate_pyramid</span></code>). Every pyramid zarrsmith writes, and every image <code class="docutils literal notranslate"><span class="pre">allocate_zarr</span></code> creates, records its method in the <code class="docutils literal notranslate"><span class="pre">multiscales</span></code> <code class="docutils literal notranslate"><span class="pre">type</span></code> and <code class="docutils literal notranslate"><span class="pre">metadata</span></code> fields, as the NGFF spec recommends, and <code class="docutils literal notranslate"><span class="pre">write_image_region</span></code> / <code class="docutils literal notranslate"><span class="pre">write_label_region</span></code> refresh the coarser levels with that method, so data and level translations stay consistent. A store that records no method is refreshed with <code class="docutils literal notranslate"><span class="pre">&quot;nearest&quot;</span></code>, as before.</p>
+<p>A sharded level is built one inner chunk at a time, so each task holds one output shard plus one chunk’s source window; the number of threads is limited to what fits in memory, sharded or not.</p>
+<p>NGFF 0.6 stores can be read (axes from <code class="docutils literal notranslate"><span class="pre">coordinateSystems</span></code>, <code class="docutils literal notranslate"><span class="pre">scale</span></code>/<code class="docutils literal notranslate"><span class="pre">translation</span></code> from a <code class="docutils literal notranslate"><span class="pre">sequence</span></code>), but zarrsmith writes only 0.4 and 0.5: <code class="docutils literal notranslate"><span class="pre">populate_pyramid</span></code> and <code class="docutils literal notranslate"><span class="pre">create_empty_group</span></code> refuse a 0.6 store rather than mix versions, and <code class="docutils literal notranslate"><span class="pre">allocate_zarr</span></code> from a 0.6 template writes 0.5.</p>
+</section>
+<section id="origins-and-custom-attributes">
+<h2>Origins and custom attributes<a class="headerlink" href="#origins-and-custom-attributes" title="Link to this heading"></a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">metadata[&quot;translations&quot;]</span></code> holds one position per level as a dict keyed by spatial axis, e.g. <code class="docutils literal notranslate"><span class="pre">{&quot;z&quot;:</span> <span class="pre">0.0,</span> <span class="pre">&quot;y&quot;:</span> <span class="pre">1200.5,</span> <span class="pre">&quot;x&quot;:</span> <span class="pre">-340.0}</span></code> (see <a class="reference internal" href="readers.html#position-translation"><span class="std std-ref">readers</span></a>), written as a <code class="docutils literal notranslate"><span class="pre">translation</span></code> after each level’s <code class="docutils literal notranslate"><span class="pre">scale</span></code> and read back from any store that has one. It is <code class="docutils literal notranslate"><span class="pre">None</span></code> when the position is unknown, and then none is written; an all-zero position is not written either, which NGFF reads the same way. Subsetting moves it to the first kept pixel; a crop of a dataset without a position records where it was cut from (its first voxel in the source), so a crop away from voxel 0 always has one. Coarser levels follow the NGFF 0.6 convention (<code class="docutils literal notranslate"><span class="pre">zarrsmith.utils.translation.pyramid_translations</span></code>): <code class="docutils literal notranslate"><span class="pre">mean</span></code>/<code class="docutils literal notranslate"><span class="pre">mode</span></code> levels sit at <code class="docutils literal notranslate"><span class="pre">t0</span> <span class="pre">+</span> <span class="pre">(s_k</span> <span class="pre">-</span> <span class="pre">s0)</span> <span class="pre">/</span> <span class="pre">2</span></code>, <code class="docutils literal notranslate"><span class="pre">nearest</span></code> levels at <code class="docutils literal notranslate"><span class="pre">t0</span></code>.</p>
+<p><code class="docutils literal notranslate"><span class="pre">metadata[&quot;extra_attributes&quot;]</span></code> holds the group attributes that are not NGFF metadata, such as a pipeline’s <code class="docutils literal notranslate"><span class="pre">t_range</span></code>. They are read from a store and written back next to <code class="docutils literal notranslate"><span class="pre">multiscales</span></code> on zarr v2, and next to (not inside) <code class="docutils literal notranslate"><span class="pre">ome</span></code> on zarr v3. Both can be changed with <code class="docutils literal notranslate"><span class="pre">update_metadata</span></code>.</p>
+</section>
+<section id="display-window">
+<h2>Display window<a class="headerlink" href="#display-window" title="Link to this heading"></a></h2>
+<p>Viewers open each channel of an OME-Zarr with its OMERO display window (<code class="docutils literal notranslate"><span class="pre">window</span></code> <code class="docutils literal notranslate"><span class="pre">start</span></code>/<code class="docutils literal notranslate"><span class="pre">end</span></code>) as the contrast. Every write of intensity data (<code class="docutils literal notranslate"><span class="pre">to_zarr</span></code>, <code class="docutils literal notranslate"><span class="pre">zarrsmith</span> <span class="pre">convert</span></code>, the napari converter) sets it to the 0.5th-99.9th percentile of the channel’s non-zero values, so images do not open nearly black over the whole range of their data type; <code class="docutils literal notranslate"><span class="pre">min</span></code>/<code class="docutils literal notranslate"><span class="pre">max</span></code> keep that range. The window is estimated after writing, from the coarsest level of the output: whole chunks from the centre of the image, about 4 million voxels per channel at up to 3 timepoints, so the cost does not grow with the image, even without a pyramid. A fusion sets the window from the fused values instead. <code class="docutils literal notranslate"><span class="pre">display_window=False</span></code> keeps the whole range.</p>
+<p><code class="docutils literal notranslate"><span class="pre">ZarrManager</span></code> reads the windows into <code class="docutils literal notranslate"><span class="pre">metadata[&quot;channel_windows&quot;]</span></code> (one <code class="docutils literal notranslate"><span class="pre">(start,</span> <span class="pre">end)</span></code> per channel, <code class="docutils literal notranslate"><span class="pre">None</span></code> for a channel left at the whole range), keeps them through channel subsets and reordering, and writes them again on <code class="docutils literal notranslate"><span class="pre">to_zarr</span></code>. <code class="docutils literal notranslate"><span class="pre">visualize()</span></code> opens the channels at their window, with the contrast slider over the whole range of the data type so it can still be widened (napari-ome-zarr limits the slider to the window). Set them with <code class="docutils literal notranslate"><span class="pre">update_metadata({&quot;channel_windows&quot;:</span> <span class="pre">[...]})</span></code>.</p>
+</section>
+<section id="update-the-metadata-of-a-store-in-place">
+<h2>Update the metadata of a store in place<a class="headerlink" href="#update-the-metadata-of-a-store-in-place" title="Link to this heading"></a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">update_metadata</span></code> changes the in-memory metadata, which reaches disk with <code class="docutils literal notranslate"><span class="pre">to_zarr</span></code>. On a <code class="docutils literal notranslate"><span class="pre">ZarrManager</span></code>, <code class="docutils literal notranslate"><span class="pre">in_place=True</span></code> also writes the updates into the store’s NGFF attributes, without copying any data:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">z</span> <span class="o">=</span> <span class="n">mm</span><span class="o">.</span><span class="n">ZarrManager</span><span class="p">(</span><span class="s2">"image.ome.zarr"</span><span class="p">,</span> <span class="n">mode</span><span class="o">=</span><span class="s2">"r+"</span><span class="p">)</span>
+<span class="n">z</span><span class="o">.</span><span class="n">update_metadata</span><span class="p">({</span><span class="s2">"channel_names"</span><span class="p">:</span> <span class="p">[</span><span class="s2">"GFP"</span><span class="p">,</span> <span class="s2">"RFP"</span><span class="p">],</span> <span class="s2">"scales"</span><span class="p">:</span> <span class="p">[(</span><span class="mf">2.0</span><span class="p">,</span> <span class="mf">0.5</span><span class="p">,</span> <span class="mf">0.5</span><span class="p">),</span> <span class="p">(</span><span class="mf">4.0</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">)]},</span> <span class="n">in_place</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+</pre></div>
+</div>
+<p>It takes the same keys and applies them to the root image, its groups and its labels (<code class="docutils literal notranslate"><span class="pre">include_groups</span></code>, <code class="docutils literal notranslate"><span class="pre">include_labels</span></code>). <code class="docutils literal notranslate"><span class="pre">channel_windows</span></code> sets the display window (contrast) of each channel, e.g. <code class="docutils literal notranslate"><span class="pre">{&quot;channel_windows&quot;:</span> <span class="pre">[(110,</span> <span class="pre">1170),</span> <span class="pre">None]}</span></code>: <code class="docutils literal notranslate"><span class="pre">None</span></code> estimates that channel’s window from the stored data (<code class="docutils literal notranslate"><span class="pre">None</span></code> alone: every channel), and label images are skipped. It needs <code class="docutils literal notranslate"><span class="pre">mode=&quot;r+&quot;</span></code> (or <code class="docutils literal notranslate"><span class="pre">&quot;a&quot;</span></code>) and an NGFF 0.4 or 0.5 store. Only the entries tied to the updated keys are rewritten: the coordinate transformations (<code class="docutils literal notranslate"><span class="pre">scales</span></code>, <code class="docutils literal notranslate"><span class="pre">translations</span></code>, <code class="docutils literal notranslate"><span class="pre">time_increment</span></code>), the axes units (<code class="docutils literal notranslate"><span class="pre">units</span></code>, <code class="docutils literal notranslate"><span class="pre">time_increment_unit</span></code>), the label, color and display window of the OMERO channels, the <code class="docutils literal notranslate"><span class="pre">image-label</span></code> block (<code class="docutils literal notranslate"><span class="pre">data_type</span></code>) and the custom attributes (<code class="docutils literal notranslate"><span class="pre">extra_attributes</span></code>). Dataset paths, display windows and every other attribute are kept. Every dataset is checked before anything is written, so a refused update changes neither the store nor the manager. A dataset already changed in memory (<code class="docutils literal notranslate"><span class="pre">subset_dataset</span></code>, <code class="docutils literal notranslate"><span class="pre">build_pyramid</span></code>, <code class="docutils literal notranslate"><span class="pre">reorder_channels</span></code>, …) no longer matches its arrays on disk and is refused: write it with <code class="docutils literal notranslate"><span class="pre">to_zarr</span></code>.</p>
+</section>
+<section id="change-the-pixel-size">
+<h2>Change the pixel size<a class="headerlink" href="#change-the-pixel-size" title="Link to this heading"></a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">resample_dataset</span></code> gives a dataset a new pixel size and rescales the data accordingly. Nothing is computed until the dataset is written, and it works with every manager:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">z</span> <span class="o">=</span> <span class="n">mm</span><span class="o">.</span><span class="n">ZarrManager</span><span class="p">(</span><span class="s2">"input.zarr"</span><span class="p">)</span>
+<span class="n">z</span><span class="o">.</span><span class="n">resample_dataset</span><span class="p">({</span><span class="s2">"z"</span><span class="p">:</span> <span class="mf">1.0</span><span class="p">,</span> <span class="s2">"y"</span><span class="p">:</span> <span class="mf">0.5</span><span class="p">,</span> <span class="s2">"x"</span><span class="p">:</span> <span class="mf">0.5</span><span class="p">})</span>  <span class="c1"># one value per axis; omitted axes are kept</span>
+<span class="n">z</span><span class="o">.</span><span class="n">to_zarr</span><span class="p">(</span><span class="s2">"resampled.zarr"</span><span class="p">)</span>
+</pre></div>
+</div>
+<p>Images use linear interpolation, with anti-aliasing on the axes that shrink; labels use nearest neighbour. The pyramid is rebuilt with the same number of levels. <code class="docutils literal notranslate"><span class="pre">fast=True</span></code> reads images from the coarsest pyramid level still fine enough instead of level 0: much less data, but the result keeps the aliasing of that level.</p>
+<p>For large stores, <code class="docutils literal notranslate"><span class="pre">resample_to_zarr</span></code> computes one batch at a time, keeps the compression of the input, and fits the chunks and shards to each level. It is what <a class="reference internal" href="cli.html"><span class="std std-doc"><code class="docutils literal notranslate"><span class="pre">zarrsmith</span> <span class="pre">resample</span></code></span></a> runs:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">z</span> <span class="o">=</span> <span class="n">mm</span><span class="o">.</span><span class="n">ZarrManager</span><span class="p">(</span><span class="s2">"input.zarr"</span><span class="p">)</span>
+<span class="n">resampled</span> <span class="o">=</span> <span class="n">z</span><span class="o">.</span><span class="n">resample_to_zarr</span><span class="p">(</span><span class="s2">"resampled.zarr"</span><span class="p">,</span> <span class="p">{</span><span class="s2">"z"</span><span class="p">:</span> <span class="mf">1.0</span><span class="p">,</span> <span class="s2">"y"</span><span class="p">:</span> <span class="mf">0.5</span><span class="p">,</span> <span class="s2">"x"</span><span class="p">:</span> <span class="mf">0.5</span><span class="p">})</span>
+</pre></div>
+</div>
+</section>
+<section id="correct-the-chromatic-shift-between-channels">
+<h2>Correct the chromatic shift between channels<a class="headerlink" href="#correct-the-chromatic-shift-between-channels" title="Link to this heading"></a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">ZarrManager</span></code> can measure the axial (Z) offset between the channels of a light-sheet dataset on the sample itself and write a corrected copy with the same structure as the input:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">z</span> <span class="o">=</span> <span class="n">mm</span><span class="o">.</span><span class="n">ZarrManager</span><span class="p">(</span><span class="s2">"input.zarr"</span><span class="p">)</span>
+<span class="n">out</span> <span class="o">=</span> <span class="n">z</span><span class="o">.</span><span class="n">correct_chromatic_shift</span><span class="p">(</span><span class="s2">"corrected.zarr"</span><span class="p">,</span> <span class="n">reference_channel</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="n">timepoint</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
+</pre></div>
+</div>
+<p>See <a class="reference internal" href="chromatic-shift.html"><span class="std std-doc">Chromatic shift correction</span></a> for how the shift is measured, the options and how to check the result.</p>
+</section>
+</section>
+
+
+           </div>
+          </div>
+          <footer><div class="rst-footer-buttons" role="navigation" aria-label="Footer">
+        <a href="readers.html" class="btn btn-neutral float-left" title="Readers and conventions" accesskey="p" rel="prev"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> Previous</a>
+        <a href="mosaic.html" class="btn btn-neutral float-right" title="Mosaics: raw tiles and fusion" accesskey="n" rel="next">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
+    </div>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Copyright 2023, European Molecular Biology Laboratory (EMBL).</p>
+  </div>
+
+  Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    provided by <a href="https://readthedocs.org">Read the Docs</a>.
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>

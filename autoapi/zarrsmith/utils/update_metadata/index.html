@@ -1,0 +1,230 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" data-content_root="../../../../">
+<head>
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>zarrsmith.utils.update_metadata &mdash; ZarrSmith 0.7.1.dev2+g9d70743f7 documentation</title>
+      <link rel="stylesheet" type="text/css" href="../../../../_static/pygments.css?v=b86133f3" />
+      <link rel="stylesheet" type="text/css" href="../../../../_static/css/theme.css?v=9edc463e" />
+      <link rel="stylesheet" type="text/css" href="../../../../_static/graphviz.css?v=4ae1632d" />
+
+  
+      <script src="../../../../_static/jquery.js?v=5d32c60e"></script>
+      <script src="../../../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="../../../../_static/documentation_options.js?v=5bc44ce7"></script>
+      <script src="../../../../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="../../../../_static/js/theme.js"></script>
+    <link rel="index" title="Index" href="../../../../genindex.html" />
+    <link rel="search" title="Search" href="../../../../search.html" />
+    <link rel="next" title="zarrsmith.utils.visualize" href="../visualize/index.html" />
+    <link rel="prev" title="zarrsmith.utils.units" href="../units/index.html" /> 
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="../../../../index.html" class="icon icon-home">
+            ZarrSmith
+              <img src="../../../../_static/zarrsmith-icon.svg" class="logo" alt="Logo"/>
+          </a>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../../../../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <p class="caption" role="heading"><span class="caption-text">Getting started</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../../installation.html">Installation and versioning</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../readers.html">Readers and conventions</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Working with data</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../../python-api.html">Python API</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../mosaic.html">Mosaics: raw tiles and fusion</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../chromatic-shift.html">Chromatic shift correction</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../advanced.html">Advanced writing options</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Interfaces</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../../cli.html">Command line</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../napari-plugin.html">Napari plugin</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Reference</span></p>
+<ul class="current">
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_reference.html">API reference</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../contributing.html">Contributing and extending ZarrSmith</a></li>
+<li class="toctree-l1 current"><a class="reference internal" href="../../../index.html">API Reference</a><ul class="current">
+<li class="toctree-l2 current"><a class="reference internal" href="../../index.html">zarrsmith</a><ul class="current">
+<li class="toctree-l3 current"><a class="reference internal" href="../../index.html#submodules">Submodules</a><ul class="current">
+<li class="toctree-l4"><a class="reference internal" href="../../_version/index.html">zarrsmith._version</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../cli/index.html">zarrsmith.cli</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../microscope_manager/index.html">zarrsmith.microscope_manager</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../mosaic_manager/index.html">zarrsmith.mosaic_manager</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../napari/index.html">zarrsmith.napari</a></li>
+<li class="toctree-l4 current"><a class="reference internal" href="../index.html">zarrsmith.utils</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../index.html#attributes">Attributes</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../index.html#package-contents">Package Contents</a></li>
+</ul>
+</li>
+</ul>
+</li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../../../../index.html">ZarrSmith</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="../../../../index.html" class="icon icon-home" aria-label="Home"></a></li>
+          <li class="breadcrumb-item"><a href="../../../../api_reference.html">API reference</a></li>
+          <li class="breadcrumb-item"><a href="../../index.html">zarrsmith</a></li>
+          <li class="breadcrumb-item"><a href="../index.html">zarrsmith.utils</a></li>
+      <li class="breadcrumb-item active">zarrsmith.utils.update_metadata</li>
+      <li class="wy-breadcrumbs-aside">
+            <a href="../../../../_sources/autoapi/zarrsmith/utils/update_metadata/index.rst.txt" rel="nofollow"> View page source</a>
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+             
+  <section id="module-zarrsmith.utils.update_metadata">
+<span id="zarrsmith-utils-update-metadata"></span><h1>zarrsmith.utils.update_metadata<a class="headerlink" href="#module-zarrsmith.utils.update_metadata" title="Link to this heading"></a></h1>
+<p>Write metadata updates into the NGFF attributes of an existing image group.</p>
+<p>Used by <a class="reference internal" href="../../microscope_manager/zarr_manager/index.html#zarrsmith.microscope_manager.zarr_manager.ZarrManager.update_metadata" title="zarrsmith.microscope_manager.zarr_manager.ZarrManager.update_metadata"><code class="xref py py-meth docutils literal notranslate"><span class="pre">zarrsmith.microscope_manager.zarr_manager.ZarrManager.update_metadata()</span></code></a>
+with <code class="docutils literal notranslate"><span class="pre">in_place=True</span></code>. Only the NGFF entries tied to the updated keys are rewritten:
+dataset paths, OMERO display windows, the downsampling record and any other key of
+the group are kept as they are.</p>
+<section id="attributes">
+<h2>Attributes<a class="headerlink" href="#attributes" title="Link to this heading"></a></h2>
+<table class="autosummary longtable docutils align-default">
+<tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.utils.update_metadata._TRANSFORM_KEYS" title="zarrsmith.utils.update_metadata._TRANSFORM_KEYS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">_TRANSFORM_KEYS</span></code></a></p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#zarrsmith.utils.update_metadata._AXES_KEYS" title="zarrsmith.utils.update_metadata._AXES_KEYS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">_AXES_KEYS</span></code></a></p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.utils.update_metadata._CHANNEL_KEYS" title="zarrsmith.utils.update_metadata._CHANNEL_KEYS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">_CHANNEL_KEYS</span></code></a></p></td>
+<td><p></p></td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="functions">
+<h2>Functions<a class="headerlink" href="#functions" title="Link to this heading"></a></h2>
+<table class="autosummary longtable docutils align-default">
+<tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.utils.update_metadata.check_metadata_writable" title="zarrsmith.utils.update_metadata.check_metadata_writable"><code class="xref py py-obj docutils literal notranslate"><span class="pre">check_metadata_writable</span></code></a>(group, metadata, keys, *[, label]) → None</p></td>
+<td><p>Raise if <code class="docutils literal notranslate"><span class="pre">metadata</span></code> (already updated in memory) cannot be written to <code class="docutils literal notranslate"><span class="pre">group</span></code>.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#zarrsmith.utils.update_metadata.write_metadata_updates" title="zarrsmith.utils.update_metadata.write_metadata_updates"><code class="xref py py-obj docutils literal notranslate"><span class="pre">write_metadata_updates</span></code></a>(group, metadata, keys, *[, ...]) → None</p></td>
+<td><p>Write the entries <code class="docutils literal notranslate"><span class="pre">keys</span></code> of <code class="docutils literal notranslate"><span class="pre">metadata</span></code> into the NGFF attributes of <code class="docutils literal notranslate"><span class="pre">group</span></code>.</p></td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="module-contents">
+<h2>Module Contents<a class="headerlink" href="#module-contents" title="Link to this heading"></a></h2>
+<dl class="py data">
+<dt class="sig sig-object py" id="zarrsmith.utils.update_metadata._TRANSFORM_KEYS">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.update_metadata.</span></span><span class="sig-name descname"><span class="pre">_TRANSFORM_KEYS</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/update_metadata.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.update_metadata._TRANSFORM_KEYS" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="zarrsmith.utils.update_metadata._AXES_KEYS">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.update_metadata.</span></span><span class="sig-name descname"><span class="pre">_AXES_KEYS</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/update_metadata.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.update_metadata._AXES_KEYS" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="zarrsmith.utils.update_metadata._CHANNEL_KEYS">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.update_metadata.</span></span><span class="sig-name descname"><span class="pre">_CHANNEL_KEYS</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/update_metadata.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.update_metadata._CHANNEL_KEYS" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.update_metadata.check_metadata_writable">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.update_metadata.</span></span><span class="sig-name descname"><span class="pre">check_metadata_writable</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">group</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">zarr.Group</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">metadata</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">dict</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">Any</span><span class="p"><span class="pre">]</span></span></span></em>, <em class="sig-param"><span class="n"><span class="pre">keys</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Iterable</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">]</span></span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">label</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">'dataset'</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">None</span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/update_metadata.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.update_metadata.check_metadata_writable" title="Link to this definition"></a></dt>
+<dd><p>Raise if <code class="docutils literal notranslate"><span class="pre">metadata</span></code> (already updated in memory) cannot be written to <code class="docutils literal notranslate"><span class="pre">group</span></code>.</p>
+<p>Checked before anything is written, so a refused update leaves the store as it was.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.update_metadata.write_metadata_updates">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.update_metadata.</span></span><span class="sig-name descname"><span class="pre">write_metadata_updates</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">group</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">zarr.Group</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">metadata</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">dict</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">Any</span><span class="p"><span class="pre">]</span></span></span></em>, <em class="sig-param"><span class="n"><span class="pre">keys</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Iterable</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">]</span></span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">label_source</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">dict</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">Any</span><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">None</span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/update_metadata.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.update_metadata.write_metadata_updates" title="Link to this definition"></a></dt>
+<dd><p>Write the entries <code class="docutils literal notranslate"><span class="pre">keys</span></code> of <code class="docutils literal notranslate"><span class="pre">metadata</span></code> into the NGFF attributes of <code class="docutils literal notranslate"><span class="pre">group</span></code>.</p>
+<p><code class="docutils literal notranslate"><span class="pre">metadata</span></code> is the normalized ZarrSmith metadata of the image stored in <code class="docutils literal notranslate"><span class="pre">group</span></code>,
+with the updates already applied (see
+<a class="reference internal" href="../dataset_ops/index.html#zarrsmith.utils.dataset_ops.apply_metadata_updates" title="zarrsmith.utils.dataset_ops.apply_metadata_updates"><code class="xref py py-func docutils literal notranslate"><span class="pre">zarrsmith.utils.dataset_ops.apply_metadata_updates()</span></code></a>); call
+<a class="reference internal" href="#zarrsmith.utils.update_metadata.check_metadata_writable" title="zarrsmith.utils.update_metadata.check_metadata_writable"><code class="xref py py-func docutils literal notranslate"><span class="pre">check_metadata_writable()</span></code></a> first. <code class="docutils literal notranslate"><span class="pre">label_source</span></code> is the <code class="docutils literal notranslate"><span class="pre">image-label</span></code>
+<code class="docutils literal notranslate"><span class="pre">source</span></code> entry written when <code class="docutils literal notranslate"><span class="pre">data_type</span></code> turns the image into a label, e.g.
+<code class="docutils literal notranslate"><span class="pre">{&quot;source&quot;:</span> <span class="pre">{&quot;image&quot;:</span> <span class="pre">&quot;../../&quot;}}</span></code> for a label under <code class="docutils literal notranslate"><span class="pre">&lt;image&gt;/labels/&lt;name&gt;</span></code>.</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">scales</span></code>, <code class="docutils literal notranslate"><span class="pre">translations</span></code>, <code class="docutils literal notranslate"><span class="pre">time_increment</span></code>: every level’s
+<code class="docutils literal notranslate"><span class="pre">coordinateTransformations</span></code> (a multiscale-level one is folded into them);</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">units</span></code>, <code class="docutils literal notranslate"><span class="pre">time_increment_unit</span></code>: the <code class="docutils literal notranslate"><span class="pre">axes</span></code> entries;</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">channel_names</span></code>, <code class="docutils literal notranslate"><span class="pre">channel_colors</span></code>: label and color of the OMERO channels;</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">channel_windows</span></code>: the display window (<code class="docutils literal notranslate"><span class="pre">start</span></code>/<code class="docutils literal notranslate"><span class="pre">end</span></code>) of the OMERO channels,
+estimated from the coarsest stored level for a channel given <code class="docutils literal notranslate"><span class="pre">None</span></code>;</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">data_type</span></code>: the <code class="docutils literal notranslate"><span class="pre">image-label</span></code> block, or OMERO channels for intensity data;</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">extra_attributes</span></code>: the group attributes that are not NGFF metadata.</p></li>
+</ul>
+</dd></dl>
+
+</section>
+</section>
+
+
+           </div>
+          </div>
+          <footer><div class="rst-footer-buttons" role="navigation" aria-label="Footer">
+        <a href="../units/index.html" class="btn btn-neutral float-left" title="zarrsmith.utils.units" accesskey="p" rel="prev"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> Previous</a>
+        <a href="../visualize/index.html" class="btn btn-neutral float-right" title="zarrsmith.utils.visualize" accesskey="n" rel="next">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
+    </div>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Copyright 2023, European Molecular Biology Laboratory (EMBL).</p>
+  </div>
+
+  Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    provided by <a href="https://readthedocs.org">Read the Docs</a>.
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>

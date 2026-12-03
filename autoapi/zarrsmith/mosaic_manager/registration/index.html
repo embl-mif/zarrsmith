@@ -1,0 +1,681 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" data-content_root="../../../../">
+<head>
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>zarrsmith.mosaic_manager.registration &mdash; ZarrSmith 0.7.1.dev2+g9d70743f7 documentation</title>
+      <link rel="stylesheet" type="text/css" href="../../../../_static/pygments.css?v=b86133f3" />
+      <link rel="stylesheet" type="text/css" href="../../../../_static/css/theme.css?v=9edc463e" />
+      <link rel="stylesheet" type="text/css" href="../../../../_static/graphviz.css?v=4ae1632d" />
+
+  
+      <script src="../../../../_static/jquery.js?v=5d32c60e"></script>
+      <script src="../../../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="../../../../_static/documentation_options.js?v=5bc44ce7"></script>
+      <script src="../../../../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="../../../../_static/js/theme.js"></script>
+    <link rel="index" title="Index" href="../../../../genindex.html" />
+    <link rel="search" title="Search" href="../../../../search.html" />
+    <link rel="next" title="zarrsmith.mosaic_manager.tiff_array" href="../tiff_array/index.html" />
+    <link rel="prev" title="zarrsmith.mosaic_manager.readers" href="../readers/index.html" /> 
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="../../../../index.html" class="icon icon-home">
+            ZarrSmith
+              <img src="../../../../_static/zarrsmith-icon.svg" class="logo" alt="Logo"/>
+          </a>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../../../../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <p class="caption" role="heading"><span class="caption-text">Getting started</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../../installation.html">Installation and versioning</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../readers.html">Readers and conventions</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Working with data</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../../python-api.html">Python API</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../mosaic.html">Mosaics: raw tiles and fusion</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../chromatic-shift.html">Chromatic shift correction</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../advanced.html">Advanced writing options</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Interfaces</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../../cli.html">Command line</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../napari-plugin.html">Napari plugin</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Reference</span></p>
+<ul class="current">
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_reference.html">API reference</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../contributing.html">Contributing and extending ZarrSmith</a></li>
+<li class="toctree-l1 current"><a class="reference internal" href="../../../index.html">API Reference</a><ul class="current">
+<li class="toctree-l2 current"><a class="reference internal" href="../../index.html">zarrsmith</a><ul class="current">
+<li class="toctree-l3 current"><a class="reference internal" href="../../index.html#submodules">Submodules</a><ul class="current">
+<li class="toctree-l4"><a class="reference internal" href="../../_version/index.html">zarrsmith._version</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../cli/index.html">zarrsmith.cli</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../microscope_manager/index.html">zarrsmith.microscope_manager</a></li>
+<li class="toctree-l4 current"><a class="reference internal" href="../index.html">zarrsmith.mosaic_manager</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../napari/index.html">zarrsmith.napari</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../utils/index.html">zarrsmith.utils</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../index.html#attributes">Attributes</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../index.html#package-contents">Package Contents</a></li>
+</ul>
+</li>
+</ul>
+</li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../../../../index.html">ZarrSmith</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="../../../../index.html" class="icon icon-home" aria-label="Home"></a></li>
+          <li class="breadcrumb-item"><a href="../../../../api_reference.html">API reference</a></li>
+          <li class="breadcrumb-item"><a href="../../index.html">zarrsmith</a></li>
+          <li class="breadcrumb-item"><a href="../index.html">zarrsmith.mosaic_manager</a></li>
+      <li class="breadcrumb-item active">zarrsmith.mosaic_manager.registration</li>
+      <li class="wy-breadcrumbs-aside">
+            <a href="../../../../_sources/autoapi/zarrsmith/mosaic_manager/registration/index.rst.txt" rel="nofollow"> View page source</a>
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+             
+  <section id="module-zarrsmith.mosaic_manager.registration">
+<span id="zarrsmith-mosaic-manager-registration"></span><h1>zarrsmith.mosaic_manager.registration<a class="headerlink" href="#module-zarrsmith.mosaic_manager.registration" title="Link to this heading"></a></h1>
+<p>Image-based registration of the opposing camera views of a MuVi SPIM.</p>
+<p>The two cameras of a MuVi SPIM image the same sample position, but through two
+detection paths (objective, tube lens, camera) that never match exactly: placed at the
+stage position, the views are offset by a few micrometres and slightly rotated with
+respect to each other, so the fused image jumps where one camera hands over to the other.</p>
+<p>The fusion switches from one camera to the other around the middle of their overlap
+along z (<code class="docutils literal notranslate"><span class="pre">blend=&quot;midline&quot;</span></code>/<code class="docutils literal notranslate"><span class="pre">&quot;sigmoid&quot;</span></code>), so only the alignment there matters:
+<a class="reference internal" href="#zarrsmith.mosaic_manager.registration.estimate_camera_registration" title="zarrsmith.mosaic_manager.registration.estimate_camera_registration"><code class="xref py py-func docutils literal notranslate"><span class="pre">estimate_camera_registration()</span></code></a> measures the transform between two views in a z
+band centred on that handover plane, and <a class="reference internal" href="#zarrsmith.mosaic_manager.registration.register_cameras" title="zarrsmith.mosaic_manager.registration.register_cameras"><code class="xref py py-func docutils literal notranslate"><span class="pre">register_cameras()</span></code></a> applies it to the
+tiles of the other cameras, so the fusion and its transforms file use it.</p>
+<p>How the transform is measured:</p>
+<ol class="arabic simple">
+<li><p>both views are read downsampled in the band and placed in the stage frame (the moving
+view mirrored back along <code class="docutils literal notranslate"><span class="pre">Tile.flip</span></code>, then resampled with the current estimate);</p></li>
+<li><p>the band is cut into overlapping 3D blocks; in every block where both views hold
+structure, the residual shift is measured by phase correlation of band-passed images
+and kept when the blocks correlate well once shifted;</p></li>
+<li><p>a rigid transform (translation and rotation, <code class="docutils literal notranslate"><span class="pre">model=&quot;rigid&quot;</span></code>) or a translation is
+fitted to the block shifts, weighted by their correlation, iteratively discarding
+outliers; the steps repeat on the corrected views.</p></li>
+</ol>
+<p>How it is applied: a translation moves the tile (<code class="docutils literal notranslate"><span class="pre">Tile.origin</span></code>), the data is not
+touched. A rotation cannot be expressed by a tile position: the tile’s data is replaced
+by an <a class="reference internal" href="#zarrsmith.mosaic_manager.registration.AffineArray" title="zarrsmith.mosaic_manager.registration.AffineArray"><code class="xref py py-class docutils literal notranslate"><span class="pre">AffineArray</span></code></a>, a lazy view of it resampled on the reference camera’s grid,
+which every reader of <code class="docutils literal notranslate"><span class="pre">Tile.data</span></code> (fusion, napari) uses unchanged.</p>
+<p>Transforms are 4 x 4 matrices on <code class="docutils literal notranslate"><span class="pre">(z,</span> <span class="pre">y,</span> <span class="pre">x,</span> <span class="pre">1)</span></code> positions in the tile frame (the frame
+of <code class="docutils literal notranslate"><span class="pre">Tile.origin</span></code>, the stage frame for Luxendo tiles), mapping a position in the
+reference view to the matching position in the moving view placed at the stage.</p>
+<section id="attributes">
+<h2>Attributes<a class="headerlink" href="#attributes" title="Link to this heading"></a></h2>
+<table class="autosummary longtable docutils align-default">
+<tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.mosaic_manager.registration.logger" title="zarrsmith.mosaic_manager.registration.logger"><code class="xref py py-obj docutils literal notranslate"><span class="pre">logger</span></code></a></p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#zarrsmith.mosaic_manager.registration.MODELS" title="zarrsmith.mosaic_manager.registration.MODELS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MODELS</span></code></a></p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.mosaic_manager.registration._READ_PLANES" title="zarrsmith.mosaic_manager.registration._READ_PLANES"><code class="xref py py-obj docutils literal notranslate"><span class="pre">_READ_PLANES</span></code></a></p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#zarrsmith.mosaic_manager.registration.ALL" title="zarrsmith.mosaic_manager.registration.ALL"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ALL</span></code></a></p></td>
+<td><p></p></td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="classes">
+<h2>Classes<a class="headerlink" href="#classes" title="Link to this heading"></a></h2>
+<table class="autosummary longtable docutils align-default">
+<tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.mosaic_manager.registration.BlockMatches" title="zarrsmith.mosaic_manager.registration.BlockMatches"><code class="xref py py-obj docutils literal notranslate"><span class="pre">BlockMatches</span></code></a></p></td>
+<td><p>Shifts measured between two views, block by block.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#zarrsmith.mosaic_manager.registration.CameraRegistration" title="zarrsmith.mosaic_manager.registration.CameraRegistration"><code class="xref py py-obj docutils literal notranslate"><span class="pre">CameraRegistration</span></code></a></p></td>
+<td><p>Result of <a class="reference internal" href="#zarrsmith.mosaic_manager.registration.estimate_camera_registration" title="zarrsmith.mosaic_manager.registration.estimate_camera_registration"><code class="xref py py-func docutils literal notranslate"><span class="pre">estimate_camera_registration()</span></code></a>.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.mosaic_manager.registration.AffineArray" title="zarrsmith.mosaic_manager.registration.AffineArray"><code class="xref py py-obj docutils literal notranslate"><span class="pre">AffineArray</span></code></a></p></td>
+<td><p>Lazy view of a tile's data resampled on another grid through an affine transform.</p></td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="functions">
+<h2>Functions<a class="headerlink" href="#functions" title="Link to this heading"></a></h2>
+<table class="autosummary longtable docutils align-default">
+<tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.mosaic_manager.registration.voxel_to_frame" title="zarrsmith.mosaic_manager.registration.voxel_to_frame"><code class="xref py py-obj docutils literal notranslate"><span class="pre">voxel_to_frame</span></code></a>(origin, voxel_size, shape, flip) → numpy.ndarray</p></td>
+<td><p>4 x 4 matrix mapping a raw voxel index <code class="docutils literal notranslate"><span class="pre">(z,</span> <span class="pre">y,</span> <span class="pre">x,</span> <span class="pre">1)</span></code> of a tile's data to its</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#zarrsmith.mosaic_manager.registration.tile_voxel_to_frame" title="zarrsmith.mosaic_manager.registration.tile_voxel_to_frame"><code class="xref py py-obj docutils literal notranslate"><span class="pre">tile_voxel_to_frame</span></code></a>(tile) → numpy.ndarray</p></td>
+<td><p><a class="reference internal" href="#zarrsmith.mosaic_manager.registration.voxel_to_frame" title="zarrsmith.mosaic_manager.registration.voxel_to_frame"><code class="xref py py-func docutils literal notranslate"><span class="pre">voxel_to_frame()</span></code></a> of a tile as it is placed now.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.mosaic_manager.registration.rotation_angle" title="zarrsmith.mosaic_manager.registration.rotation_angle"><code class="xref py py-obj docutils literal notranslate"><span class="pre">rotation_angle</span></code></a>(matrix) → Tuple[float, numpy.ndarray]</p></td>
+<td><p>Angle (degrees) and unit <code class="docutils literal notranslate"><span class="pre">(z,</span> <span class="pre">y,</span> <span class="pre">x)</span></code> axis of the rotation part of <code class="docutils literal notranslate"><span class="pre">matrix</span></code>.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#zarrsmith.mosaic_manager.registration.placed_view" title="zarrsmith.mosaic_manager.registration.placed_view"><code class="xref py py-obj docutils literal notranslate"><span class="pre">placed_view</span></code></a>(tile[, factors, z_range]) → Tuple[numpy.ndarray, numpy.ndarray]</p></td>
+<td><p>The data of <code class="docutils literal notranslate"><span class="pre">tile</span></code> flipped back along <code class="docutils literal notranslate"><span class="pre">Tile.flip</span></code> (as fused) and block-mean</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.mosaic_manager.registration.handover_z" title="zarrsmith.mosaic_manager.registration.handover_z"><code class="xref py py-obj docutils literal notranslate"><span class="pre">handover_z</span></code></a>(reference, moving) → float</p></td>
+<td><p>Position along z where the fusion hands over from one view to the other: the</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#zarrsmith.mosaic_manager.registration._bandpass" title="zarrsmith.mosaic_manager.registration._bandpass"><code class="xref py py-obj docutils literal notranslate"><span class="pre">_bandpass</span></code></a>(vol, sigma_vox) → numpy.ndarray</p></td>
+<td><p>Difference of Gaussians: keeps structures around the given size (e.g. nuclei),</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.mosaic_manager.registration._ncc" title="zarrsmith.mosaic_manager.registration._ncc"><code class="xref py py-obj docutils literal notranslate"><span class="pre">_ncc</span></code></a>(a, b) → float</p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#zarrsmith.mosaic_manager.registration.match_blocks" title="zarrsmith.mosaic_manager.registration.match_blocks"><code class="xref py py-obj docutils literal notranslate"><span class="pre">match_blocks</span></code></a>(reference, moving, grid, block_um, *[, ...]) → BlockMatches</p></td>
+<td><p>Shifts between two views on the same grid (<code class="docutils literal notranslate"><span class="pre">grid</span></code>: voxel -&gt; tile frame, diagonal).</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.mosaic_manager.registration._weighted_median" title="zarrsmith.mosaic_manager.registration._weighted_median"><code class="xref py py-obj docutils literal notranslate"><span class="pre">_weighted_median</span></code></a>(values, weights) → float</p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#zarrsmith.mosaic_manager.registration._fit" title="zarrsmith.mosaic_manager.registration._fit"><code class="xref py py-obj docutils literal notranslate"><span class="pre">_fit</span></code></a>(src, dst, w, model) → numpy.ndarray</p></td>
+<td><p>4 x 4 transform taking <code class="docutils literal notranslate"><span class="pre">src</span></code> to <code class="docutils literal notranslate"><span class="pre">dst</span></code>: weighted median translation, or weighted</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.mosaic_manager.registration.fit_transform" title="zarrsmith.mosaic_manager.registration.fit_transform"><code class="xref py py-obj docutils literal notranslate"><span class="pre">fit_transform</span></code></a>(matches[, model, outlier_um, iterations]) → Tuple[numpy.ndarray, numpy.ndarray]</p></td>
+<td><p>Fit <code class="docutils literal notranslate"><span class="pre">model</span></code> to block matches: the 4 x 4 transform taking a reference position to</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#zarrsmith.mosaic_manager.registration._views" title="zarrsmith.mosaic_manager.registration._views"><code class="xref py py-obj docutils literal notranslate"><span class="pre">_views</span></code></a>(tiles, factors, z_range) → Tuple[numpy.ndarray, numpy.ndarray]</p></td>
+<td><p>Downsampled placed views of tiles of one camera, summed over channels after</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.mosaic_manager.registration.estimate_camera_registration" title="zarrsmith.mosaic_manager.registration.estimate_camera_registration"><code class="xref py py-obj docutils literal notranslate"><span class="pre">estimate_camera_registration</span></code></a>(reference, moving, *[, ...]) → CameraRegistration</p></td>
+<td><p>Measure the transform between two camera views of one stack, around the plane</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#zarrsmith.mosaic_manager.registration._is_translation" title="zarrsmith.mosaic_manager.registration._is_translation"><code class="xref py py-obj docutils literal notranslate"><span class="pre">_is_translation</span></code></a>(matrix[, tol]) → bool</p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.mosaic_manager.registration.registered_tile" title="zarrsmith.mosaic_manager.registration.registered_tile"><code class="xref py py-obj docutils literal notranslate"><span class="pre">registered_tile</span></code></a>(tile, matrix[, grid, method, order]) → zarrsmith.mosaic_manager.tile.Tile</p></td>
+<td><p>A copy of <code class="docutils literal notranslate"><span class="pre">tile</span></code> (at its stage placement) registered by <code class="docutils literal notranslate"><span class="pre">matrix</span></code> (reference</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#zarrsmith.mosaic_manager.registration.tile_grid" title="zarrsmith.mosaic_manager.registration.tile_grid"><code class="xref py py-obj docutils literal notranslate"><span class="pre">tile_grid</span></code></a>(tile) → Dict[str, Any]</p></td>
+<td><p>The grid of <code class="docutils literal notranslate"><span class="pre">tile</span></code> as <a class="reference internal" href="#zarrsmith.mosaic_manager.registration.registered_tile" title="zarrsmith.mosaic_manager.registration.registered_tile"><code class="xref py py-func docutils literal notranslate"><span class="pre">registered_tile()</span></code></a> takes it.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.mosaic_manager.registration._reference" title="zarrsmith.mosaic_manager.registration._reference"><code class="xref py py-obj docutils literal notranslate"><span class="pre">_reference</span></code></a>(value, available, label)</p></td>
+<td><p>The reference among <code class="docutils literal notranslate"><span class="pre">available</span></code> (<code class="docutils literal notranslate"><span class="pre">None</span></code>: the first; <code class="docutils literal notranslate"><span class="pre">ALL</span></code>: <code class="docutils literal notranslate"><span class="pre">None</span></code>, each its own).</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#zarrsmith.mosaic_manager.registration.register_cameras" title="zarrsmith.mosaic_manager.registration.register_cameras"><code class="xref py py-obj docutils literal notranslate"><span class="pre">register_cameras</span></code></a>(tiles, *[, reference_camera, ...]) → Tuple[List[zarrsmith.mosaic_manager.tile.Tile], Dict[tuple, CameraRegistration]]</p></td>
+<td><p>Register the views of every camera onto a reference camera, stack by stack.</p></td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="module-contents">
+<h2>Module Contents<a class="headerlink" href="#module-contents" title="Link to this heading"></a></h2>
+<dl class="py data">
+<dt class="sig sig-object py" id="zarrsmith.mosaic_manager.registration.logger">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.mosaic_manager.registration.</span></span><span class="sig-name descname"><span class="pre">logger</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/mosaic_manager/registration.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.mosaic_manager.registration.logger" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="zarrsmith.mosaic_manager.registration.MODELS">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.mosaic_manager.registration.</span></span><span class="sig-name descname"><span class="pre">MODELS</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">('rigid',</span> <span class="pre">'translation')</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/mosaic_manager/registration.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.mosaic_manager.registration.MODELS" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="zarrsmith.mosaic_manager.registration._READ_PLANES">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.mosaic_manager.registration.</span></span><span class="sig-name descname"><span class="pre">_READ_PLANES</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">32</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/mosaic_manager/registration.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.mosaic_manager.registration._READ_PLANES" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.mosaic_manager.registration.voxel_to_frame">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.mosaic_manager.registration.</span></span><span class="sig-name descname"><span class="pre">voxel_to_frame</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">origin</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">voxel_size</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">shape</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">flip</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">numpy.ndarray</span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/mosaic_manager/registration.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.mosaic_manager.registration.voxel_to_frame" title="Link to this definition"></a></dt>
+<dd><p>4 x 4 matrix mapping a raw voxel index <code class="docutils literal notranslate"><span class="pre">(z,</span> <span class="pre">y,</span> <span class="pre">x,</span> <span class="pre">1)</span></code> of a tile’s data to its
+position in the tile frame, with the flips (as the transforms file writes it).</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.mosaic_manager.registration.tile_voxel_to_frame">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.mosaic_manager.registration.</span></span><span class="sig-name descname"><span class="pre">tile_voxel_to_frame</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">tile</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="../tile/index.html#zarrsmith.mosaic_manager.tile.Tile" title="zarrsmith.mosaic_manager.tile.Tile"><span class="pre">zarrsmith.mosaic_manager.tile.Tile</span></a></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">numpy.ndarray</span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/mosaic_manager/registration.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.mosaic_manager.registration.tile_voxel_to_frame" title="Link to this definition"></a></dt>
+<dd><p><a class="reference internal" href="#zarrsmith.mosaic_manager.registration.voxel_to_frame" title="zarrsmith.mosaic_manager.registration.voxel_to_frame"><code class="xref py py-func docutils literal notranslate"><span class="pre">voxel_to_frame()</span></code></a> of a tile as it is placed now.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.mosaic_manager.registration.rotation_angle">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.mosaic_manager.registration.</span></span><span class="sig-name descname"><span class="pre">rotation_angle</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">matrix</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">numpy.ndarray</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">Tuple</span><span class="p"><span class="pre">[</span></span><span class="pre">float</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">numpy.ndarray</span><span class="p"><span class="pre">]</span></span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/mosaic_manager/registration.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.mosaic_manager.registration.rotation_angle" title="Link to this definition"></a></dt>
+<dd><p>Angle (degrees) and unit <code class="docutils literal notranslate"><span class="pre">(z,</span> <span class="pre">y,</span> <span class="pre">x)</span></code> axis of the rotation part of <code class="docutils literal notranslate"><span class="pre">matrix</span></code>.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.mosaic_manager.registration.placed_view">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.mosaic_manager.registration.</span></span><span class="sig-name descname"><span class="pre">placed_view</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">tile</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="../tile/index.html#zarrsmith.mosaic_manager.tile.Tile" title="zarrsmith.mosaic_manager.tile.Tile"><span class="pre">zarrsmith.mosaic_manager.tile.Tile</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">factors</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Sequence</span><span class="p"><span class="pre">[</span></span><span class="pre">int</span><span class="p"><span class="pre">]</span></span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">(1,</span> <span class="pre">4,</span> <span class="pre">4)</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">z_range</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Tuple</span><span class="p"><span class="pre">[</span></span><span class="pre">float</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">float</span><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">Tuple</span><span class="p"><span class="pre">[</span></span><span class="pre">numpy.ndarray</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">numpy.ndarray</span><span class="p"><span class="pre">]</span></span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/mosaic_manager/registration.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.mosaic_manager.registration.placed_view" title="Link to this definition"></a></dt>
+<dd><p>The data of <code class="docutils literal notranslate"><span class="pre">tile</span></code> flipped back along <code class="docutils literal notranslate"><span class="pre">Tile.flip</span></code> (as fused) and block-mean
+downsampled by <code class="docutils literal notranslate"><span class="pre">factors</span></code> (float32), and the 4 x 4 matrix from its voxels (block
+centres) to the tile frame.</p>
+<p><code class="docutils literal notranslate"><span class="pre">z_range</span></code> (tile frame units) limits the planes read to those inside it. Trailing
+voxels that do not fill a block are dropped.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.mosaic_manager.registration.handover_z">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.mosaic_manager.registration.</span></span><span class="sig-name descname"><span class="pre">handover_z</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">reference</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="../tile/index.html#zarrsmith.mosaic_manager.tile.Tile" title="zarrsmith.mosaic_manager.tile.Tile"><span class="pre">zarrsmith.mosaic_manager.tile.Tile</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">moving</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="../tile/index.html#zarrsmith.mosaic_manager.tile.Tile" title="zarrsmith.mosaic_manager.tile.Tile"><span class="pre">zarrsmith.mosaic_manager.tile.Tile</span></a></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">float</span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/mosaic_manager/registration.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.mosaic_manager.registration.handover_z" title="Link to this definition"></a></dt>
+<dd><p>Position along z where the fusion hands over from one view to the other: the
+middle of the overlap of their z extents (as <code class="docutils literal notranslate"><span class="pre">blend=&quot;midline&quot;</span></code> cuts).</p>
+</dd></dl>
+
+<dl class="py class">
+<dt class="sig sig-object py" id="zarrsmith.mosaic_manager.registration.BlockMatches">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">zarrsmith.mosaic_manager.registration.</span></span><span class="sig-name descname"><span class="pre">BlockMatches</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/mosaic_manager/registration.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.mosaic_manager.registration.BlockMatches" title="Link to this definition"></a></dt>
+<dd><p>Shifts measured between two views, block by block.</p>
+<p><code class="docutils literal notranslate"><span class="pre">centres</span></code> are block centres in the tile frame (<code class="docutils literal notranslate"><span class="pre">(n,</span> <span class="pre">3)</span></code>, <code class="docutils literal notranslate"><span class="pre">z,</span> <span class="pre">y,</span> <span class="pre">x</span></code>), <code class="docutils literal notranslate"><span class="pre">shifts</span></code>
+the displacement from a structure in the reference view to the same structure in the
+(current) moving view, tile frame units, <code class="docutils literal notranslate"><span class="pre">ncc</span></code> the normalised correlation of the
+blocks once shifted.</p>
+<dl class="py attribute">
+<dt class="sig sig-object py" id="zarrsmith.mosaic_manager.registration.BlockMatches.centres">
+<span class="sig-name descname"><span class="pre">centres</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">numpy.ndarray</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/mosaic_manager/registration.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.mosaic_manager.registration.BlockMatches.centres" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="zarrsmith.mosaic_manager.registration.BlockMatches.shifts">
+<span class="sig-name descname"><span class="pre">shifts</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">numpy.ndarray</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/mosaic_manager/registration.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.mosaic_manager.registration.BlockMatches.shifts" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="zarrsmith.mosaic_manager.registration.BlockMatches.ncc">
+<span class="sig-name descname"><span class="pre">ncc</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">numpy.ndarray</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/mosaic_manager/registration.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.mosaic_manager.registration.BlockMatches.ncc" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="zarrsmith.mosaic_manager.registration.BlockMatches.__len__">
+<span class="sig-name descname"><span class="pre">__len__</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">int</span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/mosaic_manager/registration.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.mosaic_manager.registration.BlockMatches.__len__" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="zarrsmith.mosaic_manager.registration.BlockMatches.subset">
+<span class="sig-name descname"><span class="pre">subset</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">keep</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">numpy.ndarray</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference internal" href="#zarrsmith.mosaic_manager.registration.BlockMatches" title="zarrsmith.mosaic_manager.registration.BlockMatches"><span class="pre">BlockMatches</span></a></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/mosaic_manager/registration.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.mosaic_manager.registration.BlockMatches.subset" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.mosaic_manager.registration._bandpass">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.mosaic_manager.registration.</span></span><span class="sig-name descname"><span class="pre">_bandpass</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">vol</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">numpy.ndarray</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">sigma_vox</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">numpy.ndarray</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">numpy.ndarray</span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/mosaic_manager/registration.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.mosaic_manager.registration._bandpass" title="Link to this definition"></a></dt>
+<dd><p>Difference of Gaussians: keeps structures around the given size (e.g. nuclei),
+drops background and haze, which differ between the two cameras.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.mosaic_manager.registration._ncc">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.mosaic_manager.registration.</span></span><span class="sig-name descname"><span class="pre">_ncc</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">a</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">numpy.ndarray</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">b</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">numpy.ndarray</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">float</span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/mosaic_manager/registration.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.mosaic_manager.registration._ncc" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.mosaic_manager.registration.match_blocks">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.mosaic_manager.registration.</span></span><span class="sig-name descname"><span class="pre">match_blocks</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">reference</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">numpy.ndarray</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">moving</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">numpy.ndarray</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">grid</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">numpy.ndarray</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">block_um</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Sequence</span><span class="p"><span class="pre">[</span></span><span class="pre">float</span><span class="p"><span class="pre">]</span></span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">structure_um</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">float</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">8.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">min_content</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">float</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">0.25</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">max_shift_um</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">float</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">30.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">workers</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">int</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">8</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference internal" href="#zarrsmith.mosaic_manager.registration.BlockMatches" title="zarrsmith.mosaic_manager.registration.BlockMatches"><span class="pre">BlockMatches</span></a></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/mosaic_manager/registration.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.mosaic_manager.registration.match_blocks" title="Link to this definition"></a></dt>
+<dd><p>Shifts between two views on the same grid (<code class="docutils literal notranslate"><span class="pre">grid</span></code>: voxel -&gt; tile frame, diagonal).</p>
+<p>The views are band-passed (structures around <code class="docutils literal notranslate"><span class="pre">structure_um</span></code>) and cut into blocks
+of about <code class="docutils literal notranslate"><span class="pre">block_um</span></code> (<code class="docutils literal notranslate"><span class="pre">z,</span> <span class="pre">y,</span> <span class="pre">x</span></code>) with 50% overlap. Blocks where either view’s
+structure (band-pass standard deviation) is below <code class="docutils literal notranslate"><span class="pre">min_content</span></code> times its 99th
+percentile over blocks (blank, or blurred out) are skipped, as are shifts larger
+than <code class="docutils literal notranslate"><span class="pre">max_shift_um</span></code>.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.mosaic_manager.registration._weighted_median">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.mosaic_manager.registration.</span></span><span class="sig-name descname"><span class="pre">_weighted_median</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">values</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">numpy.ndarray</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">weights</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">numpy.ndarray</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">float</span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/mosaic_manager/registration.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.mosaic_manager.registration._weighted_median" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.mosaic_manager.registration._fit">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.mosaic_manager.registration.</span></span><span class="sig-name descname"><span class="pre">_fit</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">src</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">numpy.ndarray</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">dst</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">numpy.ndarray</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">w</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">numpy.ndarray</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">model</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">numpy.ndarray</span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/mosaic_manager/registration.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.mosaic_manager.registration._fit" title="Link to this definition"></a></dt>
+<dd><p>4 x 4 transform taking <code class="docutils literal notranslate"><span class="pre">src</span></code> to <code class="docutils literal notranslate"><span class="pre">dst</span></code>: weighted median translation, or weighted
+least-squares rigid transform (Kabsch).</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.mosaic_manager.registration.fit_transform">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.mosaic_manager.registration.</span></span><span class="sig-name descname"><span class="pre">fit_transform</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">matches</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="#zarrsmith.mosaic_manager.registration.BlockMatches" title="zarrsmith.mosaic_manager.registration.BlockMatches"><span class="pre">BlockMatches</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">model</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">'rigid'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">outlier_um</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">float</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">2.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">iterations</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">int</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">10</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">Tuple</span><span class="p"><span class="pre">[</span></span><span class="pre">numpy.ndarray</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">numpy.ndarray</span><span class="p"><span class="pre">]</span></span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/mosaic_manager/registration.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.mosaic_manager.registration.fit_transform" title="Link to this definition"></a></dt>
+<dd><p>Fit <code class="docutils literal notranslate"><span class="pre">model</span></code> to block matches: the 4 x 4 transform taking a reference position to
+the matching moving position, and the boolean mask of the inliers.</p>
+<p>Matches are weighted by their correlation; those whose residual exceeds
+<code class="docutils literal notranslate"><span class="pre">max(outlier_um,</span> <span class="pre">3</span> <span class="pre">x</span> <span class="pre">median</span> <span class="pre">absolute</span> <span class="pre">residual)</span></code> are dropped, iteratively.</p>
+</dd></dl>
+
+<dl class="py class">
+<dt class="sig sig-object py" id="zarrsmith.mosaic_manager.registration.CameraRegistration">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">zarrsmith.mosaic_manager.registration.</span></span><span class="sig-name descname"><span class="pre">CameraRegistration</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/mosaic_manager/registration.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.mosaic_manager.registration.CameraRegistration" title="Link to this definition"></a></dt>
+<dd><p>Result of <a class="reference internal" href="#zarrsmith.mosaic_manager.registration.estimate_camera_registration" title="zarrsmith.mosaic_manager.registration.estimate_camera_registration"><code class="xref py py-func docutils literal notranslate"><span class="pre">estimate_camera_registration()</span></code></a>.</p>
+<p><code class="docutils literal notranslate"><span class="pre">matrix</span></code> maps a position in the reference view to the matching position in the
+moving view placed at the stage (tile frame, <code class="docutils literal notranslate"><span class="pre">z,</span> <span class="pre">y,</span> <span class="pre">x</span></code>). <code class="docutils literal notranslate"><span class="pre">initial</span></code> are the block
+matches at the stage placement, <code class="docutils literal notranslate"><span class="pre">matches</span></code> those measured once registered (their
+shifts are what is left), <code class="docutils literal notranslate"><span class="pre">z_range</span></code> the band that was matched.</p>
+<dl class="py attribute">
+<dt class="sig sig-object py" id="zarrsmith.mosaic_manager.registration.CameraRegistration.matrix">
+<span class="sig-name descname"><span class="pre">matrix</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">numpy.ndarray</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/mosaic_manager/registration.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.mosaic_manager.registration.CameraRegistration.matrix" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="zarrsmith.mosaic_manager.registration.CameraRegistration.model">
+<span class="sig-name descname"><span class="pre">model</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">str</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/mosaic_manager/registration.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.mosaic_manager.registration.CameraRegistration.model" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="zarrsmith.mosaic_manager.registration.CameraRegistration.reference">
+<span class="sig-name descname"><span class="pre">reference</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">str</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/mosaic_manager/registration.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.mosaic_manager.registration.CameraRegistration.reference" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="zarrsmith.mosaic_manager.registration.CameraRegistration.moving">
+<span class="sig-name descname"><span class="pre">moving</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">str</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/mosaic_manager/registration.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.mosaic_manager.registration.CameraRegistration.moving" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="zarrsmith.mosaic_manager.registration.CameraRegistration.z_range">
+<span class="sig-name descname"><span class="pre">z_range</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">Tuple</span><span class="p"><span class="pre">[</span></span><span class="pre">float</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">float</span><span class="p"><span class="pre">]</span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/mosaic_manager/registration.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.mosaic_manager.registration.CameraRegistration.z_range" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="zarrsmith.mosaic_manager.registration.CameraRegistration.initial">
+<span class="sig-name descname"><span class="pre">initial</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference internal" href="#zarrsmith.mosaic_manager.registration.BlockMatches" title="zarrsmith.mosaic_manager.registration.BlockMatches"><span class="pre">BlockMatches</span></a></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/mosaic_manager/registration.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.mosaic_manager.registration.CameraRegistration.initial" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="zarrsmith.mosaic_manager.registration.CameraRegistration.matches">
+<span class="sig-name descname"><span class="pre">matches</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference internal" href="#zarrsmith.mosaic_manager.registration.BlockMatches" title="zarrsmith.mosaic_manager.registration.BlockMatches"><span class="pre">BlockMatches</span></a></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/mosaic_manager/registration.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.mosaic_manager.registration.CameraRegistration.matches" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="zarrsmith.mosaic_manager.registration.CameraRegistration.factors">
+<span class="sig-name descname"><span class="pre">factors</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">Tuple</span><span class="p"><span class="pre">[</span></span><span class="pre">int</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">int</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">int</span><span class="p"><span class="pre">]</span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/mosaic_manager/registration.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.mosaic_manager.registration.CameraRegistration.factors" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="zarrsmith.mosaic_manager.registration.CameraRegistration.channel">
+<span class="sig-name descname"><span class="pre">channel</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">str</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/mosaic_manager/registration.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.mosaic_manager.registration.CameraRegistration.channel" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py property">
+<dt class="sig sig-object py" id="zarrsmith.mosaic_manager.registration.CameraRegistration.centre">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">centre</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">numpy.ndarray</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/mosaic_manager/registration.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.mosaic_manager.registration.CameraRegistration.centre" title="Link to this definition"></a></dt>
+<dd><p>Centre of the matched blocks (tile frame).</p>
+</dd></dl>
+
+<dl class="py property">
+<dt class="sig sig-object py" id="zarrsmith.mosaic_manager.registration.CameraRegistration.shift">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">shift</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">numpy.ndarray</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/mosaic_manager/registration.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.mosaic_manager.registration.CameraRegistration.shift" title="Link to this definition"></a></dt>
+<dd><p>Displacement of the centre of the matched blocks, reference -&gt; moving view.</p>
+</dd></dl>
+
+<dl class="py property">
+<dt class="sig sig-object py" id="zarrsmith.mosaic_manager.registration.CameraRegistration.rotation">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">rotation</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">Tuple</span><span class="p"><span class="pre">[</span></span><span class="pre">float</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">numpy.ndarray</span><span class="p"><span class="pre">]</span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/mosaic_manager/registration.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.mosaic_manager.registration.CameraRegistration.rotation" title="Link to this definition"></a></dt>
+<dd><p>Angle (degrees) and <code class="docutils literal notranslate"><span class="pre">(z,</span> <span class="pre">y,</span> <span class="pre">x)</span></code> axis of the rotation, see <a class="reference internal" href="#zarrsmith.mosaic_manager.registration.rotation_angle" title="zarrsmith.mosaic_manager.registration.rotation_angle"><code class="xref py py-func docutils literal notranslate"><span class="pre">rotation_angle()</span></code></a>.</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="zarrsmith.mosaic_manager.registration.CameraRegistration.misalignment">
+<span class="sig-name descname"><span class="pre">misalignment</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">registered</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">bool</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">True</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">float</span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/mosaic_manager/registration.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.mosaic_manager.registration.CameraRegistration.misalignment" title="Link to this definition"></a></dt>
+<dd><p>Median norm of the block shifts once registered (or at the stage placement).</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="zarrsmith.mosaic_manager.registration.CameraRegistration.summary">
+<span class="sig-name descname"><span class="pre">summary</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">str</span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/mosaic_manager/registration.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.mosaic_manager.registration.CameraRegistration.summary" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="zarrsmith.mosaic_manager.registration.CameraRegistration.to_dict">
+<span class="sig-name descname"><span class="pre">to_dict</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">Dict</span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/mosaic_manager/registration.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.mosaic_manager.registration.CameraRegistration.to_dict" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.mosaic_manager.registration._views">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.mosaic_manager.registration.</span></span><span class="sig-name descname"><span class="pre">_views</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">tiles</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Sequence</span><span class="p"><span class="pre">[</span></span><a class="reference internal" href="../tile/index.html#zarrsmith.mosaic_manager.tile.Tile" title="zarrsmith.mosaic_manager.tile.Tile"><span class="pre">zarrsmith.mosaic_manager.tile.Tile</span></a><span class="p"><span class="pre">]</span></span></span></em>, <em class="sig-param"><span class="n"><span class="pre">factors</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">z_range</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">Tuple</span><span class="p"><span class="pre">[</span></span><span class="pre">numpy.ndarray</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">numpy.ndarray</span><span class="p"><span class="pre">]</span></span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/mosaic_manager/registration.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.mosaic_manager.registration._views" title="Link to this definition"></a></dt>
+<dd><p>Downsampled placed views of tiles of one camera, summed over channels after
+normalising each to its 99.9th percentile (one transform holds for all channels).</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.mosaic_manager.registration.estimate_camera_registration">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.mosaic_manager.registration.</span></span><span class="sig-name descname"><span class="pre">estimate_camera_registration</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">reference</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Sequence</span><span class="p"><span class="pre">[</span></span><a class="reference internal" href="../tile/index.html#zarrsmith.mosaic_manager.tile.Tile" title="zarrsmith.mosaic_manager.tile.Tile"><span class="pre">zarrsmith.mosaic_manager.tile.Tile</span></a><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference internal" href="../tile/index.html#zarrsmith.mosaic_manager.tile.Tile" title="zarrsmith.mosaic_manager.tile.Tile"><span class="pre">zarrsmith.mosaic_manager.tile.Tile</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">moving</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Sequence</span><span class="p"><span class="pre">[</span></span><a class="reference internal" href="../tile/index.html#zarrsmith.mosaic_manager.tile.Tile" title="zarrsmith.mosaic_manager.tile.Tile"><span class="pre">zarrsmith.mosaic_manager.tile.Tile</span></a><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference internal" href="../tile/index.html#zarrsmith.mosaic_manager.tile.Tile" title="zarrsmith.mosaic_manager.tile.Tile"><span class="pre">zarrsmith.mosaic_manager.tile.Tile</span></a></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">model</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">'rigid'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">band_um</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">float</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">200.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">factors</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Sequence</span><span class="p"><span class="pre">[</span></span><span class="pre">int</span><span class="p"><span class="pre">]</span></span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">(1,</span> <span class="pre">4,</span> <span class="pre">4)</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">block_um</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Sequence</span><span class="p"><span class="pre">[</span></span><span class="pre">float</span><span class="p"><span class="pre">]</span></span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">(40.0,</span> <span class="pre">150.0,</span> <span class="pre">150.0)</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">structure_um</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">float</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">8.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">min_content</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">float</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">0.25</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">min_ncc</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">float</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">0.3</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">max_shift_um</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">float</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">30.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">outlier_um</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">float</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">2.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">rounds</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">int</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">3</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">workers</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">int</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">8</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference internal" href="#zarrsmith.mosaic_manager.registration.CameraRegistration" title="zarrsmith.mosaic_manager.registration.CameraRegistration"><span class="pre">CameraRegistration</span></a></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/mosaic_manager/registration.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.mosaic_manager.registration.estimate_camera_registration" title="Link to this definition"></a></dt>
+<dd><p>Measure the transform between two camera views of one stack, around the plane
+where the fusion hands over from one camera to the other (<a class="reference internal" href="#zarrsmith.mosaic_manager.registration.handover_z" title="zarrsmith.mosaic_manager.registration.handover_z"><code class="xref py py-func docutils literal notranslate"><span class="pre">handover_z()</span></code></a>).</p>
+<section id="parameters">
+<h3>Parameters<a class="headerlink" href="#parameters" title="Link to this heading"></a></h3>
+<dl class="simple">
+<dt>reference, moving</dt><dd><p>Tiles of the reference and of the moving camera (one tile each, or one per
+channel: the channels are combined, as one transform holds for all of them).</p>
+</dd>
+<dt>model</dt><dd><p><code class="docutils literal notranslate"><span class="pre">&quot;rigid&quot;</span></code> (default: translation and rotation) or <code class="docutils literal notranslate"><span class="pre">&quot;translation&quot;</span></code>.</p>
+</dd>
+<dt>band_um</dt><dd><p>Thickness of the z band, centred on the handover plane, that is matched.</p>
+</dd>
+<dt>factors</dt><dd><p><code class="docutils literal notranslate"><span class="pre">(z,</span> <span class="pre">y,</span> <span class="pre">x)</span></code> downsampling of the views that are matched.</p>
+</dd>
+<dt>block_um</dt><dd><p>Size of the matched blocks (<code class="docutils literal notranslate"><span class="pre">z,</span> <span class="pre">y,</span> <span class="pre">x</span></code>), in tile units.</p>
+</dd>
+<dt>structure_um</dt><dd><p>Size of the structures matched (band-pass), e.g. nuclei.</p>
+</dd>
+<dt>min_content</dt><dd><p>Blocks with less structure than this fraction of the 99th percentile over blocks,
+in either view, are skipped.</p>
+</dd>
+<dt>min_ncc</dt><dd><p>Block matches whose correlation, once shifted, is lower are discarded.</p>
+</dd>
+<dt>max_shift_um</dt><dd><p>Largest shift accepted for a block.</p>
+</dd>
+<dt>outlier_um</dt><dd><p>Residual (after the fit) above which a block is an outlier (or 3 median absolute
+deviations, if larger).</p>
+</dd>
+<dt>rounds</dt><dd><p>Measure-and-fit rounds, each on the views corrected by the previous ones.</p>
+</dd>
+<dt>workers</dt><dd><p>Blocks matched in parallel.</p>
+</dd>
+</dl>
+</section>
+</dd></dl>
+
+<dl class="py class">
+<dt class="sig sig-object py" id="zarrsmith.mosaic_manager.registration.AffineArray">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">zarrsmith.mosaic_manager.registration.</span></span><span class="sig-name descname"><span class="pre">AffineArray</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">source</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">matrix</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">numpy.ndarray</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">shape</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Sequence</span><span class="p"><span class="pre">[</span></span><span class="pre">int</span><span class="p"><span class="pre">]</span></span></span></em>, <em class="sig-param"><span class="n"><span class="pre">order</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">int</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">1</span></span></em><span class="sig-paren">)</span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/mosaic_manager/registration.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.mosaic_manager.registration.AffineArray" title="Link to this definition"></a></dt>
+<dd><p>Lazy view of a tile’s data resampled on another grid through an affine transform.</p>
+<p>Behaves like a read-only <code class="docutils literal notranslate"><span class="pre">(z,</span> <span class="pre">y,</span> <span class="pre">x)</span></code> array of <code class="docutils literal notranslate"><span class="pre">shape</span></code>: reading a block reads only
+the source voxels it maps to and interpolates them (<code class="docutils literal notranslate"><span class="pre">order</span></code> 1, linear; 0 keeps the
+values, for labels). Voxels mapped outside the source take the value of the nearest
+source voxel, so no dark seam appears along the borders. Picklable when the source
+is, so fusion can read it in worker processes.</p>
+<p><code class="docutils literal notranslate"><span class="pre">matrix</span></code> (4 x 4) maps an index of this array to a (fractional) index of <code class="docutils literal notranslate"><span class="pre">source</span></code>.</p>
+<dl class="py attribute">
+<dt class="sig sig-object py" id="zarrsmith.mosaic_manager.registration.AffineArray.source">
+<span class="sig-name descname"><span class="pre">source</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/mosaic_manager/registration.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.mosaic_manager.registration.AffineArray.source" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="zarrsmith.mosaic_manager.registration.AffineArray.matrix">
+<span class="sig-name descname"><span class="pre">matrix</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/mosaic_manager/registration.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.mosaic_manager.registration.AffineArray.matrix" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="zarrsmith.mosaic_manager.registration.AffineArray.shape">
+<span class="sig-name descname"><span class="pre">shape</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/mosaic_manager/registration.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.mosaic_manager.registration.AffineArray.shape" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="zarrsmith.mosaic_manager.registration.AffineArray.dtype">
+<span class="sig-name descname"><span class="pre">dtype</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/mosaic_manager/registration.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.mosaic_manager.registration.AffineArray.dtype" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="zarrsmith.mosaic_manager.registration.AffineArray.ndim">
+<span class="sig-name descname"><span class="pre">ndim</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">3</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/mosaic_manager/registration.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.mosaic_manager.registration.AffineArray.ndim" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="zarrsmith.mosaic_manager.registration.AffineArray.order">
+<span class="sig-name descname"><span class="pre">order</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">1</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/mosaic_manager/registration.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.mosaic_manager.registration.AffineArray.order" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="zarrsmith.mosaic_manager.registration.AffineArray.picklable">
+<span class="sig-name descname"><span class="pre">picklable</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/mosaic_manager/registration.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.mosaic_manager.registration.AffineArray.picklable" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="zarrsmith.mosaic_manager.registration.AffineArray.__len__">
+<span class="sig-name descname"><span class="pre">__len__</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">int</span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/mosaic_manager/registration.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.mosaic_manager.registration.AffineArray.__len__" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="zarrsmith.mosaic_manager.registration.AffineArray.__repr__">
+<span class="sig-name descname"><span class="pre">__repr__</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">str</span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/mosaic_manager/registration.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.mosaic_manager.registration.AffineArray.__repr__" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="zarrsmith.mosaic_manager.registration.AffineArray.__getitem__">
+<span class="sig-name descname"><span class="pre">__getitem__</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">key</span></span></em><span class="sig-paren">)</span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/mosaic_manager/registration.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.mosaic_manager.registration.AffineArray.__getitem__" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="zarrsmith.mosaic_manager.registration.AffineArray._read">
+<span class="sig-name descname"><span class="pre">_read</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">start</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">numpy.ndarray</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">size</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Tuple</span><span class="p"><span class="pre">[</span></span><span class="pre">int</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">int</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">int</span><span class="p"><span class="pre">]</span></span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">numpy.ndarray</span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/mosaic_manager/registration.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.mosaic_manager.registration.AffineArray._read" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.mosaic_manager.registration._is_translation">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.mosaic_manager.registration.</span></span><span class="sig-name descname"><span class="pre">_is_translation</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">matrix</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">numpy.ndarray</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">tol</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">float</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">1e-09</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">bool</span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/mosaic_manager/registration.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.mosaic_manager.registration._is_translation" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.mosaic_manager.registration.registered_tile">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.mosaic_manager.registration.</span></span><span class="sig-name descname"><span class="pre">registered_tile</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">tile</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="../tile/index.html#zarrsmith.mosaic_manager.tile.Tile" title="zarrsmith.mosaic_manager.tile.Tile"><span class="pre">zarrsmith.mosaic_manager.tile.Tile</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">matrix</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">numpy.ndarray</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">grid</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Dict</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">Any</span><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">method</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">'registration'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">order</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">int</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">1</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference internal" href="../tile/index.html#zarrsmith.mosaic_manager.tile.Tile" title="zarrsmith.mosaic_manager.tile.Tile"><span class="pre">zarrsmith.mosaic_manager.tile.Tile</span></a></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/mosaic_manager/registration.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.mosaic_manager.registration.registered_tile" title="Link to this definition"></a></dt>
+<dd><p>A copy of <code class="docutils literal notranslate"><span class="pre">tile</span></code> (at its stage placement) registered by <code class="docutils literal notranslate"><span class="pre">matrix</span></code> (reference
+position -&gt; position in <code class="docutils literal notranslate"><span class="pre">tile</span></code>, tile frame).</p>
+<p>A translation moves the tile by <code class="docutils literal notranslate"><span class="pre">-translation</span></code>; the data is not touched. Otherwise
+the data is resampled (<a class="reference internal" href="#zarrsmith.mosaic_manager.registration.AffineArray" title="zarrsmith.mosaic_manager.registration.AffineArray"><code class="xref py py-class docutils literal notranslate"><span class="pre">AffineArray</span></code></a>, interpolation <code class="docutils literal notranslate"><span class="pre">order</span></code>) on <code class="docutils literal notranslate"><span class="pre">grid</span></code>,
+<code class="docutils literal notranslate"><span class="pre">{&quot;origin&quot;,</span> <span class="pre">&quot;voxel_size&quot;,</span> <span class="pre">&quot;shape&quot;,</span> <span class="pre">&quot;flip&quot;}</span></code>, usually the reference camera’s tile.
+<code class="docutils literal notranslate"><span class="pre">attrs[&quot;registration&quot;]</span></code> keeps <code class="docutils literal notranslate"><span class="pre">matrix</span></code> (and <code class="docutils literal notranslate"><span class="pre">grid</span></code>), which the transforms file
+records; <code class="docutils literal notranslate"><span class="pre">attrs</span></code> also keeps the stage placement (<code class="docutils literal notranslate"><span class="pre">stage_origin</span></code>, <code class="docutils literal notranslate"><span class="pre">stage_flip</span></code>,
+<code class="docutils literal notranslate"><span class="pre">stage_data</span></code>) for <a class="reference internal" href="../index.html#zarrsmith.mosaic_manager.MosaicManager.reset_transforms" title="zarrsmith.mosaic_manager.MosaicManager.reset_transforms"><code class="xref py py-meth docutils literal notranslate"><span class="pre">MosaicManager.reset_transforms</span></code></a>.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.mosaic_manager.registration.tile_grid">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.mosaic_manager.registration.</span></span><span class="sig-name descname"><span class="pre">tile_grid</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">tile</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="../tile/index.html#zarrsmith.mosaic_manager.tile.Tile" title="zarrsmith.mosaic_manager.tile.Tile"><span class="pre">zarrsmith.mosaic_manager.tile.Tile</span></a></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">Dict</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">Any</span><span class="p"><span class="pre">]</span></span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/mosaic_manager/registration.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.mosaic_manager.registration.tile_grid" title="Link to this definition"></a></dt>
+<dd><p>The grid of <code class="docutils literal notranslate"><span class="pre">tile</span></code> as <a class="reference internal" href="#zarrsmith.mosaic_manager.registration.registered_tile" title="zarrsmith.mosaic_manager.registration.registered_tile"><code class="xref py py-func docutils literal notranslate"><span class="pre">registered_tile()</span></code></a> takes it.</p>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="zarrsmith.mosaic_manager.registration.ALL">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.mosaic_manager.registration.</span></span><span class="sig-name descname"><span class="pre">ALL</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'all'</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/mosaic_manager/registration.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.mosaic_manager.registration.ALL" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.mosaic_manager.registration._reference">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.mosaic_manager.registration.</span></span><span class="sig-name descname"><span class="pre">_reference</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">value</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">available</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Sequence</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">label</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em><span class="sig-paren">)</span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/mosaic_manager/registration.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.mosaic_manager.registration._reference" title="Link to this definition"></a></dt>
+<dd><p>The reference among <code class="docutils literal notranslate"><span class="pre">available</span></code> (<code class="docutils literal notranslate"><span class="pre">None</span></code>: the first; <code class="docutils literal notranslate"><span class="pre">ALL</span></code>: <code class="docutils literal notranslate"><span class="pre">None</span></code>, each its own).</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.mosaic_manager.registration.register_cameras">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.mosaic_manager.registration.</span></span><span class="sig-name descname"><span class="pre">register_cameras</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">tiles</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Sequence</span><span class="p"><span class="pre">[</span></span><a class="reference internal" href="../tile/index.html#zarrsmith.mosaic_manager.tile.Tile" title="zarrsmith.mosaic_manager.tile.Tile"><span class="pre">zarrsmith.mosaic_manager.tile.Tile</span></a><span class="p"><span class="pre">]</span></span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">reference_camera</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">reference_channel</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">reference_timepoint</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">model</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">'rigid'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">transforms</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Dict</span><span class="p"><span class="pre">[</span></span><span class="pre">tuple</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">numpy.ndarray</span><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">options</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">Tuple</span><span class="p"><span class="pre">[</span></span><span class="pre">List</span><span class="p"><span class="pre">[</span></span><a class="reference internal" href="../tile/index.html#zarrsmith.mosaic_manager.tile.Tile" title="zarrsmith.mosaic_manager.tile.Tile"><span class="pre">zarrsmith.mosaic_manager.tile.Tile</span></a><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">Dict</span><span class="p"><span class="pre">[</span></span><span class="pre">tuple</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><a class="reference internal" href="#zarrsmith.mosaic_manager.registration.CameraRegistration" title="zarrsmith.mosaic_manager.registration.CameraRegistration"><span class="pre">CameraRegistration</span></a><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">]</span></span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/mosaic_manager/registration.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.mosaic_manager.registration.register_cameras" title="Link to this definition"></a></dt>
+<dd><p>Register the views of every camera onto a reference camera, stack by stack.</p>
+<p>Returns <code class="docutils literal notranslate"><span class="pre">(tiles,</span> <span class="pre">results)</span></code>: <code class="docutils literal notranslate"><span class="pre">tiles</span></code> in the same order, with the tiles of the other
+cameras replaced by <a class="reference internal" href="#zarrsmith.mosaic_manager.registration.registered_tile" title="zarrsmith.mosaic_manager.registration.registered_tile"><code class="xref py py-func docutils literal notranslate"><span class="pre">registered_tile()</span></code></a> copies (the input tiles are not changed),
+and the <a class="reference internal" href="#zarrsmith.mosaic_manager.registration.CameraRegistration" title="zarrsmith.mosaic_manager.registration.CameraRegistration"><code class="xref py py-class docutils literal notranslate"><span class="pre">CameraRegistration</span></code></a> measured for every
+<code class="docutils literal notranslate"><span class="pre">(stack,</span> <span class="pre">timepoint,</span> <span class="pre">group,</span> <span class="pre">camera,</span> <span class="pre">channel)</span></code>.</p>
+<section id="id1">
+<h3>Parameters<a class="headerlink" href="#id1" title="Link to this heading"></a></h3>
+<dl class="simple">
+<dt>tiles</dt><dd><p>Tiles of several cameras (<code class="docutils literal notranslate"><span class="pre">Tile.camera</span></code>), at their stage placement; tiles of
+one camera alone are returned unchanged.</p>
+</dd>
+<dt>reference_camera</dt><dd><p>Camera the others are registered onto. Default: the first camera of <code class="docutils literal notranslate"><span class="pre">tiles</span></code>.</p>
+</dd>
+<dt>reference_channel</dt><dd><p>Channel the transform is measured on (e.g. a nuclear stain), then applied to every
+channel. Default: the first channel of <code class="docutils literal notranslate"><span class="pre">tiles</span></code>. <code class="docutils literal notranslate"><span class="pre">&quot;all&quot;</span></code>: every channel is
+registered on its own images (this also corrects a chromatic difference between the
+cameras); a channel that cannot be registered (too little structure) gets the
+transform of the channel with the most matched blocks, with a warning.</p>
+</dd>
+<dt>reference_timepoint</dt><dd><p>Timepoint the transform is measured at, then applied to every timepoint (as the
+fusion places every timepoint with the geometry of its reference timepoint).
+Default: the first timepoint of <code class="docutils literal notranslate"><span class="pre">tiles</span></code>. <code class="docutils literal notranslate"><span class="pre">&quot;all&quot;</span></code>: every timepoint is registered.</p>
+</dd>
+<dt>model</dt><dd><p><code class="docutils literal notranslate"><span class="pre">&quot;rigid&quot;</span></code> (translation and rotation) or <code class="docutils literal notranslate"><span class="pre">&quot;translation&quot;</span></code>.</p>
+</dd>
+<dt>transforms</dt><dd><p>Known 4 x 4 transforms, by <code class="docutils literal notranslate"><span class="pre">(stack,</span> <span class="pre">timepoint,</span> <span class="pre">group,</span> <span class="pre">camera,</span> <span class="pre">channel)</span></code> or by
+<code class="docutils literal notranslate"><span class="pre">(stack,</span> <span class="pre">timepoint,</span> <span class="pre">group,</span> <span class="pre">camera)</span></code> for every channel (<code class="docutils literal notranslate"><span class="pre">timepoint</span></code> is the one
+measured, see <code class="docutils literal notranslate"><span class="pre">reference_timepoint</span></code>); those are not measured.</p>
+</dd>
+<dt><a href="#id2"><span class="problematic" id="id3">**</span></a>options</dt><dd><p>Passed to <a class="reference internal" href="#zarrsmith.mosaic_manager.registration.estimate_camera_registration" title="zarrsmith.mosaic_manager.registration.estimate_camera_registration"><code class="xref py py-func docutils literal notranslate"><span class="pre">estimate_camera_registration()</span></code></a>.</p>
+</dd>
+</dl>
+</section>
+</dd></dl>
+
+</section>
+</section>
+
+
+           </div>
+          </div>
+          <footer><div class="rst-footer-buttons" role="navigation" aria-label="Footer">
+        <a href="../readers/index.html" class="btn btn-neutral float-left" title="zarrsmith.mosaic_manager.readers" accesskey="p" rel="prev"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> Previous</a>
+        <a href="../tiff_array/index.html" class="btn btn-neutral float-right" title="zarrsmith.mosaic_manager.tiff_array" accesskey="n" rel="next">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
+    </div>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Copyright 2023, European Molecular Biology Laboratory (EMBL).</p>
+  </div>
+
+  Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    provided by <a href="https://readthedocs.org">Read the Docs</a>.
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>

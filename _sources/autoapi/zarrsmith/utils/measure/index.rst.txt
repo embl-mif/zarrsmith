@@ -1,0 +1,66 @@
+zarrsmith.utils.measure
+=======================
+
+.. py:module:: zarrsmith.utils.measure
+
+.. autoapi-nested-parse::
+
+   Measure the objects of a label image against an intensity image (``zarrsmith measure``):
+   one row per label (and timepoint) with ``skimage.measure.regionprops`` shape properties and,
+   per channel, intensity properties.
+
+
+
+Attributes
+----------
+
+.. autoapisummary::
+
+   zarrsmith.utils.measure.BASE_PROPERTIES_2D
+   zarrsmith.utils.measure.BASE_PROPERTIES_ND
+   zarrsmith.utils.measure.BASE_INTENSITY_PROPERTIES
+
+
+Functions
+---------
+
+.. autoapisummary::
+
+   zarrsmith.utils.measure._suffix
+   zarrsmith.utils.measure._shape_table
+   zarrsmith.utils.measure.measure_labels
+
+
+Module Contents
+---------------
+
+.. py:data:: BASE_PROPERTIES_2D
+   :value: ('label', 'area', 'bbox', 'centroid', 'perimeter', 'orientation', 'eccentricity', 'solidity',...
+
+
+.. py:data:: BASE_PROPERTIES_ND
+   :value: ('label', 'area', 'bbox', 'centroid', 'solidity', 'extent')
+
+
+.. py:data:: BASE_INTENSITY_PROPERTIES
+   :value: ('label', 'mean_intensity', 'min_intensity', 'max_intensity')
+
+
+.. py:function:: _suffix(index: int, names: Sequence[str]) -> str
+
+.. py:function:: _shape_table(labels: numpy.ndarray, extra: Sequence[str])
+
+.. py:function:: measure_labels(image, labels, *, channels: Sequence | None = None, level: int = 0, labels_level: int = 0, properties: Sequence[str] = (), intensity_properties: Sequence[str] = (), dataset_id: str | None = None)
+
+   Measure every label of ``labels`` (a ``ZarrManager`` at ``labels_level``) against the
+   ``channels`` (indices or names; default: all) of ``image`` (at ``level``).
+
+   Returns a DataFrame: one row per label (and per timepoint, with a ``timepoint`` column,
+   when both have a ``t`` axis; a ``t`` of 1 on the image or the labels alone is dropped). The columns are
+   the shape properties (:data:`BASE_PROPERTIES_2D` / :data:`BASE_PROPERTIES_ND`, plus
+   ``properties``) and, per channel, :data:`BASE_INTENSITY_PROPERTIES` plus
+   ``intensity_properties`` as ``<property>_ch<i>_<name>``. Labels whose level was rounded
+   differently from the image's are cropped or zero-padded to it. ``dataset_id`` adds a first
+   column with that value.
+
+

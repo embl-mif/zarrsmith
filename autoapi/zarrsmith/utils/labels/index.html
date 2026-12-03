@@ -1,0 +1,448 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" data-content_root="../../../../">
+<head>
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>zarrsmith.utils.labels &mdash; ZarrSmith 0.7.1.dev2+g9d70743f7 documentation</title>
+      <link rel="stylesheet" type="text/css" href="../../../../_static/pygments.css?v=b86133f3" />
+      <link rel="stylesheet" type="text/css" href="../../../../_static/css/theme.css?v=9edc463e" />
+      <link rel="stylesheet" type="text/css" href="../../../../_static/graphviz.css?v=4ae1632d" />
+
+  
+      <script src="../../../../_static/jquery.js?v=5d32c60e"></script>
+      <script src="../../../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="../../../../_static/documentation_options.js?v=5bc44ce7"></script>
+      <script src="../../../../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="../../../../_static/js/theme.js"></script>
+    <link rel="index" title="Index" href="../../../../genindex.html" />
+    <link rel="search" title="Search" href="../../../../search.html" />
+    <link rel="next" title="zarrsmith.utils.measure" href="../measure/index.html" />
+    <link rel="prev" title="zarrsmith.utils.downsampling" href="../downsampling/index.html" /> 
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="../../../../index.html" class="icon icon-home">
+            ZarrSmith
+              <img src="../../../../_static/zarrsmith-icon.svg" class="logo" alt="Logo"/>
+          </a>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../../../../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <p class="caption" role="heading"><span class="caption-text">Getting started</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../../installation.html">Installation and versioning</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../readers.html">Readers and conventions</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Working with data</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../../python-api.html">Python API</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../mosaic.html">Mosaics: raw tiles and fusion</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../chromatic-shift.html">Chromatic shift correction</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../advanced.html">Advanced writing options</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Interfaces</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../../cli.html">Command line</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../napari-plugin.html">Napari plugin</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Reference</span></p>
+<ul class="current">
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_reference.html">API reference</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../contributing.html">Contributing and extending ZarrSmith</a></li>
+<li class="toctree-l1 current"><a class="reference internal" href="../../../index.html">API Reference</a><ul class="current">
+<li class="toctree-l2 current"><a class="reference internal" href="../../index.html">zarrsmith</a><ul class="current">
+<li class="toctree-l3 current"><a class="reference internal" href="../../index.html#submodules">Submodules</a><ul class="current">
+<li class="toctree-l4"><a class="reference internal" href="../../_version/index.html">zarrsmith._version</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../cli/index.html">zarrsmith.cli</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../microscope_manager/index.html">zarrsmith.microscope_manager</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../mosaic_manager/index.html">zarrsmith.mosaic_manager</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../napari/index.html">zarrsmith.napari</a></li>
+<li class="toctree-l4 current"><a class="reference internal" href="../index.html">zarrsmith.utils</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../index.html#attributes">Attributes</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../index.html#package-contents">Package Contents</a></li>
+</ul>
+</li>
+</ul>
+</li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../../../../index.html">ZarrSmith</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="../../../../index.html" class="icon icon-home" aria-label="Home"></a></li>
+          <li class="breadcrumb-item"><a href="../../../../api_reference.html">API reference</a></li>
+          <li class="breadcrumb-item"><a href="../../index.html">zarrsmith</a></li>
+          <li class="breadcrumb-item"><a href="../index.html">zarrsmith.utils</a></li>
+      <li class="breadcrumb-item active">zarrsmith.utils.labels</li>
+      <li class="wy-breadcrumbs-aside">
+            <a href="../../../../_sources/autoapi/zarrsmith/utils/labels/index.rst.txt" rel="nofollow"> View page source</a>
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+             
+  <section id="module-zarrsmith.utils.labels">
+<span id="zarrsmith-utils-labels"></span><h1>zarrsmith.utils.labels<a class="headerlink" href="#module-zarrsmith.utils.labels" title="Link to this heading"></a></h1>
+<p>Derive images from an OME-Zarr image: projections, thresholded labels, label filtering,
+and channels masked by labels (<code class="docutils literal notranslate"><span class="pre">zarrsmith</span> <span class="pre">project</span></code>, <code class="docutils literal notranslate"><span class="pre">threshold</span></code>, <code class="docutils literal notranslate"><span class="pre">filter-labels</span></code>, <code class="docutils literal notranslate"><span class="pre">mask</span></code>).</p>
+<p>Every function takes opened images (<code class="docutils literal notranslate"><span class="pre">ZarrManager</span></code>) and returns an <code class="docutils literal notranslate"><span class="pre">ArrayManager</span></code> with
+the new image and its metadata, to write with <code class="docutils literal notranslate"><span class="pre">to_zarr</span></code>; nothing is written here. The
+pyramid of the input is kept level for level, so the outputs line up with it.</p>
+<section id="attributes">
+<h2>Attributes<a class="headerlink" href="#attributes" title="Link to this heading"></a></h2>
+<table class="autosummary longtable docutils align-default">
+<tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.utils.labels.MAX_INTEGER_BINS" title="zarrsmith.utils.labels.MAX_INTEGER_BINS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MAX_INTEGER_BINS</span></code></a></p></td>
+<td><p></p></td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="functions">
+<h2>Functions<a class="headerlink" href="#functions" title="Link to this heading"></a></h2>
+<table class="autosummary longtable docutils align-default">
+<tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.utils.labels.fit_shape" title="zarrsmith.utils.labels.fit_shape"><code class="xref py py-obj docutils literal notranslate"><span class="pre">fit_shape</span></code></a>(array, shape)</p></td>
+<td><p>Crop or zero-pad <code class="docutils literal notranslate"><span class="pre">array</span></code> (numpy or dask) at the high end of each axis to <code class="docutils literal notranslate"><span class="pre">shape</span></code>.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#zarrsmith.utils.labels.resolve_channel" title="zarrsmith.utils.labels.resolve_channel"><code class="xref py py-obj docutils literal notranslate"><span class="pre">resolve_channel</span></code></a>(spec, names, n_channels) → int</p></td>
+<td><p>A channel given by index (<code class="docutils literal notranslate"><span class="pre">2</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;2&quot;</span></code>) or by name, as an index. <code class="docutils literal notranslate"><span class="pre">None</span></code> picks the only</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.utils.labels._drop_axis_per_level" title="zarrsmith.utils.labels._drop_axis_per_level"><code class="xref py py-obj docutils literal notranslate"><span class="pre">_drop_axis_per_level</span></code></a>(values, index)</p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#zarrsmith.utils.labels._drop_spatial" title="zarrsmith.utils.labels._drop_spatial"><code class="xref py py-obj docutils literal notranslate"><span class="pre">_drop_spatial</span></code></a>(metadata, axis) → None</p></td>
+<td><p>Remove a spatial axis from the per-spatial-axis metadata (scales, units, translations).</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.utils.labels._array_manager" title="zarrsmith.utils.labels._array_manager"><code class="xref py py-obj docutils literal notranslate"><span class="pre">_array_manager</span></code></a>(levels, metadata)</p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#zarrsmith.utils.labels.project" title="zarrsmith.utils.labels.project"><code class="xref py py-obj docutils literal notranslate"><span class="pre">project</span></code></a>(image, *[, axis, method])</p></td>
+<td><p>Project <code class="docutils literal notranslate"><span class="pre">image</span></code> (a <code class="docutils literal notranslate"><span class="pre">ZarrManager</span></code>) along a spatial <code class="docutils literal notranslate"><span class="pre">axis</span></code> (<code class="docutils literal notranslate"><span class="pre">max</span></code>, <code class="docutils literal notranslate"><span class="pre">sum</span></code> or</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.utils.labels._plane" title="zarrsmith.utils.labels._plane"><code class="xref py py-obj docutils literal notranslate"><span class="pre">_plane</span></code></a>(data, axes, fixed) → numpy.ndarray</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">data</span></code> with the axes in <code class="docutils literal notranslate"><span class="pre">fixed</span></code> set to an index (e.g. <code class="docutils literal notranslate"><span class="pre">{&quot;c&quot;:</span> <span class="pre">0,</span> <span class="pre">&quot;t&quot;:</span> <span class="pre">2}</span></code>), loaded.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#zarrsmith.utils.labels._channel_axes" title="zarrsmith.utils.labels._channel_axes"><code class="xref py py-obj docutils literal notranslate"><span class="pre">_channel_axes</span></code></a>(image, channel[, level]) → tuple[str, int]</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">(axes,</span> <span class="pre">channel</span> <span class="pre">index)</span></code> of an image (and a check of <code class="docutils literal notranslate"><span class="pre">level</span></code>, when given). An image without a</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.utils.labels._label_above" title="zarrsmith.utils.labels._label_above"><code class="xref py py-obj docutils literal notranslate"><span class="pre">_label_above</span></code></a>(core, axes, cutoffs, dtype[, t0]) → numpy.ndarray</p></td>
+<td><p>Connected components of the voxels of <code class="docutils literal notranslate"><span class="pre">core</span></code> (<code class="docutils literal notranslate"><span class="pre">axes</span></code>, no channel; numpy or dask, read one timepoint</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#zarrsmith.utils.labels._histogram" title="zarrsmith.utils.labels._histogram"><code class="xref py py-obj docutils literal notranslate"><span class="pre">_histogram</span></code></a>(array)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">(counts,</span> <span class="pre">bin_centres)</span></code> of <code class="docutils literal notranslate"><span class="pre">array</span></code> exactly as <code class="docutils literal notranslate"><span class="pre">skimage.filters.threshold_otsu</span></code> makes them (one bin per</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.utils.labels.otsu_value" title="zarrsmith.utils.labels.otsu_value"><code class="xref py py-obj docutils literal notranslate"><span class="pre">otsu_value</span></code></a>(array) → float</p></td>
+<td><p>The Otsu threshold of <code class="docutils literal notranslate"><span class="pre">array</span></code> (numpy or dask), the same value as <code class="docutils literal notranslate"><span class="pre">skimage.filters.threshold_otsu</span></code> of</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#zarrsmith.utils.labels.otsu_thresholds" title="zarrsmith.utils.labels.otsu_thresholds"><code class="xref py py-obj docutils literal notranslate"><span class="pre">otsu_thresholds</span></code></a>(image, channel, *[, level]) → list[float]</p></td>
+<td><p>The Otsu threshold of one channel of <code class="docutils literal notranslate"><span class="pre">image</span></code> at pyramid <code class="docutils literal notranslate"><span class="pre">level</span></code>, per timepoint (one value without a</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.utils.labels.threshold_cutoffs" title="zarrsmith.utils.labels.threshold_cutoffs"><code class="xref py py-obj docutils literal notranslate"><span class="pre">threshold_cutoffs</span></code></a>(image, channel, *[, level, factor, ...]) → list[float]</p></td>
+<td><p>The intensity above which a voxel is foreground, per timepoint: <code class="docutils literal notranslate"><span class="pre">threshold</span></code> when given (one value, or</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#zarrsmith.utils.labels.threshold_region" title="zarrsmith.utils.labels.threshold_region"><code class="xref py py-obj docutils literal notranslate"><span class="pre">threshold_region</span></code></a>(image, channel, *[, level, roi, ...])</p></td>
+<td><p>Labels of the objects of one channel in a region of <code class="docutils literal notranslate"><span class="pre">image</span></code> at pyramid <code class="docutils literal notranslate"><span class="pre">level</span></code>: the cut-off of the</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.utils.labels.format_roi" title="zarrsmith.utils.labels.format_roi"><code class="xref py py-obj docutils literal notranslate"><span class="pre">format_roi</span></code></a>(roi) → str</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">{&quot;y&quot;:</span> <span class="pre">(0,</span> <span class="pre">512),</span> <span class="pre">&quot;x&quot;:</span> <span class="pre">(None,</span> <span class="pre">100)}</span></code> as <code class="docutils literal notranslate"><span class="pre">&quot;y=0:512;x=:100&quot;</span></code>, the text <code class="docutils literal notranslate"><span class="pre">--roi</span></code> reads.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#zarrsmith.utils.labels.threshold_labels" title="zarrsmith.utils.labels.threshold_labels"><code class="xref py py-obj docutils literal notranslate"><span class="pre">threshold_labels</span></code></a>(image, channel, *[, level, method, ...])</p></td>
+<td><p>Labels of the objects of one channel: a global threshold (<code class="docutils literal notranslate"><span class="pre">otsu</span></code>) times <code class="docutils literal notranslate"><span class="pre">factor</span></code> at</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.utils.labels.threshold_to_zarr" title="zarrsmith.utils.labels.threshold_to_zarr"><code class="xref py py-obj docutils literal notranslate"><span class="pre">threshold_to_zarr</span></code></a>(image, channel, path, *[, level, ...]) → dict</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">zarrsmith</span> <span class="pre">threshold</span></code>: label one channel of <code class="docutils literal notranslate"><span class="pre">image</span></code> and write the labels to <code class="docutils literal notranslate"><span class="pre">path</span></code>.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#zarrsmith.utils.labels._resize_nearest" title="zarrsmith.utils.labels._resize_nearest"><code class="xref py py-obj docutils literal notranslate"><span class="pre">_resize_nearest</span></code></a>(labels, shape, axes, resize) → numpy.ndarray</p></td>
+<td><p>Nearest-neighbour resize, one timepoint at a time (t is never resized).</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.utils.labels.parse_limits" title="zarrsmith.utils.labels.parse_limits"><code class="xref py py-obj docutils literal notranslate"><span class="pre">parse_limits</span></code></a>(text) → dict[str, tuple[float | None, float | None]]</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">&quot;solidity:0.8:;mean_intensity_ch1:100:&quot;</span></code> -&gt; <code class="docutils literal notranslate"><span class="pre">{column:</span> <span class="pre">(min,</span> <span class="pre">max)}</span></code> (a bound may be empty).</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#zarrsmith.utils.labels.format_limits" title="zarrsmith.utils.labels.format_limits"><code class="xref py py-obj docutils literal notranslate"><span class="pre">format_limits</span></code></a>(limits) → str</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">{column:</span> <span class="pre">(min,</span> <span class="pre">max)}</span></code> -&gt; <code class="docutils literal notranslate"><span class="pre">&quot;solidity:0.8:;area::100&quot;</span></code>, the text <a class="reference internal" href="#zarrsmith.utils.labels.parse_limits" title="zarrsmith.utils.labels.parse_limits"><code class="xref py py-func docutils literal notranslate"><span class="pre">parse_limits()</span></code></a> reads</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.utils.labels.limits_mask" title="zarrsmith.utils.labels.limits_mask"><code class="xref py py-obj docutils literal notranslate"><span class="pre">limits_mask</span></code></a>(table, limits) → numpy.ndarray</p></td>
+<td><p>Whether each row of <code class="docutils literal notranslate"><span class="pre">table</span></code> is within every <code class="docutils literal notranslate"><span class="pre">{column:</span> <span class="pre">(min,</span> <span class="pre">max)}</span></code> limit (bounds inclusive;</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#zarrsmith.utils.labels.select_rows" title="zarrsmith.utils.labels.select_rows"><code class="xref py py-obj docutils literal notranslate"><span class="pre">select_rows</span></code></a>(table, limits)</p></td>
+<td><p>The rows of <code class="docutils literal notranslate"><span class="pre">table</span></code> within every <code class="docutils literal notranslate"><span class="pre">{column:</span> <span class="pre">(min,</span> <span class="pre">max)}</span></code> limit (bounds inclusive).</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.utils.labels._remap_block" title="zarrsmith.utils.labels._remap_block"><code class="xref py py-obj docutils literal notranslate"><span class="pre">_remap_block</span></code></a>(block, lookup) → numpy.ndarray</p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#zarrsmith.utils.labels.filter_labels" title="zarrsmith.utils.labels.filter_labels"><code class="xref py py-obj docutils literal notranslate"><span class="pre">filter_labels</span></code></a>(labels, table[, limits, relabel])</p></td>
+<td><p>Keep the labels whose row of <code class="docutils literal notranslate"><span class="pre">table</span></code> (a DataFrame with a <code class="docutils literal notranslate"><span class="pre">label</span></code> column, and a</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.utils.labels.mask_channel" title="zarrsmith.utils.labels.mask_channel"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mask_channel</span></code></a>(image, labels, channel, *[, suffix, append])</p></td>
+<td><p>Zero one channel of <code class="docutils literal notranslate"><span class="pre">image</span></code> outside the objects of <code class="docutils literal notranslate"><span class="pre">labels</span></code>, on every pyramid level,</p></td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="module-contents">
+<h2>Module Contents<a class="headerlink" href="#module-contents" title="Link to this heading"></a></h2>
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.labels.fit_shape">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.labels.</span></span><span class="sig-name descname"><span class="pre">fit_shape</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">array</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">shape</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Sequence</span><span class="p"><span class="pre">[</span></span><span class="pre">int</span><span class="p"><span class="pre">]</span></span></span></em><span class="sig-paren">)</span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/labels.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.labels.fit_shape" title="Link to this definition"></a></dt>
+<dd><p>Crop or zero-pad <code class="docutils literal notranslate"><span class="pre">array</span></code> (numpy or dask) at the high end of each axis to <code class="docutils literal notranslate"><span class="pre">shape</span></code>.</p>
+<p>Pyramids built separately from the same image can round a coarse level a pixel or
+two differently; the origin stays where it is.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.labels.resolve_channel">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.labels.</span></span><span class="sig-name descname"><span class="pre">resolve_channel</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">spec</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">names</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Sequence</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">n_channels</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">int</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">int</span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/labels.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.labels.resolve_channel" title="Link to this definition"></a></dt>
+<dd><p>A channel given by index (<code class="docutils literal notranslate"><span class="pre">2</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;2&quot;</span></code>) or by name, as an index. <code class="docutils literal notranslate"><span class="pre">None</span></code> picks the only
+channel of a one-channel image (or one without a channel axis), and is refused otherwise.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.labels._drop_axis_per_level">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.labels.</span></span><span class="sig-name descname"><span class="pre">_drop_axis_per_level</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">values</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">index</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">int</span></span></em><span class="sig-paren">)</span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/labels.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.labels._drop_axis_per_level" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.labels._drop_spatial">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.labels.</span></span><span class="sig-name descname"><span class="pre">_drop_spatial</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">metadata</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">dict</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">axis</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">None</span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/labels.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.labels._drop_spatial" title="Link to this definition"></a></dt>
+<dd><p>Remove a spatial axis from the per-spatial-axis metadata (scales, units, translations).</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.labels._array_manager">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.labels.</span></span><span class="sig-name descname"><span class="pre">_array_manager</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">levels</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">metadata</span></span></em><span class="sig-paren">)</span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/labels.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.labels._array_manager" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.labels.project">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.labels.</span></span><span class="sig-name descname"><span class="pre">project</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">image</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">axis</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">'z'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">method</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">'max'</span></span></em><span class="sig-paren">)</span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/labels.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.labels.project" title="Link to this definition"></a></dt>
+<dd><p>Project <code class="docutils literal notranslate"><span class="pre">image</span></code> (a <code class="docutils literal notranslate"><span class="pre">ZarrManager</span></code>) along a spatial <code class="docutils literal notranslate"><span class="pre">axis</span></code> (<code class="docutils literal notranslate"><span class="pre">max</span></code>, <code class="docutils literal notranslate"><span class="pre">sum</span></code> or
+<code class="docutils literal notranslate"><span class="pre">mean</span></code>), on every pyramid level, lazily. The axis is removed from the output and from
+its scales, units and translations; the output is intensity data (<code class="docutils literal notranslate"><span class="pre">sum</span></code> gives
+<code class="docutils literal notranslate"><span class="pre">float64</span></code> for integer inputs, <code class="docutils literal notranslate"><span class="pre">mean</span></code> <code class="docutils literal notranslate"><span class="pre">float32</span></code>).</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.labels._plane">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.labels.</span></span><span class="sig-name descname"><span class="pre">_plane</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">axes</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">fixed</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Mapping</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">int</span><span class="p"><span class="pre">]</span></span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">numpy.ndarray</span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/labels.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.labels._plane" title="Link to this definition"></a></dt>
+<dd><p><code class="docutils literal notranslate"><span class="pre">data</span></code> with the axes in <code class="docutils literal notranslate"><span class="pre">fixed</span></code> set to an index (e.g. <code class="docutils literal notranslate"><span class="pre">{&quot;c&quot;:</span> <span class="pre">0,</span> <span class="pre">&quot;t&quot;:</span> <span class="pre">2}</span></code>), loaded.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.labels._channel_axes">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.labels.</span></span><span class="sig-name descname"><span class="pre">_channel_axes</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">image</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">channel</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">level</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">int</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">tuple</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">int</span><span class="p"><span class="pre">]</span></span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/labels.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.labels._channel_axes" title="Link to this definition"></a></dt>
+<dd><p><code class="docutils literal notranslate"><span class="pre">(axes,</span> <span class="pre">channel</span> <span class="pre">index)</span></code> of an image (and a check of <code class="docutils literal notranslate"><span class="pre">level</span></code>, when given). An image without a
+channel axis is one channel: index 0 (<code class="docutils literal notranslate"><span class="pre">channel</span></code> may be <code class="docutils literal notranslate"><span class="pre">None</span></code>, <code class="docutils literal notranslate"><span class="pre">0</span></code> or its only name).</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.labels._label_above">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.labels.</span></span><span class="sig-name descname"><span class="pre">_label_above</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">core</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">numpy.ndarray</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">axes</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">cutoffs</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Sequence</span><span class="p"><span class="pre">[</span></span><span class="pre">float</span><span class="p"><span class="pre">]</span></span></span></em>, <em class="sig-param"><span class="n"><span class="pre">dtype</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">t0</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">int</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">0</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">numpy.ndarray</span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/labels.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.labels._label_above" title="Link to this definition"></a></dt>
+<dd><p>Connected components of the voxels of <code class="docutils literal notranslate"><span class="pre">core</span></code> (<code class="docutils literal notranslate"><span class="pre">axes</span></code>, no channel; numpy or dask, read one timepoint
+at a time) above the cut-off of their timepoint (<code class="docutils literal notranslate"><span class="pre">cutoffs[t0</span> <span class="pre">+</span> <span class="pre">k]</span></code> for its k-th timepoint), as <code class="docutils literal notranslate"><span class="pre">dtype</span></code>.</p>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="zarrsmith.utils.labels.MAX_INTEGER_BINS">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.labels.</span></span><span class="sig-name descname"><span class="pre">MAX_INTEGER_BINS</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">16777216</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/labels.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.labels.MAX_INTEGER_BINS" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.labels._histogram">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.labels.</span></span><span class="sig-name descname"><span class="pre">_histogram</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">array</span></span></em><span class="sig-paren">)</span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/labels.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.labels._histogram" title="Link to this definition"></a></dt>
+<dd><p><code class="docutils literal notranslate"><span class="pre">(counts,</span> <span class="pre">bin_centres)</span></code> of <code class="docutils literal notranslate"><span class="pre">array</span></code> exactly as <code class="docutils literal notranslate"><span class="pre">skimage.filters.threshold_otsu</span></code> makes them (one bin per
+value for integers, 256 bins over [min, max] otherwise), read chunk by chunk: the array is never in memory
+at once. <code class="docutils literal notranslate"><span class="pre">None</span></code> when the array holds a single value (its value is then the threshold).</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.labels.otsu_value">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.labels.</span></span><span class="sig-name descname"><span class="pre">otsu_value</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">array</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">float</span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/labels.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.labels.otsu_value" title="Link to this definition"></a></dt>
+<dd><p>The Otsu threshold of <code class="docutils literal notranslate"><span class="pre">array</span></code> (numpy or dask), the same value as <code class="docutils literal notranslate"><span class="pre">skimage.filters.threshold_otsu</span></code> of
+the whole array, from a histogram made chunk by chunk (so any size, read once or twice from disk).</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.labels.otsu_thresholds">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.labels.</span></span><span class="sig-name descname"><span class="pre">otsu_thresholds</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">image</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">channel</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">level</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">int</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">0</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">list</span><span class="p"><span class="pre">[</span></span><span class="pre">float</span><span class="p"><span class="pre">]</span></span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/labels.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.labels.otsu_thresholds" title="Link to this definition"></a></dt>
+<dd><p>The Otsu threshold of one channel of <code class="docutils literal notranslate"><span class="pre">image</span></code> at pyramid <code class="docutils literal notranslate"><span class="pre">level</span></code>, per timepoint (one value without a
+<code class="docutils literal notranslate"><span class="pre">t</span></code> axis), computed chunk by chunk over the whole level: what <a class="reference internal" href="#zarrsmith.utils.labels.threshold_labels" title="zarrsmith.utils.labels.threshold_labels"><code class="xref py py-func docutils literal notranslate"><span class="pre">threshold_labels()</span></code></a> multiplies by its
+factor. A coarser <code class="docutils literal notranslate"><span class="pre">level</span></code> gives nearly the same value, faster.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.labels.threshold_cutoffs">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.labels.</span></span><span class="sig-name descname"><span class="pre">threshold_cutoffs</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">image</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">channel</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">level</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">int</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">factor</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">float</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">1.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">otsu_level</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">int</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">threshold</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">otsu</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Sequence</span><span class="p"><span class="pre">[</span></span><span class="pre">float</span><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">list</span><span class="p"><span class="pre">[</span></span><span class="pre">float</span><span class="p"><span class="pre">]</span></span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/labels.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.labels.threshold_cutoffs" title="Link to this definition"></a></dt>
+<dd><p>The intensity above which a voxel is foreground, per timepoint: <code class="docutils literal notranslate"><span class="pre">threshold</span></code> when given (one value, or
+one per timepoint), else the Otsu threshold at <code class="docutils literal notranslate"><span class="pre">otsu_level</span></code> (default: <code class="docutils literal notranslate"><span class="pre">level</span></code>) times <code class="docutils literal notranslate"><span class="pre">factor</span></code>.
+<code class="docutils literal notranslate"><span class="pre">otsu</span></code>: the Otsu values per timepoint, already computed (<a class="reference internal" href="#zarrsmith.utils.labels.otsu_thresholds" title="zarrsmith.utils.labels.otsu_thresholds"><code class="xref py py-func docutils literal notranslate"><span class="pre">otsu_thresholds()</span></code></a>), not computed again.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.labels.threshold_region">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.labels.</span></span><span class="sig-name descname"><span class="pre">threshold_region</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">image</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">channel</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">level</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">int</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">roi</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">physical</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">bool</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">factor</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">float</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">1.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">otsu_level</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">int</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">threshold</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">cutoffs</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">dtype</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'uint32'</span></span></em><span class="sig-paren">)</span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/labels.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.labels.threshold_region" title="Link to this definition"></a></dt>
+<dd><p>Labels of the objects of one channel in a region of <code class="docutils literal notranslate"><span class="pre">image</span></code> at pyramid <code class="docutils literal notranslate"><span class="pre">level</span></code>: the cut-off of the
+whole image (<a class="reference internal" href="#zarrsmith.utils.labels.threshold_cutoffs" title="zarrsmith.utils.labels.threshold_cutoffs"><code class="xref py py-func docutils literal notranslate"><span class="pre">threshold_cutoffs()</span></code></a>, or <code class="docutils literal notranslate"><span class="pre">cutoffs</span></code> already computed), so the region is segmented as the
+whole image would be, then connected components of the region alone (objects are cut at its border).</p>
+<p><code class="docutils literal notranslate"><span class="pre">roi</span></code> is <code class="docutils literal notranslate"><span class="pre">{axis:</span> <span class="pre">(start,</span> <span class="pre">stop)}</span></code> on the spatial axes (voxels of <code class="docutils literal notranslate"><span class="pre">level</span></code>, widened to whole voxels, or
+physical units with <code class="docutils literal notranslate"><span class="pre">physical</span></code>; a missing side is the image edge). Only the region is read. Returns
+<code class="docutils literal notranslate"><span class="pre">(labels,</span> <span class="pre">region,</span> <span class="pre">cutoffs)</span></code>: <code class="docutils literal notranslate"><span class="pre">labels</span></code> covers <code class="docutils literal notranslate"><span class="pre">region.core</span></code> without its channel axis, ready for
+<a class="reference internal" href="../region/index.html#zarrsmith.utils.region.Region.to_label_image" title="zarrsmith.utils.region.Region.to_label_image"><code class="xref py py-meth docutils literal notranslate"><span class="pre">to_label_image()</span></code></a>.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.labels.format_roi">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.labels.</span></span><span class="sig-name descname"><span class="pre">format_roi</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">roi</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Mapping</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">tuple</span><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">str</span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/labels.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.labels.format_roi" title="Link to this definition"></a></dt>
+<dd><p><code class="docutils literal notranslate"><span class="pre">{&quot;y&quot;:</span> <span class="pre">(0,</span> <span class="pre">512),</span> <span class="pre">&quot;x&quot;:</span> <span class="pre">(None,</span> <span class="pre">100)}</span></code> as <code class="docutils literal notranslate"><span class="pre">&quot;y=0:512;x=:100&quot;</span></code>, the text <code class="docutils literal notranslate"><span class="pre">--roi</span></code> reads.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.labels.threshold_labels">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.labels.</span></span><span class="sig-name descname"><span class="pre">threshold_labels</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">image</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">channel</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">level</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">int</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">method</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">'otsu'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">factor</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">float</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">1.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">levels</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">'all'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">dtype</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'uint32'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">otsu_level</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">int</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">threshold</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/labels.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.labels.threshold_labels" title="Link to this definition"></a></dt>
+<dd><p>Labels of the objects of one channel: a global threshold (<code class="docutils literal notranslate"><span class="pre">otsu</span></code>) times <code class="docutils literal notranslate"><span class="pre">factor</span></code> at
+pyramid <code class="docutils literal notranslate"><span class="pre">level</span></code>, then connected components (<code class="docutils literal notranslate"><span class="pre">skimage.measure.label</span></code>), per timepoint.</p>
+<p>The labelling is made once, at <code class="docutils literal notranslate"><span class="pre">level</span></code>; the other pyramid levels are that labelling
+resized with nearest neighbour to their exact shapes, so an object keeps its id on every
+level. <code class="docutils literal notranslate"><span class="pre">levels=&quot;all&quot;</span></code> keeps every level of the image (the finer ones upsampled), so the
+labels line up level for level with it; <code class="docutils literal notranslate"><span class="pre">&quot;from_level&quot;</span></code> keeps <code class="docutils literal notranslate"><span class="pre">level</span></code> and the coarser
+ones. The output has no channel axis and is label data.</p>
+<p>The Otsu threshold is computed chunk by chunk over the whole level (or at <code class="docutils literal notranslate"><span class="pre">otsu_level</span></code>, e.g. a coarser
+one for speed); <code class="docutils literal notranslate"><span class="pre">threshold</span></code> (one value or one per timepoint) replaces Otsu x <code class="docutils literal notranslate"><span class="pre">factor</span></code>. Only the
+labelling needs <code class="docutils literal notranslate"><span class="pre">level</span></code> in memory: for a big image, use a coarser level or <a class="reference internal" href="#zarrsmith.utils.labels.threshold_region" title="zarrsmith.utils.labels.threshold_region"><code class="xref py py-func docutils literal notranslate"><span class="pre">threshold_region()</span></code></a>.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.labels.threshold_to_zarr">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.labels.</span></span><span class="sig-name descname"><span class="pre">threshold_to_zarr</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">image</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">channel</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">path</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">level</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">int</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">factor</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">float</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">1.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">otsu_level</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">int</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">threshold</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">cutoffs</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">roi</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">physical</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">bool</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">levels</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">'all'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">dtype</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'uint32'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">zarr_format</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">int</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">overwrite</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">bool</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">dict</span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/labels.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.labels.threshold_to_zarr" title="Link to this definition"></a></dt>
+<dd><p><code class="docutils literal notranslate"><span class="pre">zarrsmith</span> <span class="pre">threshold</span></code>: label one channel of <code class="docutils literal notranslate"><span class="pre">image</span></code> and write the labels to <code class="docutils literal notranslate"><span class="pre">path</span></code>.</p>
+<p>Without <code class="docutils literal notranslate"><span class="pre">roi</span></code>, the whole image (<a class="reference internal" href="#zarrsmith.utils.labels.threshold_labels" title="zarrsmith.utils.labels.threshold_labels"><code class="xref py py-func docutils literal notranslate"><span class="pre">threshold_labels()</span></code></a>, <code class="docutils literal notranslate"><span class="pre">levels</span></code> as there); with <code class="docutils literal notranslate"><span class="pre">roi</span></code>, that region
+only (<a class="reference internal" href="#zarrsmith.utils.labels.threshold_region" title="zarrsmith.utils.labels.threshold_region"><code class="xref py py-func docutils literal notranslate"><span class="pre">threshold_region()</span></code></a>), written at its position with the pyramid of the image from <code class="docutils literal notranslate"><span class="pre">level</span></code> on.
+The threshold is <code class="docutils literal notranslate"><span class="pre">cutoffs</span></code> when already computed, else <a class="reference internal" href="#zarrsmith.utils.labels.threshold_cutoffs" title="zarrsmith.utils.labels.threshold_cutoffs"><code class="xref py py-func docutils literal notranslate"><span class="pre">threshold_cutoffs()</span></code></a>. The output is in the
+image’s format unless <code class="docutils literal notranslate"><span class="pre">zarr_format</span></code>. Returns the record of what was done, also written to the output’s
+attributes as <code class="docutils literal notranslate"><span class="pre">zarrsmith_threshold</span></code>: method, channel, levels, factor, the threshold per timepoint, the
+region and the number of objects (the highest id).</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.labels._resize_nearest">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.labels.</span></span><span class="sig-name descname"><span class="pre">_resize_nearest</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">labels</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">numpy.ndarray</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">shape</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">axes</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">resize</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">numpy.ndarray</span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/labels.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.labels._resize_nearest" title="Link to this definition"></a></dt>
+<dd><p>Nearest-neighbour resize, one timepoint at a time (t is never resized).</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.labels.parse_limits">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.labels.</span></span><span class="sig-name descname"><span class="pre">parse_limits</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">text</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">dict</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">tuple</span><span class="p"><span class="pre">[</span></span><span class="pre">float</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">float</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">]</span></span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/labels.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.labels.parse_limits" title="Link to this definition"></a></dt>
+<dd><p><code class="docutils literal notranslate"><span class="pre">&quot;solidity:0.8:;mean_intensity_ch1:100:&quot;</span></code> -&gt; <code class="docutils literal notranslate"><span class="pre">{column:</span> <span class="pre">(min,</span> <span class="pre">max)}</span></code> (a bound may be empty).</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.labels.format_limits">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.labels.</span></span><span class="sig-name descname"><span class="pre">format_limits</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">limits</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Mapping</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">tuple</span><span class="p"><span class="pre">[</span></span><span class="pre">float</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">float</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">]</span></span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">str</span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/labels.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.labels.format_limits" title="Link to this definition"></a></dt>
+<dd><p><code class="docutils literal notranslate"><span class="pre">{column:</span> <span class="pre">(min,</span> <span class="pre">max)}</span></code> -&gt; <code class="docutils literal notranslate"><span class="pre">&quot;solidity:0.8:;area::100&quot;</span></code>, the text <a class="reference internal" href="#zarrsmith.utils.labels.parse_limits" title="zarrsmith.utils.labels.parse_limits"><code class="xref py py-func docutils literal notranslate"><span class="pre">parse_limits()</span></code></a> reads
+(<code class="docutils literal notranslate"><span class="pre">zarrsmith</span> <span class="pre">filter-labels</span> <span class="pre">--filters</span></code>, the pipeline’s <code class="docutils literal notranslate"><span class="pre">filter_properties</span></code>).</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.labels.limits_mask">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.labels.</span></span><span class="sig-name descname"><span class="pre">limits_mask</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">table</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">limits</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Mapping</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">tuple</span><span class="p"><span class="pre">[</span></span><span class="pre">float</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">float</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">]</span></span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">numpy.ndarray</span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/labels.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.labels.limits_mask" title="Link to this definition"></a></dt>
+<dd><p>Whether each row of <code class="docutils literal notranslate"><span class="pre">table</span></code> is within every <code class="docutils literal notranslate"><span class="pre">{column:</span> <span class="pre">(min,</span> <span class="pre">max)}</span></code> limit (bounds inclusive;
+a missing value is outside any bound).</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.labels.select_rows">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.labels.</span></span><span class="sig-name descname"><span class="pre">select_rows</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">table</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">limits</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Mapping</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">tuple</span><span class="p"><span class="pre">[</span></span><span class="pre">float</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">float</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">]</span></span></span></em><span class="sig-paren">)</span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/labels.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.labels.select_rows" title="Link to this definition"></a></dt>
+<dd><p>The rows of <code class="docutils literal notranslate"><span class="pre">table</span></code> within every <code class="docutils literal notranslate"><span class="pre">{column:</span> <span class="pre">(min,</span> <span class="pre">max)}</span></code> limit (bounds inclusive).</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.labels._remap_block">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.labels.</span></span><span class="sig-name descname"><span class="pre">_remap_block</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">block</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">numpy.ndarray</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">lookup</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">numpy.ndarray</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">numpy.ndarray</span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/labels.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.labels._remap_block" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.labels.filter_labels">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.labels.</span></span><span class="sig-name descname"><span class="pre">filter_labels</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">labels</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">table</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">limits</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Mapping</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">tuple</span><span class="p"><span class="pre">[</span></span><span class="pre">float</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">float</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">relabel</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">bool</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">True</span></span></em><span class="sig-paren">)</span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/labels.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.labels.filter_labels" title="Link to this definition"></a></dt>
+<dd><p>Keep the labels whose row of <code class="docutils literal notranslate"><span class="pre">table</span></code> (a DataFrame with a <code class="docutils literal notranslate"><span class="pre">label</span></code> column, and a
+<code class="docutils literal notranslate"><span class="pre">timepoint</span></code> column for labels with a <code class="docutils literal notranslate"><span class="pre">t</span></code> axis, e.g. from <a class="reference internal" href="../measure/index.html#zarrsmith.utils.measure.measure_labels" title="zarrsmith.utils.measure.measure_labels"><code class="xref py py-func docutils literal notranslate"><span class="pre">zarrsmith.utils.measure.measure_labels()</span></code></a>)
+is within <code class="docutils literal notranslate"><span class="pre">limits</span></code>; every other id becomes 0, on every pyramid level, lazily.</p>
+<p>With <code class="docutils literal notranslate"><span class="pre">relabel</span></code> the kept objects are renumbered 1..N (per timepoint), the same way on
+every level. Returns <code class="docutils literal notranslate"><span class="pre">(ArrayManager,</span> <span class="pre">kept</span> <span class="pre">rows)</span></code>; the kept rows get the new <code class="docutils literal notranslate"><span class="pre">label</span></code>
+and the old one as <code class="docutils literal notranslate"><span class="pre">original_label</span></code> (next to it).</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.labels.mask_channel">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.labels.</span></span><span class="sig-name descname"><span class="pre">mask_channel</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">image</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">labels</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">channel</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">suffix</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">'_clean'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">append</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">bool</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">True</span></span></em><span class="sig-paren">)</span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/labels.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.labels.mask_channel" title="Link to this definition"></a></dt>
+<dd><p>Zero one channel of <code class="docutils literal notranslate"><span class="pre">image</span></code> outside the objects of <code class="docutils literal notranslate"><span class="pre">labels</span></code>, on every pyramid level,
+lazily. The two must share their pyramid (same number of levels); a level whose shape was
+rounded differently is cropped or zero-padded to the image’s. <code class="docutils literal notranslate"><span class="pre">append</span></code> keeps every
+channel and adds the masked one (named <code class="docutils literal notranslate"><span class="pre">&lt;name&gt;&lt;suffix&gt;</span></code>, with the channel’s colour);
+otherwise the output holds only the masked channel.</p>
+</dd></dl>
+
+</section>
+</section>
+
+
+           </div>
+          </div>
+          <footer><div class="rst-footer-buttons" role="navigation" aria-label="Footer">
+        <a href="../downsampling/index.html" class="btn btn-neutral float-left" title="zarrsmith.utils.downsampling" accesskey="p" rel="prev"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> Previous</a>
+        <a href="../measure/index.html" class="btn btn-neutral float-right" title="zarrsmith.utils.measure" accesskey="n" rel="next">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
+    </div>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Copyright 2023, European Molecular Biology Laboratory (EMBL).</p>
+  </div>
+
+  Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    provided by <a href="https://readthedocs.org">Read the Docs</a>.
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>

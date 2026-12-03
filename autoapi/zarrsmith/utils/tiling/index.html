@@ -1,0 +1,545 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" data-content_root="../../../../">
+<head>
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>zarrsmith.utils.tiling &mdash; ZarrSmith 0.7.1.dev2+g9d70743f7 documentation</title>
+      <link rel="stylesheet" type="text/css" href="../../../../_static/pygments.css?v=b86133f3" />
+      <link rel="stylesheet" type="text/css" href="../../../../_static/css/theme.css?v=9edc463e" />
+      <link rel="stylesheet" type="text/css" href="../../../../_static/graphviz.css?v=4ae1632d" />
+
+  
+      <script src="../../../../_static/jquery.js?v=5d32c60e"></script>
+      <script src="../../../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="../../../../_static/documentation_options.js?v=5bc44ce7"></script>
+      <script src="../../../../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="../../../../_static/js/theme.js"></script>
+    <link rel="index" title="Index" href="../../../../genindex.html" />
+    <link rel="search" title="Search" href="../../../../search.html" />
+    <link rel="next" title="zarrsmith.utils.to_zarr" href="../to_zarr/index.html" />
+    <link rel="prev" title="zarrsmith.utils.subset" href="../subset/index.html" /> 
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="../../../../index.html" class="icon icon-home">
+            ZarrSmith
+              <img src="../../../../_static/zarrsmith-icon.svg" class="logo" alt="Logo"/>
+          </a>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../../../../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <p class="caption" role="heading"><span class="caption-text">Getting started</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../../installation.html">Installation and versioning</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../readers.html">Readers and conventions</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Working with data</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../../python-api.html">Python API</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../mosaic.html">Mosaics: raw tiles and fusion</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../chromatic-shift.html">Chromatic shift correction</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../advanced.html">Advanced writing options</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Interfaces</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../../cli.html">Command line</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../napari-plugin.html">Napari plugin</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Reference</span></p>
+<ul class="current">
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_reference.html">API reference</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../contributing.html">Contributing and extending ZarrSmith</a></li>
+<li class="toctree-l1 current"><a class="reference internal" href="../../../index.html">API Reference</a><ul class="current">
+<li class="toctree-l2 current"><a class="reference internal" href="../../index.html">zarrsmith</a><ul class="current">
+<li class="toctree-l3 current"><a class="reference internal" href="../../index.html#submodules">Submodules</a><ul class="current">
+<li class="toctree-l4"><a class="reference internal" href="../../_version/index.html">zarrsmith._version</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../cli/index.html">zarrsmith.cli</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../microscope_manager/index.html">zarrsmith.microscope_manager</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../mosaic_manager/index.html">zarrsmith.mosaic_manager</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../napari/index.html">zarrsmith.napari</a></li>
+<li class="toctree-l4 current"><a class="reference internal" href="../index.html">zarrsmith.utils</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../index.html#attributes">Attributes</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../index.html#package-contents">Package Contents</a></li>
+</ul>
+</li>
+</ul>
+</li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../../../../index.html">ZarrSmith</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="../../../../index.html" class="icon icon-home" aria-label="Home"></a></li>
+          <li class="breadcrumb-item"><a href="../../../../api_reference.html">API reference</a></li>
+          <li class="breadcrumb-item"><a href="../../index.html">zarrsmith</a></li>
+          <li class="breadcrumb-item"><a href="../index.html">zarrsmith.utils</a></li>
+      <li class="breadcrumb-item active">zarrsmith.utils.tiling</li>
+      <li class="wy-breadcrumbs-aside">
+            <a href="../../../../_sources/autoapi/zarrsmith/utils/tiling/index.rst.txt" rel="nofollow"> View page source</a>
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+             
+  <section id="module-zarrsmith.utils.tiling">
+<span id="zarrsmith-utils-tiling"></span><h1>zarrsmith.utils.tiling<a class="headerlink" href="#module-zarrsmith.utils.tiling" title="Link to this heading"></a></h1>
+<p>Tile an image for parallel processing, and lay out the output it is written to.</p>
+<p>A plan cuts the spatial axes (z, y, x) of one pyramid level into overlapping
+tiles. Along each axis, tiles start every <code class="docutils literal notranslate"><span class="pre">stride</span> <span class="pre">=</span> <span class="pre">tile_size</span> <span class="pre">-</span> <span class="pre">overlap</span></code>
+pixels from the start of the region of interest (ROI). An axis without a tile
+size is not split: one tile spans the whole ROI along it.</p>
+<p>Each tile owns a <em>core</em>: from its start to the next tile’s start (to its end for
+the last tile of an axis). Cores do not overlap and cover the ROI, and every
+core starts on a multiple of the stride from the ROI start. So an output image
+of the ROI whose write block (shard on zarr v3, chunk otherwise) is the stride
+lets every tile write its core in parallel, without two tiles touching the same
+file (<a class="reference internal" href="#zarrsmith.utils.tiling.TilePlan.allocate_kwargs" title="zarrsmith.utils.tiling.TilePlan.allocate_kwargs"><code class="xref py py-meth docutils literal notranslate"><span class="pre">TilePlan.allocate_kwargs()</span></code></a> gives that layout to
+<a class="reference internal" href="../allocate/index.html#zarrsmith.utils.allocate.allocate_zarr" title="zarrsmith.utils.allocate.allocate_zarr"><code class="xref py py-func docutils literal notranslate"><span class="pre">zarrsmith.utils.allocate.allocate_zarr()</span></code></a>).</p>
+<section id="attributes">
+<h2>Attributes<a class="headerlink" href="#attributes" title="Link to this heading"></a></h2>
+<table class="autosummary longtable docutils align-default">
+<tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.utils.tiling.TILED_AXES" title="zarrsmith.utils.tiling.TILED_AXES"><code class="xref py py-obj docutils literal notranslate"><span class="pre">TILED_AXES</span></code></a></p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#zarrsmith.utils.tiling.DEFAULT_INNER_CHUNK" title="zarrsmith.utils.tiling.DEFAULT_INNER_CHUNK"><code class="xref py py-obj docutils literal notranslate"><span class="pre">DEFAULT_INNER_CHUNK</span></code></a></p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.utils.tiling.TILES_CSV_COLUMNS" title="zarrsmith.utils.tiling.TILES_CSV_COLUMNS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">TILES_CSV_COLUMNS</span></code></a></p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#zarrsmith.utils.tiling.NEIGHBOR_DIRECTIONS" title="zarrsmith.utils.tiling.NEIGHBOR_DIRECTIONS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">NEIGHBOR_DIRECTIONS</span></code></a></p></td>
+<td><p></p></td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="classes">
+<h2>Classes<a class="headerlink" href="#classes" title="Link to this heading"></a></h2>
+<table class="autosummary longtable docutils align-default">
+<tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.utils.tiling.Tile" title="zarrsmith.utils.tiling.Tile"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Tile</span></code></a></p></td>
+<td><p>One tile: <code class="docutils literal notranslate"><span class="pre">index</span></code> (1-based), its position in the tile grid, and its</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#zarrsmith.utils.tiling.TilePlan" title="zarrsmith.utils.tiling.TilePlan"><code class="xref py py-obj docutils literal notranslate"><span class="pre">TilePlan</span></code></a></p></td>
+<td><p>Tiles of one level of an image; see <a class="reference internal" href="#zarrsmith.utils.tiling.plan_tiles" title="zarrsmith.utils.tiling.plan_tiles"><code class="xref py py-func docutils literal notranslate"><span class="pre">plan_tiles()</span></code></a>.</p></td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="functions">
+<h2>Functions<a class="headerlink" href="#functions" title="Link to this heading"></a></h2>
+<table class="autosummary longtable docutils align-default">
+<tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.utils.tiling._volume" title="zarrsmith.utils.tiling._volume"><code class="xref py py-obj docutils literal notranslate"><span class="pre">_volume</span></code></a>(bounds) → int</p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#zarrsmith.utils.tiling._ceil_div" title="zarrsmith.utils.tiling._ceil_div"><code class="xref py py-obj docutils literal notranslate"><span class="pre">_ceil_div</span></code></a>(a, b) → int</p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.utils.tiling._axis_option" title="zarrsmith.utils.tiling._axis_option"><code class="xref py py-obj docutils literal notranslate"><span class="pre">_axis_option</span></code></a>(lo, hi, extent, n, overlap, halo, align) → tuple[int, int, int]</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">(stride,</span> <span class="pre">count,</span> <span class="pre">load)</span></code> along one axis cut into about <code class="docutils literal notranslate"><span class="pre">n</span></code> tiles.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#zarrsmith.utils.tiling._axis_choices" title="zarrsmith.utils.tiling._axis_choices"><code class="xref py py-obj docutils literal notranslate"><span class="pre">_axis_choices</span></code></a>(lo, hi, extent, overlap, halo, align) → list[tuple[int, int, int]]</p></td>
+<td><p>Every <code class="docutils literal notranslate"><span class="pre">(count,</span> <span class="pre">load,</span> <span class="pre">stride)</span></code> reachable along one axis (see <a class="reference internal" href="#zarrsmith.utils.tiling._axis_option" title="zarrsmith.utils.tiling._axis_option"><code class="xref py py-func docutils literal notranslate"><span class="pre">_axis_option()</span></code></a>),</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.utils.tiling._auto_strides" title="zarrsmith.utils.tiling._auto_strides"><code class="xref py py-obj docutils literal notranslate"><span class="pre">_auto_strides</span></code></a>(roi, extents, overlaps, halos, budget, align) → dict[str, int]</p></td>
+<td><p>Strides along the axes of <code class="docutils literal notranslate"><span class="pre">roi</span></code> for tiles of at most <code class="docutils literal notranslate"><span class="pre">budget</span></code> loaded voxels</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#zarrsmith.utils.tiling._divisor_at_most" title="zarrsmith.utils.tiling._divisor_at_most"><code class="xref py py-obj docutils literal notranslate"><span class="pre">_divisor_at_most</span></code></a>(n, limit) → int</p></td>
+<td><p>Largest divisor of <code class="docutils literal notranslate"><span class="pre">n</span></code> not above <code class="docutils literal notranslate"><span class="pre">limit</span></code>.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.utils.tiling._values_for_given_axes" title="zarrsmith.utils.tiling._values_for_given_axes"><code class="xref py py-obj docutils literal notranslate"><span class="pre">_values_for_given_axes</span></code></a>(value, axes, name) → dict[str, float]</p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#zarrsmith.utils.tiling._axis_tiles" title="zarrsmith.utils.tiling._axis_tiles"><code class="xref py py-obj docutils literal notranslate"><span class="pre">_axis_tiles</span></code></a>(start, stop, size, overlap, min_size) → list[tuple[int, int]]</p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.utils.tiling.plan_tiles" title="zarrsmith.utils.tiling.plan_tiles"><code class="xref py py-obj docutils literal notranslate"><span class="pre">plan_tiles</span></code></a>(shape, *[, tile_size, overlap, halo, roi, ...]) → TilePlan</p></td>
+<td><p>Cut the spatial axes of one level of an image into overlapping tiles.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#zarrsmith.utils.tiling.tiles_table" title="zarrsmith.utils.tiling.tiles_table"><code class="xref py py-obj docutils literal notranslate"><span class="pre">tiles_table</span></code></a>(plan, source_id[, input_uri]) → list[dict[str, Any]]</p></td>
+<td><p>One row per tile of <code class="docutils literal notranslate"><span class="pre">plan</span></code> (the columns of <a class="reference internal" href="#zarrsmith.utils.tiling.TILES_CSV_COLUMNS" title="zarrsmith.utils.tiling.TILES_CSV_COLUMNS"><code class="xref py py-data docutils literal notranslate"><span class="pre">TILES_CSV_COLUMNS</span></code></a>).</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.utils.tiling.write_tiles_csv" title="zarrsmith.utils.tiling.write_tiles_csv"><code class="xref py py-obj docutils literal notranslate"><span class="pre">write_tiles_csv</span></code></a>(plan, path, source_id[, input_uri]) → int</p></td>
+<td><p>Write <a class="reference internal" href="#zarrsmith.utils.tiling.tiles_table" title="zarrsmith.utils.tiling.tiles_table"><code class="xref py py-func docutils literal notranslate"><span class="pre">tiles_table()</span></code></a> to the CSV <code class="docutils literal notranslate"><span class="pre">path</span></code>; returns the number of tiles.</p></td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="module-contents">
+<h2>Module Contents<a class="headerlink" href="#module-contents" title="Link to this heading"></a></h2>
+<dl class="py data">
+<dt class="sig sig-object py" id="zarrsmith.utils.tiling.TILED_AXES">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.tiling.</span></span><span class="sig-name descname"><span class="pre">TILED_AXES</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">('z',</span> <span class="pre">'y',</span> <span class="pre">'x')</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/tiling.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.tiling.TILED_AXES" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="zarrsmith.utils.tiling.DEFAULT_INNER_CHUNK">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.tiling.</span></span><span class="sig-name descname"><span class="pre">DEFAULT_INNER_CHUNK</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/tiling.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.tiling.DEFAULT_INNER_CHUNK" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py class">
+<dt class="sig sig-object py" id="zarrsmith.utils.tiling.Tile">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.tiling.</span></span><span class="sig-name descname"><span class="pre">Tile</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/tiling.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.tiling.Tile" title="Link to this definition"></a></dt>
+<dd><p>One tile: <code class="docutils literal notranslate"><span class="pre">index</span></code> (1-based), its position in the tile grid, and its
+pixel bounds at the plan’s level (half-open, per tiled axis).</p>
+<dl class="py attribute">
+<dt class="sig sig-object py" id="zarrsmith.utils.tiling.Tile.index">
+<span class="sig-name descname"><span class="pre">index</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">int</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/tiling.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.tiling.Tile.index" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="zarrsmith.utils.tiling.Tile.grid">
+<span class="sig-name descname"><span class="pre">grid</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">dict</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">int</span><span class="p"><span class="pre">]</span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/tiling.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.tiling.Tile.grid" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="zarrsmith.utils.tiling.Tile.bounds">
+<span class="sig-name descname"><span class="pre">bounds</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">dict</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">tuple</span><span class="p"><span class="pre">[</span></span><span class="pre">int</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">int</span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">]</span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/tiling.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.tiling.Tile.bounds" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py property">
+<dt class="sig sig-object py" id="zarrsmith.utils.tiling.Tile.tile_id">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">tile_id</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">str</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/tiling.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.tiling.Tile.tile_id" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+</dd></dl>
+
+<dl class="py class">
+<dt class="sig sig-object py" id="zarrsmith.utils.tiling.TilePlan">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.tiling.</span></span><span class="sig-name descname"><span class="pre">TilePlan</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/tiling.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.tiling.TilePlan" title="Link to this definition"></a></dt>
+<dd><p>Tiles of one level of an image; see <a class="reference internal" href="#zarrsmith.utils.tiling.plan_tiles" title="zarrsmith.utils.tiling.plan_tiles"><code class="xref py py-func docutils literal notranslate"><span class="pre">plan_tiles()</span></code></a>.</p>
+<dl class="py attribute">
+<dt class="sig sig-object py" id="zarrsmith.utils.tiling.TilePlan.level">
+<span class="sig-name descname"><span class="pre">level</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">int</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/tiling.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.tiling.TilePlan.level" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="zarrsmith.utils.tiling.TilePlan.shape">
+<span class="sig-name descname"><span class="pre">shape</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">dict</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">int</span><span class="p"><span class="pre">]</span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/tiling.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.tiling.TilePlan.shape" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="zarrsmith.utils.tiling.TilePlan.roi">
+<span class="sig-name descname"><span class="pre">roi</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">dict</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">tuple</span><span class="p"><span class="pre">[</span></span><span class="pre">int</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">int</span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">]</span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/tiling.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.tiling.TilePlan.roi" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="zarrsmith.utils.tiling.TilePlan.tile_size">
+<span class="sig-name descname"><span class="pre">tile_size</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">dict</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">int</span><span class="p"><span class="pre">]</span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/tiling.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.tiling.TilePlan.tile_size" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="zarrsmith.utils.tiling.TilePlan.overlap">
+<span class="sig-name descname"><span class="pre">overlap</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">dict</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">int</span><span class="p"><span class="pre">]</span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/tiling.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.tiling.TilePlan.overlap" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="zarrsmith.utils.tiling.TilePlan.halo">
+<span class="sig-name descname"><span class="pre">halo</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">dict</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">int</span><span class="p"><span class="pre">]</span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/tiling.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.tiling.TilePlan.halo" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="zarrsmith.utils.tiling.TilePlan.tiles">
+<span class="sig-name descname"><span class="pre">tiles</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">list</span><span class="p"><span class="pre">[</span></span><a class="reference internal" href="#zarrsmith.utils.tiling.Tile" title="zarrsmith.utils.tiling.Tile"><span class="pre">Tile</span></a><span class="p"><span class="pre">]</span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/tiling.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.tiling.TilePlan.tiles" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="zarrsmith.utils.tiling.TilePlan.counts">
+<span class="sig-name descname"><span class="pre">counts</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">dict</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">int</span><span class="p"><span class="pre">]</span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/tiling.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.tiling.TilePlan.counts" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py property">
+<dt class="sig sig-object py" id="zarrsmith.utils.tiling.TilePlan.axes">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">axes</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">tuple</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="p"><span class="pre">...</span></span><span class="p"><span class="pre">]</span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/tiling.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.tiling.TilePlan.axes" title="Link to this definition"></a></dt>
+<dd><p>Tiled axes, in z, y, x order.</p>
+</dd></dl>
+
+<dl class="py property">
+<dt class="sig sig-object py" id="zarrsmith.utils.tiling.TilePlan.stride">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">stride</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">dict</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">int</span><span class="p"><span class="pre">]</span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/tiling.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.tiling.TilePlan.stride" title="Link to this definition"></a></dt>
+<dd><p>Distance between tile starts; one tile spanning the ROI has the ROI length.</p>
+</dd></dl>
+
+<dl class="py property">
+<dt class="sig sig-object py" id="zarrsmith.utils.tiling.TilePlan.origin">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">origin</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">dict</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">int</span><span class="p"><span class="pre">]</span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/tiling.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.tiling.TilePlan.origin" title="Link to this definition"></a></dt>
+<dd><p>First pixel of the ROI: the output’s pixel 0, in the source level’s pixels.</p>
+</dd></dl>
+
+<dl class="py property">
+<dt class="sig sig-object py" id="zarrsmith.utils.tiling.TilePlan.output_shape">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">output_shape</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">dict</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">int</span><span class="p"><span class="pre">]</span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/tiling.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.tiling.TilePlan.output_shape" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="zarrsmith.utils.tiling.TilePlan.core">
+<span class="sig-name descname"><span class="pre">core</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">tile</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="#zarrsmith.utils.tiling.Tile" title="zarrsmith.utils.tiling.Tile"><span class="pre">Tile</span></a></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">dict</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">tuple</span><span class="p"><span class="pre">[</span></span><span class="pre">int</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">int</span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">]</span></span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/tiling.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.tiling.TilePlan.core" title="Link to this definition"></a></dt>
+<dd><p>The part of <code class="docutils literal notranslate"><span class="pre">tile</span></code> it writes, in the source level’s pixels: up to the
+next tile’s start, or to its own end for the last tile of an axis.</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="zarrsmith.utils.tiling.TilePlan.write_region">
+<span class="sig-name descname"><span class="pre">write_region</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">tile</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="#zarrsmith.utils.tiling.Tile" title="zarrsmith.utils.tiling.Tile"><span class="pre">Tile</span></a></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">dict</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">slice</span><span class="p"><span class="pre">]</span></span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/tiling.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.tiling.TilePlan.write_region" title="Link to this definition"></a></dt>
+<dd><p>Where the core of <code class="docutils literal notranslate"><span class="pre">tile</span></code> goes in the output (which starts at <a class="reference internal" href="#zarrsmith.utils.tiling.TilePlan.origin" title="zarrsmith.utils.tiling.TilePlan.origin"><code class="xref py py-attr docutils literal notranslate"><span class="pre">origin</span></code></a>).</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="zarrsmith.utils.tiling.TilePlan.neighbors">
+<span class="sig-name descname"><span class="pre">neighbors</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">tile</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="#zarrsmith.utils.tiling.Tile" title="zarrsmith.utils.tiling.Tile"><span class="pre">Tile</span></a></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">dict</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><a class="reference internal" href="#zarrsmith.utils.tiling.Tile" title="zarrsmith.utils.tiling.Tile"><span class="pre">Tile</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span><span class="p"><span class="pre">]</span></span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/tiling.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.tiling.TilePlan.neighbors" title="Link to this definition"></a></dt>
+<dd><p>The next tile along each tiled axis (<code class="docutils literal notranslate"><span class="pre">None</span></code> for the last one).</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="zarrsmith.utils.tiling.TilePlan.allocate_kwargs">
+<span class="sig-name descname"><span class="pre">allocate_kwargs</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">axes</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">zarr_format</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">int</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">3</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">split</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">crop</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Mapping</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">tuple</span><span class="p"><span class="pre">[</span></span><span class="pre">int</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">int</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">inner_chunk</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Mapping</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">int</span><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">sizes</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Mapping</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">int</span><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">num_levels</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">int</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">1</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">dict</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">Any</span><span class="p"><span class="pre">]</span></span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/tiling.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.tiling.TilePlan.allocate_kwargs" title="Link to this definition"></a></dt>
+<dd><p>Options of <a class="reference internal" href="../allocate/index.html#zarrsmith.utils.allocate.allocate_zarr" title="zarrsmith.utils.allocate.allocate_zarr"><code class="xref py py-func docutils literal notranslate"><span class="pre">allocate_zarr()</span></code></a> for an output of the ROI.</p>
+<p><code class="docutils literal notranslate"><span class="pre">axes</span></code> are the output’s axes (e.g. <code class="docutils literal notranslate"><span class="pre">&quot;tzyx&quot;</span></code> for labels). The write
+block is the stride on tiled axes, so each tile writes whole blocks.
+<code class="docutils literal notranslate"><span class="pre">split</span></code> names untiled axes whose block is one index: by default <code class="docutils literal notranslate"><span class="pre">&quot;t&quot;</span></code>
+(when the output has it), so jobs can be split per tile <em>and</em> per
+timepoint, each writing <code class="docutils literal notranslate"><span class="pre">t=slice(k,</span> <span class="pre">k</span> <span class="pre">+</span> <span class="pre">1)</span></code> and holding one timepoint
+in memory; a job writing every timepoint of its tile writes several
+whole blocks, which is safe too. Other untiled axes (<code class="docutils literal notranslate"><span class="pre">c</span></code>) span the
+whole axis. <code class="docutils literal notranslate"><span class="pre">split=&quot;&quot;</span></code> keeps every timepoint of a tile in one block:
+fewer, larger files, but only one job per tile.</p>
+<p>On zarr v3 the block is the shard, holding inner chunks of
+<code class="docutils literal notranslate"><span class="pre">inner_chunk</span></code> (a divisor of the stride; 1 along t and c); on zarr v2 it
+is the chunk. <code class="docutils literal notranslate"><span class="pre">crop</span></code> keeps part of an untiled axis, e.g.
+<code class="docutils literal notranslate"><span class="pre">{&quot;t&quot;:</span> <span class="pre">(0,</span> <span class="pre">5)}</span></code> (in the template’s indices); <code class="docutils literal notranslate"><span class="pre">sizes</span></code> overrides the
+extent of untiled axes otherwise.</p>
+<p><code class="docutils literal notranslate"><span class="pre">num_levels</span></code> is 1 by default: the tiles write level 0 only, and the pyramid is built
+once every tile is written (<code class="docutils literal notranslate"><span class="pre">populate_pyramid</span></code>, or <code class="docutils literal notranslate"><span class="pre">zarrsmith</span> <span class="pre">pyramid</span></code>). A block of a
+coarser level spans several tiles, so tiles cannot write it in parallel, and an aligned
+write refuses an output with more levels. <code class="docutils literal notranslate"><span class="pre">None</span></code> keeps the template’s levels.</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="zarrsmith.utils.tiling.TilePlan.load_bounds">
+<span class="sig-name descname"><span class="pre">load_bounds</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">tile</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="#zarrsmith.utils.tiling.Tile" title="zarrsmith.utils.tiling.Tile"><span class="pre">Tile</span></a></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">dict</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">tuple</span><span class="p"><span class="pre">[</span></span><span class="pre">int</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">int</span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">]</span></span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/tiling.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.tiling.TilePlan.load_bounds" title="Link to this definition"></a></dt>
+<dd><p>What a job reads for <code class="docutils literal notranslate"><span class="pre">tile</span></code>: its bounds plus the halo, clipped to the image.</p>
+</dd></dl>
+
+<dl class="py property">
+<dt class="sig sig-object py" id="zarrsmith.utils.tiling.TilePlan.max_load_voxels">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">max_load_voxels</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">int</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/tiling.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.tiling.TilePlan.max_load_voxels" title="Link to this definition"></a></dt>
+<dd><p>Largest number of voxels read for one tile (halo included), over every tiled axis.</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="zarrsmith.utils.tiling.TilePlan.rows">
+<span class="sig-name descname"><span class="pre">rows</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">list</span><span class="p"><span class="pre">[</span></span><span class="pre">dict</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">Any</span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">]</span></span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/tiling.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.tiling.TilePlan.rows" title="Link to this definition"></a></dt>
+<dd><p>One dict per tile: <code class="docutils literal notranslate"><span class="pre">tile_index</span></code>, <code class="docutils literal notranslate"><span class="pre">tile_id</span></code>, <code class="docutils literal notranslate"><span class="pre">level</span></code> and, per tiled
+axis, <code class="docutils literal notranslate"><span class="pre">&lt;ax&gt;_min</span></code>/<code class="docutils literal notranslate"><span class="pre">&lt;ax&gt;_max</span></code> (pixels), <code class="docutils literal notranslate"><span class="pre">tile_size_&lt;ax&gt;</span></code> (the requested
+size) and <code class="docutils literal notranslate"><span class="pre">tile_overlap_&lt;ax&gt;</span></code> (e.g. for a CSV).</p>
+</dd></dl>
+
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.tiling._volume">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.tiling.</span></span><span class="sig-name descname"><span class="pre">_volume</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">bounds</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Mapping</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">tuple</span><span class="p"><span class="pre">[</span></span><span class="pre">int</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">int</span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">]</span></span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">int</span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/tiling.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.tiling._volume" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.tiling._ceil_div">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.tiling.</span></span><span class="sig-name descname"><span class="pre">_ceil_div</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">a</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">int</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">b</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">int</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">int</span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/tiling.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.tiling._ceil_div" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.tiling._axis_option">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.tiling.</span></span><span class="sig-name descname"><span class="pre">_axis_option</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">lo</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">int</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">hi</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">int</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">extent</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">int</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">n</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">int</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">overlap</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">int</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">halo</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">int</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">align</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">int</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">tuple</span><span class="p"><span class="pre">[</span></span><span class="pre">int</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">int</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">int</span><span class="p"><span class="pre">]</span></span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/tiling.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.tiling._axis_option" title="Link to this definition"></a></dt>
+<dd><p><code class="docutils literal notranslate"><span class="pre">(stride,</span> <span class="pre">count,</span> <span class="pre">load)</span></code> along one axis cut into about <code class="docutils literal notranslate"><span class="pre">n</span></code> tiles.</p>
+<p>The stride is the even share of the ROI <code class="docutils literal notranslate"><span class="pre">[lo,</span> <span class="pre">hi)</span></code> rounded up to a multiple
+of a power of two (<code class="docutils literal notranslate"><span class="pre">align</span></code> at most, and at most an eighth of the stride, so
+rounding wastes little); rounding up can leave fewer tiles than <code class="docutils literal notranslate"><span class="pre">n</span></code>. <code class="docutils literal notranslate"><span class="pre">count</span></code>
+is the number of tiles <a class="reference internal" href="#zarrsmith.utils.tiling._axis_tiles" title="zarrsmith.utils.tiling._axis_tiles"><code class="xref py py-func docutils literal notranslate"><span class="pre">_axis_tiles()</span></code></a> then makes (a short last tile folded
+into the one before) and <code class="docutils literal notranslate"><span class="pre">load</span></code> the largest length a tile reads, halo included
+and clipped to the image (<code class="docutils literal notranslate"><span class="pre">extent</span></code> long). <code class="docutils literal notranslate"><span class="pre">count</span> <span class="pre">==</span> <span class="pre">1</span></code>: the axis is not split.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.tiling._axis_choices">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.tiling.</span></span><span class="sig-name descname"><span class="pre">_axis_choices</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">lo</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">int</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">hi</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">int</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">extent</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">int</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">overlap</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">int</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">halo</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">int</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">align</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">int</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">list</span><span class="p"><span class="pre">[</span></span><span class="pre">tuple</span><span class="p"><span class="pre">[</span></span><span class="pre">int</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">int</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">int</span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">]</span></span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/tiling.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.tiling._axis_choices" title="Link to this definition"></a></dt>
+<dd><p>Every <code class="docutils literal notranslate"><span class="pre">(count,</span> <span class="pre">load,</span> <span class="pre">stride)</span></code> reachable along one axis (see <a class="reference internal" href="#zarrsmith.utils.tiling._axis_option" title="zarrsmith.utils.tiling._axis_option"><code class="xref py py-func docutils literal notranslate"><span class="pre">_axis_option()</span></code></a>),
+by increasing count, keeping only the counts that read less than all fewer counts.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.tiling._auto_strides">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.tiling.</span></span><span class="sig-name descname"><span class="pre">_auto_strides</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">roi</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">dict</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">tuple</span><span class="p"><span class="pre">[</span></span><span class="pre">int</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">int</span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">]</span></span></span></em>, <em class="sig-param"><span class="n"><span class="pre">extents</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">dict</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">int</span><span class="p"><span class="pre">]</span></span></span></em>, <em class="sig-param"><span class="n"><span class="pre">overlaps</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">dict</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">int</span><span class="p"><span class="pre">]</span></span></span></em>, <em class="sig-param"><span class="n"><span class="pre">halos</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">dict</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">int</span><span class="p"><span class="pre">]</span></span></span></em>, <em class="sig-param"><span class="n"><span class="pre">budget</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">float</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">align</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Mapping</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">int</span><span class="p"><span class="pre">]</span></span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">dict</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">int</span><span class="p"><span class="pre">]</span></span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/tiling.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.tiling._auto_strides" title="Link to this definition"></a></dt>
+<dd><p>Strides along the axes of <code class="docutils literal notranslate"><span class="pre">roi</span></code> for tiles of at most <code class="docutils literal notranslate"><span class="pre">budget</span></code> loaded voxels
+(tile plus halo, clipped to the image of <code class="docutils literal notranslate"><span class="pre">extents</span></code>). Axes left whole (one tile)
+are left out of the result.</p>
+<p>Of the tile counts per axis that fit, the one with the least area cut between
+tiles wins (what the overlap, the halo and merging the tiles afterwards cost),
+then the one with the fewest tiles: so tiles are compact, not thin slabs. Tiles
+are a grid, so the largest load is the product of the largest load along each
+axis (<a class="reference internal" href="#zarrsmith.utils.tiling._axis_choices" title="zarrsmith.utils.tiling._axis_choices"><code class="xref py py-func docutils literal notranslate"><span class="pre">_axis_choices()</span></code></a>). Every combination of counts is considered: depth
+first, dropping a branch as soon as its cut area exceeds the best found, and
+taking along the last axis the fewest tiles that fit.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.tiling._divisor_at_most">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.tiling.</span></span><span class="sig-name descname"><span class="pre">_divisor_at_most</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">n</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">int</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">limit</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">int</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">int</span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/tiling.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.tiling._divisor_at_most" title="Link to this definition"></a></dt>
+<dd><p>Largest divisor of <code class="docutils literal notranslate"><span class="pre">n</span></code> not above <code class="docutils literal notranslate"><span class="pre">limit</span></code>.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.tiling._values_for_given_axes">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.tiling.</span></span><span class="sig-name descname"><span class="pre">_values_for_given_axes</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">value</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">axes</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">name</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">dict</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">float</span><span class="p"><span class="pre">]</span></span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/tiling.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.tiling._values_for_given_axes" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.tiling._axis_tiles">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.tiling.</span></span><span class="sig-name descname"><span class="pre">_axis_tiles</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">start</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">int</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">stop</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">int</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">size</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">int</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">overlap</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">int</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">min_size</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">int</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">list</span><span class="p"><span class="pre">[</span></span><span class="pre">tuple</span><span class="p"><span class="pre">[</span></span><span class="pre">int</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">int</span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">]</span></span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/tiling.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.tiling._axis_tiles" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.tiling.plan_tiles">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.tiling.</span></span><span class="sig-name descname"><span class="pre">plan_tiles</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">shape</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Mapping</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">int</span><span class="p"><span class="pre">]</span></span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">tile_size</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">float</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">Mapping</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">float</span><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">overlap</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">float</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">Mapping</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">float</span><span class="p"><span class="pre">]</span></span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">halo</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">float</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">Mapping</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">float</span><span class="p"><span class="pre">]</span></span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">roi</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Mapping</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">tuple</span><span class="p"><span class="pre">[</span></span><span class="pre">float</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">float</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">scale</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Mapping</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">float</span><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">translation</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Mapping</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">float</span><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">physical</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">bool</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">level</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">int</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">max_tile_voxels</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">int</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">resize</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">float</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">1.0</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference internal" href="#zarrsmith.utils.tiling.TilePlan" title="zarrsmith.utils.tiling.TilePlan"><span class="pre">TilePlan</span></a></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/tiling.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.tiling.plan_tiles" title="Link to this definition"></a></dt>
+<dd><p>Cut the spatial axes of one level of an image into overlapping tiles.</p>
+<section id="parameters">
+<h3>Parameters<a class="headerlink" href="#parameters" title="Link to this heading"></a></h3>
+<dl class="simple">
+<dt>shape</dt><dd><p>Size of the level by axis name (e.g. <code class="docutils literal notranslate"><span class="pre">{&quot;t&quot;:</span> <span class="pre">5,</span> <span class="pre">&quot;z&quot;:</span> <span class="pre">40,</span> <span class="pre">&quot;y&quot;:</span> <span class="pre">2048,</span>
+<span class="pre">&quot;x&quot;:</span> <span class="pre">2048}</span></code>); z, y and x are tiled, other axes are not.</p>
+</dd>
+<dt>tile_size</dt><dd><p>Tile size: one value for every tiled axis, or one per axis. An axis
+without a tile size is not split: one tile spans the whole ROI, unless
+<code class="docutils literal notranslate"><span class="pre">max_tile_voxels</span></code> cuts it.</p>
+</dd>
+<dt>max_tile_voxels</dt><dd><p>Most voxels one job may read for a tile, halo included (e.g. what fits in
+GPU memory). Axes without a <code class="docutils literal notranslate"><span class="pre">tile_size</span></code> are cut only when a tile would
+exceed it: the ROI stays one tile if it fits. Otherwise every number of
+tiles along every axis is considered, and of those that fit, the one with
+the least area cut between tiles wins, then the one with the fewest tiles
+(so a short axis, usually z, stays whole, and tiles are compact). Tiles of
+an axis have about equal size, with strides that are multiples of the
+default inner chunk (16 along z, 256 along y and x) when the budget allows,
+so the output’s write blocks stay aligned to it. <code class="docutils literal notranslate"><span class="pre">tile_size</span></code> given for an
+axis is kept and counts towards the budget.
+It applies to one timepoint and channel: untiled axes are not counted.</p>
+</dd>
+<dt>resize</dt><dd><p>Linear factor by which the tool enlarges each tile before processing, so
+the budget is checked against <code class="docutils literal notranslate"><span class="pre">voxels</span> <span class="pre">*</span> <span class="pre">resize</span> <span class="pre">**</span> <span class="pre">ndim</span></code>. For Cellpose,
+<code class="docutils literal notranslate"><span class="pre">30</span> <span class="pre">/</span> <span class="pre">diameter</span></code> (it rescales objects to about 30 pixels).</p>
+</dd>
+<dt>overlap</dt><dd><p>Pixels (or physical length) shared by consecutive tiles along an axis.
+Ignored on an axis with a single tile.</p>
+</dd>
+<dt>halo</dt><dd><p>Extra context read around each tile (see
+<a class="reference internal" href="../../microscope_manager/index.html#zarrsmith.microscope_manager.ZarrManager.read_region" title="zarrsmith.microscope_manager.ZarrManager.read_region"><code class="xref py py-meth docutils literal notranslate"><span class="pre">zarrsmith.microscope_manager.ZarrManager.read_region()</span></code></a>); only
+recorded, and used as the smallest size of a last tile before it is
+folded into the one before it (at least 2 pixels).</p>
+</dd>
+<dt>roi</dt><dd><p><code class="docutils literal notranslate"><span class="pre">{axis:</span> <span class="pre">(start,</span> <span class="pre">stop)}</span></code> to tile; the whole level by default.</p>
+</dd>
+<dt>scale, translation, physical</dt><dd><p>With <code class="docutils literal notranslate"><span class="pre">physical=True</span></code>, <code class="docutils literal notranslate"><span class="pre">roi</span></code>, <code class="docutils literal notranslate"><span class="pre">tile_size</span></code>, <code class="docutils literal notranslate"><span class="pre">overlap</span></code> and <code class="docutils literal notranslate"><span class="pre">halo</span></code>
+are in physical units and converted with the level’s <code class="docutils literal notranslate"><span class="pre">scale</span></code> and
+<code class="docutils literal notranslate"><span class="pre">translation</span></code> (NGFF 0.6: a translation is the first pixel’s centre).
+Lengths are rounded up to whole pixels; the ROI takes every pixel it
+overlaps (see <a class="reference internal" href="../region/index.html#zarrsmith.utils.region.physical_to_pixel_bounds" title="zarrsmith.utils.region.physical_to_pixel_bounds"><code class="xref py py-func docutils literal notranslate"><span class="pre">zarrsmith.utils.region.physical_to_pixel_bounds()</span></code></a>).</p>
+</dd>
+<dt>level</dt><dd><p>Pyramid level the pixels refer to (recorded in the plan).</p>
+</dd>
+</dl>
+</section>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="zarrsmith.utils.tiling.TILES_CSV_COLUMNS">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.tiling.</span></span><span class="sig-name descname"><span class="pre">TILES_CSV_COLUMNS</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">['dataset_id',</span> <span class="pre">'source_dataset_id',</span> <span class="pre">'tile_id',</span> <span class="pre">'tile_index',</span> <span class="pre">'input_uri',</span> <span class="pre">'x_min',</span> <span class="pre">'x_max',...</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/tiling.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.tiling.TILES_CSV_COLUMNS" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="zarrsmith.utils.tiling.NEIGHBOR_DIRECTIONS">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.tiling.</span></span><span class="sig-name descname"><span class="pre">NEIGHBOR_DIRECTIONS</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/tiling.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.tiling.NEIGHBOR_DIRECTIONS" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.tiling.tiles_table">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.tiling.</span></span><span class="sig-name descname"><span class="pre">tiles_table</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">plan</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="#zarrsmith.utils.tiling.TilePlan" title="zarrsmith.utils.tiling.TilePlan"><span class="pre">TilePlan</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">source_id</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">input_uri</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">''</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">list</span><span class="p"><span class="pre">[</span></span><span class="pre">dict</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">Any</span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">]</span></span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/tiling.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.tiling.tiles_table" title="Link to this definition"></a></dt>
+<dd><p>One row per tile of <code class="docutils literal notranslate"><span class="pre">plan</span></code> (the columns of <a class="reference internal" href="#zarrsmith.utils.tiling.TILES_CSV_COLUMNS" title="zarrsmith.utils.tiling.TILES_CSV_COLUMNS"><code class="xref py py-data docutils literal notranslate"><span class="pre">TILES_CSV_COLUMNS</span></code></a>).</p>
+<p><code class="docutils literal notranslate"><span class="pre">dataset_id</span></code> is <code class="docutils literal notranslate"><span class="pre">&lt;source_id&gt;__&lt;tile_id&gt;</span></code>. Bounds are pixels of the plan’s level,
+half-open; <code class="docutils literal notranslate"><span class="pre">tile_size_&lt;ax&gt;</span></code>/<code class="docutils literal notranslate"><span class="pre">tile_overlap_&lt;ax&gt;</span></code> are the planned values (an axis left
+whole reports its ROI length and overlap 0). Each row also names its forward neighbours:
+<code class="docutils literal notranslate"><span class="pre">right_*</span></code> (next tile along x), <code class="docutils literal notranslate"><span class="pre">bottom_*</span></code> (along y), <code class="docutils literal notranslate"><span class="pre">behind_*</span></code> (along z), blank at
+the end of an axis, so every pair of touching tiles is listed once, from the lower tile.
+Columns of an axis the image does not have are blank.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.tiling.write_tiles_csv">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.tiling.</span></span><span class="sig-name descname"><span class="pre">write_tiles_csv</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">plan</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="#zarrsmith.utils.tiling.TilePlan" title="zarrsmith.utils.tiling.TilePlan"><span class="pre">TilePlan</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">path</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">source_id</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">input_uri</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">''</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">int</span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/tiling.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.tiling.write_tiles_csv" title="Link to this definition"></a></dt>
+<dd><p>Write <a class="reference internal" href="#zarrsmith.utils.tiling.tiles_table" title="zarrsmith.utils.tiling.tiles_table"><code class="xref py py-func docutils literal notranslate"><span class="pre">tiles_table()</span></code></a> to the CSV <code class="docutils literal notranslate"><span class="pre">path</span></code>; returns the number of tiles.</p>
+</dd></dl>
+
+</section>
+</section>
+
+
+           </div>
+          </div>
+          <footer><div class="rst-footer-buttons" role="navigation" aria-label="Footer">
+        <a href="../subset/index.html" class="btn btn-neutral float-left" title="zarrsmith.utils.subset" accesskey="p" rel="prev"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> Previous</a>
+        <a href="../to_zarr/index.html" class="btn btn-neutral float-right" title="zarrsmith.utils.to_zarr" accesskey="n" rel="next">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
+    </div>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Copyright 2023, European Molecular Biology Laboratory (EMBL).</p>
+  </div>
+
+  Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    provided by <a href="https://readthedocs.org">Read the Docs</a>.
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>

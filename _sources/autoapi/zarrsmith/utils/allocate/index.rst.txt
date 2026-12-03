@@ -1,0 +1,132 @@
+zarrsmith.utils.allocate
+========================
+
+.. py:module:: zarrsmith.utils.allocate
+
+.. autoapi-nested-parse::
+
+   Create an empty OME-Zarr image ready to be filled region by region.
+
+   Backs ``zarrsmith allocate``: the geometry comes either from a template
+   OME-Zarr image (optionally cropped, retyped or with other channels) or from an
+   explicit size, axes and pixel size. Only empty arrays and metadata are
+   written; tiles are then written with ``ZarrManager.write_*_region`` (ideally
+   with ``aligned=True``) and the pyramid with ``zarrsmith pyramid``.
+
+
+
+Attributes
+----------
+
+.. autoapisummary::
+
+   zarrsmith.utils.allocate.Crop
+
+
+Functions
+---------
+
+.. autoapisummary::
+
+   zarrsmith.utils.allocate._template_info
+   zarrsmith.utils.allocate._crop_range
+   zarrsmith.utils.allocate._one_value_per_axis
+   zarrsmith.utils.allocate._spatial
+   zarrsmith.utils.allocate.build_allocation_metadata
+   zarrsmith.utils.allocate.allocate_zarr
+
+
+Module Contents
+---------------
+
+.. py:data:: Crop
+
+.. py:function:: _template_info(path: str | pathlib.Path, start_level: int | str = 0) -> dict[str, Any]
+
+   Geometry and metadata of one level (``start_level``, default 0) of the root
+   image of an OME-Zarr store, plus the pyramid below it: ``num_levels`` (that
+   level and the coarser ones) and ``factors`` (between it and the next level,
+   per spatial axis; ``None`` when it is the last level).
+
+
+.. py:function:: _crop_range(spec: Any, n: int, axis: str) -> tuple[int, int]
+
+.. py:function:: _one_value_per_axis(values: Sequence[Any] | None, axes: str, name: str) -> tuple[Any, ...] | None
+
+.. py:function:: _spatial(values: Any, axes: str, name: str) -> tuple[float, ...]
+
+   One value per spatial axis, from one value or one per spatial axis.
+
+
+.. py:function:: build_allocation_metadata(*, template: str | pathlib.Path | None = None, size: Sequence[int] | None = None, axes: str | None = None, scale: float | Sequence[float] | None = None, units: str | Sequence[str] | None = None, time_increment: float | None = None, time_increment_unit: str | None = None, dtype: str | None = None, data_type: str | None = None, channel_names: Sequence[str] | None = None, channel_colors: Sequence[str] | None = None, num_channels: int | None = None, crop: Crop | None = None, chunk_size: Sequence[int] | None = None, shards: Any = None, num_levels: int | None = None, downscale_factor: int | Sequence[int] | None = None, start_level: int | str = 0, translation: bool | Mapping[str, float] | Sequence[float] | None = None, zarr_format: int | None = None, extra_attributes: Mapping[str, Any] | None = None, name: str | None = None, method: str | None = None) -> tuple[dict[str, Any], int, Any]
+
+   The metadata, zarr format and shards :func:`allocate_zarr` creates.
+
+   See :func:`allocate_zarr` for the parameters. Returns
+   ``(metadata, zarr_format, shards)``, where ``shards`` is what to pass to
+   :func:`zarrsmith.utils.create_empty_dataset.create_empty_dataset`.
+
+
+.. py:function:: allocate_zarr(out: str | pathlib.Path, *, template: str | pathlib.Path | None = None, overwrite: bool = False, compressor: str | None = DEFAULT_COMPRESSOR, compressor_level: int = DEFAULT_COMPRESSOR_LEVEL, shard_target_mb: float = DEFAULT_SHARD_TARGET_MB, **kwargs: Any) -> zarr.Group
+
+   Create an empty OME-Zarr image at ``out``, from a template or explicit geometry.
+
+   Parameters
+   ----------
+   out
+       The new store. An existing non-empty output is refused unless ``overwrite``.
+   template
+       OME-Zarr image whose root image gives the axes, level-0 size, dtype, pixel
+       size, units, origin (translation), channels, chunks, shards, pyramid layout
+       and zarr format. Without it, ``size`` and ``axes`` (and optionally ``scale``,
+       ``units``, ``time_increment``) describe the image.
+   start_level
+       Level of the template that becomes the output's level 0: its index or its
+       path (default 0, full resolution). Its size, pixel size, origin, chunks and
+       shards are used, and ``crop`` is given in its pixels.
+   size, axes, scale, units, time_increment, time_increment_unit
+       Explicit geometry, when there is no template. ``scale`` is one value or one
+       per spatial axis; ``units`` defaults to micrometer. With a template,
+       ``scale`` and ``units`` override the template's.
+   dtype, data_type
+       Output dtype and ``"intensity"``/``"label"`` type (default: the template's).
+       A label output drops the template's channel axis unless channels are given.
+   channel_names, channel_colors, num_channels
+       Channels of the output (adds a ``c`` axis if the template has none).
+   crop
+       ``{axis: (start, stop)}`` (or slices) of the template to keep. Spatial crops
+       move the origin, so the output gets a translation that keeps it in place.
+   chunk_size, shards, shard_target_mb
+       Level-0 chunks (one per output axis) and shards (``"auto"``, a shape or
+       ``None``). By default the template's; ``"auto"`` shards on zarr v3 without a
+       template. Zarr v2 has no shards: an explicit shape raises, ``"auto"`` warns.
+   num_levels, downscale_factor
+       Levels created, and the factor between them. By default the template's own
+       pyramid from ``start_level`` on (its number of levels and the factor between
+       its first two), else 1 level. Fill level 0, then run ``zarrsmith pyramid``,
+       which fills the same levels.
+   translation
+       ``None`` writes a translation when the template has one, the crop moves
+       the origin, or the coarser levels are averaged (intensity data with
+       ``num_levels > 1``: they sit half a block further than level 0, from an
+       origin of 0 when the template has none); ``True`` always writes one;
+       ``False`` writes none. A dict keyed by spatial axis, as zarrsmith stores
+       translations (e.g. ``{"z": 0.0, "y": 10.0, "x": 20.0}``), sets the level-0
+       origin; axes it leaves out keep the template's origin (moved by ``crop``).
+       A sequence with one value per spatial axis, in axis order, is also accepted.
+   zarr_format
+       2 (NGFF 0.4) or 3 (NGFF 0.5); defaults to the template's format, else 3.
+   compressor, compressor_level
+       As in :class:`~zarrsmith.utils.ngff.ZarrWriteConfig`.
+   extra_attributes
+       Custom group attributes (e.g. ``{"t_range": [0, 10]}``), stored next to the
+       NGFF metadata (outside ``ome`` on zarr v3).
+   name
+       Name of the multiscales image (default: the template's).
+   method
+       Downsampling method the coarser levels will be filled with (``"mean"``,
+       ``"nearest"`` or ``"mode"``): it sets their translation and is recorded in the
+       store. ``None`` (default): ``"nearest"`` for labels, ``"mean"`` otherwise, as
+       ``zarrsmith pyramid`` picks by default.
+
+

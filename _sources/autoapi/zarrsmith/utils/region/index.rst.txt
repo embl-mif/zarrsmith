@@ -1,0 +1,221 @@
+zarrsmith.utils.region
+======================
+
+.. py:module:: zarrsmith.utils.region
+
+.. autoapi-nested-parse::
+
+   Regions of an OME-Zarr image: physical <-> pixel bounds, and reads with a halo.
+
+   Positions follow the NGFF 0.6 convention: the ``translation`` of a level is the
+   centre of its first pixel, so pixel ``i`` of an axis with pixel size ``s`` and
+   translation ``t`` is centred on ``t + i * s`` and covers
+   ``[t + (i - 1/2) * s, t + (i + 1/2) * s)``.
+
+   Bounds are half-open ``(start, stop)`` per axis name. Pixel bounds are integers
+   at one pyramid level; physical bounds are in the axes' units (e.g. micrometer).
+
+
+
+Attributes
+----------
+
+.. autoapisummary::
+
+   zarrsmith.utils.region._EPS
+   zarrsmith.utils.region.PixelBounds
+   zarrsmith.utils.region.PhysicalBounds
+
+
+Classes
+-------
+
+.. autoapisummary::
+
+   zarrsmith.utils.region.Region
+
+
+Functions
+---------
+
+.. autoapisummary::
+
+   zarrsmith.utils.region._value_for_every_axis
+   zarrsmith.utils.region.physical_to_pixel_bounds
+   zarrsmith.utils.region.pixel_to_physical_bounds
+   zarrsmith.utils.region.physical_to_pixels
+   zarrsmith.utils.region.halo_window
+   zarrsmith.utils.region.widen_to_voxels
+   zarrsmith.utils.region.read_region
+
+
+Module Contents
+---------------
+
+.. py:data:: _EPS
+   :value: 1e-09
+
+
+.. py:data:: PixelBounds
+
+.. py:data:: PhysicalBounds
+
+.. py:function:: _value_for_every_axis(value: float | Mapping[str, float] | None, axes: Sequence[str], default: float) -> dict[str, float]
+
+.. py:function:: physical_to_pixel_bounds(bounds: PhysicalBounds, scale: Mapping[str, float], translation: Mapping[str, float] | None = None, shape: Mapping[str, int] | None = None, *, clip: bool = False) -> dict[str, tuple[int, int]]
+
+   Pixels that overlap physical ``bounds``, per axis.
+
+   Parameters
+   ----------
+   bounds
+       ``{axis: (start, stop)}`` in physical units, half-open. ``None`` for a
+       side means the edge of the image (needs ``shape``).
+   scale, translation
+       Pixel size and translation (centre of the first pixel) of the level, by
+       axis. A missing translation is 0.
+   shape
+       Size of the level, by axis: used for ``None`` sides and to check the
+       result lies inside the image.
+   clip
+       Clip bounds that reach outside the image instead of raising.
+
+   A pixel is included when any part of it lies inside ``[start, stop)``; a
+   bound exactly on the edge between two pixels does not include the pixel that
+   only touches it.
+
+
+.. py:function:: pixel_to_physical_bounds(bounds: PixelBounds, scale: Mapping[str, float], translation: Mapping[str, float] | None = None) -> dict[str, tuple[float, float]]
+
+   Physical extent ``[first pixel's lower edge, last pixel's upper edge)`` of pixel ``bounds``.
+
+
+.. py:function:: physical_to_pixels(length: float, scale: float) -> int
+
+   Smallest number of pixels of size ``scale`` covering ``length`` (rounded up).
+
+
+.. py:function:: halo_window(bounds: PixelBounds, halo: int | Mapping[str, int], shape: Mapping[str, int]) -> tuple[dict[str, tuple[int, int]], dict[str, slice]]
+
+   The pixel ``bounds`` grown by ``halo`` on each side, clipped to the image.
+
+   Returns ``(window, crop)``: the bounds to read, and per axis the slice of the
+   read block that gives back exactly ``bounds``.
+
+
+.. py:class:: Region
+
+   A block read from one level of an image, with its halo.
+
+   ``data`` is the block as read (core plus halo); ``core`` is the requested
+   region alone. ``bounds`` and ``window`` are the pixel bounds of the core and
+   of the block, for every axis of the image. ``source`` is the metadata of the
+   image it was read from (set by ``ZarrManager.read_region``), which
+   :meth:`to_label_image` follows.
+
+
+   .. py:attribute:: data
+      :type:  numpy.ndarray
+
+
+   .. py:attribute:: axes
+      :type:  str
+
+
+   .. py:attribute:: level
+      :type:  int
+
+
+   .. py:attribute:: bounds
+      :type:  dict[str, tuple[int, int]]
+
+
+   .. py:attribute:: window
+      :type:  dict[str, tuple[int, int]]
+
+
+   .. py:attribute:: scale
+      :type:  dict[str, float]
+
+
+   .. py:attribute:: translation
+      :type:  dict[str, float]
+
+
+   .. py:attribute:: source
+      :type:  dict | None
+      :value: None
+
+
+
+   .. py:property:: crop
+      :type: tuple[slice, ...]
+
+
+      Index of the core inside ``data``.
+
+
+
+   .. py:property:: core
+      :type: numpy.ndarray
+
+
+
+   .. py:property:: halo
+      :type: dict[str, tuple[int, int]]
+
+
+      Pixels of halo actually read before and after the core, per axis.
+
+
+
+   .. py:method:: physical_bounds(which: str = 'core') -> dict[str, tuple[float, float]]
+
+      Physical extent of the core (or of the read ``"window"``), spatial axes only.
+
+
+
+   .. py:method:: core_translation() -> dict[str, float]
+
+      Translation of an image holding only the core: the centre of its first pixel.
+
+
+
+   .. py:method:: to_label_image(labels, path, *, num_levels: int | None = None, downscale_factor=None, method: str = 'nearest', chunks: Sequence[int] | None = None, ngff_version: str | None = None, zarr_format: int | None = None, dtype='uint32', overwrite: bool = False, **write_options)
+
+      Write ``labels`` segmented from this region as a standalone OME-Zarr label image.
+
+      ``labels`` covers the core (``.core``) without its channel axis, or the whole block
+      read (``.data``, halo included): it is then cropped to the core. With a ``t`` axis in
+      the region, ``labels`` may keep it or not (one timepoint). The image is placed at the
+      core (:meth:`core_translation`), with the voxel size of the region's level, is marked
+      as label data and has ``dtype`` (an id that does not fit raises ``ValueError``).
+
+      The rest follows the source image (``source``, set by ``ZarrManager.read_region``):
+      units and time step, the format (NGFF 0.4 / zarr v2 for a 0.4 source, else 0.5 / zarr v3;
+      ``ngff_version``/``zarr_format`` override it), the chunks (clipped to the labels) and the
+      pyramid from the region's level on (:func:`zarrsmith.utils.dataset_ops.infer_downscale_factors`),
+      sampled with ``method`` ("nearest" or "mode") so ids are never mixed. ``num_levels=1``
+      writes level 0 only. Without a source: one level, zarr v3, micrometer.
+      ``write_options`` go to the writer (e.g. ``shards``, ``compressor``). Returns the written
+      image as a ``ZarrManager``.
+
+
+
+.. py:function:: widen_to_voxels(bounds) -> tuple[int | None, int | None]
+
+   Voxel bounds ``(start, stop)``, possibly fractional, widened to whole voxels (``None`` kept: the edge).
+
+
+.. py:function:: read_region(array, axes: str, *, level: int = 0, scale: Mapping[str, float] | None = None, translation: Mapping[str, float] | None = None, selection: Mapping[str, int | slice | tuple] | None = None, halo: int | float | Mapping[str, float] = 0, physical: bool = False, clip: bool = False) -> Region
+
+   Read ``selection`` of ``array`` (zarr, dask or numpy) plus a halo.
+
+   ``selection`` maps axis names to an index, a slice or a ``(start, stop)``
+   pair; axes left out are read whole. ``halo`` (one value, or one per axis)
+   is added on both sides of the spatial axes only and clipped at the image
+   edge. With ``physical=True``, spatial bounds and the halo are in physical
+   units and converted with ``scale`` and ``translation`` (see
+   :func:`physical_to_pixel_bounds`); ``t`` and ``c`` are always indices.
+
+

@@ -1,0 +1,106 @@
+# Napari plugin
+
+ZarrSmith provides napari widgets for conversion, mosaic fusion and the exploration of segmented objects. After installing the napari extras (`pip install "zarrsmith[napari]"`), they are in the `Plugins > ZarrSmith` menu.
+
+## Converter
+
+The conversion widget is available from:
+
+`Plugins > ZarrSmith > Converter Plugin`
+
+The widget can load data, preview channels, define a 3D ROI, restrict z/time/channel ranges, choose pyramid settings, and export to OME-Zarr. For axis-aware zarr datasets, controls tied to missing axes are disabled; for example, a dataset with `axes="yx"` has no active T slider or channel selector.
+
+The widgets are built to be docked on any side of the napari window, or floated, and to stay usable at small sizes:
+
+- The three boxes (dataset loading, dataset conversion, batch CSV export) sit in one scroll area, so nothing is cut off in a narrow or short dock.
+- In the **Dataset conversion** box, the arrow in its title expands or collapses the parameters in place. The **Convert to zarr** button stays inside the box and visible when they are collapsed, and is disabled while a conversion runs.
+- The output field is empty until a dataset is loaded. The output is then named after the input, with the scene for a file with several (`scan_TR1.zarr`, `scan_P1.zarr`), and with the region once you crop it: every cropped axis and a channel subset are added, as inclusive voxel indices (`scan_TR1_c1_z10-50_y100-611_x200-711.zarr`). It follows the scene, the ROI and the ranges until you type your own path. **Convert to zarr** refuses an output that already exists unless **Overwrite output** is ticked. Changing the scene reloads the dataset and resets the ranges and channels; click **Visualize in napari** to see it.
+- Above the button, a line recaps the output at full resolution and follows the T/Z/Y/X ranges, the selected channels and **Drop singleton axes**, for example `3 t x 2 ch x 120 x 1024 x 1024 px (tczyx), 1.51 GB, voxel 2 x 0.65 x 0.65 micrometer`. The size is uncompressed, so the files on disk are usually smaller.
+- The ROI layer holds one rectangle. Draw it, and the layer switches to select mode: dragging the rectangle then moves it at the same size (it stops at the image edge), and its handles resize it. To convert or batch several regions of one size, draw once, click **Convert to zarr** or **Append to batch CSV**, drag the rectangle, and click again. Drawing a new rectangle (rectangle tool) replaces the old one.
+- The batch CSV field starts empty and is never filled in for you. **Choose file** opens a save dialog: browse to a folder and type a name (a `.csv` suffix is added if missing), or pick an existing CSV to append to. When a row of the CSV already writes to the same output, **Append to batch CSV** asks whether to add the row anyway; the question names that row and the settings that differ from it, and on Yes the new row writes to the next free name (`_1`, `_2`, ...). The Mosaic Fusion widget does the same.
+- The log is a separate pane under a drag handle: drag it taller to see more lines, or shorter to give room to the parameters. Progress bars update a single line instead of filling the log.
+
+Before writing, or appending a row to a batch CSV, the Converter and Mosaic Fusion widgets check the output and show a warning if they refuse it. The name must end in `.zarr` or `.ome.zarr`. If the output already holds data, tick **Overwrite output** to replace it; this replaces a Zarr store only, never any other folder and never the input (see [Existing outputs](advanced.md#existing-outputs)). The box is unticked when another dataset is loaded. The Export widget likewise refuses to replace files from an earlier export unless **Overwrite files** is ticked.
+
+![napari-demo](napari-demo.png)
+
+## Mosaic Fusion
+
+`Plugins > ZarrSmith > Mosaic Fusion` loads the raw tiles of a mosaic, shows them as one layer per tile at its stage position (with a time slider, starting on the first timepoint, for a mosaic with several timepoints), and fuses them into an OME-Zarr image in the background, with a live estimate of the output size. See [Mosaics](mosaic.md#napari) for details.
+
+![mosaic-demo](mosaic-demo.png)
+
+## Objects Explorer
+
+![objects-explorer-demo](objects-explorer.gif)
+
+*A table from three images: hovering a point shows a thumbnail of its object; clicking a point of another image shows that image and goes to the object; unticking an image removes its objects from the plot.*
+
+`Plugins > ZarrSmith > Objects Explorer` plots the features of segmented objects with [napari-clusters-plotter](https://github.com/BiAPoL/napari-clusters-plotter) and links the plot with the viewer. It loads three things, dropped on their field, dropped all at once anywhere on the panel, or browsed:
+
+- the intensity OME-Zarr (all channels and resolution levels, read lazily),
+- the labels OME-Zarr (optional: else the first group in `<intensity>.ome.zarr/labels/`),
+- a CSV with one row per object: a label column and any features.
+
+**Load** reads them in the background, then adds one layer per channel and the labels layer, and plots the first features of the table. The plot sits under the panel, behind a drag handle, with everything napari-clusters-plotter can do: x / y features, colour of the plot and of the labels by any feature, selections (lasso, ellipse, rectangle) to make clusters, 2D histogram. The plot is linked with the viewer:
+
+- **Click a point**: the viewer goes to that object (its plane, centred and zoomed in) and selects its label. Turn off the zoom and pan tools of the plot first: while one of them is on, clicks don't select points.
+- **Click an object in the viewer**: its label is selected. Only a click selects: a drag still pans, and nothing happens while a modifier key is held or the selected layer is not in pan / zoom mode (for example while painting labels). An object missing from the table shows a message.
+- **Histograms beside the plot**: above it, the histogram of the x feature; on its right, the one of the y feature. They count the plotted objects only (with a table from several images, those of the ticked images), follow the zoom of the plot, and can be hidden by unticking *Histograms beside the plot*.
+- **The selected object is marked in the plot**, however it was selected: a magenta ring and a dashed cross through its point, drawn above all the other points, with the cross continued over the two histograms. The marker follows the point when the plot shows other features.
+- **A feature window** lists all the features of the clicked object, including the clusters drawn in the plot. Next to each number, a small histogram of that feature over the plotted objects shows where the object sits (dotted magenta line); categories, such as clusters, have none. The window opens left of the mouse on a click, in the viewer or on a point, then stays open and follows the selection. Untick *Feature window for the clicked object* to turn it off.
+- **Hover a point**: the marker moves to it, and a thumbnail of the object appears next to the mouse, with XY and XZ views through its centre and the object outlined in magenta. Clicking the point keeps the thumbnail. Away from the points, the marker goes back to the selected object and the thumbnail disappears.
+- **Clear the selection** with a click on an empty part of the plot, or on the background in the viewer: the marker and the feature window disappear. The window can also be closed on its own, with its close button.
+- **Pick a label in napari** (for example with the picker): its point is marked in the plot.
+
+Where the objects are comes from centroid columns of the CSV: `centroid-0/1/2` (skimage `regionprops_table`), `centroid_z/y/x` or `z/y/x`, in voxels of the labels at full resolution, in voxels of another level (*Table voxels of level*, e.g. for a table measured there), or in µm (tick the box). Without them the centroids are computed from a low resolution level of the labels; this is slow for big images and can miss small objects. The size of the thumbnail comes from `bbox-*` columns (regionprops) or a size column (`area`, `volume`, ...).
+
+In the table, text columns become categories (1, 2, ...) and `inf` values become NaN. Those objects are then missing from plots of that feature.
+
+Each object needs a single row. If a label appears several times, the table is not loaded and a message says which label is repeated. This usually means the table comes from several images: see below.
+
+### A table from several images
+
+A table with the columns `image_path` and `labels_path` describes objects from several images. Each row gives the intensity and labels OME-Zarr of its object's image, relative to the folder of the table (absolute paths work too; `\` is read as `/`, so a table written on Windows also works on Linux):
+
+```
+label,image_path,labels_path,area,solidity
+12,images/sample_01.ome.zarr,labels/sample_01_labels.ome.zarr,523,0.91
+12,images/sample_02.ome.zarr,labels/sample_02_labels.ome.zarr,388,0.87
+```
+
+The labels are always separate files in this mode. The **Intensity** and **Labels** fields are then not used, and greyed out.
+
+After **Load**, the panel lists the images of the table with their number of objects. Images whose files can't be found are greyed out, with the reason.
+
+- **Tick the images to plot**: the plot shows the objects of the ticked images only. **All** ticks all of them, **Only the shown one** keeps just the image in the viewer. At least one image stays ticked.
+- **The viewer shows one image at a time**, in bold in the list. Clicking a point of another image reads that image and shows it in the same layers, then goes to the object. Double-clicking an image in the list shows it too.
+- **Thumbnails** work for the objects of any ticked image; each image is read the first time it is needed.
+- The feature `image_index` (1, 2, ... as numbered in the list) is added, so the plot or the labels can be coloured by image. Clusters drawn in the plot are kept when images are unticked and ticked again.
+
+### Measure
+
+No table yet? **Measure** makes one from the intensity and labels in the panel, exactly as `zarrsmith measure` does (shape properties, and per channel the mean, min and max intensity), at a chosen pyramid **Level** of both (a coarse level is faster; areas and centroids are then in its voxels) and for the given **Channels** (all by default). The table is written to the **Features** field when it names a new `.csv`, else to `<intensity name>_features.csv` beside the intensity (asking before replacing one), and loaded, with *Table voxels of level* set to the measured level.
+
+### Filter objects
+
+Limits on the features keep some objects, as `zarrsmith filter-labels` does. **Add limit** adds a row: a feature (any numeric column of the table) with a minimum and/or a maximum, both inclusive; an empty bound is no bound, and two rows of the same feature both apply.
+
+- The panel counts the kept objects, and colours the plot and the labels by the feature `kept` (1 kept, 0 left out; untick *Colour ... by kept* to keep your own colours).
+- **Filters** gives the limits as text, e.g. `area:100:;solidity:0.8:`: what `zarrsmith filter-labels --filters` and the pipelines' `filter_properties` column take (area limits included). **Copy** puts it on the clipboard.
+- **Write filtered labels** writes the labels of the kept objects, renumbered 1..N on every pyramid level, to **Output** (a new `.ome.zarr`, or tick *Overwrite output*), and the kept rows of the table, with their new `label` and their `original_label`, to `<output name>.csv` next to it. This is for a table of one image.
+
+The same widget opens from a script, with the files given on the command line: `python examples/label_features_explorer.py image.ome.zarr labels.ome.zarr features.csv`.
+
+## Threshold Preview
+
+`Plugins > ZarrSmith > Threshold Preview` chooses the settings of `zarrsmith threshold` (Otsu threshold x a factor, then connected components) while seeing them, on images of any size. Otsu thresholding has a global step and a local one, and the widget keeps them apart:
+
+- **The threshold** is the Otsu value of the whole channel at the **Otsu level**, computed in the background chunk by chunk (once per channel and level; it starts at the finest level of at most 20 million voxels per channel and timepoint, a coarser one being faster and nearly the same), times the **Factor**. The panel shows both.
+- **The mask** of the whole image, on every pyramid level, is computed by napari for the tiles in view only: it follows a change of the factor at once, at any zoom, whatever the size of the image. Untick *Show the mask* to hide it.
+- **The objects of the view** are the connected components of the visible region at the **Labelling level**, with the threshold of the whole image, so as the whole image would be segmented (objects are cut at the border of the view). With *Label the view as it moves* they follow every pan, zoom and setting while the view holds at most 30 million voxels; otherwise press **Label the view**. The panel gives their number.
+
+Then:
+
+- **Write whole image** writes the labels of every level of the image, and **Write the view** those of the visible region, placed at its position, to **Output**, exactly as `zarrsmith threshold` (and `-roi`) does; the threshold used is recorded in the output.
+- **Command** is the `zarrsmith threshold` command with these settings (with *Command for the view*, its `-roi`); **Copy** puts it on the clipboard. In a pipeline the same settings are `otsu_channel`, `otsu_resolution_level` and `otsu_multiplier`.

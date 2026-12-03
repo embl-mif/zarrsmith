@@ -1,0 +1,232 @@
+zarrsmith.utils.labels
+======================
+
+.. py:module:: zarrsmith.utils.labels
+
+.. autoapi-nested-parse::
+
+   Derive images from an OME-Zarr image: projections, thresholded labels, label filtering,
+   and channels masked by labels (``zarrsmith project``, ``threshold``, ``filter-labels``, ``mask``).
+
+   Every function takes opened images (``ZarrManager``) and returns an ``ArrayManager`` with
+   the new image and its metadata, to write with ``to_zarr``; nothing is written here. The
+   pyramid of the input is kept level for level, so the outputs line up with it.
+
+
+
+Attributes
+----------
+
+.. autoapisummary::
+
+   zarrsmith.utils.labels.MAX_INTEGER_BINS
+
+
+Functions
+---------
+
+.. autoapisummary::
+
+   zarrsmith.utils.labels.fit_shape
+   zarrsmith.utils.labels.resolve_channel
+   zarrsmith.utils.labels._drop_axis_per_level
+   zarrsmith.utils.labels._drop_spatial
+   zarrsmith.utils.labels._array_manager
+   zarrsmith.utils.labels.project
+   zarrsmith.utils.labels._plane
+   zarrsmith.utils.labels._channel_axes
+   zarrsmith.utils.labels._label_above
+   zarrsmith.utils.labels._histogram
+   zarrsmith.utils.labels.otsu_value
+   zarrsmith.utils.labels.otsu_thresholds
+   zarrsmith.utils.labels.threshold_cutoffs
+   zarrsmith.utils.labels.threshold_region
+   zarrsmith.utils.labels.format_roi
+   zarrsmith.utils.labels.threshold_labels
+   zarrsmith.utils.labels.threshold_to_zarr
+   zarrsmith.utils.labels._resize_nearest
+   zarrsmith.utils.labels.parse_limits
+   zarrsmith.utils.labels.format_limits
+   zarrsmith.utils.labels.limits_mask
+   zarrsmith.utils.labels.select_rows
+   zarrsmith.utils.labels._remap_block
+   zarrsmith.utils.labels.filter_labels
+   zarrsmith.utils.labels.mask_channel
+
+
+Module Contents
+---------------
+
+.. py:function:: fit_shape(array, shape: Sequence[int])
+
+   Crop or zero-pad ``array`` (numpy or dask) at the high end of each axis to ``shape``.
+
+   Pyramids built separately from the same image can round a coarse level a pixel or
+   two differently; the origin stays where it is.
+
+
+.. py:function:: resolve_channel(spec, names: Sequence[str] | None, n_channels: int) -> int
+
+   A channel given by index (``2``, ``"2"``) or by name, as an index. ``None`` picks the only
+   channel of a one-channel image (or one without a channel axis), and is refused otherwise.
+
+
+.. py:function:: _drop_axis_per_level(values, index: int)
+
+.. py:function:: _drop_spatial(metadata: dict, axis: str) -> None
+
+   Remove a spatial axis from the per-spatial-axis metadata (scales, units, translations).
+
+
+.. py:function:: _array_manager(levels, metadata)
+
+.. py:function:: project(image, *, axis: str = 'z', method: str = 'max')
+
+   Project ``image`` (a ``ZarrManager``) along a spatial ``axis`` (``max``, ``sum`` or
+   ``mean``), on every pyramid level, lazily. The axis is removed from the output and from
+   its scales, units and translations; the output is intensity data (``sum`` gives
+   ``float64`` for integer inputs, ``mean`` ``float32``).
+
+
+.. py:function:: _plane(data, axes: str, fixed: Mapping[str, int]) -> numpy.ndarray
+
+   ``data`` with the axes in ``fixed`` set to an index (e.g. ``{"c": 0, "t": 2}``), loaded.
+
+
+.. py:function:: _channel_axes(image, channel, level: int | None = None) -> tuple[str, int]
+
+   ``(axes, channel index)`` of an image (and a check of ``level``, when given). An image without a
+   channel axis is one channel: index 0 (``channel`` may be ``None``, ``0`` or its only name).
+
+
+.. py:function:: _label_above(core: numpy.ndarray, axes: str, cutoffs: Sequence[float], dtype, t0: int = 0) -> numpy.ndarray
+
+   Connected components of the voxels of ``core`` (``axes``, no channel; numpy or dask, read one timepoint
+   at a time) above the cut-off of their timepoint (``cutoffs[t0 + k]`` for its k-th timepoint), as ``dtype``.
+
+
+.. py:data:: MAX_INTEGER_BINS
+   :value: 16777216
+
+
+.. py:function:: _histogram(array)
+
+   ``(counts, bin_centres)`` of ``array`` exactly as ``skimage.filters.threshold_otsu`` makes them (one bin per
+   value for integers, 256 bins over [min, max] otherwise), read chunk by chunk: the array is never in memory
+   at once. ``None`` when the array holds a single value (its value is then the threshold).
+
+
+.. py:function:: otsu_value(array) -> float
+
+   The Otsu threshold of ``array`` (numpy or dask), the same value as ``skimage.filters.threshold_otsu`` of
+   the whole array, from a histogram made chunk by chunk (so any size, read once or twice from disk).
+
+
+.. py:function:: otsu_thresholds(image, channel, *, level: int = 0) -> list[float]
+
+   The Otsu threshold of one channel of ``image`` at pyramid ``level``, per timepoint (one value without a
+   ``t`` axis), computed chunk by chunk over the whole level: what :func:`threshold_labels` multiplies by its
+   factor. A coarser ``level`` gives nearly the same value, faster.
+
+
+.. py:function:: threshold_cutoffs(image, channel, *, level: int = 0, factor: float = 1.0, otsu_level: int | None = None, threshold=None, otsu: Sequence[float] | None = None) -> list[float]
+
+   The intensity above which a voxel is foreground, per timepoint: ``threshold`` when given (one value, or
+   one per timepoint), else the Otsu threshold at ``otsu_level`` (default: ``level``) times ``factor``.
+   ``otsu``: the Otsu values per timepoint, already computed (:func:`otsu_thresholds`), not computed again.
+
+
+.. py:function:: threshold_region(image, channel, *, level: int = 0, roi=None, physical: bool = False, factor: float = 1.0, otsu_level: int | None = None, threshold=None, cutoffs=None, dtype='uint32')
+
+   Labels of the objects of one channel in a region of ``image`` at pyramid ``level``: the cut-off of the
+   whole image (:func:`threshold_cutoffs`, or ``cutoffs`` already computed), so the region is segmented as the
+   whole image would be, then connected components of the region alone (objects are cut at its border).
+
+   ``roi`` is ``{axis: (start, stop)}`` on the spatial axes (voxels of ``level``, widened to whole voxels, or
+   physical units with ``physical``; a missing side is the image edge). Only the region is read. Returns
+   ``(labels, region, cutoffs)``: ``labels`` covers ``region.core`` without its channel axis, ready for
+   :meth:`~zarrsmith.utils.region.Region.to_label_image`.
+
+
+.. py:function:: format_roi(roi: Mapping[str, tuple] | None) -> str
+
+   ``{"y": (0, 512), "x": (None, 100)}`` as ``"y=0:512;x=:100"``, the text ``--roi`` reads.
+
+
+.. py:function:: threshold_labels(image, channel, *, level: int = 0, method: str = 'otsu', factor: float = 1.0, levels: str = 'all', dtype='uint32', otsu_level: int | None = None, threshold=None)
+
+   Labels of the objects of one channel: a global threshold (``otsu``) times ``factor`` at
+   pyramid ``level``, then connected components (``skimage.measure.label``), per timepoint.
+
+   The labelling is made once, at ``level``; the other pyramid levels are that labelling
+   resized with nearest neighbour to their exact shapes, so an object keeps its id on every
+   level. ``levels="all"`` keeps every level of the image (the finer ones upsampled), so the
+   labels line up level for level with it; ``"from_level"`` keeps ``level`` and the coarser
+   ones. The output has no channel axis and is label data.
+
+   The Otsu threshold is computed chunk by chunk over the whole level (or at ``otsu_level``, e.g. a coarser
+   one for speed); ``threshold`` (one value or one per timepoint) replaces Otsu x ``factor``. Only the
+   labelling needs ``level`` in memory: for a big image, use a coarser level or :func:`threshold_region`.
+
+
+.. py:function:: threshold_to_zarr(image, channel, path, *, level: int = 0, factor: float = 1.0, otsu_level: int | None = None, threshold=None, cutoffs=None, roi=None, physical: bool = False, levels: str = 'all', dtype='uint32', zarr_format: int | None = None, overwrite: bool = False) -> dict
+
+   ``zarrsmith threshold``: label one channel of ``image`` and write the labels to ``path``.
+
+   Without ``roi``, the whole image (:func:`threshold_labels`, ``levels`` as there); with ``roi``, that region
+   only (:func:`threshold_region`), written at its position with the pyramid of the image from ``level`` on.
+   The threshold is ``cutoffs`` when already computed, else :func:`threshold_cutoffs`. The output is in the
+   image's format unless ``zarr_format``. Returns the record of what was done, also written to the output's
+   attributes as ``zarrsmith_threshold``: method, channel, levels, factor, the threshold per timepoint, the
+   region and the number of objects (the highest id).
+
+
+.. py:function:: _resize_nearest(labels: numpy.ndarray, shape, axes: str, resize) -> numpy.ndarray
+
+   Nearest-neighbour resize, one timepoint at a time (t is never resized).
+
+
+.. py:function:: parse_limits(text: str | None) -> dict[str, tuple[float | None, float | None]]
+
+   ``"solidity:0.8:;mean_intensity_ch1:100:"`` -> ``{column: (min, max)}`` (a bound may be empty).
+
+
+.. py:function:: format_limits(limits: Mapping[str, tuple[float | None, float | None]]) -> str
+
+   ``{column: (min, max)}`` -> ``"solidity:0.8:;area::100"``, the text :func:`parse_limits` reads
+   (``zarrsmith filter-labels --filters``, the pipeline's ``filter_properties``).
+
+
+.. py:function:: limits_mask(table, limits: Mapping[str, tuple[float | None, float | None]]) -> numpy.ndarray
+
+   Whether each row of ``table`` is within every ``{column: (min, max)}`` limit (bounds inclusive;
+   a missing value is outside any bound).
+
+
+.. py:function:: select_rows(table, limits: Mapping[str, tuple[float | None, float | None]])
+
+   The rows of ``table`` within every ``{column: (min, max)}`` limit (bounds inclusive).
+
+
+.. py:function:: _remap_block(block: numpy.ndarray, lookup: numpy.ndarray) -> numpy.ndarray
+
+.. py:function:: filter_labels(labels, table, limits: Mapping[str, tuple[float | None, float | None]] | None = None, *, relabel: bool = True)
+
+   Keep the labels whose row of ``table`` (a DataFrame with a ``label`` column, and a
+   ``timepoint`` column for labels with a ``t`` axis, e.g. from :func:`zarrsmith.utils.measure.measure_labels`)
+   is within ``limits``; every other id becomes 0, on every pyramid level, lazily.
+
+   With ``relabel`` the kept objects are renumbered 1..N (per timepoint), the same way on
+   every level. Returns ``(ArrayManager, kept rows)``; the kept rows get the new ``label``
+   and the old one as ``original_label`` (next to it).
+
+
+.. py:function:: mask_channel(image, labels, channel, *, suffix: str = '_clean', append: bool = True)
+
+   Zero one channel of ``image`` outside the objects of ``labels``, on every pyramid level,
+   lazily. The two must share their pyramid (same number of levels); a level whose shape was
+   rounded differently is cropped or zero-padded to the image's. ``append`` keeps every
+   channel and adds the masked one (named ``<name><suffix>``, with the channel's colour);
+   otherwise the output holds only the masked channel.
+
+

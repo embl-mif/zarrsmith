@@ -1,0 +1,346 @@
+zarrsmith.utils.tiling
+======================
+
+.. py:module:: zarrsmith.utils.tiling
+
+.. autoapi-nested-parse::
+
+   Tile an image for parallel processing, and lay out the output it is written to.
+
+   A plan cuts the spatial axes (z, y, x) of one pyramid level into overlapping
+   tiles. Along each axis, tiles start every ``stride = tile_size - overlap``
+   pixels from the start of the region of interest (ROI). An axis without a tile
+   size is not split: one tile spans the whole ROI along it.
+
+   Each tile owns a *core*: from its start to the next tile's start (to its end for
+   the last tile of an axis). Cores do not overlap and cover the ROI, and every
+   core starts on a multiple of the stride from the ROI start. So an output image
+   of the ROI whose write block (shard on zarr v3, chunk otherwise) is the stride
+   lets every tile write its core in parallel, without two tiles touching the same
+   file (:meth:`TilePlan.allocate_kwargs` gives that layout to
+   :func:`zarrsmith.utils.allocate.allocate_zarr`).
+
+
+
+Attributes
+----------
+
+.. autoapisummary::
+
+   zarrsmith.utils.tiling.TILED_AXES
+   zarrsmith.utils.tiling.DEFAULT_INNER_CHUNK
+   zarrsmith.utils.tiling.TILES_CSV_COLUMNS
+   zarrsmith.utils.tiling.NEIGHBOR_DIRECTIONS
+
+
+Classes
+-------
+
+.. autoapisummary::
+
+   zarrsmith.utils.tiling.Tile
+   zarrsmith.utils.tiling.TilePlan
+
+
+Functions
+---------
+
+.. autoapisummary::
+
+   zarrsmith.utils.tiling._volume
+   zarrsmith.utils.tiling._ceil_div
+   zarrsmith.utils.tiling._axis_option
+   zarrsmith.utils.tiling._axis_choices
+   zarrsmith.utils.tiling._auto_strides
+   zarrsmith.utils.tiling._divisor_at_most
+   zarrsmith.utils.tiling._values_for_given_axes
+   zarrsmith.utils.tiling._axis_tiles
+   zarrsmith.utils.tiling.plan_tiles
+   zarrsmith.utils.tiling.tiles_table
+   zarrsmith.utils.tiling.write_tiles_csv
+
+
+Module Contents
+---------------
+
+.. py:data:: TILED_AXES
+   :value: ('z', 'y', 'x')
+
+
+.. py:data:: DEFAULT_INNER_CHUNK
+
+.. py:class:: Tile
+
+   One tile: ``index`` (1-based), its position in the tile grid, and its
+   pixel bounds at the plan's level (half-open, per tiled axis).
+
+
+   .. py:attribute:: index
+      :type:  int
+
+
+   .. py:attribute:: grid
+      :type:  dict[str, int]
+
+
+   .. py:attribute:: bounds
+      :type:  dict[str, tuple[int, int]]
+
+
+   .. py:property:: tile_id
+      :type: str
+
+
+
+.. py:class:: TilePlan
+
+   Tiles of one level of an image; see :func:`plan_tiles`.
+
+
+   .. py:attribute:: level
+      :type:  int
+
+
+   .. py:attribute:: shape
+      :type:  dict[str, int]
+
+
+   .. py:attribute:: roi
+      :type:  dict[str, tuple[int, int]]
+
+
+   .. py:attribute:: tile_size
+      :type:  dict[str, int]
+
+
+   .. py:attribute:: overlap
+      :type:  dict[str, int]
+
+
+   .. py:attribute:: halo
+      :type:  dict[str, int]
+
+
+   .. py:attribute:: tiles
+      :type:  list[Tile]
+
+
+   .. py:attribute:: counts
+      :type:  dict[str, int]
+
+
+   .. py:property:: axes
+      :type: tuple[str, ...]
+
+
+      Tiled axes, in z, y, x order.
+
+
+
+   .. py:property:: stride
+      :type: dict[str, int]
+
+
+      Distance between tile starts; one tile spanning the ROI has the ROI length.
+
+
+
+   .. py:property:: origin
+      :type: dict[str, int]
+
+
+      First pixel of the ROI: the output's pixel 0, in the source level's pixels.
+
+
+
+   .. py:property:: output_shape
+      :type: dict[str, int]
+
+
+
+   .. py:method:: core(tile: Tile) -> dict[str, tuple[int, int]]
+
+      The part of ``tile`` it writes, in the source level's pixels: up to the
+      next tile's start, or to its own end for the last tile of an axis.
+
+
+
+   .. py:method:: write_region(tile: Tile) -> dict[str, slice]
+
+      Where the core of ``tile`` goes in the output (which starts at :attr:`origin`).
+
+
+
+   .. py:method:: neighbors(tile: Tile) -> dict[str, Tile | None]
+
+      The next tile along each tiled axis (``None`` for the last one).
+
+
+
+   .. py:method:: allocate_kwargs(axes: str, *, zarr_format: int = 3, split: str | None = None, crop: Mapping[str, tuple[int | None, int | None]] | None = None, inner_chunk: Mapping[str, int] | None = None, sizes: Mapping[str, int] | None = None, num_levels: int | None = 1) -> dict[str, Any]
+
+      Options of :func:`~zarrsmith.utils.allocate.allocate_zarr` for an output of the ROI.
+
+      ``axes`` are the output's axes (e.g. ``"tzyx"`` for labels). The write
+      block is the stride on tiled axes, so each tile writes whole blocks.
+      ``split`` names untiled axes whose block is one index: by default ``"t"``
+      (when the output has it), so jobs can be split per tile *and* per
+      timepoint, each writing ``t=slice(k, k + 1)`` and holding one timepoint
+      in memory; a job writing every timepoint of its tile writes several
+      whole blocks, which is safe too. Other untiled axes (``c``) span the
+      whole axis. ``split=""`` keeps every timepoint of a tile in one block:
+      fewer, larger files, but only one job per tile.
+
+      On zarr v3 the block is the shard, holding inner chunks of
+      ``inner_chunk`` (a divisor of the stride; 1 along t and c); on zarr v2 it
+      is the chunk. ``crop`` keeps part of an untiled axis, e.g.
+      ``{"t": (0, 5)}`` (in the template's indices); ``sizes`` overrides the
+      extent of untiled axes otherwise.
+
+      ``num_levels`` is 1 by default: the tiles write level 0 only, and the pyramid is built
+      once every tile is written (``populate_pyramid``, or ``zarrsmith pyramid``). A block of a
+      coarser level spans several tiles, so tiles cannot write it in parallel, and an aligned
+      write refuses an output with more levels. ``None`` keeps the template's levels.
+
+
+
+   .. py:method:: load_bounds(tile: Tile) -> dict[str, tuple[int, int]]
+
+      What a job reads for ``tile``: its bounds plus the halo, clipped to the image.
+
+
+
+   .. py:property:: max_load_voxels
+      :type: int
+
+
+      Largest number of voxels read for one tile (halo included), over every tiled axis.
+
+
+
+   .. py:method:: rows() -> list[dict[str, Any]]
+
+      One dict per tile: ``tile_index``, ``tile_id``, ``level`` and, per tiled
+      axis, ``<ax>_min``/``<ax>_max`` (pixels), ``tile_size_<ax>`` (the requested
+      size) and ``tile_overlap_<ax>`` (e.g. for a CSV).
+
+
+
+.. py:function:: _volume(bounds: Mapping[str, tuple[int, int]]) -> int
+
+.. py:function:: _ceil_div(a: int, b: int) -> int
+
+.. py:function:: _axis_option(lo: int, hi: int, extent: int, n: int, overlap: int, halo: int, align: int) -> tuple[int, int, int]
+
+   ``(stride, count, load)`` along one axis cut into about ``n`` tiles.
+
+   The stride is the even share of the ROI ``[lo, hi)`` rounded up to a multiple
+   of a power of two (``align`` at most, and at most an eighth of the stride, so
+   rounding wastes little); rounding up can leave fewer tiles than ``n``. ``count``
+   is the number of tiles :func:`_axis_tiles` then makes (a short last tile folded
+   into the one before) and ``load`` the largest length a tile reads, halo included
+   and clipped to the image (``extent`` long). ``count == 1``: the axis is not split.
+
+
+.. py:function:: _axis_choices(lo: int, hi: int, extent: int, overlap: int, halo: int, align: int) -> list[tuple[int, int, int]]
+
+   Every ``(count, load, stride)`` reachable along one axis (see :func:`_axis_option`),
+   by increasing count, keeping only the counts that read less than all fewer counts.
+
+
+.. py:function:: _auto_strides(roi: dict[str, tuple[int, int]], extents: dict[str, int], overlaps: dict[str, int], halos: dict[str, int], budget: float, align: Mapping[str, int]) -> dict[str, int]
+
+   Strides along the axes of ``roi`` for tiles of at most ``budget`` loaded voxels
+   (tile plus halo, clipped to the image of ``extents``). Axes left whole (one tile)
+   are left out of the result.
+
+   Of the tile counts per axis that fit, the one with the least area cut between
+   tiles wins (what the overlap, the halo and merging the tiles afterwards cost),
+   then the one with the fewest tiles: so tiles are compact, not thin slabs. Tiles
+   are a grid, so the largest load is the product of the largest load along each
+   axis (:func:`_axis_choices`). Every combination of counts is considered: depth
+   first, dropping a branch as soon as its cut area exceeds the best found, and
+   taking along the last axis the fewest tiles that fit.
+
+
+.. py:function:: _divisor_at_most(n: int, limit: int) -> int
+
+   Largest divisor of ``n`` not above ``limit``.
+
+
+.. py:function:: _values_for_given_axes(value, axes, name) -> dict[str, float]
+
+.. py:function:: _axis_tiles(start: int, stop: int, size: int, overlap: int, min_size: int) -> list[tuple[int, int]]
+
+.. py:function:: plan_tiles(shape: Mapping[str, int], *, tile_size: float | Mapping[str, float] | None = None, overlap: float | Mapping[str, float] = 0, halo: float | Mapping[str, float] = 0, roi: Mapping[str, tuple[float | None, float | None]] | None = None, scale: Mapping[str, float] | None = None, translation: Mapping[str, float] | None = None, physical: bool = False, level: int = 0, max_tile_voxels: int | None = None, resize: float = 1.0) -> TilePlan
+
+   Cut the spatial axes of one level of an image into overlapping tiles.
+
+   Parameters
+   ----------
+   shape
+       Size of the level by axis name (e.g. ``{"t": 5, "z": 40, "y": 2048,
+       "x": 2048}``); z, y and x are tiled, other axes are not.
+   tile_size
+       Tile size: one value for every tiled axis, or one per axis. An axis
+       without a tile size is not split: one tile spans the whole ROI, unless
+       ``max_tile_voxels`` cuts it.
+   max_tile_voxels
+       Most voxels one job may read for a tile, halo included (e.g. what fits in
+       GPU memory). Axes without a ``tile_size`` are cut only when a tile would
+       exceed it: the ROI stays one tile if it fits. Otherwise every number of
+       tiles along every axis is considered, and of those that fit, the one with
+       the least area cut between tiles wins, then the one with the fewest tiles
+       (so a short axis, usually z, stays whole, and tiles are compact). Tiles of
+       an axis have about equal size, with strides that are multiples of the
+       default inner chunk (16 along z, 256 along y and x) when the budget allows,
+       so the output's write blocks stay aligned to it. ``tile_size`` given for an
+       axis is kept and counts towards the budget.
+       It applies to one timepoint and channel: untiled axes are not counted.
+   resize
+       Linear factor by which the tool enlarges each tile before processing, so
+       the budget is checked against ``voxels * resize ** ndim``. For Cellpose,
+       ``30 / diameter`` (it rescales objects to about 30 pixels).
+   overlap
+       Pixels (or physical length) shared by consecutive tiles along an axis.
+       Ignored on an axis with a single tile.
+   halo
+       Extra context read around each tile (see
+       :meth:`zarrsmith.microscope_manager.ZarrManager.read_region`); only
+       recorded, and used as the smallest size of a last tile before it is
+       folded into the one before it (at least 2 pixels).
+   roi
+       ``{axis: (start, stop)}`` to tile; the whole level by default.
+   scale, translation, physical
+       With ``physical=True``, ``roi``, ``tile_size``, ``overlap`` and ``halo``
+       are in physical units and converted with the level's ``scale`` and
+       ``translation`` (NGFF 0.6: a translation is the first pixel's centre).
+       Lengths are rounded up to whole pixels; the ROI takes every pixel it
+       overlaps (see :func:`zarrsmith.utils.region.physical_to_pixel_bounds`).
+   level
+       Pyramid level the pixels refer to (recorded in the plan).
+
+
+.. py:data:: TILES_CSV_COLUMNS
+   :value: ['dataset_id', 'source_dataset_id', 'tile_id', 'tile_index', 'input_uri', 'x_min', 'x_max',...
+
+
+.. py:data:: NEIGHBOR_DIRECTIONS
+
+.. py:function:: tiles_table(plan: TilePlan, source_id: str, input_uri: str = '') -> list[dict[str, Any]]
+
+   One row per tile of ``plan`` (the columns of :data:`TILES_CSV_COLUMNS`).
+
+   ``dataset_id`` is ``<source_id>__<tile_id>``. Bounds are pixels of the plan's level,
+   half-open; ``tile_size_<ax>``/``tile_overlap_<ax>`` are the planned values (an axis left
+   whole reports its ROI length and overlap 0). Each row also names its forward neighbours:
+   ``right_*`` (next tile along x), ``bottom_*`` (along y), ``behind_*`` (along z), blank at
+   the end of an axis, so every pair of touching tiles is listed once, from the lower tile.
+   Columns of an axis the image does not have are blank.
+
+
+.. py:function:: write_tiles_csv(plan: TilePlan, path, source_id: str, input_uri: str = '') -> int
+
+   Write :func:`tiles_table` to the CSV ``path``; returns the number of tiles.
+
+
