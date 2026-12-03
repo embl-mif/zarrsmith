@@ -7,6 +7,13 @@
 
 ```{include} ../README.md
 :start-after: rewrite HTML paths) and includes this README from here. -->
+:end-before: <!-- demo-start
+```
+
+<!-- The README's "In napari" section is skipped: its videos are GitHub attachments, which play only on github.com. -->
+
+```{include} ../README.md
+:start-after: <!-- demo-end -->
 ```
 
 ```{toctree}

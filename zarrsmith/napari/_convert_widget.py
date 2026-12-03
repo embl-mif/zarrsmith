@@ -915,12 +915,14 @@ def convert_widget():
         def _on_done(result_path):
             print(f"Conversion completed: {result_path}")
             _set_convert_enabled(True)
+            make_batch_csv_widget.enabled = True
             make_visualize_widget.enabled = True
 
         @worker.errored.connect
         def _on_error(err):
             print("Conversion failed:", err)
             _set_convert_enabled(True)
+            make_batch_csv_widget.enabled = True
             make_visualize_widget.enabled = True
 
         worker.start()
