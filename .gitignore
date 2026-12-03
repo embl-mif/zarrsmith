@@ -15,3 +15,9 @@ documentation/Thumbs.db
 zarrsmith/_version.py
 documentation/autoapi/
 environment.yml
+
+# Local agent notes and settings: never commit or publish
+.claude/settings.local.json
+AGENTS.md
+docs/agents/research-computing.md
+docs/agents/cluster-hardware.md
