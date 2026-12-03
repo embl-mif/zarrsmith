@@ -17,6 +17,8 @@ The `zarrsmith` commands, grouped by the stage of a pipeline they belong to (`za
 | | `zarrsmith mask` | zero one channel outside the objects of a label image, and add it as a new channel |
 | | `zarrsmith measure` | regionprops of every label against the channels of an image, to a CSV |
 | | `zarrsmith filter-labels` | keep the labels whose measurements are within limits, renumbered 1..N |
+| Share an OME-Zarr | `zarrsmith zip` | pack an OME-Zarr into one zipped OME-Zarr file (`.ozx`, RFC-9) |
+| | `zarrsmith bioimage-archive-zip` | pack an OME-Zarr into the `.ome.zarr.zip` the BioImage Archive asks submitters for |
 
 `zarrsmith <command> -h` shows the options of a command, with examples and the batch CSV columns, and `zarrsmith <command> --help-all` every option. `zarrsmith --version` prints the installed version.
 
@@ -148,6 +150,8 @@ zarrsmith pyramid -z out.ome.zarr
 | `-wr`, `--write_regions` | fuse into the output of `--allocate_only` instead of creating it: write share `K/N` of its level-0 regions (`K` from 1 to `N`, e.g. `${SLURM_ARRAY_TASK_ID}/8` in a job array) for `-tp` (any of the output's timepoints), nothing else. Without `K/N` it writes every region, for jobs split by timepoint only | off: create the output |
 
 Level 0 is cut into regions of whole write blocks (shards, or chunks without shards), the same in every job, so jobs never write the same file; shares `1/N` ... `N/N` have no region in common and together cover the timepoints they are given. The output records what it was allocated for (grid, voxel size, origin, dtype, data type, blending, downsampling and region size) and the timepoints it holds: a job with other tiles or options is refused before it writes anything. `zarrsmith pyramid` then builds the allocated levels with the recorded downsampling method and sets the display windows from the coarsest level. The result is the image a single `fuse` writes, except that its display windows are estimated from the coarsest level rather than from the fused values.
+
+Shares hold about the same work, not the same number of regions: a region's work is estimated as its volume times the number of tiles that overlap it, so the jobs take about as long. Every job leaves a small record next to the output when it finishes (`out.ome.zarr` -> `out.write_regions/`). `zarrsmith pyramid` reads them first: while a timepoint or share is missing it lists them and builds nothing, so a failed job is never hidden in the pyramid (`--allow_incomplete` builds it anyway). Rerun only the jobs it lists. A new `--allocate_only` clears the records. [`examples/nextflow_parallel_fuse`](https://github.com/embl-mif/zarrsmith/tree/main/examples/nextflow_parallel_fuse) runs the three steps with Nextflow.
 
 ## Change the pixel size
 
@@ -383,6 +387,56 @@ zarrsmith threshold -i big.ome.zarr -z test.ome.zarr -c DAPI --otsu_level 3 -roi
 ```
 
 `measure` writes one row per label (and timepoint): `label`, `area`, `bbox-*`, `centroid-*`, `solidity`, `extent` (2D also `perimeter`, `orientation`, `eccentricity`, axis lengths and `form_factor`), and per channel `mean_intensity`, `min_intensity`, `max_intensity` as `<property>_ch<i>_<name>`. A `t` of 1 on the image alone is dropped.
+
+## Remote inputs
+
+Every command that reads OME-Zarr also reads it at a remote address: `https://…`, `s3://…` and, with `pip install "zarrsmith[remote]"`, `gs://…`. Public S3 buckets are read anonymously when no AWS credentials are configured (environment or `~/.aws`); the endpoint of another S3 service is set with `AWS_ENDPOINT_URL`. Outputs are always local paths: a remote `-z` is refused when the arguments are read, so write locally and copy the result up.
+
+`--storage_options JSON` (in `--help-all`) gives the options of every remote read of a command, e.g. `'{"endpoint_url": "https://s3.example.org"}'` for an S3 service other than AWS, `'{"profile": "lab"}'` for an AWS profile or `'{"requester_pays": true}'`. Credentials are refused there (keys such as `key`, `secret` or `token`): the command line is kept in the shell history and shown in the process list, so set them in the environment (`AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`) or in a profile.
+
+`fuse` and `fuse-labels` read a remote folder of OME-Zarr tile stores, or one remote store:
+
+```console
+zarrsmith fuse -i s3://bucket/tiles/ -z fused.ome.zarr
+zarrsmith fuse-labels -i https://host/tiles/ -z merged.ome.zarr --tiles_csv tiles.csv --label_offset_step 100000
+```
+
+The stores of an `s3://` or `gs://` folder are found by listing it. Object storage served over plain `https://` cannot list folders: `fuse-labels` then reads the stores named by `--tiles_csv`, and `fuse` reads the stores named by `--stores FILE` (one store name per line), or needs the `s3://` or `gs://` address of the folder. Raw microscope acquisitions (Luxendo, Opera, Zeiss) are read from local or mounted folders only. Read small levels when trying a command on a large public store: one full-resolution level can be hundreds of GB.
+
+## Zip an OME-Zarr
+
+`zip` packs an OME-Zarr into one zipped OME-Zarr file, following RFC-9 of OME-NGFF ("Zipped OME-Zarr", a proposal under review):
+
+```console
+zarrsmith zip -i image.ome.zarr -z image.ozx
+```
+
+| Option | Does | Default |
+|---|---|---|
+| `-i`, `--input_path` | the local OME-Zarr store to pack: Zarr v3 (NGFF 0.5 or later); Zarr v2 is refused, convert it first with `zarrsmith convert -zf 3` | required |
+| `-z`, `--zarr_path` | the `.ozx` file to write (local) | required |
+| `--verify` | after writing, read every byte back against its CRC (reads the whole zip) | off: the zip's entries are read back |
+| `-ow`, `--overwrite` | replace an existing file | off |
+
+As RFC-9 asks: the zip's root is the image's root; entries are stored without zip compression (the chunks are already compressed), with ZIP64 throughout; the root `zarr.json` comes first, then every other `zarr.json` breadth-first, then the chunks and shards; the archive comment is `{"ome": {"version": …, "zipFile": {"centralDirectory": {"jsonFirst": true}}}}`. Sharded arrays are recommended, so that a shard, not every chunk, is a zip entry: an input without shards is packed with a warning. The input is kept, so the disk needs room for both. Files whose name starts with `.` (e.g. `.DS_Store`) are left out.
+
+### For the BioImage Archive
+
+The [BioImage Archive](https://www.ebi.ac.uk/bioimage-archive/help-zarr/) (EMBL-EBI) asks for one zip per OME-Zarr, named `<name>.ome.zarr.zip`, holding the image folder: unzipping it gives `<name>.ome.zarr/` back. That is a different layout from RFC-9, whose zip holds the image's contents at its root. `bioimage-archive-zip` writes it:
+
+```console
+zarrsmith bioimage-archive-zip -i image.ome.zarr            # image.ome.zarr.zip, next to the input
+zarrsmith bioimage-archive-zip -i image.ome.zarr -z /upload/image.ome.zarr.zip --verify
+```
+
+| Option | Does | Default |
+|---|---|---|
+| `-i`, `--input_path` | the local OME-Zarr store to pack, Zarr v2 or v3 | required |
+| `-z`, `--zarr_path` | the zip to write, ending with `.ome.zarr.zip` (lower case) | next to the input: `image.ome.zarr` -> `image.ome.zarr.zip` |
+| `--verify` | after writing, read every byte back against its CRC (reads the whole zip) | off: the zip's entries are read back |
+| `-ow`, `--overwrite` | replace an existing zip | off |
+
+The Archive accepts no file larger than 2 TB: a larger image is refused before anything is written. It recommends zips below 100 GB for reliable uploads (the web upload tool: below 20 GB per file and 50 GB in total; FTP up to 1 TB; Aspera above): a larger zip is written with a warning. Entries are stored without zip compression and with ZIP64, metadata first, as for `zip`. The Archive's OME-Zarr support is in alpha and its guidance may change.
 
 ## Old command names and flags
 

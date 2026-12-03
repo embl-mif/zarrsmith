@@ -49,6 +49,40 @@ def test_fuse_kwargs():
                   "levels": 2, "workers": 3, "overwrite": True}
 
 
+def test_crop_and_output_dtype_options():
+    assert mw.crop_from_text("") is None
+    assert mw.crop_from_text("z=0:10;y=5:") == {"z": slice(0, 10), "y": slice(5, None)}
+    with pytest.raises(ValueError, match="axis=start:stop"):
+        mw.crop_from_text("c=0:2")
+    kw = mw.fuse_kwargs(channels=("A",), projection="none (3D)", blend="max", ds_z=1, ds_y=1, ds_x=1, levels=1,
+                        workers=0, overwrite=False, crop={"y": slice(0, 4)}, out_dtype="uint16")
+    assert kw["crop"] == {"y": slice(0, 4)} and kw["out_dtype"] == "uint16"
+    assert "out_dtype" not in mw.fuse_kwargs(channels=("A",), projection="none (3D)", blend="max", ds_z=1, ds_y=1,
+                                             ds_x=1, levels=1, workers=0, overwrite=False, out_dtype="auto")
+    values = {"channels": ["A"], "groups": ["L"], "projection": "none (3D)", "blend": "max", "ds_z": 1, "ds_y": 1,
+              "ds_x": 1, "levels": 1, "workers": 0, "overwrite": False, "crop": " y=0:4 ", "out_dtype": "uint16"}
+    row = mw.batch_row(input_path="acq", microscope="luxendo", output="out.zarr", values=values, all_groups=["L"],
+                       skip_ids=[])
+    assert row["subset"] == "y=0:4" and row["out_dtype"] == "uint16"
+    values.update(crop="", out_dtype="auto")
+    row = mw.batch_row(input_path="acq", microscope="luxendo", output="out.zarr", values=values, all_groups=["L"],
+                       skip_ids=[])
+    assert row["subset"] == "" and row["out_dtype"] == ""
+
+
+def test_widget_plan_follows_the_crop(app, tmp_path):
+    dock = mw.mosaic_widget()
+    dock.state["mosaic"] = FakeMosaic(".")
+    dock.populate(dock.state["mosaic"], tmp_path)
+    fw = dock.fuse_widget
+    fw.ds_z.value, fw.ds_y.value, fw.ds_x.value = 1, 2, 2
+    assert "2 ch x 8 x 8 x 12 px" in dock.plan_label.text()
+    fw.crop.value = "y=0:4"
+    assert "2 ch x 8 x 4 x 12 px" in dock.plan_label.text()
+    fw.crop.value = "q=1:2"
+    assert "axis=start:stop" in dock.plan_label.text()
+
+
 def test_widget_populates_and_plans(app, tmp_path):
     dock = mw.mosaic_widget()
     assert not dock.fuse_widget.enabled  # nothing loaded yet

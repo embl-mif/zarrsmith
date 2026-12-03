@@ -18,6 +18,7 @@ from zarrsmith.utils.downsampling import normalize_spatial_factor
 from zarrsmith.utils.labels import resolve_channel
 from zarrsmith.utils.ngff import DEFAULT_COMPRESSOR, DEFAULT_SHARD_TARGET_MB
 from zarrsmith.utils.output_path import has_content, output_refusal
+from zarrsmith.utils.remote import is_remote
 from zarrsmith.cli.__arguments import (
     _parse_arguments,
     parse_bool,
@@ -712,6 +713,7 @@ def mosaic_convert(
     dry_run: bool = False,
     allocate_only: bool = False,
     write_regions: Optional[Any] = None,
+    tile_stores: Optional[List[str]] = None,
 ):
     """Fuse a mosaic into an OME-Zarr image (CLI helper for ``zarrsmith fuse``).
 
@@ -732,6 +734,10 @@ def mosaic_convert(
     ``label_mapping`` (JSON ``{id: new_id}``, or a list of ``(timepoint or None, JSON)``)
     renumber label tiles as they are read, see :func:`_relabel_tiles`; either implies
     ``data_type="label"``.
+
+    ``input_path`` may be a remote folder of OME-Zarr tile stores (``s3://``, ``gs://``, ``https://``...);
+    ``tile_stores`` names its stores when it cannot be listed (object storage over https). Raw
+    microscope acquisitions are read locally only.
 
     Parallel jobs (see :func:`~zarrsmith.mosaic_manager.fuse_tiles`): ``allocate_only`` creates
     the output without fusing; ``write_regions`` (``(K, N)`` or ``"K/N"``) fuses share K of N of
@@ -786,12 +792,17 @@ def mosaic_convert(
         _refuse_output(zarr_path, overwrite=overwrite, input_path=input_path)
 
     reader, resolved = _resolve_mosaic_manager(input_path, microscope)
+    if is_remote(input_path) and resolved != "zarr":
+        raise ValueError(f"{input_path} is a remote address: only OME-Zarr tile stores are read remotely. Copy "
+                         f"the {resolved} acquisition to a local or mounted folder first.")
     print(f"\n--->Using mosaic manager: {reader.__name__} ({resolved})")
     if scene_index is not None and resolved != "zeiss":
         print(f"\tscene_index={scene_index} is ignored for {resolved} mosaics.")
     options = reader_options(reader, flatfield=flatfield, scene_index=scene_index, data_type=reader_data_type)
     if not flatfield and "flatfield" not in options:
         print(f"\t--no_flatfield is ignored for {resolved} mosaics (no flat-field correction).")
+    if tile_stores:
+        options["stores"] = list(tile_stores)
     mosaic = reader(input_path, **options)
     print(f"{len(mosaic.tiles)} tiles, channels {mosaic.channels}, groups {mosaic.groups}, "
           f"fields {mosaic.fields}")
@@ -1095,18 +1106,23 @@ def fuse_labels_single(args):
     kwargs["microscope"] = "zarr"
     tiles_csv, step = kwargs.pop("tiles_csv", None), kwargs.pop("label_offset_step", None)
     if tiles_csv is not None:
-        kwargs["label_offsets"] = _offsets_from_tiles_csv(tiles_csv, int(step), args.input_path, args.zarr_path)
+        kwargs["label_offsets"], names = _offsets_from_tiles_csv(tiles_csv, int(step), args.input_path,
+                                                                 args.zarr_path)
+        if is_remote(args.input_path):  # read the CSV's stores: a remote folder may not be listable
+            kwargs["tile_stores"] = names
     if "label_offsets" not in kwargs and "label_mapping" not in kwargs:
         kwargs["data_type"] = "label"  # ids already agree: read the label stores as they are
     if not mosaic_convert(**kwargs):
         raise SystemExit(1)
 
 
-def _offsets_from_tiles_csv(tiles_csv, step: int, tiles_dir, zarr_path) -> str:
-    """``fuse-labels --tiles_csv --label_offset_step``: the offsets CSV (store, tile_index * step, and for
-    time-lapses t_min and tile), written next to the output, after checking that the CSV and the folder
-    list the same stores. The stores of one tile_index are one tile (``tile``) at different timepoints.
-    Parallel jobs given the same arguments write the same file: it is replaced whole, never half written."""
+def _offsets_from_tiles_csv(tiles_csv, step: int, tiles_dir, zarr_path) -> Tuple[str, List[str]]:
+    """``fuse-labels --tiles_csv --label_offset_step``: ``(the offsets CSV, the store names)``. The CSV
+    (store, tile_index * step, and for time-lapses t_min and tile) is written next to the output,
+    after checking that the CSV and the folder list the same stores; a remote folder that cannot be
+    listed (object storage over https) is not checked: its stores are the CSV's. The stores of one
+    tile_index are one tile (``tile``) at different timepoints. Parallel jobs given the same
+    arguments write the same file: it is replaced whole, never half written."""
     table = pd.read_csv(tiles_csv)
     store_column = "segmented_tile_path" if "segmented_tile_path" in table.columns else "store"
     missing = {"tile_index", store_column} - set(table.columns)
@@ -1119,8 +1135,13 @@ def _offsets_from_tiles_csv(tiles_csv, step: int, tiles_dir, zarr_path) -> str:
     if len(set(names)) != len(names):
         raise ValueError(f"{tiles_csv} lists a tile store more than once.")
     offsets = {n: int(i) * step for n, i in zip(names, table["tile_index"])}
-    stores = {p.name for p in Path(tiles_dir).iterdir() if p.is_dir()}
-    absent, extra = sorted(set(offsets) - stores), sorted(stores - set(offsets))
+    from zarrsmith.mosaic_manager.zarr_mosaic_manager import store_name, zarr_stores
+
+    try:
+        stores = {store_name(s) for s in zarr_stores(tiles_dir)}
+    except ValueError:  # a remote folder that cannot be listed (https): the CSV names the stores
+        stores = None
+    absent, extra = (sorted(set(offsets) - stores), sorted(stores - set(offsets))) if stores is not None else ([], [])
     if absent or extra:
         raise ValueError(f"The tile stores and {tiles_csv} disagree: missing stores {absent}, "
                          f"stores not in the CSV {extra}.")
@@ -1134,7 +1155,7 @@ def _offsets_from_tiles_csv(tiles_csv, step: int, tiles_dir, zarr_path) -> str:
     out_table.to_csv(partial, index=False)
     os.replace(partial, path)
     print(f"Offsets of {len(offsets)} tile store(s) (tile_index * {step}): {path}")
-    return str(path)
+    return str(path), names
 
 
 def _derived_write(manager, args, source_metadata) -> None:
@@ -1220,6 +1241,27 @@ def measure_single(args):
                            dataset_id=args.dataset_id)
     table.to_csv(args.output_csv, index=False)
     print(f"Wrote {len(table)} row(s) to {args.output_csv}")
+
+
+def zip_single(args):
+    """``zarrsmith zip``: pack an OME-Zarr into a zipped OME-Zarr (``.ozx``, RFC-9)."""
+    from zarrsmith.utils.ozx import write_ozx
+
+    out = write_ozx(args.input_path, args.zarr_path, overwrite=args.overwrite, verify=args.verify)
+    print(f"Wrote {out} ({out.stat().st_size / 1e9:.3f} GB, {_checked(args)}) from {args.input_path}")
+
+
+def _checked(args) -> str:
+    return "every byte checked against its CRC" if args.verify else "entries checked"
+
+
+def bioimage_archive_zip_single(args):
+    """``zarrsmith bioimage-archive-zip``: pack an OME-Zarr into a BioImage Archive ``.ome.zarr.zip``."""
+    from zarrsmith.utils.ozx import write_bia_zip
+
+    out = write_bia_zip(args.input_path, args.zarr_path, overwrite=args.overwrite, verify=args.verify)
+    print(f"Wrote {out} ({out.stat().st_size / 1e9:.3f} GB, {_checked(args)}); it unzips to "
+          f"{out.name[:-len('.zip')]}/")
 
 
 def filter_labels_single(args):
@@ -1647,7 +1689,15 @@ def _pyramid_groups(z, groups) -> List[Optional[str]]:
 
 def pyramid_single(args):
     """Runmode building the pyramid of an OME-Zarr image in place."""
+    from zarrsmith.mosaic_manager.fusion import PROVENANCE_KEY, fusion_status
+
     z = mm.ZarrManager(path=str(args.zarr_path), mode="r+")
+    if (z.root.attrs.asdict().get(PROVENANCE_KEY) or {}).get("allocation"):  # made by fuse --allocate_only
+        missing = fusion_status(args.zarr_path)
+        if missing and not args.allow_incomplete:
+            raise SystemExit(f"{args.zarr_path}: level 0 is not complete, so nothing is built. Still missing:\n  "
+                             + "\n  ".join(missing) + "\nRun those jobs (--write_regions), or pass "
+                             "--allow_incomplete to build the pyramid anyway.")
     for group in _pyramid_groups(z, args.group):
         print(f"\n--->Building the pyramid of {args.zarr_path}{'' if group is None else '/' + group}")
         z.populate_pyramid(
@@ -1665,6 +1715,11 @@ def main(argv=None):
     """Entry point of the ``zarrsmith`` command: ``convert``, ``fuse``, ``resample``, ``chromatic-shift``,
     ``plan-tiles``, ``allocate``, ``fuse-labels`` or ``pyramid``."""
     args = _parse_arguments(argv)
+    if hasattr(args, "storage_options"):  # for every remote read of this run, not a command's own option
+        from zarrsmith.utils.remote import set_storage_options
+
+        set_storage_options(args.storage_options)
+        del args.storage_options
     if args.renamed_to:
         print(f"Note: `zarrsmith {args.command}` is now `{args.renamed_to}`; the old name still works for now.",
               file=sys.stderr)
@@ -1686,6 +1741,8 @@ def main(argv=None):
         "mask": mask_single,
         "measure": measure_single,
         "filter_labels": filter_labels_single,
+        "zip": zip_single,
+        "bioimage_archive_zip": bioimage_archive_zip_single,
     }
     runners[args.mode](args)
 

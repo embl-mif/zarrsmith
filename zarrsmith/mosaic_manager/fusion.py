@@ -30,10 +30,12 @@ are computed for each timepoint.
 from __future__ import annotations
 
 import dataclasses
+import hashlib
 import itertools
 import json
 import logging
 import math
+import os
 import shutil
 import warnings
 from collections import deque
@@ -837,6 +839,22 @@ def fusion_workers(plan: "FusionPlan", block: Sequence[int], workers: int = 0, *
     return _workers_that_fit(wanted, region, piece, plan.dtype, flat, free_mb, warn=False)
 
 
+def _process_context():
+    """How worker processes are started: ``forkserver`` where the platform has it (Linux), else the
+    default (``spawn`` on macOS and Windows). Forking a process that runs threads (zarr, dask) can
+    deadlock, which Python 3.12 warns about; ``forkserver`` is also Python 3.14's default on Linux.
+    The workers then import their code fresh, as with ``spawn``: a script that fuses must protect
+    its entry point with ``if __name__ == "__main__":``."""
+    import multiprocessing
+
+    if "forkserver" not in multiprocessing.get_all_start_methods():
+        return None
+    context = multiprocessing.get_context("forkserver")
+    # the server imports zarrsmith's fusion (and numpy, zarr, dask) once; workers start from it warm
+    context.set_forkserver_preload([__name__])
+    return context
+
+
 def _fuse_level0(regions, arr, *, ds, projection, blend, dtype, steepness: float,
                  workers: int, executor: str, progress: bool, drop: Sequence[int] = ()) -> Dict[int, np.ndarray]:
     """Fuse and write every region of level 0; return a sample of values per channel index.
@@ -850,7 +868,10 @@ def _fuse_level0(regions, arr, *, ds, projection, blend, dtype, steepness: float
 
     pool = None
     if workers > 1:
-        pool = (ProcessPoolExecutor if executor == "process" else ThreadPoolExecutor)(max_workers=workers)
+        if executor == "process":
+            pool = ProcessPoolExecutor(max_workers=workers, mp_context=_process_context())
+        else:
+            pool = ThreadPoolExecutor(max_workers=workers)
     window = 2 * workers
     samples: Dict[int, List[np.ndarray]] = {}
     args = (arr, ds, projection, blend, dtype, steepness, tuple(drop))
@@ -890,6 +911,25 @@ def check_write_regions(write_regions) -> Optional[Tuple[int, int]]:
     return k, n
 
 
+def _region_share(cells: Sequence[tuple], k: int, n: int) -> List[tuple]:
+    """Share ``k`` of ``n`` of the regions ``cells`` (see :func:`_layout_blocks`): a contiguous run of
+    them, in the order they are listed, holding about ``1/n`` of the work. A region's work is
+    estimated as its volume times the number of tiles that overlap it (each is read and merged), so
+    regions on many overlapping tiles count more. Every region falls in exactly one share: the one
+    whose part of the cumulated work holds the region's midpoint."""
+    weights = [max(1, len(c[6])) * max(1, (c[2][1] - c[2][0]) * (c[2][3] - c[2][2]) * (c[3][1] - c[3][0]))
+               for c in cells]
+    total = float(sum(weights))
+    low, high = (k - 1) * total / n, k * total / n
+    share, cumulated = [], 0.0
+    for cell, weight in zip(cells, weights):
+        middle = cumulated + weight / 2
+        if low <= middle < high or (k == n and middle >= low):
+            share.append(cell)
+        cumulated += weight
+    return share
+
+
 def _write_level0(plan: "FusionPlan", level0, block: Sequence[int], drop: Sequence[int], *, ds, projection,
                   blend, dtype, steepness: float, workers: int, executor: str, progress: bool,
                   time_index: Optional[Callable[[int], int]] = None, region: Optional[Sequence[int]] = None,
@@ -903,7 +943,7 @@ def _write_level0(plan: "FusionPlan", level0, block: Sequence[int], drop: Sequen
     ``time_index`` the position of a timepoint on its ``t`` axis (default: its place among the
     fused timepoints). ``region`` is the ``(z, y, x)`` size of the regions (default: from
     :func:`fusion_regions`). ``write_regions=(k, n)`` writes only share ``k`` of ``n`` of the
-    regions of every timepoint and channel, a contiguous run of them: separate jobs given the
+    regions of every timepoint and channel (see :func:`_region_share`): separate jobs given the
     same plan and ``region`` write ``write_regions=(1, n)`` ... ``(n, n)`` without sharing a
     region, and together write them all.
     """
@@ -923,9 +963,8 @@ def _write_level0(plan: "FusionPlan", level0, block: Sequence[int], drop: Sequen
         for ci, n in enumerate(plan.channels):
             cells = _layout_blocks(ci, n, layout[n], tuple(plan.shape[-2:]), depth, region, blend, axis,
                                    plan.blend_by, plan.group_order)
-            if write_regions is not None:  # a contiguous run of the cells, in the order they are listed
-                k, count = write_regions
-                cells = cells[(k - 1) * len(cells) // count:k * len(cells) // count]
+            if write_regions is not None:
+                cells = _region_share(cells, *write_regions)
             blocks += cells
         return blocks
 
@@ -1020,6 +1059,53 @@ def _write_provenance(path, plan: "FusionPlan", allocation: Optional[Dict[str, A
     if allocation is not None:
         record["allocation"] = allocation
     zarr.open_group(str(path), mode="r+").attrs[PROVENANCE_KEY] = record
+
+
+def default_jobs_path(out: str | Path) -> Path:
+    """Folder of the job records of an allocated output (see :func:`fusion_status`):
+    ``fused.ome.zarr`` -> ``fused.write_regions`` next to it."""
+    transforms = default_transforms_path(out)
+    return transforms.with_name(transforms.name[:-len(".transforms.json")] + ".write_regions")
+
+
+def _record_job(out: Path, timepoints: Sequence[int], write_regions: Tuple[int, int]) -> Path:
+    """Record that a job wrote ``write_regions`` of ``timepoints`` into ``out``: one small JSON file
+    per job (written whole, so jobs never share or half-write one)."""
+    folder = default_jobs_path(out)
+    folder.mkdir(exist_ok=True)
+    tps = sorted(int(tp) for tp in timepoints)
+    key = hashlib.sha1(json.dumps(tps).encode()).hexdigest()[:12]
+    path = folder / f"t{key}_{write_regions[0]}of{write_regions[1]}.json"
+    partial = path.with_name(f".{path.name}.{os.getpid()}.partial")
+    partial.write_text(json.dumps({"timepoints": tps, "write_regions": list(write_regions)}))
+    os.replace(partial, path)
+    return path
+
+
+def fusion_status(out: str | Path) -> List[str]:
+    """What is still to be written into ``out``, an output of ``fuse_tiles(allocate_only=True)``: one
+    line per timepoint whose level 0 is not complete, from the records the jobs leave when they
+    finish (:func:`default_jobs_path`); ``[]`` when every timepoint is. A timepoint is complete
+    once shares ``1/n`` ... ``n/n`` of its regions are written, for one ``n``. ``ValueError`` for an
+    output that was not allocated for parallel jobs."""
+    record = zarr.open_group(str(out), mode="r").attrs.asdict().get(PROVENANCE_KEY) or {}
+    if not record.get("allocation"):
+        raise ValueError(f"{out} was not made by allocate_only=True: it has no parallel jobs to check.")
+    done: Dict[int, Dict[int, set]] = {}
+    folder = default_jobs_path(out)
+    for path in sorted(folder.glob("*.json")) if folder.is_dir() else []:
+        job = json.loads(path.read_text())
+        k, n = job["write_regions"]
+        for tp in job["timepoints"]:
+            done.setdefault(int(tp), {}).setdefault(int(n), set()).add(int(k))
+    missing = []
+    for tp in (int(t) for t in record.get("timepoints") or []):
+        shares = done.get(tp, {})
+        if any(ks == set(range(1, n + 1)) for n, ks in shares.items()):
+            continue
+        written = "; ".join(f"{sorted(ks)} of {n}" for n, ks in sorted(shares.items())) or "nothing"
+        missing.append(f"timepoint {tp}: written {written}")
+    return missing
 
 
 def _allocation_record(plan: "FusionPlan", region: Sequence[int]) -> Dict[str, Any]:
@@ -1863,7 +1949,10 @@ def fuse_tiles(
            ``(1, 1)`` writes every region, for jobs split by timepoint only. ``out`` must have
            been allocated for the same grid, dtype, data type, blending and ``ds``.
         3. ``populate_pyramid`` (``zarrsmith pyramid``) once every job is done: it builds the
-           allocated levels with the recorded method and sets the display windows.
+           allocated levels with the recorded method and sets the display windows. Every job
+           leaves a record next to ``out`` (:func:`default_jobs_path`); :func:`fusion_status`
+           lists what is still missing, and ``zarrsmith pyramid`` checks it first. Regions are
+           shared by estimated work (:func:`_region_share`), so the jobs take about as long.
 
         The result is the image a single call makes, except for the display windows, which
         step 3 estimates from the coarsest level instead of from the fused values.
@@ -1944,6 +2033,7 @@ def fuse_tiles(
         _write_level0(plan, level0, block, drop, ds=ds, projection=projection, blend=blend, dtype=out_dtype,
                       steepness=float(sigmoid_steepness), workers=workers, executor=executor,
                       progress=progress, time_index=time_index, region=region, write_regions=write_regions)
+        _record_job(Path(out), plan.timepoints, write_regions)
         return zm
 
     chunks = write_options.get("chunks")
@@ -2052,4 +2142,6 @@ def fuse_tiles(
         warnings.warn(f"Replacing the existing Zarr store {out}: its content is deleted.", UserWarning, stacklevel=2)
         shutil.rmtree(out)
         target.rename(out)
+    if allocate_only:  # a new allocation: the records of jobs that wrote into an earlier one no longer apply
+        shutil.rmtree(default_jobs_path(out), ignore_errors=True)
     return ZarrManager(str(out), mode="r")

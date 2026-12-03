@@ -182,4 +182,82 @@ def test_s3_without_credentials_reads_anonymously(monkeypatch):
             return None
 
     monkeypatch.setattr(botocore_session, "get_session", lambda: _Session())
-    assert remote.default_storage_options("s3://bucket/a.zarr") == {"anon": True}
+    remote._aws_credentials_found.cache_clear()  # looked up once per process
+    try:
+        assert remote.default_storage_options("s3://bucket/a.zarr") == {"anon": True}
+    finally:
+        remote._aws_credentials_found.cache_clear()
+
+
+# ---- fuse and fuse-labels with remote tile stores --------------------------------------------
+
+def _tile(folder, name, x0, value, *, label=False):
+    """One tile store, 4 x 16 x 24, at x0 (tiles 16 apart overlap by 8)."""
+    data = np.full((4, 16, 24), value, np.uint16)
+    md = {"axes": "zyx", "scales": [(1.0, 1.0, 1.0)], "translations": {"z": 0.0, "y": 0.0, "x": float(x0)}}
+    if label:
+        md["data_type"] = "label"
+    mm.ArrayManager(data, md).to_zarr(str(folder / name), drop_singleton=False, progress=False)
+
+
+def _listing(request) -> bool:
+    return "no-listing" not in request.node.name
+
+
+def test_fuse_reads_remote_tile_stores(served, tmp_path, monkeypatch, request):
+    folder, url = served
+    for name, x0, value in (("a.ome.zarr", 0, 100), ("b.ome.zarr", 16, 300)):
+        _tile(folder, name, x0, value)
+    _run(monkeypatch, "fuse", "-i", folder, "-z", tmp_path / "local.ome.zarr", "-nl", "1")
+    if not _listing(request):  # object storage over https cannot list the folder: name the stores
+        with pytest.raises(ValueError, match="Cannot list the stores"):
+            _run(monkeypatch, "fuse", "-i", url, "-z", tmp_path / "remote.ome.zarr", "-nl", "1")
+        stores = tmp_path / "stores.txt"
+        stores.write_text("store\na.ome.zarr\nb.ome.zarr\n")
+        _run(monkeypatch, "fuse", "-i", url, "--stores", stores, "-z", tmp_path / "remote.ome.zarr", "-nl", "1")
+    else:
+        _run(monkeypatch, "fuse", "-i", url, "-z", tmp_path / "remote.ome.zarr", "-nl", "1")
+    local, remote_out = (mm.ZarrManager(str(tmp_path / n)) for n in ("local.ome.zarr", "remote.ome.zarr"))
+    np.testing.assert_array_equal(remote_out.data[0].compute(), local.data[0].compute())
+    assert remote_out.data[0].shape[-1] == 40
+
+
+def test_fuse_labels_reads_remote_tile_stores_named_by_the_tiles_csv(served, tmp_path, monkeypatch):
+    folder, url = served
+    for name, x0, value in (("t1_labels.ome.zarr", 0, 1), ("t2_labels.ome.zarr", 16, 1)):
+        _tile(folder, name, x0, value, label=True)
+    csv = tmp_path / "tiles.csv"
+    csv.write_text("tile_index,segmented_tile_path\n1,/elsewhere/t1_labels.ome.zarr\n2,/elsewhere/t2_labels.ome.zarr\n")
+    args = ["--tiles_csv", csv, "--label_offset_step", 1000, "-nl", "1"]
+    _run(monkeypatch, "fuse-labels", "-i", folder, "-z", tmp_path / "local.ome.zarr", *args)
+    _run(monkeypatch, "fuse-labels", "-i", url, "-z", tmp_path / "remote.ome.zarr", *args)  # listing or not
+    local = mm.ZarrManager(str(tmp_path / "local.ome.zarr")).data[0].compute()
+    remote_out = mm.ZarrManager(str(tmp_path / "remote.ome.zarr")).data[0].compute()
+    np.testing.assert_array_equal(remote_out, local)
+    assert set(np.unique(remote_out)) == {1001, 2001}
+
+
+def test_raw_acquisitions_are_not_read_remotely(monkeypatch, tmp_path):
+    with pytest.raises(ValueError, match="only OME-Zarr tile stores are read remotely"):
+        _run(monkeypatch, "fuse", "-i", "https://host/acquisition", "-m", "luxendo", "-z", tmp_path / "o.ome.zarr")
+
+
+def test_storage_options_from_the_command_line(tmp_path, monkeypatch, capsys):
+    import pickle
+
+    from zarrsmith.mosaic_manager import ZarrTileArray
+
+    _image(tmp_path)  # a local input, so the command runs; the options apply to remote reads
+    argv = ["plan-tiles", "-i", tmp_path / "img.ome.zarr", "-oc", tmp_path / "tiles.csv", "-ts", "y=16;x=24"]
+    with pytest.raises(SystemExit):  # credentials are refused before anything runs
+        _run(monkeypatch, *argv, "--storage_options", '{"key": "x", "endpoint_url": "https://s3.example.org"}')
+    assert "holds credentials (key)" in capsys.readouterr().err
+    try:
+        _run(monkeypatch, *argv, "--storage_options", '{"endpoint_url": "https://s3.example.org"}')
+        assert remote.default_storage_options("s3://bucket/a.zarr") == {"endpoint_url": "https://s3.example.org"}
+        tile = ZarrTileArray("s3://bucket/a.zarr", "0", "zyx", None, None, (1, 2, 3), "uint16")
+    finally:
+        remote.set_storage_options(None)
+    # a worker process (started fresh) reads with the options of the process that made the tile
+    assert pickle.loads(pickle.dumps(tile)).storage_options == {"endpoint_url": "https://s3.example.org"}
+    assert remote.default_storage_options("https://host/a.zarr") == {}

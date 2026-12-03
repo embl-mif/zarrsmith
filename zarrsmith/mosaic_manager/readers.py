@@ -40,6 +40,10 @@ def detect_microscope(path: str | Path) -> Optional[str]:
     comes last, so an acquisition folder that also holds converted or fused stores keeps
     its microscope.
     """
+    from ..utils.remote import is_remote
+
+    if is_remote(path):  # remote inputs: only OME-Zarr stores are read (raw formats are read locally)
+        return "zarr"
     path = Path(path)
     if path.suffix.lower() == ".czi":
         return "zeiss"
