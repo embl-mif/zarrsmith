@@ -156,6 +156,23 @@ def test_converter_writes_a_new_output_without_overwriting(converter, tmp_path):
     assert len(converter.runs) == 1 and converter.runs[0]["overwrite"] is False
 
 
+@pytest.mark.parametrize("signal", ["returned", "errored"])
+def test_the_batch_csv_is_unlocked_when_the_conversion_ends(converter, tmp_path, monkeypatch, signal):
+    workers = []
+
+    def worker(**kwargs):
+        workers.append(MagicMock())
+        return workers[-1]
+
+    monkeypatch.setattr(convert_module, "convert_worker", worker)
+    converter.widget.output_path.value = tmp_path / "new.zarr"
+    converter.widget()
+    assert not converter.batch.enabled  # locked while converting
+    on_end = getattr(workers[0], signal).connect.call_args[0][0]
+    on_end(tmp_path / "new.zarr")
+    assert converter.batch.enabled
+
+
 @pytest.mark.parametrize("overwrite", [False, True])
 def test_converter_cannot_replace_its_input(converter, warned, overwrite):
     converter.widget.output_path.value = converter.source
