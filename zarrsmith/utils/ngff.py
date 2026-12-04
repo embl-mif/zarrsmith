@@ -503,6 +503,9 @@ def _run_stores(tasks, cfg: ZarrWriteConfig, block_bytes: int = 0, desc: str | N
 
     All levels are computed in a single dask pass so shared upstream work (for
     example reading the source file) happens once instead of once per level.
+    A pyramid made by :func:`~zarrsmith.utils.pyramid.build_pyramid` reaches here
+    as level 0 alone: its other levels are built from level 0 on disk afterwards
+    (see :func:`zarrsmith.utils.to_zarr._pyramid_from_level0`).
     With ``cfg.compute`` false the unevaluated tasks are returned unchanged.
     ``desc`` labels the progress bar (see ``ZarrWriteConfig.progress``).
     """

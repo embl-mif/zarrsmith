@@ -95,7 +95,7 @@ def test_sharded_write_does_not_use_a_lock(tmp_path, monkeypatch):
     assert locks and all(lock is False for lock in locks)
 
 
-def test_all_levels_computed_in_one_pass_reads_source_once(tmp_path):
+def test_pyramid_write_reads_source_once(tmp_path):
     reads = []
 
     def counting_source(data, chunks):
@@ -115,6 +115,36 @@ def test_all_levels_computed_in_one_pass_reads_source_once(tmp_path):
                 drop_singleton=False)
     # Each source block is read once, not once per pyramid level.
     assert len(reads) == total_blocks
+
+
+@pytest.mark.parametrize("zarr_format,ngff_version,method",
+                         [(3, "0.5", "mean"), (2, "0.4", "mean"), (3, "0.5", "nearest")])
+def test_built_pyramid_is_written_from_level0_on_disk(tmp_path, monkeypatch, zarr_format, ngff_version, method):
+    """Levels from build_pyramid: level 0 is written alone, the others are built from it on disk
+    (as the fusion does), with the data and metadata of a one-pass write of every level."""
+    from zarrsmith.utils import populate_pyramid as pp
+    from zarrsmith.utils.pyramid import PYRAMID_FACTORS_KEY
+
+    mgr, _ = _manager(shape=(1, 2, 9, 101, 67), chunks=(1, 1, 4, 32, 32))
+    mgr.build_pyramid(num_levels=3, downscale_factor=2, method=method)
+    kwargs = dict(zarr_format=zarr_format, ngff_version=ngff_version, drop_singleton=False, progress=False)
+
+    built = []
+    real = pp._write_level
+    monkeypatch.setattr(pp, "_write_level", lambda src, dst, *a, **k: built.append(dst.path) or real(src, dst, *a, **k))
+    mgr.to_zarr(str(tmp_path / "new.zarr"), **kwargs)
+    assert built == ["1", "2"]
+
+    built.clear()  # the same levels without the marker: every level written by dask, as before
+    mgr.metadata.pop(PYRAMID_FACTORS_KEY)
+    mgr.to_zarr(str(tmp_path / "old.zarr"), **kwargs)
+    assert built == []
+
+    new, old = (zarr.open_group(str(tmp_path / f"{n}.zarr"), mode="r") for n in ("new", "old"))
+    for level in "012":
+        assert np.array_equal(new[level][:], old[level][:])
+    multiscales = lambda g: (g.attrs.get("ome") or g.attrs.asdict())["multiscales"][0]
+    assert multiscales(new) == multiscales(old)
 
 
 def test_compute_false_returns_tasks_without_writing(tmp_path):
