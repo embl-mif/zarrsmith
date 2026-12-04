@@ -875,11 +875,13 @@ class ZarrManager(MicroscopeManager):
         downscale_factor: int | Sequence[int] | None = None,
         aligned: bool = False,
         update_pyramid: bool = True,
+        c: int | slice = slice(None),
     ):
         """Write a label patch into a label pyramid and regenerate coarser levels.
 
         ``aligned=True`` checks the region against the shard/chunk grid, and
         ``update_pyramid=False`` writes ``level`` only, as in :meth:`write_image_region`.
+        ``c`` selects channels of a label image that has a channel axis.
         """
         from ..utils.write_label_region import write_label_region as _write_label_region
         return _write_label_region(
@@ -895,6 +897,7 @@ class ZarrManager(MicroscopeManager):
             downscale_factor=downscale_factor,
             aligned=aligned,
             update_pyramid=update_pyramid,
+            c=c,
         )
 
     def subset_dataset(

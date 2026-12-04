@@ -23,6 +23,7 @@ def write_label_region(
     downscale_factor: SpatialFactor | None = None,
     aligned: bool = False,
     update_pyramid: bool = True,
+    c: int | slice = slice(None),
 ):
     """
     Internal function that writes label data (pyramid or single array) to a zarr group.
@@ -41,6 +42,9 @@ def write_label_region(
         If a single array, pyramid levels will be generated automatically.
     t, z, y, x : int or slice
         Indices/slices for each dimension.
+    c : int or slice
+        Channels, for a label image that has a channel axis (e.g. labels fused
+        one channel at a time); ignored without one.
     level : int
         Pyramid level of the provided `data` if `data` is a single array.
     group_name : str, optional
@@ -58,7 +62,7 @@ def write_label_region(
         root=root,
         mode=mode,
         data=data,
-        selectors={"t": t, "c": slice(None), "z": z, "y": y, "x": x},
+        selectors={"t": t, "c": c, "z": z, "y": y, "x": x},
         level=level,
         group_name=group_name,
         downscale_factor=downscale_factor,

@@ -168,9 +168,12 @@ def _write_region(
                 index = _scale_index(selector_tuple, subdata.shape, level_scale_ratios[i], axes=axes)
                 check_region_aligned(group[arr_path], index, axes=axes, level=i)
 
-    for i, subdata in enumerate(data_list):
-        if i >= n_levels:
-            break
+    # The level of the data given first: if it does not fit, nothing is written.
+    order = [level] + [i for i in range(min(len(data_list), n_levels)) if i != level]
+    for i in order:
+        if i >= len(data_list):
+            continue
+        subdata = data_list[i]
         if subdata is None:  # not written (update_pyramid=False)
             continue
         arr_path = datasets[i]["path"]
@@ -180,25 +183,27 @@ def _write_region(
 
         zarr_array = group[arr_path]
         if subdata.ndim != len(axes):
-            warnings.warn(
-                f"Region write for axes {''.join(axes)!r} expects {len(axes)}D data, "
-                f"got shape {subdata.shape}. Skipping level {i}.",
-                UserWarning,
-            )
+            message = (f"Region write for axes {''.join(axes)!r} expects {len(axes)}D data, "
+                       f"got shape {subdata.shape}")
+            if i == level:  # the data given does not fit: nothing would be written
+                raise ValueError(f"{message} at level {i}.")
+            warnings.warn(f"{message}. Skipping level {i}.", UserWarning)
             continue
 
         index = _scale_index(selector_tuple, subdata.shape, level_scale_ratios[i], axes=axes)
 
+        # From the selection alone: reading the region to get its shape would read
+        # (and decompress) every block before it is overwritten.
+        expected_shape = _selection_shape(index, zarr_array.shape)
+        if tuple(subdata.shape) != expected_shape:
+            message = f"Shape mismatch for level {i}: data={tuple(subdata.shape)}, expected={expected_shape}"
+            if i == level:
+                raise ValueError(f"{message}.")
+            warnings.warn(f"{message}. Skipping level.", UserWarning)
+            continue
+
         if isinstance(subdata, da.Array):
             subdata = subdata.compute()
-
-        expected_shape = zarr_array[index].shape
-        if subdata.shape != expected_shape:
-            warnings.warn(
-                f"Shape mismatch for level {i}: data={subdata.shape}, expected={expected_shape}. Skipping level.",
-                UserWarning,
-            )
-            continue
         zarr_array[index] = subdata
 
     store = getattr(root, "store", None)
@@ -207,13 +212,35 @@ def _write_region(
 
     # A tracked image (zarrsmith allocate --track_writes) records what was written to level 0, so its
     # pyramid is built only once level 0 is complete (zarrsmith.utils.write_records).
-    if level == 0 and data_list and data_list[0].ndim == len(axes):
+    if level == 0 and data_list and data_list[0] is not None and data_list[0].ndim == len(axes):
         from .write_records import record_region, tracking
 
         image_path = getattr(store, "root", None)
         if image_path is not None and tracking(root, group_name):
             index = _scale_index(selector_tuple, data_list[0].shape, level_scale_ratios[0], axes=axes)
             record_region(image_path, dict(zip(axes, index)), group=group_name, _root=root)
+
+
+def _selection_shape(index: tuple, shape: Sequence[int]) -> tuple[int, ...]:
+    """Shape of ``array[index]`` for an array of ``shape``, without reading it.
+
+    Integers drop their axis, slices are clipped to the axis as zarr clips them,
+    sequences keep one entry per value; axes past the end of ``index`` are whole.
+    """
+    out = []
+    for axis, n in enumerate(shape):
+        sel = index[axis] if axis < len(index) else slice(None)
+        if isinstance(sel, (int, np.integer)):
+            continue
+        if isinstance(sel, slice):
+            out.append(len(range(*sel.indices(int(n)))))
+        elif isinstance(sel, Sequence) and not isinstance(sel, (str, bytes)):
+            out.append(len(sel))
+        elif isinstance(sel, np.ndarray):
+            out.append(int(sel.sum()) if sel.dtype == bool else int(sel.size))
+        else:
+            raise TypeError(f"Unsupported selector {sel!r} along axis {axis}.")
+    return tuple(out)
 
 
 def check_region_aligned(
