@@ -102,16 +102,16 @@ zarrsmith convert -i INPUT -m opera -z OUT.zarr -nw 4
 
 How it works:
 
-- **Sharded levels** are written one whole shard per task, so threads never touch the same file and no locking is needed. Each thread holds one shard in memory, so the thread count is automatically reduced to fit in about half of the free RAM, and a warning is shown if that limits parallelism. If it does, use smaller shards (a lower `shard_target_mb`).
-- **A pyramid made by `build_pyramid` is written as the fusion writes one**: level 0 first, then each coarser level from the level above it on disk, one shard (or chunk) per task, as [`zarrsmith pyramid`](cli.md) does. Memory therefore depends on the shard size, not on the size of the image. Computing every level in one pass instead would keep blocks of level 0 in memory until the coarser levels that need them are written, which can exceed the RAM of even a large server on images of a few TB. The source is still read once, for level 0, which matters most for slow sources such as files on a network drive.
-- **Levels supplied by the reader** (a file that already holds a pyramid, read without `build_pyramid`), levels given one `chunks` or `shards` shape each, and `compute=False` are written as given, all levels in one pass.
+- **Every level is written one block per task, as the fusion writes level 0**: a task computes one whole shard (or, without shards, whole chunks grouped up to `shard_target_mb`) from the source, reading only what that block needs, writes it and lets go of it. Threads never touch the same file, so no locking is needed, and at most twice as many blocks as threads are in flight. A thread holds its block, the encoded copy and the source it reads, so the thread count is automatically reduced to fit in about half of the free RAM, and a warning is shown if that limits parallelism. If it does, use smaller shards (a lower `shard_target_mb`). Memory therefore depends on the block size, not on the size of the image. One dask pass over a whole level would instead read source chunks long before the blocks that need them are written, and hold every source chunk that does not line up with the output blocks until all the blocks it feeds are done: on images of a few TB this can exceed the RAM of even a large server. The price is that a source chunk straddling several output blocks is read once per block.
+- **A pyramid made by `build_pyramid` is written as the fusion writes one**: level 0 first, then each coarser level from the level above it on disk, one shard (or chunk) per task, as [`zarrsmith pyramid`](cli.md) does. The source is read for level 0 only, which matters most for slow sources such as files on a network drive.
+- **Levels supplied by the reader** (a file that already holds a pyramid, read without `build_pyramid`) and levels given one `chunks` or `shards` shape each are written as given, each from its own source, one block per task.
 - With `compute=False`, `to_zarr` returns the unevaluated dask tasks instead of writing, and `num_workers` does not apply: you run them with your own scheduler.
 
 Writing speed is also bounded by how fast the source can be read and decoded, which `num_workers` does not change.
 
 ## Progress bar
 
-`to_zarr` shows a [tqdm](https://tqdm.github.io/) progress bar (in a terminal or a notebook) while the arrays are written, labelled with the dataset being written (`raw`, a group or a label). The CLI shows it too. A pyramid made by `build_pyramid` shows one bar for level 0, then one per coarser level; levels written as given share one bar, because they are computed in a single pass.
+`to_zarr` shows a [tqdm](https://tqdm.github.io/) progress bar (in a terminal or a notebook) while the arrays are written, labelled with the dataset being written (`raw`, a group or a label). The CLI shows it too. It counts the blocks written (shards, or groups of whole chunks). A pyramid made by `build_pyramid` shows one bar for level 0, then one per coarser level; levels written as given share one bar.
 
 ```python
 dataset.to_zarr("out.zarr")                    # progress bar on (default)
