@@ -281,6 +281,17 @@ def test_batch_csv_export_runs_with_the_cli(app, tmp_path, monkeypatch):
     assert mm.ZarrManager(str(out)).metadata["axes"] == "yx"
 
 
+def test_a_remote_input_keeps_its_address_and_gets_a_local_output():
+    # Path("s3://b/tiles") would be s3:/b/tiles; outputs of a remote input go to the home folder
+    assert mw.default_output("s3://b/run/tiles/", "max", (4, 8, 8)) == Path.home() / "tiles_MIP_ds8-8.ome.zarr"
+    assert mw.default_output("https://h/b/tile.ome.zarr", None, (1, 2, 2)) == Path.home() / "tile_3D_ds1-2-2.ome.zarr"
+    values = {"channels": ["A"], "groups": ["L"], "projection": "none (3D)", "blend": "max",
+              "ds_z": 4, "ds_y": 8, "ds_x": 8, "levels": 3, "workers": 4, "overwrite": False}
+    row = mw.batch_row(input_path="s3://b/run/tiles", microscope="zarr", output="out.zarr", values=values,
+                       all_groups=["L"], skip_ids=[])
+    assert row["input"] == "s3://b/run/tiles"
+
+
 def test_batch_row_groups_and_skips():
     values = {"channels": ["A", "B"], "groups": ["L"], "projection": "none (3D)", "blend": "max",
               "ds_z": 4, "ds_y": 8, "ds_x": 8, "levels": 3, "workers": 4,

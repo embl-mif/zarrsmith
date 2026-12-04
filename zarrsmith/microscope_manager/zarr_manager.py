@@ -177,7 +177,14 @@ class ZarrManager(MicroscopeManager):
             if mode != "r":
                 raise ValueError(f"{self.path} is a remote store: it can only be read (mode='r'), not "
                                  f"opened with mode='{mode}'.")
-            self.root = zarr.open(remote_store(str(self.path), storage_options=storage_options), mode="r")
+            try:
+                self.root = zarr.open(remote_store(str(self.path), storage_options=storage_options), mode="r")
+            except (zarr.errors.GroupNotFoundError, FileNotFoundError) as e:
+                raise FileNotFoundError(
+                    f"No OME-Zarr store found at {self.path}. Check the address; an s3:// bucket on a "
+                    "service other than AWS also needs its endpoint: storage_options={'endpoint_url': "
+                    "'https://...'} (zarrsmith --storage_options) or the AWS_ENDPOINT_URL environment "
+                    "variable.") from e
             self.read()
             return
         self.path = local_path(self.path)
