@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import contextlib
+import itertools
 import math
 import os
 import warnings
@@ -453,12 +454,14 @@ def _available_memory_mb() -> float:
         return FALLBACK_MEMORY_BUDGET_MB / DEFAULT_MEMORY_FRACTION
 
 
-def _resolve_num_workers(cfg: ZarrWriteConfig, block_bytes: int = 0) -> int:
+def _resolve_num_workers(cfg: ZarrWriteConfig, block_bytes: int = 0, copies: int = 2) -> int:
     """Number of write threads for ``cfg``, limited by the in-flight block size.
 
     ``block_bytes`` is the uncompressed size of the largest block a worker
     holds at once (a whole shard for sharded levels, ``0`` otherwise). Each
-    worker may also hold a compressed copy, hence the factor of 2.
+    worker may also hold a compressed copy, hence ``copies=2``; a worker that
+    computes its block from a lazy source also holds the source window it reads
+    (``copies=3``, see :func:`_store_by_blocks`).
     """
     if cfg.num_workers is not None:
         if int(cfg.num_workers) < 1:
@@ -470,7 +473,7 @@ def _resolve_num_workers(cfg: ZarrWriteConfig, block_bytes: int = 0) -> int:
 
     if block_bytes > 0:
         budget = _available_memory_mb() * DEFAULT_MEMORY_FRACTION * 1024 * 1024
-        fit = max(1, int(budget // (2 * block_bytes)))
+        fit = max(1, int(budget // (int(copies) * block_bytes)))
         if fit < workers:
             if cfg.num_workers is not None or fit == 1:
                 warnings.warn(
@@ -503,9 +506,8 @@ def _run_stores(tasks, cfg: ZarrWriteConfig, block_bytes: int = 0, desc: str | N
 
     All levels are computed in a single dask pass so shared upstream work (for
     example reading the source file) happens once instead of once per level.
-    A pyramid made by :func:`~zarrsmith.utils.pyramid.build_pyramid` reaches here
-    as level 0 alone: its other levels are built from level 0 on disk afterwards
-    (see :func:`zarrsmith.utils.to_zarr._pyramid_from_level0`).
+    The pyramid writers do not use it (see :func:`_store_by_blocks`); it runs the
+    store tasks of other writers (chromatic shift, resampling).
     With ``cfg.compute`` false the unevaluated tasks are returned unchanged.
     ``desc`` labels the progress bar (see ``ZarrWriteConfig.progress``).
     """
@@ -516,11 +518,92 @@ def _run_stores(tasks, cfg: ZarrWriteConfig, block_bytes: int = 0, desc: str | N
     return []
 
 
+def _write_block_shape(shape: Sequence[int], chunks: Sequence[int], shards: Sequence[int] | None,
+                       itemsize: int, cfg: ZarrWriteConfig, axes: Sequence[str] | None) -> tuple[int, ...]:
+    """The region one write task computes and stores: a shard, or, without shards, whole
+    chunks grouped up to ``cfg.shard_target_mb`` (as ``shards="auto"`` would group them),
+    so a task is neither a tiny chunk nor larger than a shard would be. Either way the
+    region is made of whole files, so no two tasks write the same file."""
+    if shards is not None:
+        return tuple(int(s) for s in shards)
+    grouped = _auto_shard_for_level(shape, chunks, itemsize, int(cfg.shard_target_mb * 1024 * 1024),
+                                    axes=axes, exclude_axes=cfg.shard_exclude_axes)
+    return tuple(int(c) for c in (grouped or chunks))
+
+
+def _block_regions(shape: Sequence[int], block: Sequence[int]):
+    """The regions of a ``block`` grid over ``shape``, in C order (clipped at the edges)."""
+    ranges = [range(0, int(n), int(b)) for n, b in zip(shape, block)]
+    for starts in itertools.product(*ranges):
+        yield tuple(slice(s, min(s + int(b), int(n))) for s, b, n in zip(starts, block, shape))
+
+
+def _store_region(arr: da.Array, target: zarr.Array, region: tuple[slice, ...]) -> None:
+    """Compute ``region`` of ``arr`` on its own (only the source it needs) and write it in one go."""
+    target[region] = np.asarray(arr[region].compute(scheduler="synchronous"))
+
+
+def _store_by_blocks(stores, cfg: ZarrWriteConfig, desc: str | None = None) -> None:
+    """Write each ``(dask array, zarr array, block shape)`` of ``stores``, one block per task.
+
+    This is how the fusion writes level 0: a task computes one block (a shard, or whole
+    chunks) from the lazy array, reading only the source that block needs, writes it and
+    lets go of it. At most ``2 * workers`` blocks are in flight, and the workers are
+    limited to what fits in memory, so the memory used depends on the block size, not on
+    the size of the image. One dask pass over a whole level would instead let the
+    scheduler read source chunks long before the blocks that need them are written:
+    source chunks that do not line up with the output blocks are then held until every
+    block they feed is done, which on images of a few TB outgrows the RAM of a large
+    server. The price is that a source chunk straddling several blocks is read once per
+    block.
+    """
+    from collections import deque
+    from concurrent.futures import ThreadPoolExecutor
+
+    stores = [(arr, target, block) for arr, target, block in stores if arr.size]
+    if not stores:
+        return
+    total = sum(math.prod(-(-int(n) // int(b)) for n, b in zip(arr.shape, block)) for arr, _, block in stores)
+    block_bytes = max(math.prod(min(int(b), int(n)) for b, n in zip(block, arr.shape)) * np.dtype(arr.dtype).itemsize
+                      for arr, _, block in stores)
+    # A worker holds its block, the encoded copy and the source window it reads (about a block).
+    workers = _resolve_num_workers(cfg, block_bytes, copies=3)
+    window = 2 * workers
+
+    bar = None
+    if cfg.progress:
+        try:
+            from tqdm.auto import tqdm
+
+            bar = tqdm(total=total, desc=desc or "Writing zarr", unit="block")
+        except ImportError:  # tqdm is optional at runtime
+            bar = None
+    pool = ThreadPoolExecutor(max_workers=workers)
+    try:
+        in_flight = deque()
+        for arr, target, block in stores:
+            for region in _block_regions(arr.shape, block):
+                in_flight.append(pool.submit(_store_region, arr, target, region))
+                while len(in_flight) >= window:
+                    in_flight.popleft().result()
+                    if bar is not None:
+                        bar.update(1)
+        while in_flight:
+            in_flight.popleft().result()
+            if bar is not None:
+                bar.update(1)
+    finally:
+        pool.shutdown(cancel_futures=True)
+        if bar is not None:
+            bar.close()
+
+
 def _write_pyramid_v2(
     *,
     root: zarr.Group,
     data_levels: Sequence[da.Array],
     cfg: ZarrWriteConfig,
+    axes: Sequence[str] | None = None,
     desc: str | None = None,
 ):
     """Create and populate zarr v2 arrays for each pyramid level."""
@@ -535,10 +618,12 @@ def _write_pyramid_v2(
 
     data_levels = _resolve_write_chunks(data_levels, cfg.chunks)
     tasks = []
+    stores = []
 
     for i, arr in enumerate(data_levels):
+        chunks = _get_chunks(arr)
         create_kwargs = _array_create_kwargs(
-            str(i), arr.shape, arr.dtype, _get_chunks(arr),
+            str(i), arr.shape, arr.dtype, chunks,
             zarr_format=2,
             compressor=cfg.compressor,
             compressor_level=cfg.compressor_level,
@@ -547,9 +632,16 @@ def _write_pyramid_v2(
 
         z = root.create_array(**create_kwargs)
 
-        tasks.append(da.store(arr, z, lock=False, compute=False))
+        if cfg.compute:
+            block = _write_block_shape(arr.shape, chunks, None, np.dtype(arr.dtype).itemsize, cfg, axes)
+            stores.append((arr, z, block))
+        else:
+            tasks.append(da.store(arr, z, lock=False, compute=False))
 
-    return _run_stores(tasks, cfg, desc=desc)
+    if not cfg.compute:
+        return list(tasks)
+    _store_by_blocks(stores, cfg, desc=desc)
+    return []
 
 
 def _write_pyramid_v3(
@@ -563,7 +655,7 @@ def _write_pyramid_v3(
     """Create and populate zarr v3 arrays for each pyramid level."""
     data_levels = _resolve_write_chunks(data_levels, cfg.chunks)
     tasks = []
-    block_bytes = 0
+    stores = []
 
     chunks_per_level = [_get_chunks(arr) for arr in data_levels]
     shard_shapes = _resolve_shards_for_levels(
@@ -591,22 +683,29 @@ def _write_pyramid_v3(
 
         z = root.create_array(**create_kwargs)
 
-        # When a level is sharded, several chunks land in the same shard file,
-        # so threads writing different chunks of one shard would race (zarr
-        # read-modify-writes the shard on every partial write). Instead make
-        # each dask block exactly one shard: a block then encodes and writes a
-        # whole shard file, and no two blocks ever touch the same file, so no
-        # lock is needed.
+        if cfg.compute:
+            # One task per shard (or group of whole chunks), see _store_by_blocks: no two
+            # tasks write the same file, so no lock is needed.
+            block = _write_block_shape(arr.shape, chunks_per_level[i], shard_shapes[i],
+                                       np.dtype(arr.dtype).itemsize, cfg, axes)
+            stores.append((arr, z, block))
+            continue
+
+        # compute=False: dask store tasks, run with the caller's scheduler. When a level is
+        # sharded, several chunks land in the same shard file, so threads writing different
+        # chunks of one shard would race (zarr read-modify-writes the shard on every partial
+        # write). Instead make each dask block exactly one shard: a block then encodes and
+        # writes a whole shard file, and no two blocks ever touch the same file, so no lock
+        # is needed.
         to_store = arr
         if shard_shapes[i] is not None:
             to_store = arr.rechunk(tuple(shard_shapes[i]))
-            block_bytes = max(
-                block_bytes,
-                math.prod(int(c) for c in shard_shapes[i]) * np.dtype(arr.dtype).itemsize,
-            )
         tasks.append(da.store(to_store, z, lock=False, compute=False))
 
-    return _run_stores(tasks, cfg, block_bytes=block_bytes, desc=desc)
+    if not cfg.compute:
+        return list(tasks)
+    _store_by_blocks(stores, cfg, desc=desc)
+    return []
 
 
 def _auto_shard_for_level(

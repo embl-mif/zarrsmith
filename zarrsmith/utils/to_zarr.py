@@ -195,7 +195,7 @@ def _write_levels(group, data_levels, metadata, axes, cfg, *, zarr_format, ngff_
     if zarr_format == 3:
         delayed = _write_pyramid_v3(root=group, data_levels=written, cfg=cfg, axes=axes, desc=desc)
     else:
-        delayed = _write_pyramid_v2(root=group, data_levels=written, cfg=cfg, desc=desc)
+        delayed = _write_pyramid_v2(root=group, data_levels=written, cfg=cfg, axes=axes, desc=desc)
     _write_ngff_metadata(group, metadata, axes, data_levels[0], ngff_version=ngff_version, name=name,
                          label_source=label_source)
     if factors:

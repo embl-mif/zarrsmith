@@ -81,6 +81,7 @@ def test_sharded_parallel_write_is_correct_with_many_chunks_per_shard(tmp_path):
 
 
 def test_sharded_write_does_not_use_a_lock(tmp_path, monkeypatch):
+    """compute=False: the dask store tasks write whole shards, without a lock."""
     mgr, _ = _manager()
     locks = []
     real_store = da.store
@@ -90,9 +91,36 @@ def test_sharded_write_does_not_use_a_lock(tmp_path, monkeypatch):
         return real_store(*a, **k)
 
     monkeypatch.setattr(ngff.da, "store", spy)
-    mgr.to_zarr(str(tmp_path / "n.zarr"), zarr_format=3, ngff_version="0.5",
-                shards=(1, 1, 2, 64, 64), drop_singleton=False)
+    tasks = mgr.to_zarr(str(tmp_path / "n.zarr"), zarr_format=3, ngff_version="0.5",
+                        shards=(1, 1, 2, 64, 64), drop_singleton=False, compute=False)
+    dask.compute(*tasks)
     assert locks and all(lock is False for lock in locks)
+
+
+@pytest.mark.parametrize("zarr_format,ngff_version,shards", [(3, "0.5", (1, 1, 2, 64, 64)), (2, "0.4", None)])
+def test_write_tasks_are_whole_blocks(tmp_path, monkeypatch, zarr_format, ngff_version, shards):
+    """A computed write stores one whole shard (or whole chunks) per task, as the fusion
+    writes level 0, so no two tasks write the same file and memory follows the block size."""
+    mgr, data = _manager(shape=(1, 2, 8, 200, 136))  # sizes that are not multiples of the blocks
+    writes = []
+    real = ngff._store_region
+
+    def spy(arr, target, region):
+        writes.append((target.path, region, tuple(target.shards or target.chunks), target.shape))
+        return real(arr, target, region)
+
+    monkeypatch.setattr(ngff, "_store_region", spy)
+    out = tmp_path / "w.zarr"
+    mgr.to_zarr(str(out), zarr_format=zarr_format, ngff_version=ngff_version, drop_singleton=False,
+                shards=shards, num_workers=4, progress=False)
+    assert writes
+    for _, region, block, shape in writes:
+        for r, b, n in zip(region, block, shape):
+            assert r.start % b == 0 and (r.stop % b == 0 or r.stop == n)
+    level0 = [w for w in writes if w[0].endswith("0")]
+    covered = sum(int(np.prod([r.stop - r.start for r in w[1]])) for w in level0)
+    assert covered == data.size  # every voxel of level 0 written exactly once
+    np.testing.assert_array_equal(zarr.open_group(str(out), mode="r")["0"][:], data)
 
 
 def test_pyramid_write_reads_source_once(tmp_path):
