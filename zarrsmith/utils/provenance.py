@@ -16,6 +16,8 @@ from __future__ import annotations
 import contextlib
 import contextvars
 import datetime as _dt
+import json
+import os
 import uuid
 from pathlib import Path
 from typing import Any, Dict, Iterator, List, Mapping, Optional, Sequence, Union
@@ -31,6 +33,9 @@ CONVENTION = {
     "description": "The processing steps that produced or modified this node",
 }
 STEPS_KEY = "provenance:steps"
+#: Environment variable holding a JSON object of extra step keys, each prefixed (``tool:key``), added to
+#: every step written: how a workflow manager records where the work ran (e.g. ``nextflow:container``).
+EXTRA_ENV = "ZARRSMITH_PROVENANCE_EXTRA"
 CONVENTIONS_KEY = "zarr_conventions"
 SOFTWARE_URI = "https://github.com/embl-mif/zarrsmith"
 
@@ -140,17 +145,36 @@ def steps_of(image: Union[str, Path, zarr.Group], group: Optional[str] = None) -
         return []
 
 
+def extra_keys() -> Dict[str, Any]:
+    """The extra step keys of :data:`EXTRA_ENV`: only prefixed ones (``nextflow:task``), which the convention
+    allows; ``{}`` when unset. A value that is not a JSON object is refused, so a broken setting is noticed."""
+    text = os.environ.get(EXTRA_ENV, "").strip()
+    if not text:
+        return {}
+    try:
+        extra = json.loads(text)
+    except json.JSONDecodeError as e:
+        raise ValueError(f"{EXTRA_ENV} must be a JSON object: {e}") from e
+    if not isinstance(extra, dict):
+        raise ValueError(f"{EXTRA_ENV} must be a JSON object, got {type(extra).__name__}.")
+    plain_keys = sorted(k for k in extra if ":" not in str(k))
+    if plain_keys:
+        raise ValueError(f"{EXTRA_ENV} keys must be prefixed, e.g. 'nextflow:task': {plain_keys}.")
+    return extra
+
+
 def append_step(image: Union[str, Path, zarr.Group], step: Mapping[str, Any], *, group: Optional[str] = None,
                 inherit_from: Union[str, Path, zarr.Group, None] = None) -> Dict[str, Any]:
     """Append ``step`` to the ``provenance:steps`` of ``image`` (or of its image ``group``) and register
     the convention. An image without steps yet starts with those of ``inherit_from``, the one image it
-    was made from. Returns the step written."""
+    was made from. The step gets the extra keys of :data:`EXTRA_ENV` (e.g. a workflow manager's), without
+    replacing its own. Returns the step written."""
     node = _group(image, group)
     attrs = node.attrs.asdict()
     steps = list(attrs.get(STEPS_KEY) or [])
     if not steps and inherit_from is not None:
         steps = steps_of(inherit_from)
-    step = dict(step)
+    step = {**extra_keys(), **dict(step)}
     step.setdefault("zarrsmith:step_id", str(uuid.uuid4()))
     conventions = list(attrs.get(CONVENTIONS_KEY) or [])
     if not any(c.get("uuid") == CONVENTION["uuid"] for c in conventions if isinstance(c, Mapping)):

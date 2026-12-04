@@ -502,8 +502,16 @@ One step per command:
   (`parallel_fusion`, `parallel_writes`) and removes it. While some of level 0 is missing, `zarrsmith
   pyramid` warns, the step lists the missing parts (`incomplete_level0`) and the state stays, so the missing
   jobs can still run.
-- **Workflow managers** can add their own details (container, repository commit, task) to the step that
-  ran in them, found by its `zarrsmith:step_id`, rather than add a second step for the same work.
+- **Workflow managers** add their own details (container, repository commit, task) to the steps of the
+  work they run, rather than a second step for the same work: set `ZARRSMITH_PROVENANCE_EXTRA` to a JSON
+  object of prefixed keys, and every step written gets them, e.g.
+
+  ```bash
+  export ZARRSMITH_PROVENANCE_EXTRA='{"nextflow:process": "ZARRSMITH_PYRAMID", "nextflow:container": "ghcr.io/org/zarrsmith:1.0"}'
+  ```
+
+  Keys must have a prefix (`tool:key`), as the convention asks, and never replace the step's own. Each step
+  also has a `zarrsmith:step_id`, for a tool that adds its details later.
 - **Your own functions** can record steps with `zarrsmith.utils.provenance.records` (a decorator) or
   `recording` (a context manager).
 

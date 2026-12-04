@@ -251,3 +251,19 @@ def test_napari_writers_name_their_widget(tmp_path):
     assert [s["name"] for s in steps] == ["Threshold", "Filter labels"]
     assert steps[-1]["software"]["entry_point"] == "napari: Objects Explorer"
     assert steps[-1]["parameters"]["result"][0] == 1  # objects kept
+
+
+def test_a_workflow_manager_adds_its_keys_to_every_step(tmp_path, monkeypatch):
+    """ZARRSMITH_PROVENANCE_EXTRA: prefixed keys added to the step written (how nf-modules records the
+    container and the repository commit), never replacing the step's own; unprefixed keys refused."""
+    img = _image(tmp_path / "img.ome.zarr", 3)
+    extra = {"nextflow:process": "ZARRSMITH_PYRAMID", "nextflow:workflow": {"repository": "nf-modules", "commit": "abc"}}
+    monkeypatch.setenv("ZARRSMITH_PROVENANCE_EXTRA", json.dumps(extra))
+    main(["pyramid", "-z", str(img), "-nl", "2"])
+    step = _check(img)[-1]
+    assert step["nextflow:process"] == "ZARRSMITH_PYRAMID" and step["nextflow:workflow"]["commit"] == "abc"
+    assert step["name"] == "Build pyramid"
+
+    monkeypatch.setenv("ZARRSMITH_PROVENANCE_EXTRA", json.dumps({"name": "not mine"}))
+    with pytest.raises(ValueError, match="prefixed"):
+        append_step(img, {"name": "x", "software": {"name": "x", "version": "1"}})
