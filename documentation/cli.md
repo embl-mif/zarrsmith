@@ -175,7 +175,7 @@ The output has the compression and number of pyramid levels of the input. Its ch
 
 `--fast` reads much less data when shrinking, but pyramid levels are usually built by skipping pixels, so the result keeps their aliasing. Leave it out for data you will measure. Labels always read the coarsest suitable level, because they have no intensities to average.
 
-Large datasets are written one batch at a time, each as large as the free memory allows, in whole chunks or shards. Memory use therefore depends on the batch size rather than on the number of timepoints or the size of the volume. Only the blocks of one batch run in parallel, so a block as large as the batch (very large shards with little memory) runs on one thread.
+Large datasets are written one output block (a shard, or a chunk without shards) per task, as `fuse` writes level 0: a task reads only the input under its block, plus the overlap the interpolation needs, writes it and lets go of it. Memory use therefore depends on the block size rather than on the number of timepoints or the size of the volume, and the number of threads is reduced to what fits in about half of the free memory: very large shards with little memory run on fewer threads.
 
 The batch CSV has the columns `input`, `output`, `pixel_size`, plus any of `fast`, `include_groups`, `include_labels`, `overwrite`, `num_workers`.
 

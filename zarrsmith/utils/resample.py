@@ -2,21 +2,20 @@
 
 Every output pixel ``i`` samples the input at ``i * factor``, with
 ``factor = new pixel size / old pixel size``. The grid is global, so the result
-does not depend on the chunking or on the batches, and index 0 stays in place:
-this is the convention of the pyramid builder, and the output overlays the input
-in a viewer.
+does not depend on the chunking or on the regions computed, and index 0 stays in
+place: this is the convention of the pyramid builder, and the output overlays the
+input in a viewer.
 
 :func:`resample_levels` is lazy and suits data that fit in one dask graph.
-:func:`write_resampled` scales to large stores: it computes one batch at a time,
-so the graph and the memory depend on the batch and not on the dataset.
+:func:`write_resampled` scales to large stores: it computes one output block
+(shard, or chunk) per task, as the fusion writes level 0, so the graph and the
+memory depend on the block and not on the dataset.
 """
 from __future__ import annotations
 
-import itertools
 import math
 import warnings
-from collections.abc import Iterator, Mapping, Sequence
-from dataclasses import replace
+from collections.abc import Mapping, Sequence
 from math import ceil, floor
 from pathlib import Path
 from typing import Any
@@ -30,10 +29,6 @@ from .axes import normalize_axes, spatial_axes_in_order, spatial_axis_indices, s
 from .dataset_ops import infer_downscale_factors
 from .downsampling import UnmarkedLabelsWarning, warn_if_unmarked_labels
 from .pyramid import build_pyramid
-
-#: Keeps the dask graph of one batch small, whatever the memory available.
-MAX_BLOCKS_PER_BATCH = 2048
-
 
 def _resample_axis(block, coords, width, axis, nearest):
     """Sample ``block`` along ``axis`` at the (fractional) positions ``coords``.
@@ -255,50 +250,27 @@ def resample_levels(
         )
 
 
-def _batches(
-    shape: Sequence[int],
-    block: Sequence[int],
-    max_pixels: float,
-) -> Iterator[tuple[slice, ...]]:
-    """Split an output array into regions of at most ``max_pixels``, computed in turn.
-
-    Regions stay as large as allowed, because only the blocks of one region run in
-    parallel: axes are split in array order (usually ``t`` first) and only as far
-    as needed. Regions are whole blocks, so two of them never share a shard.
-    """
-    sizes = [int(n) for n in shape]
-    for axis, chunk in enumerate(block):
-        room = max_pixels / (math.prod(sizes) // sizes[axis])
-        if room < sizes[axis]:
-            sizes[axis] = min(max(int(room // chunk), 1) * int(chunk), sizes[axis])
-    for starts in itertools.product(*(range(0, n, size) for n, size in zip(shape, sizes))):
-        yield tuple(slice(s, min(s + size, n)) for s, size, n in zip(starts, sizes, shape))
-
-
 def _write_level(source, dst, factors, *, nearest, cfg, desc) -> None:
-    """Resample ``source`` into the array ``dst``, one batch at a time."""
-    from .ngff import DEFAULT_MEMORY_FRACTION, _available_memory_mb, _run_stores
+    """Resample ``source`` into the array ``dst``, one block (shard, or chunk) per task.
 
-    block = dst.shards or dst.chunks
+    As the fusion writes level 0 (see :func:`zarrsmith.utils.ngff._store_by_blocks`): a
+    task resamples one output block, reading only the input under it (plus the kernel's
+    overlap), writes it and lets go of it, so memory follows the block size, not the
+    size of the image, and blocks are written as soon as they are ready.
+    """
+    from .ngff import _store_by_blocks
+
+    block = tuple(dst.shards or dst.chunks)
     block_pixels = math.prod(min(b, n) for b, n in zip(block, dst.shape))
-    # What a pixel costs while it is being computed: its input, as floats.
+    # What a pixel costs while it is being computed: its input, as floats (about twice
+    # that at the peak), plus the output block and its encoded copy.
     float_size = np.dtype(np.result_type(source.dtype, np.float32)).itemsize
-    pixel_bytes = float_size * max(1.0, math.prod(factors.values()))
-    # Peak memory measured at about twice the size of a batch.
-    max_pixels = _available_memory_mb() * 1024**2 * DEFAULT_MEMORY_FRACTION / (2 * pixel_bytes)
-    max_pixels = min(max_pixels, MAX_BLOCKS_PER_BATCH * block_pixels)
+    pixel_bytes = 2 * float_size * max(1.0, math.prod(factors.values())) + 2 * np.dtype(dst.dtype).itemsize
 
-    regions = list(_batches(dst.shape, block, max_pixels))
-    block_bytes = int(block_pixels * pixel_bytes)
-    if cfg.progress:
-        from tqdm import tqdm
+    def compute(region):
+        return resample_region(source, factors, region, block, nearest=nearest)
 
-        regions = tqdm(regions, desc=desc, unit="batch")
-    quiet = replace(cfg, progress=False)
-    for region in regions:
-        data = resample_region(source, factors, region, block, nearest=nearest)
-        store = da.store(data, dst, regions=region, lock=False, compute=False)
-        _run_stores([store], quiet, block_bytes=block_bytes)
+    _store_by_blocks([(compute, dst, block)], cfg, desc=desc, task_bytes=int(block_pixels * pixel_bytes))
 
 
 def _fitted_array_kwargs(src: zarr.Array, shape: Sequence[int]) -> dict[str, Any]:

@@ -769,7 +769,7 @@ def write_chromatic_shift_corrected(
         int(raw.data[0].shape[raw_axes.index("z")]), raw_z, shifts, extent
     )
 
-    from .ngff import ZarrWriteConfig, _run_stores
+    from .ngff import ZarrWriteConfig, _store_by_blocks, _write_block_shape
 
     cfg = ZarrWriteConfig(num_workers=num_workers, progress=progress)
     root = open_store_copy(source_root, path, datasets, overwrite=overwrite)
@@ -795,16 +795,16 @@ def write_chromatic_shift_corrected(
 
         group = copy_group(root, source_root, dataset)
 
-        tasks = []
-        block_bytes = 0
+        # One task per shard (or group of whole chunks), as the fusion writes level 0: a
+        # task reads only the source planes its block needs, so memory follows the block
+        # size, not the size of the image (see ngff._store_by_blocks).
+        stores = []
         for arr, src in zip(levels, dataset.zarr_data):
             dst = group.create_array(**_mirrored_array_kwargs(src, arr.shape))
             dst.attrs.update(src.attrs.asdict())
-            block = src.shards or src.chunks
-            if src.shards is not None:
-                block_bytes = max(block_bytes, math.prod(block) * np.dtype(src.dtype).itemsize)
-            tasks.append(da.store(arr.rechunk(block), dst, lock=False, compute=False))
-        _run_stores(tasks, cfg, block_bytes=block_bytes, desc=name)
+            block = _write_block_shape(dst.shape, dst.chunks, dst.shards, np.dtype(dst.dtype).itemsize, cfg, axes)
+            stores.append((arr, dst, block))
+        _store_by_blocks(stores, cfg, desc=name)
 
     provenance: dict[str, Any] = {
         "shifts": [float(s) for s in shifts],

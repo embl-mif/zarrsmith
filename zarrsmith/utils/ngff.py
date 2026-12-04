@@ -506,8 +506,7 @@ def _run_stores(tasks, cfg: ZarrWriteConfig, block_bytes: int = 0, desc: str | N
 
     All levels are computed in a single dask pass so shared upstream work (for
     example reading the source file) happens once instead of once per level.
-    The pyramid writers do not use it (see :func:`_store_by_blocks`); it runs the
-    store tasks of other writers (chromatic shift, resampling).
+    The writers of zarrsmith do not use it (see :func:`_store_by_blocks`).
     With ``cfg.compute`` false the unevaluated tasks are returned unchanged.
     ``desc`` labels the progress bar (see ``ZarrWriteConfig.progress``).
     """
@@ -538,13 +537,25 @@ def _block_regions(shape: Sequence[int], block: Sequence[int]):
         yield tuple(slice(s, min(s + int(b), int(n))) for s, b, n in zip(starts, block, shape))
 
 
-def _store_region(arr: da.Array, target: zarr.Array, region: tuple[slice, ...]) -> None:
-    """Compute ``region`` of ``arr`` on its own (only the source it needs) and write it in one go."""
-    target[region] = np.asarray(arr[region].compute(scheduler="synchronous"))
+def _store_region(arr, target: zarr.Array, region: tuple[slice, ...]) -> None:
+    """Compute ``region`` of ``arr`` on its own (only the source it needs) and write it in one go.
+
+    ``arr`` is a dask array, or a function returning the data of a region (a dask or
+    NumPy array of the region's shape)."""
+    data = arr(region) if callable(arr) else arr[region]
+    if isinstance(data, da.Array):
+        data = data.compute(scheduler="synchronous")
+    target[region] = np.asarray(data)
 
 
-def _store_by_blocks(stores, cfg: ZarrWriteConfig, desc: str | None = None) -> None:
-    """Write each ``(dask array, zarr array, block shape)`` of ``stores``, one block per task.
+def _store_by_blocks(stores, cfg: ZarrWriteConfig, desc: str | None = None,
+                     task_bytes: int | None = None) -> None:
+    """Write each ``(source, zarr array, block shape)`` of ``stores``, one block per task.
+
+    ``source`` is a dask array of the zarr array's shape, or a function returning the data
+    of a region (see :func:`_store_region`). ``task_bytes`` is the peak memory of one task,
+    when it is known better than the default estimate (the block, its encoded copy and
+    about a block of source).
 
     This is how the fusion writes level 0: a task computes one block (a shard, or whole
     chunks) from the lazy array, reading only the source that block needs, writes it and
@@ -560,14 +571,17 @@ def _store_by_blocks(stores, cfg: ZarrWriteConfig, desc: str | None = None) -> N
     from collections import deque
     from concurrent.futures import ThreadPoolExecutor
 
-    stores = [(arr, target, block) for arr, target, block in stores if arr.size]
+    stores = [(arr, target, block) for arr, target, block in stores if target.size]
     if not stores:
         return
-    total = sum(math.prod(-(-int(n) // int(b)) for n, b in zip(arr.shape, block)) for arr, _, block in stores)
-    block_bytes = max(math.prod(min(int(b), int(n)) for b, n in zip(block, arr.shape)) * np.dtype(arr.dtype).itemsize
-                      for arr, _, block in stores)
-    # A worker holds its block, the encoded copy and the source window it reads (about a block).
-    workers = _resolve_num_workers(cfg, block_bytes, copies=3)
+    total = sum(math.prod(-(-int(n) // int(b)) for n, b in zip(target.shape, block)) for _, target, block in stores)
+    if task_bytes is not None:
+        workers = _resolve_num_workers(cfg, int(task_bytes), copies=1)
+    else:
+        block_bytes = max(math.prod(min(int(b), int(n)) for b, n in zip(block, target.shape))
+                          * np.dtype(target.dtype).itemsize for _, target, block in stores)
+        # A worker holds its block, the encoded copy and the source window it reads (about a block).
+        workers = _resolve_num_workers(cfg, block_bytes, copies=3)
     window = 2 * workers
 
     bar = None
@@ -582,7 +596,7 @@ def _store_by_blocks(stores, cfg: ZarrWriteConfig, desc: str | None = None) -> N
     try:
         in_flight = deque()
         for arr, target, block in stores:
-            for region in _block_regions(arr.shape, block):
+            for region in _block_regions(target.shape, block):
                 in_flight.append(pool.submit(_store_region, arr, target, region))
                 while len(in_flight) >= window:
                     in_flight.popleft().result()
