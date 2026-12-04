@@ -269,7 +269,7 @@ A last tile smaller than the halo (at least 2 voxels) is merged into the one bef
 # 1. an empty image with the geometry and pyramid levels of raw.ome.zarr, float32, 3 channels
 zarrsmith allocate -t raw.ome.zarr -z prob.ome.zarr --dtype float32 --num_channels 3
 
-# 2. jobs write tiles of level 0, e.g. with ZarrManager(..., mode="r+").write_image_region(tile, ..., aligned=True)
+# 2. jobs write tiles of level 0, e.g. with ZarrManager(..., mode="r+").write_image_region(tile, ..., aligned=True, update_pyramid=False)
 
 # 3. fill the other levels from level 0 on disk (same levels and factors as raw.ome.zarr)
 zarrsmith pyramid -z prob.ome.zarr

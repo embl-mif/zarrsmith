@@ -1104,8 +1104,8 @@ ALLOCATE_HELP = """\
     Zarr v2 outputs (NGFF 0.4) have no shards: explicit --shards are refused, "auto" is dropped.
 
     Write tiles that start and end on the shard grid (the chunk grid without shards), e.g. with
-    ZarrManager(..., mode="r+").write_image_region(tile, ..., aligned=True), so parallel writers
-    never share a file.
+    ZarrManager(..., mode="r+").write_image_region(tile, ..., aligned=True, update_pyramid=False),
+    so parallel writers never share a file, then fill the other levels with `zarrsmith pyramid`.
 """
 
 

@@ -70,3 +70,15 @@ def test_labels_refuse_blending_and_float_dtypes(tmp_path):
     with pytest.raises(ValueError, match="integer dtype"):
         fuse_tiles(_two_tiles(), tmp_path / "b.zarr", blend="none", data_type="label",
                    out_dtype="float32", progress=False)
+
+
+def test_label_channels_are_written_one_at_a_time(tmp_path):
+    """Each region holds one channel: write_label_region writes it with ``c``."""
+    nuclei = np.full((4, 16, 24), A, np.uint32)
+    cells = np.full((4, 16, 24), B, np.uint32)
+    tiles = [Tile(nuclei, (0, 0, 0), (1, 1, 1), "nuclei"), Tile(cells, (0, 0, 0), (1, 1, 1), "cells")]
+    zm, out = _fused(tmp_path, "channels", tiles, data_type="label")
+    assert zm.metadata["data_type"] == "label"
+    assert out.shape == (2, 4, 16, 24)
+    values = sorted(int(v) for c in range(2) for v in np.unique(out[c]))
+    assert values == [A, B]  # one id per channel, each channel whole

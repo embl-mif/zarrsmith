@@ -114,6 +114,17 @@ z.write_image_region(
 
 With `aligned=True`, `write_image_region` and `write_label_region` raise `ValueError` unless the region starts and ends on the shard grid (the chunk grid on zarr v2 or without shards) of every level they write. Only such regions are safe to write from several processes at once.
 
+By default both also refresh every other level of the pyramid from the region. With `update_pyramid=False` they write `level` only and leave the other levels untouched; `aligned=True` then checks that level alone. Use it to write many regions, possibly in parallel, into a store that already has all its levels, and build the coarser levels once at the end with `populate_pyramid`:
+
+```python
+z = mm.ZarrManager("prob.ome.zarr", mode="r+")    # e.g. allocated with the template's levels
+for region, block in tiles:                        # level-0 regions on the shard grid
+    z.write_image_region(block, aligned=True, update_pyramid=False, **region)
+z.populate_pyramid()                               # every coarser level, once
+```
+
+Refreshing the coarser levels per region is fine for a single edit, but a block of a coarse level spans many regions (parallel writers would rewrite the same files), and each region is downsampled without its neighbours, so a region whose start or size is not a multiple of the downscale factors gets misplaced or edge-padded pixels in the coarser levels.
+
 ## Read a region with a halo
 
 `read_region` reads one region of a level, plus a halo on the spatial axes (clipped at the image edge), e.g. to segment a tile with context and keep only its core:
@@ -171,7 +182,7 @@ for tile in plan.tiles:                        # in practice, one job per tile
 seg.populate_pyramid(num_levels=4, downscale_factor=(1, 1, 2, 2))  # e.g.; once every tile is written
 ```
 
-`allocate_kwargs` allocates **one level** (`num_levels=1`; pass another number, or `None` for the template's levels, to change it), and the pyramid is built once every tile is written: a block of a coarser level spans several tiles, so the tiles cannot write it in parallel, and `aligned=True` refuses a write to an output with more levels. Give `populate_pyramid` the source's factors (here not along z). [Notebook 12](https://github.com/embl-mif/zarrsmith/blob/main/examples/12_process_in_tiles.ipynb) runs this on synthetic data, and the variant with one store per tile stitched by `zarrsmith fuse-labels`.
+`allocate_kwargs` allocates **one level** (`num_levels=1`; pass another number, or `None` for the template's levels, to change it), and the pyramid is built once every tile is written: a block of a coarser level spans several tiles, so the tiles cannot write it in parallel, and `aligned=True` refuses a write to an output with more levels. To allocate every level up front, write the tiles with `update_pyramid=False`. Give `populate_pyramid` the source's factors (here not along z). [Notebook 12](https://github.com/embl-mif/zarrsmith/blob/main/examples/12_process_in_tiles.ipynb) runs this on synthetic data, and the variant with one store per tile stitched by `zarrsmith fuse-labels`.
 
 Only z, y and x are tiled. By default (`split="t"`) each write block holds one timepoint, so jobs can be split per tile and per timepoint: each writes `t=slice(k, k + 1)` with `aligned=True` and holds one timepoint of its tile in memory. A job writing every timepoint of its tile writes several whole blocks, which is safe too. `split=""` puts every timepoint of a tile in one block (fewer, larger files, but one job per tile); `split="tc"` also splits channels. `crop={"t": (0, 5)}` keeps part of `t`.
 

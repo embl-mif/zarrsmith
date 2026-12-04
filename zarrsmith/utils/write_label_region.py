@@ -22,6 +22,7 @@ def write_label_region(
     group_name: str = "labels/nuclei",
     downscale_factor: SpatialFactor | None = None,
     aligned: bool = False,
+    update_pyramid: bool = True,
 ):
     """
     Internal function that writes label data (pyramid or single array) to a zarr group.
@@ -47,6 +48,11 @@ def write_label_region(
     aligned : bool
         Refuse regions off the shard/chunk grid; see
         :func:`zarrsmith.utils.write_image_region.check_region_aligned`.
+    update_pyramid : bool
+        ``False`` writes ``level`` only and leaves the other levels untouched (build
+        them afterwards with :func:`~zarrsmith.utils.populate_pyramid.populate_pyramid`);
+        ``aligned=True`` then checks that level alone. See
+        :func:`zarrsmith.utils.write_image_region.write_image_region`.
     """
     return _write_region(
         root=root,
@@ -58,4 +64,5 @@ def write_label_region(
         downscale_factor=downscale_factor,
         expected_data_type="label",
         aligned=aligned,
+        update_pyramid=update_pyramid,
     )

@@ -35,6 +35,7 @@ def write_image_region(
     group_name: Optional[str] = None,
     downscale_factor: SpatialFactor | None = None,
     aligned: bool = False,
+    update_pyramid: bool = True,
 ):
     """Write image data into an existing OME-Zarr pyramid region.
 
@@ -43,6 +44,15 @@ def write_image_region(
     With ``aligned=True`` the region must lie on the shard grid (chunk grid
     without shards) of every level written, else ``ValueError`` is raised
     before anything is written (see :func:`check_region_aligned`).
+
+    With ``update_pyramid=False`` only ``level`` is written: the other levels are
+    neither computed nor touched, and ``aligned=True`` checks that level alone. Use
+    it when many regions are written (e.g. in parallel, one job per tile) and the
+    other levels are built once at the end with
+    :func:`~zarrsmith.utils.populate_pyramid.populate_pyramid`: blocks of the
+    coarser levels span several regions, so refreshing them per region would make
+    jobs write the same files, and edges of regions that are not multiples of the
+    downscale factors would be downsampled without their neighbours.
     """
     return _write_region(
         root=root,
@@ -54,6 +64,7 @@ def write_image_region(
         downscale_factor=downscale_factor,
         expected_data_type="intensity",
         aligned=aligned,
+        update_pyramid=update_pyramid,
     )
 
 
@@ -68,6 +79,7 @@ def _write_region(
     downscale_factor: SpatialFactor | None,
     expected_data_type: str | None = None,
     aligned: bool = False,
+    update_pyramid: bool = True,
 ):
     if mode not in ("r+", "a", "w"):
         raise PermissionError(
@@ -115,27 +127,42 @@ def _write_region(
         level_scale_ratios = relative_level_factors_for_axes(n_levels, level, axes, downscale_factor=downscale_factor)
 
     if isinstance(data, (np.ndarray, da.Array)):
-        data_list = _generate_pyramid(
-            data,
-            total_levels=n_levels,
-            ref_level=level,
-            axes=axes,
-            level_scale_ratios=level_scale_ratios,
-            method=_store_downsampling_method(multiscales, _infer_data_type_from_group(group)),
-        )
+        if update_pyramid:
+            data_list = _generate_pyramid(
+                data,
+                total_levels=n_levels,
+                ref_level=level,
+                axes=axes,
+                level_scale_ratios=level_scale_ratios,
+                method=_store_downsampling_method(multiscales, _infer_data_type_from_group(group)),
+            )
+        else:
+            data_list = [None] * n_levels
+            data_list[level] = data
     elif isinstance(data, list):
-        data_list = data
+        data_list = list(data)
         if len(data_list) != n_levels:
             warnings.warn(
                 f"Provided pyramid has {len(data_list)} levels, but dataset expects {n_levels}.",
                 UserWarning,
             )
+        if not update_pyramid:
+            # Only the entry of `level` is written.
+            if level >= len(data_list):
+                warnings.warn(
+                    f"update_pyramid=False writes level {level} only, but the provided pyramid "
+                    f"has {len(data_list)} level(s). Nothing written.",
+                    UserWarning,
+                )
+            data_list = [d if i == level else None for i, d in enumerate(data_list)]
     else:
         raise TypeError("data must be a NumPy array, Dask array, or list of such arrays.")
 
     selector_tuple = tuple(selectors.get(ax, slice(None)) for ax in ("t", "c", "z", "y", "x"))
     if aligned:
         for i, subdata in enumerate(data_list[:n_levels]):
+            if subdata is None:  # not written (update_pyramid=False)
+                continue
             arr_path = datasets[i]["path"]
             if arr_path in group and subdata.ndim == len(axes):
                 index = _scale_index(selector_tuple, subdata.shape, level_scale_ratios[i], axes=axes)
@@ -144,6 +171,8 @@ def _write_region(
     for i, subdata in enumerate(data_list):
         if i >= n_levels:
             break
+        if subdata is None:  # not written (update_pyramid=False)
+            continue
         arr_path = datasets[i]["path"]
         if arr_path not in group:
             warnings.warn(f"Dataset path {arr_path!r} not found in group {group_name or '/'!r}.", UserWarning)

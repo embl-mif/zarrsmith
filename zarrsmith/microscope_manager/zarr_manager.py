@@ -831,6 +831,7 @@ class ZarrManager(MicroscopeManager):
         group: Optional[str] = None,
         downscale_factor: int | Sequence[int] | None = None,
         aligned: bool = False,
+        update_pyramid: bool = True,
     ):
         """Write an image patch into a root or subgroup pyramid and refresh lower levels.
 
@@ -838,6 +839,12 @@ class ZarrManager(MicroscopeManager):
         (the chunk grid on zarr v2 or unsharded arrays) of every level written raises
         ``ValueError`` before anything is written: only aligned regions are safe to
         write from several processes at once.
+
+        With ``update_pyramid=False`` only ``level`` is written and the other levels
+        are left as they are; build them once every region is written with
+        :meth:`populate_pyramid`. ``aligned=True`` then checks ``level`` alone, so
+        regions aligned on level 0 can be written in parallel into a store that
+        already has all its levels.
         """
         from ..utils.write_image_region import write_image_region as _write_image_region
         return _write_image_region(
@@ -853,6 +860,7 @@ class ZarrManager(MicroscopeManager):
             group_name=group,
             downscale_factor=downscale_factor,
             aligned=aligned,
+            update_pyramid=update_pyramid,
         )
 
     def write_label_region(
@@ -866,11 +874,12 @@ class ZarrManager(MicroscopeManager):
         group: str = None,
         downscale_factor: int | Sequence[int] | None = None,
         aligned: bool = False,
+        update_pyramid: bool = True,
     ):
         """Write a label patch into a label pyramid and regenerate coarser levels.
 
-        ``aligned=True`` checks the region against the shard/chunk grid as in
-        :meth:`write_image_region`.
+        ``aligned=True`` checks the region against the shard/chunk grid, and
+        ``update_pyramid=False`` writes ``level`` only, as in :meth:`write_image_region`.
         """
         from ..utils.write_label_region import write_label_region as _write_label_region
         return _write_label_region(
@@ -885,6 +894,7 @@ class ZarrManager(MicroscopeManager):
             group_name=group,
             downscale_factor=downscale_factor,
             aligned=aligned,
+            update_pyramid=update_pyramid,
         )
 
     def subset_dataset(
