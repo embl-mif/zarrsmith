@@ -253,9 +253,12 @@ def _extra_group_attributes(group: zarr.Group) -> dict[str, Any]:
     """Group attributes that are not NGFF metadata (e.g. a pipeline's ``t_range``).
 
     These are the top-level attributes other than ``ome`` on zarr v3, and the
-    attributes next to ``multiscales`` other than the NGFF keys on zarr v2.
+    attributes next to ``multiscales`` other than the NGFF keys on zarr v2. ZarrSmith's working state
+    (``provenance.STATE_KEYS``) is left out: it belongs to this image, not to the ones made from it.
     """
-    return {k: v for k, v in group.attrs.asdict().items() if k not in _NGFF_ATTRIBUTE_KEYS}
+    from .provenance import STATE_KEYS
+
+    return {k: v for k, v in group.attrs.asdict().items() if k not in _NGFF_ATTRIBUTE_KEYS and k not in STATE_KEYS}
 
 
 def _write_extra_attributes(group: zarr.Group, extra: dict[str, Any] | None) -> None:

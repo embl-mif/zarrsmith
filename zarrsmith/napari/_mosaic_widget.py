@@ -315,6 +315,7 @@ def run_fusion(mosaic, tiles, out, kwargs: dict, register: Optional[dict] = None
         path = mos.write_transforms(mos.default_transforms_path(out),
                                     mos.transforms_document(plan, tile_id=mosaic.tile_id, source=str(mosaic.path)))
         return path, registrations
+    kwargs = {"provenance": {"entry_point": "napari: Mosaic Fusion"}, **kwargs}
     return mos.fuse_tiles(tiles, out, **kwargs), registrations
 
 

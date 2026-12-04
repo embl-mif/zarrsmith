@@ -176,6 +176,16 @@ def _write_region(
     if store is not None and hasattr(store, "flush"):
         store.flush()
 
+    # A tracked image (zarrsmith allocate --track_writes) records what was written to level 0, so its
+    # pyramid is built only once level 0 is complete (zarrsmith.utils.write_records).
+    if level == 0 and data_list and data_list[0].ndim == len(axes):
+        from .write_records import record_region, tracking
+
+        image_path = getattr(store, "root", None)
+        if image_path is not None and tracking(root, group_name):
+            index = _scale_index(selector_tuple, data_list[0].shape, level_scale_ratios[0], axes=axes)
+            record_region(image_path, dict(zip(axes, index)), group=group_name, _root=root)
+
 
 def check_region_aligned(
     array: zarr.Array,

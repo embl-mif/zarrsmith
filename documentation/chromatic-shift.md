@@ -125,10 +125,12 @@ For example, with level 0 at 2 µm and a pyramid that halves Z at every level, t
 | `include_labels` | `True` | also write labels; they follow the reference channel and are only padded or cropped |
 | `overwrite`, `num_workers`, `progress` | | as for [`to_zarr`](advanced.md); `overwrite` defaults to `False` |
 
-The added or removed planes are rounded to whole planes of the coarsest level, so every pyramid level stays aligned (each level is shifted directly, keeping the input's own downsampling). Planes added below the data move the image origin; ZarrSmith does not write translations in the NGFF metadata, so the output's root attribute `zarrsmith_chromatic_shift` records it instead, together with what was applied:
+The added or removed planes are rounded to whole planes of the coarsest level, so every pyramid level stays aligned (each level is shifted directly, keeping the input's own downsampling). Planes added below the data move the image origin; ZarrSmith does not write translations in the NGFF metadata, so the output's [provenance](cli.md#provenance) records it instead, together with what was applied, in the `parameters` of its "Correct chromatic shift" step:
 
 ```python
-out.root.attrs["zarrsmith_chromatic_shift"]
+from zarrsmith.utils.provenance import steps_of
+
+steps_of(out.path)[-1]["parameters"]
 # {'shifts': [0.0, 104.4], 'unit': 'micrometer', 'extent': 'union', 'order': 1,
 #  'z_offset': 0.0,          # where input plane 0 now sits, in micrometer
 #  'estimate': {...}}        # summary of the report, when one was passed

@@ -24,6 +24,12 @@ FORMATS = [(2, "0.4"), (3, "0.5")]
 FORMAT_IDS = ["v2-0.4", "v3-0.5"]
 
 
+def _user_attributes(z):
+    """The extra attributes of ``z`` other than its provenance (``zarr_conventions``, ``provenance:steps``)."""
+    return {k: v for k, v in (z.metadata["extra_attributes"] or {}).items()
+            if k not in ("zarr_conventions", "provenance:steps")}
+
+
 def _zyx(z, y, x):
     """A translation as zarrsmith stores it: one dict per level, keyed by spatial axis."""
     return {"z": z, "y": y, "x": x}
@@ -194,7 +200,7 @@ def test_extra_attributes_sit_next_to_the_ngff_metadata(tmp_path, zarr_format, n
         assert "multiscales" in attrs and "ome" not in attrs
 
     z = ZarrManager(str(out))
-    assert z.metadata["extra_attributes"] == {"t_range": [0, 10]}
+    assert _user_attributes(z) == {"t_range": [0, 10]}
     z.to_zarr(tmp_path / "copy.ome.zarr", ngff_version=ngff, zarr_format=zarr_format, progress=False)
     assert zarr.open_group(str(tmp_path / "copy.ome.zarr"), mode="r").attrs["t_range"] == [0, 10]
 
@@ -328,7 +334,7 @@ def test_rerunning_pyramid_overwrites_cleanly(tmp_path, zarr_format, ngff):
     assert z.data[1].shape == (1, 16, 64, 64)
     assert not (out / "2").exists() and not (out / "3").exists()
     assert sorted(k for k in z.root.array_keys()) == ["0", "1"]
-    assert z.metadata["extra_attributes"] == {"t_range": [3, 4]}
+    assert _user_attributes(z) == {"t_range": [3, 4]}
     assert int(np.asarray(z.data[1]).min()) == 7
     # one level only: every coarser level goes away
     z.populate_pyramid(num_levels=1, progress=False)
@@ -460,7 +466,7 @@ def test_cli_allocate_and_pyramid(tmp_path, zarr_format, ngff, capsys):
     assert z.root.metadata.zarr_format == zarr_format
     assert z.metadata["size"] == [(1, 8, 32, 64)]
     assert z.metadata["translations"] == [_zyx(10.0, 20.0 + 32 * 0.5, 30.0)]
-    assert z.metadata["extra_attributes"] == {"t_range": [1, 2]}
+    assert _user_attributes(z) == {"t_range": [1, 2]}
 
     main(["pyramid", "-z", str(out), "--num_levels", "3", "--method", "mode", "--num_workers", "2"])
     z = ZarrManager(str(out))

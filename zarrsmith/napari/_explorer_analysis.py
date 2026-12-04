@@ -27,6 +27,7 @@ from qtpy.QtWidgets import (
 import zarrsmith.microscope_manager as mm
 from zarrsmith.utils.labels import filter_labels, format_limits, limits_mask
 from zarrsmith.utils.measure import measure_labels
+from zarrsmith.utils.provenance import records
 
 from ._explorer_widget import (
     _form, as_labels, field_path, open_labels, path_field, read_table, short_name, zarr_path,
@@ -75,6 +76,8 @@ def kept_rows_path(zarr_output) -> Path:
     return path.parent / f"{name}.csv"
 
 
+@records("Filter labels", "Filtering", "napari: Objects Explorer", output="zarr_output",
+         inputs=(("labels", "labels"),), inherit="labels", drop=("table",), result_key="result")
 def write_filtered_labels(labels, table, limits, zarr_output, *, zarr_format=3, overwrite=False):
     """``zarrsmith filter-labels``: the labels within ``limits`` of ``table``, renumbered 1..N on every
     level, written to ``zarr_output`` (and the kept rows to :func:`kept_rows_path`). Returns

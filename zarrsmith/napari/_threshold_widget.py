@@ -39,6 +39,7 @@ from qtpy.QtWidgets import (
 import zarrsmith.microscope_manager as mm
 from zarrsmith.utils.labels import (format_roi, otsu_thresholds, resolve_channel, threshold_cutoffs, threshold_region,
                                     threshold_to_zarr)
+from zarrsmith.utils.provenance import run_as
 from zarrsmith.utils.visualize import layer_geometry
 
 from ._dataset_helpers import dataset_axes
@@ -447,8 +448,9 @@ class ThresholdPreview(QWidget):
         self.write_all.setEnabled(False)
         self.write_view.setEnabled(False)
         self.view_info.setText(f"Writing {Path(output).name} ...")
-        self._writer = create_worker(
-            threshold_to_zarr, self.image, self.channel.currentIndex(), output, level=self.level.value(),
+        self._writer = create_worker(  # run_as: the labels' provenance names this widget
+            run_as, "napari: Threshold Preview", threshold_to_zarr, self.image, self.channel.currentIndex(), output,
+            level=self.level.value(),
             factor=self.factor.value(), otsu_level=self.otsu_level.value(), cutoffs=cutoffs, roi=roi,
             overwrite=self.overwrite.isChecked(),
             _connect={"returned": lambda record: self._written(record, output),

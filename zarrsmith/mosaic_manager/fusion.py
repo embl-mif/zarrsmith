@@ -30,6 +30,7 @@ are computed for each timepoint.
 from __future__ import annotations
 
 import dataclasses
+import contextlib
 import hashlib
 import itertools
 import json
@@ -1052,9 +1053,40 @@ def tile_sources(tiles: Sequence[Tile]) -> List[str]:
     return sorted(found)
 
 
-def _write_provenance(path, plan: "FusionPlan", allocation: Optional[Dict[str, Any]] = None) -> None:
-    """Record which acquired timepoints the output's ``t`` axis holds and the reference, and for an
-    output made by ``fuse_tiles(allocate_only=True)`` its ``allocation`` (see :func:`_allocation_record`)."""
+def _record_fusion_step(path, plan: "FusionPlan", call: Dict[str, Any], provenance: Optional[Dict[str, Any]],
+                        allocate_only: bool) -> None:
+    """Append the fusion (or, with ``allocate_only``, the allocation for parallel jobs) to the provenance of
+    ``path``: the parameters (``provenance["parameters"]`` from a caller such as the command line, else
+    those of the ``fuse_tiles`` call), what the plan resolved (timepoints of the ``t`` axis, the
+    reference timepoint, channels, data type, blending) and the tiles read, by file or folder (their
+    common folder when there are many). Parallel write jobs record nothing here: the pyramid sums them up."""
+    from ..utils.provenance import append_step, data_reference, now, parameters_of, software
+    from ..utils.remote import is_remote
+
+    given = dict(provenance or {})
+    params = dict(given.get("parameters") or parameters_of(call))
+    params.update({"timepoints": [int(t) for t in plan.timepoints], "reference_timepoint": plan.reference_timepoint,
+                   "tiles": len(plan.tiles), "channels": list(plan.channels), "data_type": plan.data_type,
+                   "blend": plan.blend})
+    sources = tile_sources(plan.tiles)
+    if len(sources) <= 20:
+        inputs = [data_reference(s, "tile") for s in sources]
+    else:
+        first = sources[0]
+        folder = first.rsplit("/", 1)[0] if is_remote(first) else os.path.commonpath(sources)
+        inputs = [data_reference(folder, f"{len(sources)} tiles")]
+    label = plan.data_type == "label"
+    append_step(path, {
+        "name": "Allocate for parallel fusion" if allocate_only else ("Fuse label tiles" if label else "Fuse tiles"),
+        "category": "Allocation" if allocate_only else "Fusion",
+        "software": software(given.get("entry_point") or "zarrsmith.mosaic_manager.fuse_tiles"),
+        "parameters": params, **({"inputs": inputs} if inputs else {}), "ended": now()})
+
+
+def _write_provenance(path, plan: "FusionPlan", allocation: Dict[str, Any]) -> None:
+    """Record the working state of an output made by ``fuse_tiles(allocate_only=True)`` for its parallel
+    jobs: its ``allocation`` (see :func:`_allocation_record`) and the acquired timepoints its ``t`` axis
+    holds. Removed by ``zarrsmith pyramid`` once every job is done (its history is in the provenance)."""
     record = {"timepoints": list(plan.timepoints), "reference_timepoint": plan.reference_timepoint}
     if allocation is not None:
         record["allocation"] = allocation
@@ -1063,9 +1095,11 @@ def _write_provenance(path, plan: "FusionPlan", allocation: Optional[Dict[str, A
 
 def default_jobs_path(out: str | Path) -> Path:
     """Folder of the job records of an allocated output (see :func:`fusion_status`):
-    ``fused.ome.zarr`` -> ``fused.write_regions`` next to it."""
-    transforms = default_transforms_path(out)
-    return transforms.with_name(transforms.name[:-len(".transforms.json")] + ".write_regions")
+    ``fused.ome.zarr`` -> ``fused.write_regions`` next to it, the folder of every write record
+    (:mod:`zarrsmith.utils.write_records`)."""
+    from zarrsmith.utils.write_records import records_folder
+
+    return records_folder(out)
 
 
 def _record_job(out: Path, timepoints: Sequence[int], write_regions: Tuple[int, int]) -> Path:
@@ -1093,7 +1127,7 @@ def fusion_status(out: str | Path) -> List[str]:
         raise ValueError(f"{out} was not made by allocate_only=True: it has no parallel jobs to check.")
     done: Dict[int, Dict[int, set]] = {}
     folder = default_jobs_path(out)
-    for path in sorted(folder.glob("*.json")) if folder.is_dir() else []:
+    for path in sorted(folder.glob("t*.json")) if folder.is_dir() else []:  # r*.json: region records
         job = json.loads(path.read_text())
         k, n = job["write_regions"]
         for tp in job["timepoints"]:
@@ -1106,6 +1140,25 @@ def fusion_status(out: str | Path) -> List[str]:
         written = "; ".join(f"{sorted(ks)} of {n}" for n, ks in sorted(shares.items())) or "nothing"
         missing.append(f"timepoint {tp}: written {written}")
     return missing
+
+
+def finish_fusion_jobs(out: str | Path) -> Dict[str, Any]:
+    """Once every job has written ``out``, an output of ``fuse_tiles(allocate_only=True)``: remove its
+    working state, the allocation record and the job records (needed only until now), and return a
+    summary for its provenance (the allocation and the jobs). ``{}`` for an output that was not allocated."""
+    root = zarr.open_group(str(out), mode="r+")
+    record = dict(root.attrs.asdict().get(PROVENANCE_KEY) or {})
+    if not record.get("allocation"):
+        return {}
+    folder = default_jobs_path(out)
+    jobs = sorted(folder.glob("t*.json")) if folder.is_dir() else []
+    summary = {"allocation": record["allocation"], "jobs": [json.loads(path.read_text()) for path in jobs]}
+    for path in jobs:
+        path.unlink()
+    with contextlib.suppress(OSError):
+        folder.rmdir()
+    del root.attrs[PROVENANCE_KEY]
+    return summary
 
 
 def _allocation_record(plan: "FusionPlan", region: Sequence[int]) -> Dict[str, Any]:
@@ -1785,6 +1838,7 @@ def fuse_tiles(
     allocate_only: bool = False,
     write_regions: Optional[Tuple[int, int]] = None,
     plan: Optional["FusionPlan"] = None,
+    provenance: Optional[Dict[str, Any]] = None,
     **write_options,
 ):
     """Fuse ``tiles`` into an OME-Zarr image and return it as a ``ZarrManager``.
@@ -1998,6 +2052,9 @@ def fuse_tiles(
     :class:`~zarrsmith.mosaic_manager.fields.MultipleFieldsError` is raised before
     anything is read or written.
     """
+    # the call as received, for the output's provenance (callers such as the command line may give their
+    # own parameters and entry point in ``provenance``)
+    call = {k: v for k, v in locals().items() if k not in ("tiles", "skip", "plan", "tile_id", "provenance")}
     from ..microscope_manager.zarr_manager import ZarrManager
 
     if executor not in ("auto", "process", "thread"):
@@ -2131,8 +2188,9 @@ def fuse_tiles(
                 _write_display_windows(target, windows)
                 logger.info("Display window per channel: %s", windows)
         _write_sources(target, plan)
-        if allocation is not None or plan.n_available > 1:
+        if allocation is not None:  # working state, for the parallel jobs and the pyramid
             _write_provenance(target, plan, allocation)
+        _record_fusion_step(target, plan, call, provenance, allocate_only)
         done = True
     finally:
         if not done:

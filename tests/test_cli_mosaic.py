@@ -54,8 +54,9 @@ def test_fuse_in_parallel_jobs_writes_what_one_run_writes(acquisition, tmp_path,
             level0 = mm.ZarrManager(str(parallel)).data[0].compute()
             assert 0 < np.count_nonzero(level0) < np.count_nonzero(mm.ZarrManager(str(single)).data[0].compute())
             assert fusion.fusion_status(parallel) == ["timepoint 0: written [3] of 3"]
-            with pytest.raises(SystemExit, match="Still missing"):  # nothing built from an incomplete level 0
+            with pytest.warns(UserWarning, match="Still missing"):  # built, with a warning; the records stay
                 _run(monkeypatch, "pyramid", "-z", str(parallel))
+            assert fusion.fusion_status(parallel) == ["timepoint 0: written [3] of 3"]
     assert fusion.fusion_status(parallel) == []
     _run(monkeypatch, "pyramid", "-z", str(parallel))
 

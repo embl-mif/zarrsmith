@@ -46,7 +46,6 @@ logger = logging.getLogger("zarrsmith")
 Extent = Literal["union", "same", "intersection"]
 
 # Root attribute recording the applied correction in the output store.
-PROVENANCE_KEY = "zarrsmith_chromatic_shift"
 
 # Extra planes read around each crop so the Gaussian derivative has context.
 _FILTER_MARGIN = 3
@@ -747,8 +746,8 @@ def write_chromatic_shift_corrected(
     Every output array copies its source's chunks, shards, codecs, fill value
     and dimension names, and every group copies its source attributes, so
     the output has the structure of the input with only the Z size changed.
-    The applied correction is recorded in the root attribute
-    ``zarrsmith_chromatic_shift``.
+    The applied correction is recorded as the ``parameters`` of a "Correct chromatic shift" step in the
+    output's provenance (``provenance:steps``).
 
     Image datasets whose channel count matches ``shifts`` are corrected
     channel by channel. Datasets without a channel axis (labels) follow the
@@ -822,6 +821,12 @@ def write_chromatic_shift_corrected(
                         "coarse_shifts", "spread", "n_regions_used")
             if key in report
         }
-    root.attrs[PROVENANCE_KEY] = provenance
+    # What was done, as a step of the output's history (which it copied from the source).
+    from .provenance import append_step, data_reference, now, software
+
+    source = getattr(source_root.store, "root", None) or getattr(source_root.store, "path", None)
+    append_step(root, {"name": "Correct chromatic shift", "category": "Registration",
+                       "software": software("zarrsmith.utils.chromatic_shift.write_chromatic_shift_corrected"), "parameters": provenance,
+                       **({"inputs": [data_reference(source, "image")]} if source else {}), "ended": now()})
     logger.info("Chromatic shift corrected dataset written to %s (shifts %s).", path, provenance["shifts"])
     return root

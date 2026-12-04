@@ -1203,8 +1203,8 @@ class ZarrManager(MicroscopeManager):
 
         Combines :meth:`estimate_chromatic_shift` (``estimate_kwargs``) and
         :meth:`apply_chromatic_shift`: the shift measured at ``timepoint`` is
-        applied to every timepoint. The estimate report is stored in the output
-        root attribute ``zarrsmith_chromatic_shift``.
+        applied to every timepoint. The estimate report is recorded in the output's
+        provenance, in the ``parameters`` of its "Correct chromatic shift" step.
         """
         from ..utils.output_path import output_refusal
 

@@ -14,6 +14,7 @@ import dask.array as da
 import numpy as np
 
 from .axes import SPATIAL_AXIS_SET, UNRECORDED_SCALE_KEY, metadata_axes, spatial_axes_in_order
+from .provenance import records
 from .translation import drop_axes
 
 
@@ -355,6 +356,8 @@ def threshold_labels(image, channel, *, level: int = 0, method: str = "otsu", fa
     return _array_manager(out_levels, metadata)
 
 
+@records("Threshold", "Segmentation", output="path", inputs=(("image", "image"),),
+         inherit="image", drop=("cutoffs",), result_key="result")
 def threshold_to_zarr(image, channel, path, *, level: int = 0, factor: float = 1.0, otsu_level: int | None = None,
                       threshold=None, cutoffs=None, roi=None, physical: bool = False, levels: str = "all",
                       dtype="uint32", zarr_format: int | None = None, overwrite: bool = False) -> dict:
@@ -363,9 +366,9 @@ def threshold_to_zarr(image, channel, path, *, level: int = 0, factor: float = 1
     Without ``roi``, the whole image (:func:`threshold_labels`, ``levels`` as there); with ``roi``, that region
     only (:func:`threshold_region`), written at its position with the pyramid of the image from ``level`` on.
     The threshold is ``cutoffs`` when already computed, else :func:`threshold_cutoffs`. The output is in the
-    image's format unless ``zarr_format``. Returns the record of what was done, also written to the output's
-    attributes as ``zarrsmith_threshold``: method, channel, levels, factor, the threshold per timepoint, the
-    region and the number of objects (the highest id)."""
+    image's format unless ``zarr_format``. Returns the record of what was done, also recorded in the output's
+    provenance (the ``result`` of its threshold step): method, channel, levels, factor, the threshold per
+    timepoint, the region and the number of objects (the highest id)."""
     import zarr
 
     _, c = _channel_axes(image, channel, level)
@@ -391,7 +394,6 @@ def threshold_to_zarr(image, channel, path, *, level: int = 0, factor: float = 1
         fmt = int(zarr_format or image.metadata.get("zarr_format") or 3)
         labels.to_zarr(str(path), zarr_format=fmt, ngff_version="0.4" if fmt == 2 else "0.5",
                        drop_singleton=False, overwrite=overwrite, progress=False)
-    zarr.open_group(str(path), mode="r+").attrs["zarrsmith_threshold"] = record
     return record
 
 

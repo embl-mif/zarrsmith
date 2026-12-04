@@ -17,6 +17,15 @@ from zarrsmith.utils.labels import (filter_labels, fit_shape, format_limits, gri
 from zarrsmith.utils.measure import measure_labels
 
 
+def _threshold_record(path):
+    """What threshold did: the result of the image's last provenance step."""
+    from zarrsmith.utils.provenance import steps_of
+
+    step = steps_of(path)[-1]
+    assert step["name"] == "Threshold"
+    return step["parameters"]["result"]
+
+
 def _image(path, axes="czyx", shape=(2, 8, 64, 96), levels=3, translated=True):
     data = np.full(shape, 100, np.uint16)
     index = {a: i for i, a in enumerate(axes)}
@@ -262,14 +271,14 @@ def test_threshold_command_line_otsu_level_region_dry_run_and_record(tmp_path, c
 
     cli.main(["threshold", "-i", str(img), "-z", str(tmp_path / "all.ome.zarr"), "-c", "DAPI", "--otsu_level", "2",
               "-fa", "1.1"])
-    record = zarr.open_group(str(tmp_path / "all.ome.zarr"), mode="r").attrs["zarrsmith_threshold"]
+    record = _threshold_record(str(tmp_path / "all.ome.zarr"))
     assert record["otsu_level"] == 2 and record["factor"] == 1.1 and record["objects"] == 4
     assert record["cutoffs"] == [1.1 * v for v in otsu_thresholds(mm.ZarrManager(str(img), mode="r"), "DAPI", level=2)]
 
     cli.main(["threshold", "-i", str(img), "-z", str(tmp_path / "roi.ome.zarr"), "-c", "DAPI",
               "-roi", "y=5:25.5;x=5:25", "--threshold", "500"])
     roi = mm.ZarrManager(str(tmp_path / "roi.ome.zarr"), mode="r")
-    record = zarr.open_group(str(tmp_path / "roi.ome.zarr"), mode="r").attrs["zarrsmith_threshold"]
+    record = _threshold_record(str(tmp_path / "roi.ome.zarr"))
     assert record["method"] == "given" and record["roi"]["y"] == [5, 26] and record["objects"] == 1
     assert roi.data[0].shape == (8, 21, 20) and roi.metadata["translations"][0]["y"] == pytest.approx(7.5)
     assert len(roi.data) == 3  # the pyramid of the image from the level on
@@ -312,7 +321,7 @@ def test_an_image_without_a_channel_axis_is_one_channel(tmp_path, capsys):
 
     # the command line: no -c needed; a several-channel image asks for one, in one line
     cli.main(["threshold", "-i", str(tmp_path / "one.ome.zarr"), "-z", str(tmp_path / "cli.ome.zarr")])
-    assert zarr.open_group(str(tmp_path / "cli.ome.zarr"), mode="r").attrs["zarrsmith_threshold"]["objects"] == 4
+    assert _threshold_record(str(tmp_path / "cli.ome.zarr"))["objects"] == 4
     with pytest.raises(SystemExit, match="has 2 channels: choose one"):
         cli.main(["threshold", "-i", str(tmp_path / "two.ome.zarr"), "-z", str(tmp_path / "x.ome.zarr"), "-dr"])
 

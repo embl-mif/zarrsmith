@@ -18,6 +18,7 @@ from zarrsmith.utils.downsampling import normalize_spatial_factor
 from zarrsmith.utils.labels import resolve_channel
 from zarrsmith.utils.ngff import DEFAULT_COMPRESSOR, DEFAULT_SHARD_TARGET_MB
 from zarrsmith.utils.output_path import has_content, output_refusal
+from zarrsmith.utils.provenance import parameters_of, records
 from zarrsmith.utils.remote import is_remote
 from zarrsmith.cli.__arguments import (
     _parse_arguments,
@@ -174,6 +175,7 @@ def _resolve_zarr_manager(input_path: str, microscope: Optional[str] = None):
         )
     return found
 
+@records("Convert to OME-Zarr", "Conversion")
 def zarr_convert(
     input_path, 
     zarr_path, 
@@ -714,6 +716,8 @@ def mosaic_convert(
     allocate_only: bool = False,
     write_regions: Optional[Any] = None,
     tile_stores: Optional[List[str]] = None,
+    entry_point: str = "zarrsmith fuse",
+    provenance_parameters: Optional[Dict[str, Any]] = None,
 ):
     """Fuse a mosaic into an OME-Zarr image (CLI helper for ``zarrsmith fuse``).
 
@@ -758,6 +762,7 @@ def mosaic_convert(
     the napari widget shows them) and returns ``True`` without writing anything (camera
     registration, which reads the images, is skipped).
     """
+    call = dict(locals())  # the options as given, for the output's provenance
     from zarrsmith.mosaic_manager import (default_transforms_path, fuse_tiles, plan_fusion, reader_options,
                                           transforms_document, write_transforms)
     from zarrsmith.mosaic_manager.fusion import SIGMOID_STEEPNESS, default_fusion_levels
@@ -954,6 +959,8 @@ def mosaic_convert(
         tile_id=mosaic.tile_id,
         source=str(input_path),
         allocate_only=allocate_only,
+        provenance={"entry_point": entry_point, "parameters": provenance_parameters
+                    or parameters_of(call, drop=("entry_point", "provenance_parameters"))},
         **write_kwargs,
     )
     if allocate_only:
@@ -1104,6 +1111,8 @@ def fuse_labels_single(args):
     print(f"Fusing label tiles {args.input_path} -> {args.zarr_path}")
     kwargs = _fusion_kwargs(args)
     kwargs["microscope"] = "zarr"
+    kwargs["entry_point"] = "zarrsmith fuse-labels"
+    kwargs["provenance_parameters"] = parameters_of(args)  # the command's own options (e.g. --tiles_csv)
     tiles_csv, step = kwargs.pop("tiles_csv", None), kwargs.pop("label_offset_step", None)
     if tiles_csv is not None:
         kwargs["label_offsets"], names = _offsets_from_tiles_csv(tiles_csv, int(step), args.input_path,
@@ -1167,6 +1176,7 @@ def _derived_write(manager, args, source_metadata) -> None:
     print(f"Wrote {args.zarr_path}: axes {manager.metadata['axes']}, {len(manager.data)} level(s)")
 
 
+@records("Project", "Projection", "zarrsmith project")
 def project_single(args):
     """``zarrsmith project``."""
     from zarrsmith.utils.labels import project
@@ -1216,6 +1226,7 @@ def _channel_or_exit(command: str, spec, image) -> int:
         sys.exit(f"zarrsmith {command}: error: {error}")
 
 
+@records("Mask a channel", "Masking", "zarrsmith mask", inputs=(("input_path", "image"), ("labels", "labels")))
 def mask_single(args):
     """``zarrsmith mask``."""
     from zarrsmith.utils.labels import mask_channel
@@ -1264,6 +1275,8 @@ def bioimage_archive_zip_single(args):
           f"{out.name[:-len('.zip')]}/")
 
 
+@records("Filter labels", "Filtering", "zarrsmith filter-labels", inputs=(("labels", "labels"), ("table", "table")),
+         outputs=(("output_csv", "kept rows"),), inherit="labels")
 def filter_labels_single(args):
     """``zarrsmith filter-labels``."""
     from zarrsmith.utils.labels import filter_labels, parse_limits
@@ -1563,6 +1576,7 @@ def chromatic_shift_batch(args):
 # Pixel size: resample / resample --batch
 # ---------------------------------------------------------------------------
 
+@records("Resample", "Resampling")
 def resample_zarr(
     input_path: str,
     zarr_path: str,
@@ -1671,6 +1685,7 @@ def allocate_single(args):
         extra_attributes=args.attrs,
         name=args.name,
         overwrite=args.overwrite,
+        track_writes=False if args.track_writes is None else (args.track_writes or True),
         **compression,
     )
     level0 = root["0"]
@@ -1688,26 +1703,50 @@ def _pyramid_groups(z, groups) -> List[Optional[str]]:
 
 
 def pyramid_single(args):
-    """Runmode building the pyramid of an OME-Zarr image in place."""
-    from zarrsmith.mosaic_manager.fusion import PROVENANCE_KEY, fusion_status
+    """Runmode building the pyramid of an OME-Zarr image in place. Each image built records a step in its
+    provenance. When parallel jobs wrote level 0 (``fuse --allocate_only``, ``allocate --track_writes``):
+    if every one of them is recorded, their working state (allocation, job and region records) is summed
+    up in that step and removed, as it was needed only until now; if some of level 0 is missing, a warning
+    lists it, the step records it, and the state is kept so the missing jobs can still run (then build
+    the pyramid again)."""
+    from zarrsmith.mosaic_manager.fusion import PROVENANCE_KEY, finish_fusion_jobs, fusion_status
+    from zarrsmith.utils.provenance import recording
+    from zarrsmith.utils.write_records import finish_tracking, tracking, write_status
 
     z = mm.ZarrManager(path=str(args.zarr_path), mode="r+")
-    if (z.root.attrs.asdict().get(PROVENANCE_KEY) or {}).get("allocation"):  # made by fuse --allocate_only
-        missing = fusion_status(args.zarr_path)
-        if missing and not args.allow_incomplete:
-            raise SystemExit(f"{args.zarr_path}: level 0 is not complete, so nothing is built. Still missing:\n  "
-                             + "\n  ".join(missing) + "\nRun those jobs (--write_regions), or pass "
-                             "--allow_incomplete to build the pyramid anyway.")
-    for group in _pyramid_groups(z, args.group):
+    groups = _pyramid_groups(z, args.group)
+    missing = {}  # group -> what level 0 still lacks
+    if (z.root.attrs.asdict().get(PROVENANCE_KEY) or {}).get("allocation"):  # fuse --allocate_only
+        missing[None] = fusion_status(args.zarr_path)
+    tracked = {group for group in groups if tracking(z.root, group)}  # allocate --track_writes
+    for group in tracked:
+        missing[group] = missing.get(group, []) + write_status(args.zarr_path, group=group)
+    for group, lines in missing.items():
+        if lines:
+            where = args.zarr_path if group is None else f"{args.zarr_path}/{group}"
+            warnings.warn(f"{where}: level 0 is not complete, so its pyramid is built from an incomplete level 0. "
+                          "Still missing:\n  " + "\n  ".join(lines) + "\nThe records of the parallel jobs are "
+                          "kept: run the missing jobs, then build the pyramid again.", UserWarning, stacklevel=2)
+
+    for group in groups:
         print(f"\n--->Building the pyramid of {args.zarr_path}{'' if group is None else '/' + group}")
-        z.populate_pyramid(
-            group=group,
-            num_levels=args.num_levels,
-            downscale_factor=_single_or_tuple(args.downscale_factor),
-            method=args.method,
-            start_level=args.start_level,
-            num_workers=args.num_workers,
-        )
+        with recording(args.zarr_path, "Build pyramid", "Pyramid", "zarrsmith pyramid", group=group,
+                       parameters=parameters_of(args, drop=("zarr_path", "group")) | {"group": group}) as step:
+            z.populate_pyramid(
+                group=group,
+                num_levels=args.num_levels,
+                downscale_factor=_single_or_tuple(args.downscale_factor),
+                method=args.method,
+                start_level=args.start_level,
+                num_workers=args.num_workers,
+            )
+            if missing.get(group):  # kept: the missing jobs can still run
+                step["parameters"]["incomplete_level0"] = missing[group]
+            else:  # complete: the parallel jobs' state becomes this step's history, then goes
+                if group in tracked:
+                    step["parameters"]["parallel_writes"] = finish_tracking(args.zarr_path, group=group)
+                if group is None and None in missing:
+                    step["parameters"]["parallel_fusion"] = finish_fusion_jobs(args.zarr_path)
     print(f"Saved {args.zarr_path}")
 
 
@@ -1744,7 +1783,13 @@ def main(argv=None):
         "zip": zip_single,
         "bioimage_archive_zip": bioimage_archive_zip_single,
     }
-    runners[args.mode](args)
+    # every step this run writes names the command that ran, e.g. "zarrsmith fuse-labels"
+    from zarrsmith.utils.provenance import running_as
+
+    name = str(args.renamed_to or args.command).replace("zarrsmith ", "").replace("_", "-")
+    command = f"zarrsmith {name}" + (" --batch" if args.mode.endswith("_batch") else "")
+    with running_as(command):
+        runners[args.mode](args)
 
 if __name__ == "__main__":
     main()

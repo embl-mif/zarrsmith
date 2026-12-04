@@ -434,8 +434,9 @@ PARALLEL_HELP = """\
          1/N ... N/N together cover the timepoints they are given. A job split by timepoint only
          writes every region of its timepoints: --write_regions (no K/N) --timepoints 40 41 ...
       3. zarrsmith pyramid -z OUTPUT, once every job is done, builds the levels and display windows.
-         Every job leaves a record next to the output (OUTPUT.write_regions/): the pyramid step lists
-         the timepoints and shares still missing, and builds nothing until they are written.
+         Every job leaves a record next to the output (OUTPUT.write_regions/): the pyramid step warns
+         about the timepoints and shares still missing and keeps the records, so those jobs can still run
+         (then build the pyramid again); once every job is recorded, the records are removed.
 """
 
 
@@ -1204,6 +1205,12 @@ def _add_allocate_arguments(parser):
          help='Custom group attributes as a JSON object (or a .json file), e.g. \'{"t_range": [0, 10]}\'. Stored '
               'next to the NGFF metadata.')
     _add(meta, '-n', '--name', help="Name of the image in the metadata. Default: the template's.")
+    jobs = _section(parser, 'Parallel writers')
+    _add(jobs, '--track_writes', nargs='*', type=int, default=None, metavar='T',
+         help='The image will be written by parallel jobs that record each region they write (ZarrSmith\'s '
+              'region writers do it themselves; other writers call zarrsmith.utils.write_records.record_region). '
+              'zarrsmith pyramid warns about the write blocks of level 0 not recorded yet for these timepoints, '
+              'and keeps the records until they all are. Without a value: every timepoint.')
     _run_section(parser, dry_run=False)
 
 
@@ -1249,10 +1256,6 @@ def _add_pyramid_arguments(parser):
     perf = _section(parser, 'Performance')
     _add(perf, '-nw', '--num_workers', type=int, default=None,
          help='Number of threads. Default: half of the available cores, capped at 8.')
-    run = _section(parser, 'Run')
-    _add(run, '--allow_incomplete', action='store_true',
-         help='For an output of fuse --allocate_only: build the pyramid even though some jobs have not written '
-              'their regions yet (by default the missing ones are listed and nothing is built).')
 
 
 # ---- segment and measure: project, threshold, mask, measure, filter-labels ---------------
@@ -1278,7 +1281,7 @@ THRESHOLD_HELP = """\
     region (with the threshold of the whole image, so as the whole image would be): the output
     is that region, placed at its position, with the pyramid of the image from --level on.
     --dry_run prints the threshold and writes nothing. The threshold used is recorded in the
-    output's attributes (zarrsmith_threshold).
+    output's provenance (provenance:steps, the result of its threshold step).
 
     Examples:
       zarrsmith threshold -i image.ome.zarr -z nuclei.ome.zarr -c DAPI

@@ -12,6 +12,7 @@ from qtpy.QtCore import Qt, QTimer
 from qtpy.QtWidgets import QWidget, QVBoxLayout, QLabel, QToolButton
 
 from zarrsmith.microscope_manager.readers import READERS
+from zarrsmith.utils.provenance import records
 from zarrsmith.utils.axes import recorded_voxel_size, spatial_axes_in_order
 from zarrsmith.utils.chunks import default_num_levels, output_summary_line
 from ._batch_csv import append_batch_csv, same_path, split_zarr_name
@@ -310,6 +311,8 @@ def _compact_advanced_rows(widget, insert_after):
     return rows
 
 
+@records("Convert to OME-Zarr", "Conversion", "napari: Converter Plugin", output="output_path",
+         inputs=(("path", "image"),), inherit="path", drop=("reader",))
 def _run_conversion(
     reader,
     path,
