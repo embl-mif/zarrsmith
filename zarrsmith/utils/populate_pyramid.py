@@ -237,7 +237,7 @@ def populate_pyramid(
     of the ``multiscales`` block, and every other group attribute, is kept.
     """
     group = resolve_group(root, group_name)
-    label = group_name or "/"
+    label = group_name or group.name or "/"  # e.g. "/labels/nuclei" when given that group as root
     multiscales_all = copy.deepcopy(_get_group_multiscales(group) or [])
     if not multiscales_all or not multiscales_all[0].get("datasets"):
         raise ValueError(f"Group {label!r} has no multiscales metadata.")

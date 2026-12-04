@@ -10,10 +10,12 @@ import zarrsmith.microscope_manager as mm
 # Read a source dataset
 source = mm.ViventisManager("path/to/Position_1")
 
-# Build a pyramid in memory
+# Build a pyramid in memory (lazily: nothing is computed yet)
 source.build_pyramid(num_levels=3)
 
 # Export to OME-Zarr (default: NGFF v0.5 / zarr v3)
+# Level 0 is written first, then each coarser level from the one above it on disk;
+# see "Parallel writing" in Advanced writing options
 # An existing output is refused; see "Existing outputs" in Advanced writing options
 source.to_zarr("output.zarr")
 

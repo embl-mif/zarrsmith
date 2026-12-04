@@ -52,7 +52,8 @@ dataset.to_zarr("out.zarr", shards=(1, 1, 8, 2160, 4096))
 zarrsmith convert -i INPUT -m opera -z OUT.zarr -sh auto -stm 256 -sea t c   # or: -sh none to disable
 ```
 
-- `shards="auto"` picks a shard shape per pyramid level and leaves small levels unsharded.
+- `shards="auto"` picks a shard shape per pyramid level and leaves small levels unsharded. For a pyramid made by `build_pyramid` (always the case with `zarrsmith convert` and the napari converter), this applies to level 0; each coarser level takes level 0's chunk and shard layout, with the chunks adjusted to divide the level evenly (e.g. 255 instead of 256 pixels) and shards of at most as many chunks as level 0's, as `zarrsmith pyramid` and `fuse` do (see [Parallel writing](#parallel-writing)).
+- `chunks` (or `--chunk_size`) is likewise exact on level 0 of such a pyramid and adjusted on the coarser levels.
 - `shard_exclude_axes` lists axes that `"auto"` never merges chunks along. It defaults to `t c`, so each timepoint and channel stays in its own shard. Use `none` (CLI/CSV) or `()` (Python) to allow every axis to merge. An explicit shard shape is always used exactly as given.
 - `shard_target_mb` is the largest uncompressed size of a shard: `"auto"` groups as many whole chunks as fit within it, so a shard is never larger (e.g. 500 MB for a 512 MB target with 4 MB chunks). The default is 512 MB (256 MB for fusion). Larger shards mean fewer files but more memory per write thread (see below).
 
@@ -102,14 +103,15 @@ zarrsmith convert -i INPUT -m opera -z OUT.zarr -nw 4
 How it works:
 
 - **Sharded levels** are written one whole shard per task, so threads never touch the same file and no locking is needed. Each thread holds one shard in memory, so the thread count is automatically reduced to fit in about half of the free RAM, and a warning is shown if that limits parallelism. If it does, use smaller shards (a lower `shard_target_mb`).
-- **All pyramid levels are written in a single pass**, so the source data is read once instead of once per level. This matters most for slow sources such as files on a network drive.
+- **A pyramid made by `build_pyramid` is written as the fusion writes one**: level 0 first, then each coarser level from the level above it on disk, one shard (or chunk) per task, as [`zarrsmith pyramid`](cli.md) does. Memory therefore depends on the shard size, not on the size of the image. Computing every level in one pass instead would keep blocks of level 0 in memory until the coarser levels that need them are written, which can exceed the RAM of even a large server on images of a few TB. The source is still read once, for level 0, which matters most for slow sources such as files on a network drive.
+- **Levels supplied by the reader** (a file that already holds a pyramid, read without `build_pyramid`), levels given one `chunks` or `shards` shape each, and `compute=False` are written as given, all levels in one pass.
 - With `compute=False`, `to_zarr` returns the unevaluated dask tasks instead of writing, and `num_workers` does not apply: you run them with your own scheduler.
 
 Writing speed is also bounded by how fast the source can be read and decoded, which `num_workers` does not change.
 
 ## Progress bar
 
-`to_zarr` shows a [tqdm](https://tqdm.github.io/) progress bar (in a terminal or a notebook) while the arrays are written, labelled with the dataset being written (`raw`, a group or a label). The CLI shows it too. All pyramid levels of a dataset share one bar, because they are computed in a single pass.
+`to_zarr` shows a [tqdm](https://tqdm.github.io/) progress bar (in a terminal or a notebook) while the arrays are written, labelled with the dataset being written (`raw`, a group or a label). The CLI shows it too. A pyramid made by `build_pyramid` shows one bar for level 0, then one per coarser level; levels written as given share one bar, because they are computed in a single pass.
 
 ```python
 dataset.to_zarr("out.zarr")                    # progress bar on (default)
