@@ -15,6 +15,7 @@ from qtpy.QtWidgets import QLabel, QPushButton, QVBoxLayout, QWidget
 from zarrsmith import mosaic_manager as mos
 from zarrsmith.mosaic_manager.fusion import ALL_TIMEPOINTS
 from zarrsmith.mosaic_manager.tile import series_keys
+from zarrsmith.utils.remote import is_remote, remote_name
 from ._batch_csv import append_batch_csv, same_path, split_zarr_name
 from ._layout import (compact_row, compose_dock, enable_drag_and_drop, make_button_holder, make_collapsible_toggle,
                       make_log_pane, make_section, make_title)
@@ -118,13 +119,17 @@ def field_summary(mosaic) -> str:
 def default_output(input_path: Path, projection: Optional[str], ds: Sequence[int],
                    field: Optional[str] = None) -> Path:
     """``<folder>/<name>_MIP_ds8-8.ome.zarr`` (projection) or ``<name>_3D_ds4-8-8.ome.zarr``,
-    with ``_<field>`` before the suffix when one ``field`` of several is fused."""
-    input_path = Path(input_path)
+    with ``_<field>`` before the suffix when one ``field`` of several is fused. Outputs are local:
+    the output of a remote input (``s3://...``) goes to the home folder."""
     if projection is None:
         kind = "3D_ds" + "-".join(str(v) for v in ds)
     else:
         kind = ("MIP" if projection == "max" else "SIP") + "_ds" + "-".join(str(v) for v in ds[1:])
     tag = f"_{field}" if field else ""
+    if is_remote(input_path):
+        name = split_zarr_name(remote_name(input_path))[1]  # tiles/ -> tiles, tile.ome.zarr -> tile
+        return Path.home() / f"{name}_{kind}{tag}.ome.zarr"
+    input_path = Path(input_path)
     if is_czi(input_path):  # next to the file
         return input_path.parent / f"{input_path.stem}_{kind}{tag}.ome.zarr"
     return input_path / f"{input_path.name}_{kind}{tag}.ome.zarr"
@@ -594,7 +599,7 @@ def batch_row(*, input_path, microscope: str, output, values: dict, all_groups: 
         })
     return {
         **zarr_columns,
-        "input": str(Path(input_path)),
+        "input": str(input_path) if is_remote(input_path) else str(Path(input_path)),
         "microscope": microscope,
         "output": str(Path(output)),
         "downsample": f"{values['ds_z']} {values['ds_y']} {values['ds_x']}",
@@ -750,9 +755,19 @@ def mosaic_widget():
                               "as in the images stitched by Harmony."},
     )
     def load_widget(microscope="luxendo", input_path: Path = Path(), flatfield: bool = True):
-        if not input_path or not (Path(input_path).is_dir() or (is_czi(input_path) and Path(input_path).is_file())):
+        # a remote address stays text: the FileEdit's Path turns s3://bucket into s3:/bucket
+        typed = load_widget.input_path.line_edit.value.strip()
+        if is_remote(typed):
+            if microscope != "zarr":
+                print(f"{typed} is a remote address: only folders of OME-Zarr stores (microscope 'zarr') "
+                      "are read remotely. Read raw acquisitions from a local or mounted folder.")
+                return
+            input_path = typed
+        elif not input_path or not (Path(input_path).is_dir() or (is_czi(input_path) and Path(input_path).is_file())):
             print("Select the acquisition folder or .czi file first.")
             return
+        else:
+            input_path = Path(input_path)
         _capture()
         print(f"Scanning {input_path} ...")
         reader = MOSAIC_READERS[microscope]
@@ -764,7 +779,7 @@ def mosaic_widget():
         def _done(mosaic):
             state["mosaic"] = mosaic
             state["flatfield"] = options.get("flatfield")
-            _populate(mosaic, Path(input_path))
+            _populate(mosaic, input_path)
             _busy(False)
             _release()
 

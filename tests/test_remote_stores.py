@@ -140,6 +140,13 @@ def test_remote_stores_are_read_only(served, tmp_path):
     assert not (folder / "copy.ome.zarr").exists()
 
 
+def test_a_missing_remote_store_names_the_endpoint(served):
+    # e.g. s3://idr/... read from AWS when the bucket is on another S3 service: no group there
+    _, url = served
+    with pytest.raises(FileNotFoundError, match="endpoint_url"):
+        mm.ZarrManager(f"{url}/missing.ome.zarr")
+
+
 def test_cli_commands_read_remote_inputs(served, tmp_path, monkeypatch):
     folder, url = served
     data = _image(folder)
