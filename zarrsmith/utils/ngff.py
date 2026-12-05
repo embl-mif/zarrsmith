@@ -444,24 +444,87 @@ def _resolve_write_chunks(
     return [_rechunk_to_shape(arr, c) for arr, c in zip(data_levels, chunks)]
 
 
+_PROC_CGROUP = "/proc/self/cgroup"
+_CGROUP_ROOT = "/sys/fs/cgroup"
+
+
+def _read_int(path: str) -> int | None:
+    try:
+        with open(path, encoding="ascii") as handle:
+            text = handle.read().strip()
+    except OSError:
+        return None
+    return int(text) if text.isdigit() else None  # "max" (cgroup v2) means no limit
+
+
+def _stat_value(path: str, key: str) -> int:
+    try:
+        with open(path, encoding="ascii") as handle:
+            for line in handle:
+                name, _, value = line.partition(" ")
+                if name == key:
+                    return int(value)
+    except (OSError, ValueError):
+        pass
+    return 0
+
+
+def _cgroup_available_bytes() -> int | None:
+    """Memory this process may still use under its cgroup limits (a Slurm job's ``--mem``, a
+    container's limit), or ``None`` without a limit. The whole machine's free memory, which
+    psutil reports, can be far more than a job is allowed to use. Reclaimable file cache
+    counts as free, as in psutil's figure."""
+    try:
+        with open(_PROC_CGROUP, encoding="ascii") as handle:
+            lines = handle.read().splitlines()
+    except OSError:
+        return None
+    candidates = []
+    for line in lines:
+        _, controllers, path = line.split(":", 2)
+        if controllers == "":  # cgroup v2
+            root, files = _CGROUP_ROOT, ("memory.max", "memory.current", "memory.stat", "inactive_file")
+        elif "memory" in controllers.split(","):  # cgroup v1
+            root, files = f"{_CGROUP_ROOT}/memory", ("memory.limit_in_bytes", "memory.usage_in_bytes",
+                                                     "memory.stat", "total_inactive_file")
+        else:
+            continue
+        parts = [p for p in path.split("/") if p]
+        # the limit may be set on the group or on any group above it (e.g. the Slurm job above its step)
+        for depth in range(len(parts), -1, -1):
+            folder = "/".join([root, *parts[:depth]])
+            limit = _read_int(f"{folder}/{files[0]}")
+            usage = _read_int(f"{folder}/{files[1]}")
+            if limit is None or usage is None or limit >= 1 << 60:
+                continue
+            candidates.append(max(0, limit - usage + _stat_value(f"{folder}/{files[2]}", files[3])))
+    return min(candidates) if candidates else None
+
+
 def _available_memory_mb() -> float:
-    """Free RAM in MB, or a fixed fallback budget when psutil is missing."""
+    """Free RAM in MB, within this process's cgroup limit (e.g. a Slurm job's ``--mem``), or a
+    fixed fallback budget when neither psutil nor a limit is known."""
+    free = []
     try:
         import psutil
 
-        return psutil.virtual_memory().available / (1024 * 1024)
+        free.append(psutil.virtual_memory().available)
     except Exception:
+        pass
+    limited = _cgroup_available_bytes()
+    if limited is not None:
+        free.append(limited)
+    if not free:
         return FALLBACK_MEMORY_BUDGET_MB / DEFAULT_MEMORY_FRACTION
+    return min(free) / (1024 * 1024)
 
 
-def _resolve_num_workers(cfg: ZarrWriteConfig, block_bytes: int = 0, copies: int = 2) -> int:
+def _resolve_num_workers(cfg: ZarrWriteConfig, block_bytes: int = 0) -> int:
     """Number of write threads for ``cfg``, limited by the in-flight block size.
 
     ``block_bytes`` is the uncompressed size of the largest block a worker
     holds at once (a whole shard for sharded levels, ``0`` otherwise). Each
-    worker may also hold a compressed copy, hence ``copies=2``; a worker that
-    computes its block from a lazy source also holds the source window it reads
-    (``copies=3``, see :func:`_store_by_blocks`).
+    worker may also hold a compressed copy, hence the factor of 2.
     """
     if cfg.num_workers is not None:
         if int(cfg.num_workers) < 1:
@@ -473,7 +536,7 @@ def _resolve_num_workers(cfg: ZarrWriteConfig, block_bytes: int = 0, copies: int
 
     if block_bytes > 0:
         budget = _available_memory_mb() * DEFAULT_MEMORY_FRACTION * 1024 * 1024
-        fit = max(1, int(budget // (int(copies) * block_bytes)))
+        fit = max(1, int(budget // (2 * block_bytes)))
         if fit < workers:
             if cfg.num_workers is not None or fit == 1:
                 warnings.warn(
@@ -506,7 +569,7 @@ def _run_stores(tasks, cfg: ZarrWriteConfig, block_bytes: int = 0, desc: str | N
 
     All levels are computed in a single dask pass so shared upstream work (for
     example reading the source file) happens once instead of once per level.
-    The writers of zarrsmith do not use it (see :func:`_store_by_blocks`).
+    The writers of zarrsmith do not use it (see :func:`_store_by_slabs`).
     With ``cfg.compute`` false the unevaluated tasks are returned unchanged.
     ``desc`` labels the progress bar (see ``ZarrWriteConfig.progress``).
     """
@@ -537,77 +600,263 @@ def _block_regions(shape: Sequence[int], block: Sequence[int]):
         yield tuple(slice(s, min(s + int(b), int(n))) for s, b, n in zip(starts, block, shape))
 
 
-def _store_region(arr, target: zarr.Array, region: tuple[slice, ...]) -> None:
-    """Compute ``region`` of ``arr`` on its own (only the source it needs) and write it in one go.
-
-    ``arr`` is a dask array, or a function returning the data of a region (a dask or
-    NumPy array of the region's shape)."""
-    data = arr(region) if callable(arr) else arr[region]
-    if isinstance(data, da.Array):
-        data = data.compute(scheduler="synchronous")
-    target[region] = np.asarray(data)
+def _write_block(target: zarr.Array, region: tuple[slice, ...], data: np.ndarray) -> None:
+    """Write ``data``, the values of ``region`` (whole files of ``target``), in one go: every
+    write of :func:`_store_by_slabs` goes through here."""
+    target[region] = data
 
 
-def _store_by_blocks(stores, cfg: ZarrWriteConfig, desc: str | None = None,
-                     task_bytes: int | None = None) -> None:
-    """Write each ``(source, zarr array, block shape)`` of ``stores``, one block per task.
+def _region_pixels(region: Sequence[slice]) -> int:
+    return math.prod(r.stop - r.start for r in region)
 
-    ``source`` is a dask array of the zarr array's shape, or a function returning the data
-    of a region (see :func:`_store_region`). ``task_bytes`` is the peak memory of one task,
-    when it is known better than the default estimate (the block, its encoded copy and
-    about a block of source).
 
-    This is how the fusion writes level 0: a task computes one block (a shard, or whole
-    chunks) from the lazy array, reading only the source that block needs, writes it and
-    lets go of it. At most ``2 * workers`` blocks are in flight, and the workers are
-    limited to what fits in memory, so the memory used depends on the block size, not on
-    the size of the image. One dask pass over a whole level would instead let the
-    scheduler read source chunks long before the blocks that need them are written:
-    source chunks that do not line up with the output blocks are then held until every
-    block they feed is done, which on images of a few TB outgrows the RAM of a large
-    server. The price is that a source chunk straddling several blocks is read once per
-    block.
+def _region_blocks(region: Sequence[slice], block: Sequence[int]) -> int:
+    return math.prod(-(-(r.stop - r.start) // int(b)) for r, b in zip(region, block))
+
+
+def _halve_region(region: tuple[slice, ...], block: Sequence[int]):
+    """Split ``region`` (whole blocks, on the block grid) in two along its outermost axis
+    that spans more than one block, or ``None`` if it is a single block. Cutting the outer
+    axes first keeps a slab whole in the inner ones (planes of z-slabs), so few source
+    chunks straddle two slabs."""
+    for axis, (r, b) in enumerate(zip(region, block)):
+        n = -(-(r.stop - r.start) // int(b))
+        if n > 1:
+            cut = r.start + -(-n // 2) * int(b)
+            first, second = list(region), list(region)
+            first[axis], second[axis] = slice(r.start, cut), slice(cut, r.stop)
+            return tuple(first), tuple(second)
+    return None
+
+
+class _PeakMemory:
+    """Highest resident memory of this process while the ``with`` block runs, sampled by a
+    thread (``None`` without psutil)."""
+
+    def __init__(self, interval: float = 0.05):
+        self.interval = interval
+        self.start = self.peak = None
+
+    def __enter__(self):
+        import threading
+
+        try:
+            import psutil
+
+            self._process = psutil.Process()
+            self.start = self.peak = self._process.memory_info().rss
+        except Exception:
+            return self
+        self._stop = threading.Event()
+
+        def sample():
+            while not self._stop.wait(self.interval):
+                try:
+                    self.peak = max(self.peak, self._process.memory_info().rss)
+                except Exception:
+                    return
+
+        self._thread = threading.Thread(target=sample, daemon=True)
+        self._thread.start()
+        return self
+
+    def __exit__(self, *exc):
+        if self.start is not None:
+            self._stop.set()
+            self._thread.join()
+            self.peak = max(self.peak, self._process.memory_info().rss)
+        return False
+
+    @property
+    def used(self) -> int | None:
+        return None if self.start is None else self.peak - self.start
+
+
+class _SlabProgress:
+    """Moves ``bar`` by ``share`` over the tasks of the dask computations run inside the
+    ``with`` block (nothing without a bar)."""
+
+    def __init__(self, bar, share: float):
+        self.bar, self.share, self.done = bar, float(share), 0.0
+        self._callback = None
+        if bar is not None:
+            from dask.callbacks import Callback
+
+            outer = self
+
+            class _Callback(Callback):
+                def _start_state(self, dsk, state):
+                    self.step = outer.share / max(1, len(dsk))
+
+                def _posttask(self, key, result, dsk, state, worker_id):
+                    outer._advance(min(self.step, outer.share - outer.done))
+
+            self._callback = _Callback()
+
+    def _advance(self, amount: float) -> None:
+        amount = min(amount, self.bar.total - self.bar.n)
+        if amount > 0:
+            self.done += amount
+            self.bar.update(amount)
+
+    def __enter__(self):
+        if self._callback is not None:
+            self._callback.__enter__()
+        return self
+
+    def __exit__(self, *exc):
+        if self._callback is not None:
+            self._callback.__exit__(*exc)
+        return False
+
+    def undo(self) -> None:
+        """Take back what was shown, for a slab computed again in halves."""
+        if self.bar is not None and self.done:
+            self.bar.update(-self.done)
+            self.done = 0.0
+
+
+class _BlockTarget:
+    """Where dask stores a slab: each computed block goes to :func:`_write_block`, at its place
+    in ``target`` (the slab is ``region`` of it)."""
+
+    def __init__(self, target: zarr.Array, region: tuple[slice, ...]):
+        self.target = target
+        self.offset = tuple(r.start for r in region)
+        self.shape = tuple(r.stop - r.start for r in region)
+        self.dtype = target.dtype
+        self.ndim = len(self.shape)
+
+    def __setitem__(self, index, value) -> None:
+        where = tuple(slice(o + i.start, o + i.stop) for o, i in zip(self.offset, index))
+        _write_block(self.target, where, np.asarray(value))
+
+
+def _store_by_slabs(stores, cfg: ZarrWriteConfig, desc: str | None = None,
+                    pixel_bytes: float | None = None) -> None:
+    """Write each ``(source, zarr array, block shape)`` of ``stores`` slab by slab, each slab
+    as large as the free memory allows.
+
+    ``source`` is a dask array of the zarr array's shape, or a function returning the data of
+    a region (a dask or NumPy array of the region's shape). ``block`` is the unit of a write,
+    whole files (a shard, or whole chunks, see :func:`_write_block_shape`). ``pixel_bytes`` is
+    the memory a pixel holds while it is computed (per pixel of the source chunks a dask
+    source reads, per output pixel for a function), when the caller knows it better than the
+    default estimate (the source chunk and the pieces cut from it).
+
+    A slab is a box of whole blocks, written in one dask pass on all threads: its source is
+    rechunked to the blocks, so each task assembles one block and writes it, a whole file
+    (no lock needed). Inside a slab every source chunk is read once and shared by the blocks
+    it feeds; only the chunks crossing a slab border are read again. A level that fits in
+    memory is one slab.
+
+    The slab size follows the memory, not the image. One dask pass reads source chunks
+    ahead of the blocks they feed and, when they do not line up with the blocks, holds them
+    until every such block is written: over a whole level of a few TB that outgrows the RAM
+    of a large server. So before each slab the free RAM (within the process's cgroup limit,
+    e.g. a Slurm job's ``--mem``) is read again, and a slab whose estimated peak (the source
+    it reads, and the blocks being assembled and encoded) exceeds ``DEFAULT_MEMORY_FRACTION``
+    of it is halved, outer axes first, down to one block. The first slab gets half of that,
+    and the peak it measures corrects the estimate for the next ones. A slab that still
+    raises ``MemoryError`` is halved and written again.
     """
-    from collections import deque
-    from concurrent.futures import ThreadPoolExecutor
+    import gc
 
-    stores = [(arr, target, block) for arr, target, block in stores if target.size]
+    stores = [(src, target, tuple(min(int(b), int(n)) for b, n in zip(block, target.shape)))
+              for src, target, block in stores if target.size]
     if not stores:
         return
-    total = sum(math.prod(-(-int(n) // int(b)) for n, b in zip(target.shape, block)) for _, target, block in stores)
-    if task_bytes is not None:
-        workers = _resolve_num_workers(cfg, int(task_bytes), copies=1)
-    else:
-        block_bytes = max(math.prod(min(int(b), int(n)) for b, n in zip(block, target.shape))
-                          * np.dtype(target.dtype).itemsize for _, target, block in stores)
-        # A worker holds its block, the encoded copy and the source window it reads (about a block).
-        workers = _resolve_num_workers(cfg, block_bytes, copies=3)
-    window = 2 * workers
+    workers = _resolve_num_workers(cfg)
+    total = sum(_region_blocks(tuple(slice(0, int(n)) for n in t.shape), b) for _, t, b in stores)
 
     bar = None
     if cfg.progress:
         try:
             from tqdm.auto import tqdm
 
-            bar = tqdm(total=total, desc=desc or "Writing zarr", unit="block")
+            # A share, not a count: the bar moves with the tasks of a slab.
+            bar = tqdm(total=total, desc=desc or "Writing zarr",
+                       bar_format="{desc}: {percentage:3.0f}%|{bar}| [{elapsed}<{remaining}]")
         except ImportError:  # tqdm is optional at runtime
             bar = None
-    pool = ThreadPoolExecutor(max_workers=workers)
+    warned = False
+    completed = 0  # blocks written, to keep the bar exact despite its fractional steps
     try:
-        in_flight = deque()
-        for arr, target, block in stores:
-            for region in _block_regions(target.shape, block):
-                in_flight.append(pool.submit(_store_region, arr, target, region))
-                while len(in_flight) >= window:
-                    in_flight.popleft().result()
-                    if bar is not None:
-                        bar.update(1)
-        while in_flight:
-            in_flight.popleft().result()
-            if bar is not None:
-                bar.update(1)
+        for src, target, block in stores:
+            out_size = np.dtype(target.dtype).itemsize
+            block_bytes = math.prod(block) * out_size
+            lazy = not callable(src)
+            if pixel_bytes is not None:
+                base = float(pixel_bytes)
+            else:  # the source chunks read and the pieces cut from them, in flight
+                base = 2.0 * max(out_size, np.dtype(src.dtype).itemsize if lazy else out_size)
+            # the chunk edges of the source along each axis: a slab reads the chunks it touches whole
+            edges = [np.cumsum((0, *c)) for c in src.chunks] if lazy else None
+            per_pixel = base  # raised by what the slabs written so far measured
+            first = True
+
+            def read_pixels(region):
+                if edges is None:
+                    return _region_pixels(region)
+                return math.prod(int(e[np.searchsorted(e, r.stop, "left")] - e[np.searchsorted(e, r.start, "right") - 1])
+                                 for r, e in zip(region, edges))
+
+            def cost(region, threads):
+                # each thread assembles a block and holds its encoded copy
+                return read_pixels(region) * per_pixel + threads * 2 * block_bytes
+
+            pending = [tuple(slice(0, int(n)) for n in target.shape)]
+            while pending:
+                region = pending.pop()
+                budget = _available_memory_mb() * DEFAULT_MEMORY_FRACTION * 1024 * 1024
+                threads = max(1, min(workers, int(budget / 2 // (2 * block_bytes))))
+                limit = budget / 2 if first else budget  # a smaller first slab measures the cost
+                halves = _halve_region(region, block)
+                if halves is not None and cost(region, threads) > limit:
+                    pending.extend(reversed(halves))  # C order: the first half next
+                    continue
+                if halves is None and cost(region, threads) > budget and not warned:
+                    warned = True
+                    warnings.warn(
+                        f"One write block ({block_bytes / 1024**2:.0f} MB, a shard or whole chunks) "
+                        f"needs about {cost(region, threads) / 1024**2:.0f} MB, more than the "
+                        f"{budget / 1024**2:.0f} MB this write may use. Use smaller shards "
+                        "(shard_target_mb / shards) or chunks.",
+                        stacklevel=3,
+                    )
+                n_blocks = _region_blocks(region, block)
+                progress = _SlabProgress(bar, n_blocks)
+                try:
+                    with _PeakMemory() as peak:
+                        data = src[region] if lazy else src(region)
+                        if isinstance(data, da.Array):
+                            with progress:
+                                da.store(data.rechunk(block), _BlockTarget(target, region), lock=False,
+                                         scheduler="threads", num_workers=threads)
+                        else:
+                            data = np.asarray(data)
+                            for local in _block_regions(data.shape, block):
+                                where = tuple(slice(r.start + s.start, r.start + s.stop)
+                                              for r, s in zip(region, local))
+                                _write_block(target, where, data[local])
+                        del data
+                except MemoryError:
+                    data = None
+                    progress.undo()
+                    gc.collect()
+                    if halves is None:
+                        raise
+                    pending.extend(reversed(halves))
+                    first = False
+                    continue
+                if peak.used is not None and peak.used > 0:
+                    per_pixel = max(base, 1.25 * peak.used / read_pixels(region))
+                first = False
+                completed += n_blocks
+                if bar is not None:
+                    bar.n = completed
+                    bar.refresh()
     finally:
-        pool.shutdown(cancel_futures=True)
         if bar is not None:
             bar.close()
 
@@ -654,7 +903,7 @@ def _write_pyramid_v2(
 
     if not cfg.compute:
         return list(tasks)
-    _store_by_blocks(stores, cfg, desc=desc)
+    _store_by_slabs(stores, cfg, desc=desc)
     return []
 
 
@@ -698,8 +947,8 @@ def _write_pyramid_v3(
         z = root.create_array(**create_kwargs)
 
         if cfg.compute:
-            # One task per shard (or group of whole chunks), see _store_by_blocks: no two
-            # tasks write the same file, so no lock is needed.
+            # Written slab by slab in whole shards (or groups of whole chunks), see _store_by_slabs: no two
+            # threads write the same file, so no lock is needed.
             block = _write_block_shape(arr.shape, chunks_per_level[i], shard_shapes[i],
                                        np.dtype(arr.dtype).itemsize, cfg, axes)
             stores.append((arr, z, block))
@@ -718,7 +967,7 @@ def _write_pyramid_v3(
 
     if not cfg.compute:
         return list(tasks)
-    _store_by_blocks(stores, cfg, desc=desc)
+    _store_by_slabs(stores, cfg, desc=desc)
     return []
 
 

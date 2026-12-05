@@ -7,9 +7,9 @@ place: this is the convention of the pyramid builder, and the output overlays th
 input in a viewer.
 
 :func:`resample_levels` is lazy and suits data that fit in one dask graph.
-:func:`write_resampled` scales to large stores: it computes one output block
-(shard, or chunk) per task, as the fusion writes level 0, so the graph and the
-memory depend on the block and not on the dataset.
+:func:`write_resampled` scales to large stores: it computes slabs of whole output
+blocks (shards, or chunks), each as large as the free memory allows, so the graph
+and the memory depend on the free RAM and not on the dataset.
 """
 from __future__ import annotations
 
@@ -251,26 +251,25 @@ def resample_levels(
 
 
 def _write_level(source, dst, factors, *, nearest, cfg, desc) -> None:
-    """Resample ``source`` into the array ``dst``, one block (shard, or chunk) per task.
+    """Resample ``source`` into the array ``dst``, slab by slab of whole blocks (shards, or
+    chunks), each slab as large as the free memory allows.
 
-    As the fusion writes level 0 (see :func:`zarrsmith.utils.ngff._store_by_blocks`): a
-    task resamples one output block, reading only the input under it (plus the kernel's
-    overlap), writes it and lets go of it, so memory follows the block size, not the
-    size of the image, and blocks are written as soon as they are ready.
+    See :func:`zarrsmith.utils.ngff._store_by_slabs`: a slab is resampled in one dask pass,
+    reading only the input under it (plus the kernel's overlap), so input chunks are read
+    once except at the slab borders, and memory follows the free RAM, not the size of the
+    image.
     """
-    from .ngff import _store_by_blocks
+    from .ngff import _store_by_slabs
 
     block = tuple(dst.shards or dst.chunks)
-    block_pixels = math.prod(min(b, n) for b, n in zip(block, dst.shape))
-    # What a pixel costs while it is being computed: its input, as floats (about twice
-    # that at the peak), plus the output block and its encoded copy.
+    # What an output pixel holds while it is computed: its input, as floats, about twice.
     float_size = np.dtype(np.result_type(source.dtype, np.float32)).itemsize
-    pixel_bytes = 2 * float_size * max(1.0, math.prod(factors.values())) + 2 * np.dtype(dst.dtype).itemsize
+    pixel_bytes = 2 * float_size * max(1.0, math.prod(factors.values()))
 
     def compute(region):
         return resample_region(source, factors, region, block, nearest=nearest)
 
-    _store_by_blocks([(compute, dst, block)], cfg, desc=desc, task_bytes=int(block_pixels * pixel_bytes))
+    _store_by_slabs([(compute, dst, block)], cfg, desc=desc, pixel_bytes=pixel_bytes)
 
 
 def _fitted_array_kwargs(src: zarr.Array, shape: Sequence[int]) -> dict[str, Any]:

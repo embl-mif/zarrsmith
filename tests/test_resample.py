@@ -427,28 +427,30 @@ def test_coarse_levels_skip_pixels_of_the_level_below(tmp_path):
 
 
 @pytest.mark.slow
-def test_workers_do_not_change_the_store(tmp_path, monkeypatch):
+def test_slab_size_does_not_change_the_store(tmp_path, monkeypatch):
     _store(tmp_path / "in.zarr", shards=None)
     z = mm.ZarrManager(str(tmp_path / "in.zarr"))
     whole = z.resample_to_zarr(tmp_path / "whole.zarr", (1.3, 0.7, 0.7), progress=False)
 
-    monkeypatch.setattr(ngff, "_available_memory_mb", lambda: 0.1)  # one block at a time
-    small = z.resample_to_zarr(tmp_path / "small.zarr", (1.3, 0.7, 0.7), progress=False)
+    monkeypatch.setattr(ngff, "_available_memory_mb", lambda: 0.1)  # one block per slab
+    with pytest.warns(UserWarning, match="One write block"):
+        small = z.resample_to_zarr(tmp_path / "small.zarr", (1.3, 0.7, 0.7), progress=False)
 
     for a, b in zip(whole.data, small.data):
         assert np.abs(a.compute().astype(int) - b.compute().astype(int)).max() <= 1
 
 
 @pytest.mark.slow
-def test_sharded_store_is_written_one_shard_per_task(tmp_path, monkeypatch):
-    # With shards along z, a task is a whole shard: a race would lose pixels.
+def test_sharded_store_is_written_in_whole_shards(tmp_path, monkeypatch):
+    # With shards along z, every write is a whole shard: a race would lose pixels.
     shape, chunks = (1, 1, 32, 64, 64), (1, 1, 4, 16, 16)
     image = _store(tmp_path / "in.zarr", shape=shape, chunks=chunks, num_levels=2, shards=(1, 1, 8, 32, 32))
     z = mm.ZarrManager(str(tmp_path / "in.zarr"))
     assert z.zarr_data[0].shards == (1, 1, 8, 32, 32)
 
-    monkeypatch.setattr(ngff, "_available_memory_mb", lambda: 0.1)
-    out = z.resample_to_zarr(tmp_path / "out.zarr", (1.0, 0.25, 0.25), progress=False)
+    monkeypatch.setattr(ngff, "_available_memory_mb", lambda: 0.1)  # one shard per slab
+    with pytest.warns(UserWarning, match="One write block"):
+        out = z.resample_to_zarr(tmp_path / "out.zarr", (1.0, 0.25, 0.25), progress=False)
 
     assert out.zarr_data[0].shards == (1, 1, 8, 32, 32)
     expected = resample_array(da.from_array(image), {2: 0.5, 3: 0.5, 4: 0.5}).compute()
