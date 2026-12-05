@@ -17,6 +17,7 @@ from .pyramid import PYRAMID_FACTORS_KEY
 from .translation import drop_axes, normalize_translations
 from .ngff import (
     ZarrWriteConfig,
+    _create_pyramid_arrays,
     _resolve_format,
     _validate_metadata,
     _write_ngff_metadata,
@@ -188,16 +189,33 @@ def _write_levels(group, data_levels, metadata, axes, cfg, *, zarr_format, ngff_
     channels' display windows. Returns the delayed writes (computed already unless ``cfg.compute``
     is off).
 
-    A pyramid built from level 0 (see :func:`_pyramid_from_level0`) is written as the fusion
-    writes one: level 0 first, then each coarser level from the one above it on disk."""
+    The levels are written as the fusion writes them: the arrays and metadata first, then level 0
+    through the region writer (:func:`~zarrsmith.utils.write_image_region._write_region`, slab by
+    slab within the memory budget, see :mod:`zarrsmith.utils.block_writer`), then each coarser
+    level from the one above it on disk (:func:`~zarrsmith.utils.populate_pyramid.populate_pyramid`).
+    Levels that are not a plain downsampling of level 0 (see :func:`_pyramid_from_level0`) are
+    all written as given, by the region writer too."""
     factors = _pyramid_from_level0(data_levels, metadata, axes, cfg)
-    written = list(data_levels[:1]) if factors else data_levels
-    if zarr_format == 3:
-        delayed = _write_pyramid_v3(root=group, data_levels=written, cfg=cfg, axes=axes, desc=desc)
-    else:
-        delayed = _write_pyramid_v2(root=group, data_levels=written, cfg=cfg, axes=axes, desc=desc)
+    written = list(data_levels[:1]) if factors else list(data_levels)
+    if not cfg.compute:  # the dask store tasks, for the caller to compute
+        if zarr_format == 3:
+            delayed = _write_pyramid_v3(root=group, data_levels=written, cfg=cfg, axes=axes, desc=desc)
+        else:
+            delayed = _write_pyramid_v2(root=group, data_levels=written, cfg=cfg, axes=axes, desc=desc)
+        _write_ngff_metadata(group, metadata, axes, data_levels[0], ngff_version=ngff_version, name=name,
+                             label_source=label_source)
+        _set_display_windows(group, metadata, axes, cfg)
+        return delayed
+
+    from .write_image_region import _write_region
+
+    levels, _, _ = _create_pyramid_arrays(root=group, data_levels=written, cfg=cfg, zarr_format=zarr_format,
+                                          axes=axes)
     _write_ngff_metadata(group, metadata, axes, data_levels[0], ngff_version=ngff_version, name=name,
                          label_source=label_source)
+    _write_region(root=group, mode="r+", data=levels[0] if factors else levels, selectors={}, level=0,
+                  group_name=None, downscale_factor=None, aligned=True, update_pyramid=not factors,
+                  config=cfg, desc=desc)
     if factors:
         from .populate_pyramid import populate_pyramid
 
@@ -207,7 +225,7 @@ def _write_levels(group, data_levels, metadata, axes, cfg, *, zarr_format, ngff_
         populate_pyramid(group, num_levels=len(data_levels), downscale_factor=factors, method=method,
                          num_workers=cfg.num_workers, progress=cfg.progress)
     _set_display_windows(group, metadata, axes, cfg)
-    return delayed
+    return []
 
 
 def to_zarr(

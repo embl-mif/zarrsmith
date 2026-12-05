@@ -24,6 +24,8 @@ def write_label_region(
     aligned: bool = False,
     update_pyramid: bool = True,
     c: int | slice = slice(None),
+    num_workers: int | None = None,
+    progress: bool = False,
 ):
     """
     Internal function that writes label data (pyramid or single array) to a zarr group.
@@ -57,6 +59,9 @@ def write_label_region(
         them afterwards with :func:`~zarrsmith.utils.populate_pyramid.populate_pyramid`);
         ``aligned=True`` then checks that level alone. See
         :func:`zarrsmith.utils.write_image_region.write_image_region`.
+    num_workers, progress : int or None, bool
+        Write threads and progress bar, as in
+        :func:`zarrsmith.utils.write_image_region.write_image_region`.
     """
     return _write_region(
         root=root,
@@ -69,4 +74,6 @@ def write_label_region(
         expected_data_type="label",
         aligned=aligned,
         update_pyramid=update_pyramid,
+        num_workers=num_workers,
+        progress=progress,
     )

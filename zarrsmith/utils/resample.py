@@ -7,9 +7,11 @@ place: this is the convention of the pyramid builder, and the output overlays th
 input in a viewer.
 
 :func:`resample_levels` is lazy and suits data that fit in one dask graph.
-:func:`write_resampled` scales to large stores: it computes slabs of whole output
-blocks (shards, or chunks), each as large as the free memory allows, so the graph
-and the memory depend on the free RAM and not on the dataset.
+:func:`write_resampled` scales to large stores: it resamples level 0 in slabs of
+whole output blocks (shards, or chunks), each as large as the free memory allows
+(:mod:`zarrsmith.utils.block_writer`), so the graph and the memory depend on the
+free RAM and not on the dataset; the coarser levels are then built from level 0
+on disk, as every writer of zarrsmith builds them.
 """
 from __future__ import annotations
 
@@ -259,9 +261,10 @@ def _write_level(source, dst, factors, *, nearest, cfg, desc) -> None:
     once except at the slab borders, and memory follows the free RAM, not the size of the
     image.
     """
+    from .block_writer import default_block
     from .ngff import _store_by_slabs
 
-    block = tuple(dst.shards or dst.chunks)
+    block = default_block(dst, cfg=cfg)
     # What an output pixel holds while it is computed: its input, as floats, about twice.
     float_size = np.dtype(np.result_type(source.dtype, np.float32)).itemsize
     pixel_bytes = 2 * float_size * max(1.0, math.prod(factors.values()))
@@ -321,11 +324,13 @@ def write_resampled(
     ``ZarrManager._iter_datasets``. Every array copies the codecs and attributes of
     its source, with chunks and shards fitted to its new shape (see
     :func:`_fitted_array_kwargs`), and every group its attributes. Level 0 is
-    resampled first (see :func:`resample_levels` for ``target_scale`` and ``fast``)
-    and every other level is built from the level below it, read back from the
-    output, keeping the downscale factors of the input.
+    resampled (see :func:`resample_levels` for ``target_scale`` and ``fast``), and
+    every other level is built from the level above it, read back from the output,
+    keeping the downscale factors of the input, with the image's downsampling method
+    (see :func:`~zarrsmith.utils.populate_pyramid.build_levels`).
     """
     from .ngff import ZarrWriteConfig
+    from .populate_pyramid import build_levels
     from .store_copy import copy_group, datasets_on_disk, open_store_copy
 
     # Everything that can be refused is checked before the output is touched.
@@ -355,23 +360,13 @@ def write_resampled(
         factors = _effective_factors(
             {i: t / s for i, t, s in zip(spatial, target, source_scales[level])}
         )
-        scales = [target]
-        for k, src in enumerate(dataset.zarr_data):
-            dst = group.create_array(**_fitted_array_kwargs(src, _output_shape(source.shape, factors)))
-            dst.attrs.update(src.attrs.asdict())
-            _write_level(
-                source, dst, factors,
-                nearest=nearest or k > 0,  # as build_pyramid: coarser levels skip pixels
-                cfg=cfg,
-                desc=f"{name} level {k}",
-            )
-            if k + 1 < len(dataset.zarr_data):
-                steps = [
-                    max(1, round(coarse / fine))
-                    for coarse, fine in zip(source_scales[k + 1], source_scales[k])
-                ]
-                source = da.from_zarr(dst)
-                factors = _effective_factors(dict(zip(spatial, steps)))
-                scales.append(tuple(s * step for s, step in zip(scales[-1], steps)))
-        _set_level_scales(group, scales, axes)
+        src0 = dataset.zarr_data[0]
+        dst = group.create_array(**_fitted_array_kwargs(src0, _output_shape(source.shape, factors)))
+        dst.attrs.update(src0.attrs.asdict())
+        _write_level(source, dst, factors, nearest=nearest, cfg=cfg, desc=f"{name} level 0")
+        _set_level_scales(group, [target], axes)
+        # The coarser levels from level 0 on disk, with the factors between the input's levels.
+        steps = [[max(1, round(coarse / fine)) for coarse, fine in zip(source_scales[k + 1], source_scales[k])]
+                 for k in range(len(dataset.zarr_data) - 1)]
+        build_levels(group, steps, num_workers=num_workers, progress=progress)
     return root

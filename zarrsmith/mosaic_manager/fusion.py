@@ -31,6 +31,7 @@ from __future__ import annotations
 
 import dataclasses
 import contextlib
+import functools
 import hashlib
 import itertools
 import json
@@ -39,8 +40,6 @@ import math
 import os
 import shutil
 import warnings
-from collections import deque
-from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 from concurrent.futures.process import BrokenProcessPool
 from dataclasses import dataclass
 from pathlib import Path
@@ -707,7 +706,9 @@ def _write_fused_region(out, block: np.ndarray, r: _Region, flat: bool, axes: st
     data = block.reshape(tuple(sizes[ax] for ax in axes))
     root = zarr.open_group(str(out), mode="r+")
     writer = write_label_region if data_type == "label" else write_image_region
-    writer(root, "r+", data, level=0, group_name=None, aligned=True, update_pyramid=False, **selectors)
+    # one thread: the region is one worker's task, and the workers already use the cores
+    writer(root, "r+", data, level=0, group_name=None, aligned=True, update_pyramid=False, num_workers=1,
+           **selectors)
 
 
 def _merge_region(r: _Region, ds, projection, blend, dtype, steepness: float) -> np.ndarray:
@@ -784,12 +785,12 @@ def _workers_that_fit(workers: int, region, piece, dtype, flat: bool, free_mb: O
     the OME-Zarr writer (half of the free memory ``free_mb``, measured when ``None``, see
     :func:`zarrsmith.utils.ngff._resolve_num_workers`).
     """
-    from ..utils.ngff import DEFAULT_MEMORY_FRACTION, _available_memory_mb
+    from ..utils.ngff import _available_memory_mb, memory_fraction
 
     workers = max(1, int(workers))
     per_worker = _worker_bytes(region, piece, dtype, flat)
     free_mb = _available_memory_mb() if free_mb is None else float(free_mb)
-    budget = free_mb * DEFAULT_MEMORY_FRACTION * 1024 * 1024
+    budget = free_mb * memory_fraction() * 1024 * 1024
     fit = max(1, int(budget // per_worker))
     if fit < workers:
         if warn:
@@ -881,51 +882,37 @@ def _process_context():
     return context
 
 
+def _fuse_region_task(args: tuple, r: _Region) -> np.ndarray:
+    """:func:`_fuse_region` of ``r`` with the fusion's ``args``, as a task of the write engine."""
+    return _fuse_region(r, *args)
+
+
 def _fuse_level0(regions, out, *, ds, projection, blend, dtype, steepness: float,
                  workers: int, executor: str, progress: bool, axes: str,
-                 data_type: str = "intensity") -> Dict[int, np.ndarray]:
+                 data_type: str = "intensity", task_bytes: float = 0) -> Dict[int, np.ndarray]:
     """Fuse and write every region of level 0 of the image at ``out``; return a sample of
     values per channel index.
 
-    The unit of parallel work is one whole region: a worker reads the tiles that
-    overlap it, merges them and writes the result (see :func:`_fuse_region`). Regions
-    are whole write blocks of level 0 (shards, or chunks), so concurrent writes never
-    touch the same file. At most ``2 * workers`` regions are submitted at a time.
+    The unit of parallel work is one whole region: a worker reads the tiles that overlap it,
+    merges them and writes the result (see :func:`_fuse_region`). Regions are whole write blocks
+    of level 0 (shards, or chunks), so concurrent writes never touch the same file. They run as
+    tasks of the write engine (:func:`zarrsmith.utils.block_writer.run_tasks`): at most
+    ``workers`` at once, and no more than fit in the memory budget at ``task_bytes`` each (see
+    :func:`_worker_bytes`), re-checked as the regions are fused.
     """
-    from tqdm.auto import tqdm
+    from ..utils.block_writer import run_tasks
 
-    pool = None
-    if workers > 1:
-        if executor == "process":
-            pool = ProcessPoolExecutor(max_workers=workers, mp_context=_process_context())
-        else:
-            pool = ThreadPoolExecutor(max_workers=workers)
-    window = 2 * workers
     samples: Dict[int, List[np.ndarray]] = {}
     args = (str(out), ds, projection, blend, dtype, steepness, str(axes), str(data_type))
 
     def collect(r, values):
         samples.setdefault(r.channel_index, []).append(values)
-        bar.update(1)
 
-    try:
-        with tqdm(total=len(regions), desc="fusing regions", unit="region", disable=not progress) as bar:
-            if pool is None:
-                for r in regions:
-                    collect(r, _fuse_region(r, *args))
-            else:
-                in_flight = deque()
-                for r in regions:
-                    in_flight.append((r, pool.submit(_fuse_region, r, *args)))
-                    while len(in_flight) >= window:
-                        done_r, fut = in_flight.popleft()
-                        collect(done_r, fut.result())
-                while in_flight:
-                    done_r, fut = in_flight.popleft()
-                    collect(done_r, fut.result())
-    finally:
-        if pool is not None:
-            pool.shutdown(cancel_futures=True)
+    process = executor == "process" and workers > 1
+    run_tasks(regions, functools.partial(_fuse_region_task, args), task_bytes=task_bytes,
+              workers=workers, executor="process" if process else "thread",
+              mp_context=_process_context() if process else None, progress=progress,
+              desc="fusing regions", unit="region", total=len(regions), on_result=collect)
     return {c: np.concatenate(v) for c, v in samples.items()}
 
 
@@ -1011,7 +998,8 @@ def _write_level0(plan: "FusionPlan", out, block: Sequence[int], axes: str, *, d
         executor = "process" if workers > 1 and picklable else "thread"
     options = dict(ds=ds, projection=projection, blend=blend, dtype=dtype,
                    steepness=float(steepness), workers=workers, progress=progress,
-                   axes=str(axes), data_type=data_type)
+                   axes=str(axes), data_type=data_type,
+                   task_bytes=_worker_bytes(region, piece, dtype, flat))
     try:
         return _fuse_level0(regions, out, executor=executor, **options)
     except (BrokenProcessPool, RuntimeError) as e:

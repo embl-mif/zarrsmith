@@ -3,15 +3,15 @@
 Used by :meth:`zarrsmith.microscope_manager.ZarrManager.populate_pyramid`
 and ``zarrsmith pyramid``. Level 0 is never rewritten: each coarser level is
 read back from the level above it, one output block (a shard on zarr v3, a
-chunk otherwise) per task, so no two tasks write the same file and memory
-stays bounded by the block size.
+chunk otherwise) per task of the write engine
+(:func:`zarrsmith.utils.block_writer.run_tasks`), so no two tasks write the same
+file and as many run at once as fit in the memory budget.
 """
 from __future__ import annotations
 
 import copy
 import itertools
 import math
-from concurrent.futures import ThreadPoolExecutor
 from typing import Any, Iterator, Sequence
 
 import numpy as np
@@ -37,7 +37,6 @@ from .ngff import (
     _get_group_multiscales,
     _infer_data_type_from_group,
     _infer_ngff_version,
-    _resolve_num_workers,
     _set_multiscales,
 )
 
@@ -61,21 +60,24 @@ def _downsample_region(src, region, per_axis, spatial_axes, factors, method) -> 
     return downsample_numpy(np.asarray(src[source_region]), factors, spatial_axes, method)
 
 
-def _write_block(src: zarr.Array, dst: zarr.Array, region: tuple[slice, ...], per_axis, spatial_axes, factors, method):
+def _downsample_block(src: zarr.Array, dst: zarr.Array, region: tuple[slice, ...], per_axis, spatial_axes,
+                      factors, method) -> None:
     """Compute ``region`` (one shard, or one chunk) of ``dst`` and write it in one go.
 
     A shard is assembled one inner chunk at a time, so a task holds the output
     shard plus the source window of a single chunk, not the source of the whole
     shard (``f**3`` times larger in 3D).
     """
+    from .block_writer import write_block
+
     if dst.shards is None:
-        dst[region] = _downsample_region(src, region, per_axis, spatial_axes, factors, method)
+        write_block(dst, region, _downsample_region(src, region, per_axis, spatial_axes, factors, method))
         return
     out = np.empty(tuple(r.stop - r.start for r in region), dtype=dst.dtype)
     for piece in _blocks(region, dst.chunks):
         local = tuple(slice(p.start - r.start, p.stop - r.start) for p, r in zip(piece, region))
         out[local] = _downsample_region(src, piece, per_axis, spatial_axes, factors, method)
-    dst[region] = out
+    write_block(dst, region, out)
 
 
 def _task_bytes(dst: zarr.Array, src_dtype, per_axis, method) -> int:
@@ -93,37 +95,19 @@ def _task_bytes(dst: zarr.Array, src_dtype, per_axis, method) -> int:
 
 
 def _write_level(src: zarr.Array, dst: zarr.Array, factors, spatial_axes, method, *, cfg: ZarrWriteConfig, desc: str):
-    """Fill ``dst`` from ``src``, one task per shard (or chunk) of ``dst``."""
+    """Fill ``dst`` from ``src``, one task of the write engine per shard (or chunk) of ``dst``: as
+    many at once as fit in the memory budget (see :func:`zarrsmith.utils.block_writer.run_tasks`)."""
+    from .block_writer import run_tasks
+
     per_axis = [1] * src.ndim
     for axis, f in zip(spatial_axes, factors):
         per_axis[axis] = int(f)
 
     block = tuple(dst.shards or dst.chunks)
     regions = list(_blocks(tuple(slice(0, int(n)) for n in dst.shape), block))
-    # Limit the threads so the tasks in flight fit in memory, sharded or not.
-    workers = _resolve_num_workers(cfg, block_bytes=_task_bytes(dst, src.dtype, per_axis, method))
-
-    bar = None
-    if cfg.progress:
-        try:
-            from tqdm.auto import tqdm
-
-            bar = tqdm(total=len(regions), desc=desc, unit="block")
-        except ImportError:  # tqdm is optional at runtime
-            bar = None
-    try:
-        with ThreadPoolExecutor(max_workers=workers) as pool:
-            futures = [
-                pool.submit(_write_block, src, dst, region, per_axis, spatial_axes, factors, method)
-                for region in regions
-            ]
-            for future in futures:
-                future.result()
-                if bar is not None:
-                    bar.update(1)
-    finally:
-        if bar is not None:
-            bar.close()
+    run_tasks(regions, lambda region: _downsample_block(src, dst, region, per_axis, spatial_axes, factors, method),
+              task_bytes=_task_bytes(dst, src.dtype, per_axis, method), num_workers=cfg.num_workers,
+              progress=cfg.progress, desc=desc, unit="block")
 
 
 def _level_array_kwargs(level0: zarr.Array, name: str, shape: Sequence[int]) -> dict[str, Any]:
@@ -362,4 +346,23 @@ def populate_pyramid(
     _set_multiscales(group, multiscales_all, ngff_version)
     if display_windows and _infer_data_type_from_group(group) == "intensity":
         update_display_windows(group, axes, recorded_windows(group, level0.dtype))
+    return group
+
+
+def build_levels(group: zarr.Group, steps: Sequence[Sequence[int]], *, method: str | None = None,
+                 num_workers: int | None = None, progress: bool = True) -> zarr.Group:
+    """Build the levels after level 0 of the image ``group`` from level 0 on disk, one per entry of
+    ``steps``: the integer factor per spatial axis from each level to the next (e.g. those of a
+    pyramid the image replaces, see :func:`level_factors`). Used where a new level 0 replaces one
+    (resample, chromatic shift), so every coarser level is built as ``populate_pyramid`` builds it.
+    """
+    steps = [tuple(int(f) for f in s) for s in steps]
+    if not steps:  # a single level: nothing to build
+        return group
+    if all(s == steps[0] for s in steps):
+        return populate_pyramid(group, num_levels=len(steps) + 1, downscale_factor=steps[0], method=method,
+                                num_workers=num_workers, progress=progress)
+    for k, s in enumerate(steps):  # factors that change between levels: one level at a time
+        populate_pyramid(group, num_levels=k + 2, start_level=k, downscale_factor=s, method=method,
+                         num_workers=num_workers, progress=progress)
     return group

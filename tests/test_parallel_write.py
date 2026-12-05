@@ -11,7 +11,7 @@ import zarr
 
 import zarrsmith.microscope_manager as mm
 from zarrsmith.cli.zarrsmith import convert_batch
-from zarrsmith.utils import ngff
+from zarrsmith.utils import block_writer, ngff
 from zarrsmith.utils.ngff import ZarrWriteConfig, _resolve_num_workers
 
 
@@ -106,13 +106,13 @@ def test_writes_are_whole_blocks(tmp_path, monkeypatch, zarr_format, ngff_versio
         monkeypatch.setattr(ngff, "_available_memory_mb", lambda: budget_mb)
     mgr, data = _manager(shape=(1, 2, 8, 200, 136))  # sizes that are not multiples of the blocks
     writes = []
-    real = ngff._write_block
+    real = block_writer.write_block
 
     def spy(target, region, values):
         writes.append((target.path, region, tuple(target.shards or target.chunks), target.shape))
         return real(target, region, values)
 
-    monkeypatch.setattr(ngff, "_write_block", spy)
+    monkeypatch.setattr(block_writer, "write_block", spy)
     out = tmp_path / "w.zarr"
     with warnings.catch_warnings():
         warnings.simplefilter("ignore", UserWarning)  # a block over the tiny budget

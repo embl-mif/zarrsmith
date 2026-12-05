@@ -171,6 +171,21 @@ def parse_bool(value) -> bool:
     )
 
 
+def parse_memory_fraction(value) -> float:
+    """Parse a --memory_fraction value: a share of the free memory, in (0, 1]."""
+    try:
+        fraction = float(value)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"Invalid memory fraction {value!r}: use a number in (0, 1].") from None
+    if not 0 < fraction <= 1:
+        raise argparse.ArgumentTypeError(f"--memory_fraction must be in (0, 1], got {fraction}.")
+    return fraction
+
+
+MEMORY_FRACTION_HELP = ('Share of the free memory (within the memory limit of a Slurm job) the writes in flight may use, '
+                        'from 0 to 1. Default: 0.5, or the ZARRSMITH_MEMORY_FRACTION environment variable.')
+
+
 def parse_shards_spec(value):
     """Parse a --shards value or batch CSV cell into "auto" or a shard shape.
 
@@ -521,6 +536,7 @@ def _performance_section(parser, *, read_workers=False, temp_dir=False, num_work
     group = _section(parser, 'Performance', advanced=True)
     kwargs = {} if num_workers_default is None else {'default': num_workers_default}
     _add(group, '-nw', '--num_workers', type=int, help=num_workers_help, **kwargs)
+    _add(group, '-mf', '--memory_fraction', type=parse_memory_fraction, default=None, help=MEMORY_FRACTION_HELP)
     if read_workers:
         _add(group, '-rw', '--read_workers', type=int, default=0,
              help='Regions fused in parallel (worker processes). Default: 0, chosen from the cores, the regions and '
@@ -1256,6 +1272,7 @@ def _add_pyramid_arguments(parser):
     perf = _section(parser, 'Performance')
     _add(perf, '-nw', '--num_workers', type=int, default=None,
          help='Number of threads. Default: half of the available cores, capped at 8.')
+    _add(perf, '-mf', '--memory_fraction', type=parse_memory_fraction, default=None, help=MEMORY_FRACTION_HELP)
 
 
 # ---- segment and measure: project, threshold, mask, measure, filter-labels ---------------

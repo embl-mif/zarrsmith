@@ -36,6 +36,8 @@ def write_image_region(
     downscale_factor: SpatialFactor | None = None,
     aligned: bool = False,
     update_pyramid: bool = True,
+    num_workers: int | None = None,
+    progress: bool = False,
 ):
     """Write image data into an existing OME-Zarr pyramid region.
 
@@ -53,6 +55,11 @@ def write_image_region(
     coarser levels span several regions, so refreshing them per region would make
     jobs write the same files, and edges of regions that are not multiples of the
     downscale factors would be downsampled without their neighbours.
+
+    Every level is written by the write engine (:func:`zarrsmith.utils.block_writer.write_slabs`):
+    whole write blocks (shards, or groups of chunks) on ``num_workers`` threads (default: half of
+    the cores, at most 8), slab by slab within the memory budget, so a dask array larger than the
+    memory is written without computing it whole. ``progress`` shows a bar per level.
     """
     return _write_region(
         root=root,
@@ -65,6 +72,8 @@ def write_image_region(
         expected_data_type="intensity",
         aligned=aligned,
         update_pyramid=update_pyramid,
+        num_workers=num_workers,
+        progress=progress,
     )
 
 
@@ -80,7 +89,18 @@ def _write_region(
     expected_data_type: str | None = None,
     aligned: bool = False,
     update_pyramid: bool = True,
+    num_workers: int | None = None,
+    progress: bool = False,
+    desc: str | None = None,
+    config=None,
 ):
+    """Write ``data`` into the levels of the image ``group_name`` of ``root``, see
+    :func:`write_image_region`. ``config`` (a :class:`~zarrsmith.utils.ngff.ZarrWriteConfig`) sets
+    the write blocks of unsharded levels (``shard_target_mb``, ``shard_exclude_axes``), and the
+    threads and progress bar in place of ``num_workers`` and ``progress``; ``desc`` labels the bar
+    of the first level written (``"<desc> level <i>"`` the others)."""
+    if config is not None:
+        num_workers, progress = config.num_workers, config.progress
     if mode not in ("r+", "a", "w"):
         raise PermissionError(
             f"Dataset opened in read-only mode ({mode!r}). Reopen with mode='r+' to allow modifications."
@@ -202,9 +222,18 @@ def _write_region(
             warnings.warn(f"{message}. Skipping level.", UserWarning)
             continue
 
-        if isinstance(subdata, da.Array):
-            subdata = subdata.compute()
-        zarr_array[index] = subdata
+        region = _as_region(index, zarr_array.shape)
+        if region is None:  # integer or stepped selectors: a plain write
+            if isinstance(subdata, da.Array):
+                subdata = subdata.compute()
+            zarr_array[index] = subdata
+            continue
+        from .block_writer import default_block, write_slabs
+
+        label = desc or (group_name or "image")
+        write_slabs(zarr_array, subdata, region, block=default_block(zarr_array, axes, config),
+                    num_workers=num_workers, progress=progress,
+                    desc=label if i == order[0] else f"{label} level {i}")
 
     store = getattr(root, "store", None)
     if store is not None and hasattr(store, "flush"):
@@ -219,6 +248,18 @@ def _write_region(
         if image_path is not None and tracking(root, group_name):
             index = _scale_index(selector_tuple, data_list[0].shape, level_scale_ratios[0], axes=axes)
             record_region(image_path, dict(zip(axes, index)), group=group_name, _root=root)
+
+
+def _as_region(index: tuple, shape: Sequence[int]) -> tuple[slice, ...] | None:
+    """``index`` as a box of ``shape`` (slices with a start and a stop), or ``None`` when it holds
+    integers, lists or steps."""
+    region = []
+    for sel, n in zip(index, shape):
+        if not isinstance(sel, slice) or sel.step not in (None, 1):
+            return None
+        start, stop, _ = sel.indices(int(n))
+        region.append(slice(start, max(start, stop)))
+    return tuple(region) if len(region) == len(shape) else None
 
 
 def _selection_shape(index: tuple, shape: Sequence[int]) -> tuple[int, ...]:

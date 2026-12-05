@@ -39,7 +39,7 @@ import numpy as np
 import zarr
 from scipy import ndimage as ndi
 
-from .axes import normalize_axes, spatial_axes_in_order
+from .axes import normalize_axes, spatial_axes_in_order, spatial_axis_indices
 
 logger = logging.getLogger("zarrsmith")
 
@@ -743,9 +743,13 @@ def write_chromatic_shift_corrected(
     ``datasets`` are ``(name, dataset)`` pairs as yielded by
     ``ZarrManager._iter_datasets``, the raw image first; each dataset needs
     ``data``, ``zarr_data`` (the source arrays), ``metadata`` and ``path``.
-    Every output array copies its source's chunks, shards, codecs, fill value
-    and dimension names, and every group copies its source attributes, so
-    the output has the structure of the input with only the Z size changed.
+    Level 0 of every dataset is shifted and copies its source's chunks, shards,
+    codecs, fill value and dimension names; every group copies its source
+    attributes. The coarser levels are built from the new level 0, with the
+    factors between the input's levels and the image's downsampling method (see
+    :func:`~zarrsmith.utils.populate_pyramid.build_levels`), as every writer of
+    zarrsmith builds them. So the output has the structure of the input with
+    only the Z size changed.
     The applied correction is recorded as the ``parameters`` of a "Correct chromatic shift" step in the
     output's provenance (``provenance:steps``).
 
@@ -769,7 +773,9 @@ def write_chromatic_shift_corrected(
         int(raw.data[0].shape[raw_axes.index("z")]), raw_z, shifts, extent
     )
 
-    from .ngff import ZarrWriteConfig, _store_by_slabs, _write_block_shape
+    from .ngff import ZarrWriteConfig
+    from .populate_pyramid import build_levels, level_factors
+    from .write_image_region import _write_region
 
     cfg = ZarrWriteConfig(num_workers=num_workers, progress=progress)
     root = open_store_copy(source_root, path, datasets, overwrite=overwrite)
@@ -791,20 +797,22 @@ def write_chromatic_shift_corrected(
             )
             continue
 
-        levels = shift_levels(dataset.data, dataset.metadata, dataset_shifts, pad_below, pad_total, order=order)
+        # Level 0 is shifted; the coarser levels are built from it, as every writer builds them.
+        (level0,) = shift_levels(dataset.data[:1], dataset.metadata, dataset_shifts, pad_below, pad_total,
+                                 order=order)
 
         group = copy_group(root, source_root, dataset)
-
-        # Slab by slab of whole shards (or groups of whole chunks), each slab as large as
-        # the free memory allows: source planes are read once except at the slab borders,
-        # and memory follows the free RAM, not the size of the image (ngff._store_by_slabs).
-        stores = []
-        for arr, src in zip(levels, dataset.zarr_data):
-            dst = group.create_array(**_mirrored_array_kwargs(src, arr.shape))
-            dst.attrs.update(src.attrs.asdict())
-            block = _write_block_shape(dst.shape, dst.chunks, dst.shards, np.dtype(dst.dtype).itemsize, cfg, axes)
-            stores.append((arr, dst, block))
-        _store_by_slabs(stores, cfg, desc=name)
+        src0 = dataset.zarr_data[0]
+        dst = group.create_array(**_mirrored_array_kwargs(src0, level0.shape))
+        dst.attrs.update(src0.attrs.asdict())
+        # Through the region writer: slab by slab of whole shards (or groups of whole chunks), each
+        # slab as large as the free memory allows (zarrsmith.utils.block_writer.write_slabs).
+        _write_region(root=group, mode="r+", data=level0, selectors={}, level=0, group_name=None,
+                      downscale_factor=None, aligned=True, update_pyramid=False, config=cfg, desc=name)
+        spatial = spatial_axis_indices(axes)
+        shapes = [a.shape for a in dataset.zarr_data]
+        build_levels(group, [level_factors(a, b, spatial) for a, b in zip(shapes, shapes[1:])],
+                     num_workers=num_workers, progress=progress)
 
     provenance: dict[str, Any] = {
         "shifts": [float(s) for s in shifts],

@@ -1,8 +1,6 @@
 from __future__ import annotations
 
 import contextlib
-import itertools
-import math
 import os
 import warnings
 from dataclasses import dataclass
@@ -75,10 +73,41 @@ DEFAULT_COMPRESSOR_LEVEL = 1
 # saturate) while memory use keeps growing.
 DEFAULT_WORKER_FRACTION = 0.5
 DEFAULT_MAX_WORKERS = 8
-# Share of free RAM the in-flight shard-sized blocks may use, and the fallback
-# budget (MB) when psutil is unavailable.
+# Share of free RAM the work in flight may use (every writer, see zarrsmith.utils.block_writer),
+# and the fallback budget (MB) when psutil is unavailable.
 DEFAULT_MEMORY_FRACTION = 0.5
 FALLBACK_MEMORY_BUDGET_MB = 4096.0
+#: Environment variable that sets the share of free RAM for every write of the process (and of
+#: the worker processes it starts), e.g. ``0.8``; see :func:`memory_fraction`.
+MEMORY_FRACTION_ENV = "ZARRSMITH_MEMORY_FRACTION"
+
+
+def memory_fraction() -> float:
+    """Share of the free memory the work in flight of every writer may use:
+    :data:`MEMORY_FRACTION_ENV` when set (by :func:`set_memory_fraction` or ``zarrsmith ...
+    --memory_fraction``), else :data:`DEFAULT_MEMORY_FRACTION` (0.5)."""
+    value = os.environ.get(MEMORY_FRACTION_ENV, "").strip()
+    if not value:
+        return DEFAULT_MEMORY_FRACTION
+    try:
+        fraction = float(value)
+    except ValueError:
+        raise ValueError(f"{MEMORY_FRACTION_ENV} must be a number in (0, 1], got {value!r}.") from None
+    if not 0 < fraction <= 1:
+        raise ValueError(f"{MEMORY_FRACTION_ENV} must be in (0, 1], got {fraction}.")
+    return fraction
+
+
+def set_memory_fraction(fraction: float | None) -> None:
+    """Set the share of the free memory every writer may use (``None``: back to the default). It
+    is kept in :data:`MEMORY_FRACTION_ENV`, so worker processes started afterwards use it too."""
+    if fraction is None:
+        os.environ.pop(MEMORY_FRACTION_ENV, None)
+        return
+    fraction = float(fraction)
+    if not 0 < fraction <= 1:
+        raise ValueError(f"memory_fraction must be in (0, 1], got {fraction}.")
+    os.environ[MEMORY_FRACTION_ENV] = repr(fraction)
 
 
 @dataclass(slots=True)
@@ -535,7 +564,7 @@ def _resolve_num_workers(cfg: ZarrWriteConfig, block_bytes: int = 0) -> int:
         workers = min(max(1, int(cores * DEFAULT_WORKER_FRACTION)), DEFAULT_MAX_WORKERS)
 
     if block_bytes > 0:
-        budget = _available_memory_mb() * DEFAULT_MEMORY_FRACTION * 1024 * 1024
+        budget = _available_memory_mb() * memory_fraction() * 1024 * 1024
         fit = max(1, int(budget // (2 * block_bytes)))
         if fit < workers:
             if cfg.num_workers is not None or fit == 1:
@@ -593,272 +622,111 @@ def _write_block_shape(shape: Sequence[int], chunks: Sequence[int], shards: Sequ
     return tuple(int(c) for c in (grouped or chunks))
 
 
-def _block_regions(shape: Sequence[int], block: Sequence[int]):
-    """The regions of a ``block`` grid over ``shape``, in C order (clipped at the edges)."""
-    ranges = [range(0, int(n), int(b)) for n, b in zip(shape, block)]
-    for starts in itertools.product(*ranges):
-        yield tuple(slice(s, min(s + int(b), int(n))) for s, b, n in zip(starts, block, shape))
-
-
-def _write_block(target: zarr.Array, region: tuple[slice, ...], data: np.ndarray) -> None:
-    """Write ``data``, the values of ``region`` (whole files of ``target``), in one go: every
-    write of :func:`_store_by_slabs` goes through here."""
-    target[region] = data
-
-
-def _region_pixels(region: Sequence[slice]) -> int:
-    return math.prod(r.stop - r.start for r in region)
-
-
-def _region_blocks(region: Sequence[slice], block: Sequence[int]) -> int:
-    return math.prod(-(-(r.stop - r.start) // int(b)) for r, b in zip(region, block))
-
-
-def _halve_region(region: tuple[slice, ...], block: Sequence[int]):
-    """Split ``region`` (whole blocks, on the block grid) in two along its outermost axis
-    that spans more than one block, or ``None`` if it is a single block. Cutting the outer
-    axes first keeps a slab whole in the inner ones (planes of z-slabs), so few source
-    chunks straddle two slabs."""
-    for axis, (r, b) in enumerate(zip(region, block)):
-        n = -(-(r.stop - r.start) // int(b))
-        if n > 1:
-            cut = r.start + -(-n // 2) * int(b)
-            first, second = list(region), list(region)
-            first[axis], second[axis] = slice(r.start, cut), slice(cut, r.stop)
-            return tuple(first), tuple(second)
-    return None
-
-
-class _PeakMemory:
-    """Highest resident memory of this process while the ``with`` block runs, sampled by a
-    thread (``None`` without psutil)."""
-
-    def __init__(self, interval: float = 0.05):
-        self.interval = interval
-        self.start = self.peak = None
-
-    def __enter__(self):
-        import threading
-
-        try:
-            import psutil
-
-            self._process = psutil.Process()
-            self.start = self.peak = self._process.memory_info().rss
-        except Exception:
-            return self
-        self._stop = threading.Event()
-
-        def sample():
-            while not self._stop.wait(self.interval):
-                try:
-                    self.peak = max(self.peak, self._process.memory_info().rss)
-                except Exception:
-                    return
-
-        self._thread = threading.Thread(target=sample, daemon=True)
-        self._thread.start()
-        return self
-
-    def __exit__(self, *exc):
-        if self.start is not None:
-            self._stop.set()
-            self._thread.join()
-            self.peak = max(self.peak, self._process.memory_info().rss)
-        return False
-
-    @property
-    def used(self) -> int | None:
-        return None if self.start is None else self.peak - self.start
-
-
-class _SlabProgress:
-    """Moves ``bar`` by ``share`` over the tasks of the dask computations run inside the
-    ``with`` block (nothing without a bar)."""
-
-    def __init__(self, bar, share: float):
-        self.bar, self.share, self.done = bar, float(share), 0.0
-        self._callback = None
-        if bar is not None:
-            from dask.callbacks import Callback
-
-            outer = self
-
-            class _Callback(Callback):
-                def _start_state(self, dsk, state):
-                    self.step = outer.share / max(1, len(dsk))
-
-                def _posttask(self, key, result, dsk, state, worker_id):
-                    outer._advance(min(self.step, outer.share - outer.done))
-
-            self._callback = _Callback()
-
-    def _advance(self, amount: float) -> None:
-        amount = min(amount, self.bar.total - self.bar.n)
-        if amount > 0:
-            self.done += amount
-            self.bar.update(amount)
-
-    def __enter__(self):
-        if self._callback is not None:
-            self._callback.__enter__()
-        return self
-
-    def __exit__(self, *exc):
-        if self._callback is not None:
-            self._callback.__exit__(*exc)
-        return False
-
-    def undo(self) -> None:
-        """Take back what was shown, for a slab computed again in halves."""
-        if self.bar is not None and self.done:
-            self.bar.update(-self.done)
-            self.done = 0.0
-
-
-class _BlockTarget:
-    """Where dask stores a slab: each computed block goes to :func:`_write_block`, at its place
-    in ``target`` (the slab is ``region`` of it)."""
-
-    def __init__(self, target: zarr.Array, region: tuple[slice, ...]):
-        self.target = target
-        self.offset = tuple(r.start for r in region)
-        self.shape = tuple(r.stop - r.start for r in region)
-        self.dtype = target.dtype
-        self.ndim = len(self.shape)
-
-    def __setitem__(self, index, value) -> None:
-        where = tuple(slice(o + i.start, o + i.stop) for o, i in zip(self.offset, index))
-        _write_block(self.target, where, np.asarray(value))
-
-
 def _store_by_slabs(stores, cfg: ZarrWriteConfig, desc: str | None = None,
                     pixel_bytes: float | None = None) -> None:
-    """Write each ``(source, zarr array, block shape)`` of ``stores`` slab by slab, each slab
-    as large as the free memory allows.
-
-    ``source`` is a dask array of the zarr array's shape, or a function returning the data of
-    a region (a dask or NumPy array of the region's shape). ``block`` is the unit of a write,
-    whole files (a shard, or whole chunks, see :func:`_write_block_shape`). ``pixel_bytes`` is
-    the memory a pixel holds while it is computed (per pixel of the source chunks a dask
-    source reads, per output pixel for a function), when the caller knows it better than the
-    default estimate (the source chunk and the pieces cut from it).
-
-    A slab is a box of whole blocks, written in one dask pass on all threads: its source is
-    rechunked to the blocks, so each task assembles one block and writes it, a whole file
-    (no lock needed). Inside a slab every source chunk is read once and shared by the blocks
-    it feeds; only the chunks crossing a slab border are read again. A level that fits in
-    memory is one slab.
-
-    The slab size follows the memory, not the image. One dask pass reads source chunks
-    ahead of the blocks they feed and, when they do not line up with the blocks, holds them
-    until every such block is written: over a whole level of a few TB that outgrows the RAM
-    of a large server. So before each slab the free RAM (within the process's cgroup limit,
-    e.g. a Slurm job's ``--mem``) is read again, and a slab whose estimated peak (the source
-    it reads, and the blocks being assembled and encoded) exceeds ``DEFAULT_MEMORY_FRACTION``
-    of it is halved, outer axes first, down to one block. The first slab gets half of that,
-    and the peak it measures corrects the estimate for the next ones. A slab that still
-    raises ``MemoryError`` is halved and written again.
-    """
-    import gc
+    """Write each ``(source, zarr array, block shape)`` of ``stores`` slab by slab, each slab as
+    large as the free memory allows, under one progress bar: see
+    :func:`zarrsmith.utils.block_writer.write_slabs` (``source`` is a dask or NumPy array of the
+    zarr array's shape, or a function of a region)."""
+    from .block_writer import count_blocks, full_region, new_bar, write_slabs
 
     stores = [(src, target, tuple(min(int(b), int(n)) for b, n in zip(block, target.shape)))
               for src, target, block in stores if target.size]
     if not stores:
         return
-    workers = _resolve_num_workers(cfg)
-    total = sum(_region_blocks(tuple(slice(0, int(n)) for n in t.shape), b) for _, t, b in stores)
-
-    bar = None
-    if cfg.progress:
-        try:
-            from tqdm.auto import tqdm
-
-            # A share, not a count: the bar moves with the tasks of a slab.
-            bar = tqdm(total=total, desc=desc or "Writing zarr",
-                       bar_format="{desc}: {percentage:3.0f}%|{bar}| [{elapsed}<{remaining}]")
-        except ImportError:  # tqdm is optional at runtime
-            bar = None
-    warned = False
-    completed = 0  # blocks written, to keep the bar exact despite its fractional steps
+    total = sum(count_blocks(full_region(t.shape), b) for _, t, b in stores)
+    bar = new_bar(total, desc) if cfg.progress else None
     try:
         for src, target, block in stores:
-            out_size = np.dtype(target.dtype).itemsize
-            block_bytes = math.prod(block) * out_size
-            lazy = not callable(src)
-            if pixel_bytes is not None:
-                base = float(pixel_bytes)
-            else:  # the source chunks read and the pieces cut from them, in flight
-                base = 2.0 * max(out_size, np.dtype(src.dtype).itemsize if lazy else out_size)
-            # the chunk edges of the source along each axis: a slab reads the chunks it touches whole
-            edges = [np.cumsum((0, *c)) for c in src.chunks] if lazy else None
-            per_pixel = base  # raised by what the slabs written so far measured
-            first = True
-
-            def read_pixels(region):
-                if edges is None:
-                    return _region_pixels(region)
-                return math.prod(int(e[np.searchsorted(e, r.stop, "left")] - e[np.searchsorted(e, r.start, "right") - 1])
-                                 for r, e in zip(region, edges))
-
-            def cost(region, threads):
-                # each thread assembles a block and holds its encoded copy
-                return read_pixels(region) * per_pixel + threads * 2 * block_bytes
-
-            pending = [tuple(slice(0, int(n)) for n in target.shape)]
-            while pending:
-                region = pending.pop()
-                budget = _available_memory_mb() * DEFAULT_MEMORY_FRACTION * 1024 * 1024
-                threads = max(1, min(workers, int(budget / 2 // (2 * block_bytes))))
-                limit = budget / 2 if first else budget  # a smaller first slab measures the cost
-                halves = _halve_region(region, block)
-                if halves is not None and cost(region, threads) > limit:
-                    pending.extend(reversed(halves))  # C order: the first half next
-                    continue
-                if halves is None and cost(region, threads) > budget and not warned:
-                    warned = True
-                    warnings.warn(
-                        f"One write block ({block_bytes / 1024**2:.0f} MB, a shard or whole chunks) "
-                        f"needs about {cost(region, threads) / 1024**2:.0f} MB, more than the "
-                        f"{budget / 1024**2:.0f} MB this write may use. Use smaller shards "
-                        "(shard_target_mb / shards) or chunks.",
-                        stacklevel=3,
-                    )
-                n_blocks = _region_blocks(region, block)
-                progress = _SlabProgress(bar, n_blocks)
-                try:
-                    with _PeakMemory() as peak:
-                        data = src[region] if lazy else src(region)
-                        if isinstance(data, da.Array):
-                            with progress:
-                                da.store(data.rechunk(block), _BlockTarget(target, region), lock=False,
-                                         scheduler="threads", num_workers=threads)
-                        else:
-                            data = np.asarray(data)
-                            for local in _block_regions(data.shape, block):
-                                where = tuple(slice(r.start + s.start, r.start + s.stop)
-                                              for r, s in zip(region, local))
-                                _write_block(target, where, data[local])
-                        del data
-                except MemoryError:
-                    data = None
-                    progress.undo()
-                    gc.collect()
-                    if halves is None:
-                        raise
-                    pending.extend(reversed(halves))
-                    first = False
-                    continue
-                if peak.used is not None and peak.used > 0:
-                    per_pixel = max(base, 1.25 * peak.used / read_pixels(region))
-                first = False
-                completed += n_blocks
-                if bar is not None:
-                    bar.n = completed
-                    bar.refresh()
+            write_slabs(target, src, block=block, num_workers=cfg.num_workers, bar=bar,
+                        pixel_bytes=pixel_bytes)
     finally:
         if bar is not None:
             bar.close()
+
+
+def _create_pyramid_arrays(
+    *,
+    root: zarr.Group,
+    data_levels: Sequence[da.Array],
+    cfg: ZarrWriteConfig,
+    zarr_format: int,
+    axes: Sequence[str] | None = None,
+):
+    """Create the empty arrays of the pyramid levels ``data_levels`` in ``root`` (named ``"0"``,
+    ``"1"``...), with the chunks, shards and codecs ``cfg`` asks for.
+
+    Returns ``(levels, arrays, blocks)``: the levels rechunked to the chunks written, the arrays,
+    and the write block of each (a shard, or whole chunks, see :func:`_write_block_shape`)."""
+    if zarr_format == 2 and cfg.shards is not None:
+        warnings.warn(
+            f"Sharding (shards={cfg.shards!r}) is only supported for zarr_format=3 "
+            "(NGFF v0.5) datasets; it will be set to None (no sharding) for "
+            "zarr_format=2.",
+            UserWarning,
+            stacklevel=5,
+        )
+    data_levels = _resolve_write_chunks(data_levels, cfg.chunks)
+    chunks_per_level = [_get_chunks(arr) for arr in data_levels]
+    if zarr_format == 3:
+        shard_shapes = _resolve_shards_for_levels(
+            [tuple(arr.shape) for arr in data_levels],
+            chunks_per_level,
+            data_levels[0].dtype,
+            cfg.shards,
+            zarr_format=3,
+            target_bytes=int(cfg.shard_target_mb * 1024 * 1024),
+            axes=axes,
+            exclude_axes=cfg.shard_exclude_axes,
+        )
+    else:
+        shard_shapes = [None] * len(data_levels)
+
+    arrays, blocks = [], []
+    for i, arr in enumerate(data_levels):
+        if zarr_format == 3:
+            create_kwargs = _array_create_kwargs(
+                str(i), arr.shape, arr.dtype, chunks_per_level[i],
+                zarr_format=3,
+                compressor=cfg.compressor,
+                compressor_level=cfg.compressor_level,
+                shards=shard_shapes[i],
+                dimension_names=axes,
+                storage_options=cfg.storage_options,
+                always_pass_compressors=True,
+            )
+        else:
+            create_kwargs = _array_create_kwargs(
+                str(i), arr.shape, arr.dtype, chunks_per_level[i],
+                zarr_format=2,
+                compressor=cfg.compressor,
+                compressor_level=cfg.compressor_level,
+                storage_options=cfg.storage_options,
+            )
+        arrays.append(root.create_array(**create_kwargs))
+        blocks.append(_write_block_shape(arr.shape, chunks_per_level[i], shard_shapes[i],
+                                         np.dtype(arr.dtype).itemsize, cfg, axes))
+    return data_levels, arrays, blocks
+
+
+def _write_pyramid(root, data_levels, cfg, axes, desc, zarr_format):
+    levels, arrays, blocks = _create_pyramid_arrays(root=root, data_levels=data_levels, cfg=cfg,
+                                                   zarr_format=zarr_format, axes=axes)
+    if cfg.compute:
+        # Slab by slab in whole shards (or groups of whole chunks), see _store_by_slabs: no two
+        # threads write the same file, so no lock is needed.
+        _store_by_slabs(list(zip(levels, arrays, blocks)), cfg, desc=desc)
+        return []
+    # compute=False: dask store tasks, run with the caller's scheduler. When a level is sharded,
+    # several chunks land in the same shard file, so threads writing different chunks of one shard
+    # would race (zarr read-modify-writes the shard on every partial write). Instead make each dask
+    # block exactly one shard: a block then encodes and writes a whole shard file, and no two
+    # blocks ever touch the same file, so no lock is needed.
+    tasks = []
+    for arr, z in zip(levels, arrays):
+        shards = getattr(z, "shards", None)
+        tasks.append(da.store(arr.rechunk(tuple(shards)) if shards else arr, z, lock=False, compute=False))
+    return tasks
 
 
 def _write_pyramid_v2(
@@ -870,41 +738,7 @@ def _write_pyramid_v2(
     desc: str | None = None,
 ):
     """Create and populate zarr v2 arrays for each pyramid level."""
-    if cfg.shards is not None:
-        warnings.warn(
-            f"Sharding (shards={cfg.shards!r}) is only supported for zarr_format=3 "
-            "(NGFF v0.5) datasets; it will be set to None (no sharding) for "
-            "zarr_format=2.",
-            UserWarning,
-            stacklevel=4,
-        )
-
-    data_levels = _resolve_write_chunks(data_levels, cfg.chunks)
-    tasks = []
-    stores = []
-
-    for i, arr in enumerate(data_levels):
-        chunks = _get_chunks(arr)
-        create_kwargs = _array_create_kwargs(
-            str(i), arr.shape, arr.dtype, chunks,
-            zarr_format=2,
-            compressor=cfg.compressor,
-            compressor_level=cfg.compressor_level,
-            storage_options=cfg.storage_options,
-        )
-
-        z = root.create_array(**create_kwargs)
-
-        if cfg.compute:
-            block = _write_block_shape(arr.shape, chunks, None, np.dtype(arr.dtype).itemsize, cfg, axes)
-            stores.append((arr, z, block))
-        else:
-            tasks.append(da.store(arr, z, lock=False, compute=False))
-
-    if not cfg.compute:
-        return list(tasks)
-    _store_by_slabs(stores, cfg, desc=desc)
-    return []
+    return _write_pyramid(root, data_levels, cfg, axes, desc, zarr_format=2)
 
 
 def _write_pyramid_v3(
@@ -916,59 +750,7 @@ def _write_pyramid_v3(
     desc: str | None = None,
 ):
     """Create and populate zarr v3 arrays for each pyramid level."""
-    data_levels = _resolve_write_chunks(data_levels, cfg.chunks)
-    tasks = []
-    stores = []
-
-    chunks_per_level = [_get_chunks(arr) for arr in data_levels]
-    shard_shapes = _resolve_shards_for_levels(
-        [tuple(arr.shape) for arr in data_levels],
-        chunks_per_level,
-        data_levels[0].dtype,
-        cfg.shards,
-        zarr_format=3,
-        target_bytes=int(cfg.shard_target_mb * 1024 * 1024),
-        axes=axes,
-        exclude_axes=cfg.shard_exclude_axes,
-    )
-
-    for i, arr in enumerate(data_levels):
-        create_kwargs = _array_create_kwargs(
-            str(i), arr.shape, arr.dtype, chunks_per_level[i],
-            zarr_format=3,
-            compressor=cfg.compressor,
-            compressor_level=cfg.compressor_level,
-            shards=shard_shapes[i],
-            dimension_names=axes,
-            storage_options=cfg.storage_options,
-            always_pass_compressors=True,
-        )
-
-        z = root.create_array(**create_kwargs)
-
-        if cfg.compute:
-            # Written slab by slab in whole shards (or groups of whole chunks), see _store_by_slabs: no two
-            # threads write the same file, so no lock is needed.
-            block = _write_block_shape(arr.shape, chunks_per_level[i], shard_shapes[i],
-                                       np.dtype(arr.dtype).itemsize, cfg, axes)
-            stores.append((arr, z, block))
-            continue
-
-        # compute=False: dask store tasks, run with the caller's scheduler. When a level is
-        # sharded, several chunks land in the same shard file, so threads writing different
-        # chunks of one shard would race (zarr read-modify-writes the shard on every partial
-        # write). Instead make each dask block exactly one shard: a block then encodes and
-        # writes a whole shard file, and no two blocks ever touch the same file, so no lock
-        # is needed.
-        to_store = arr
-        if shard_shapes[i] is not None:
-            to_store = arr.rechunk(tuple(shard_shapes[i]))
-        tasks.append(da.store(to_store, z, lock=False, compute=False))
-
-    if not cfg.compute:
-        return list(tasks)
-    _store_by_slabs(stores, cfg, desc=desc)
-    return []
+    return _write_pyramid(root, data_levels, cfg, axes, desc, zarr_format=3)
 
 
 def _auto_shard_for_level(

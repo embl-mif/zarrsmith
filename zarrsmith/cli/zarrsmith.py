@@ -1759,6 +1759,12 @@ def main(argv=None):
 
         set_storage_options(args.storage_options)
         del args.storage_options
+    if hasattr(args, "memory_fraction"):  # for every write of this run (and its worker processes)
+        if args.memory_fraction is not None:
+            from zarrsmith.utils.ngff import set_memory_fraction
+
+            set_memory_fraction(args.memory_fraction)
+        del args.memory_fraction
     if args.renamed_to:
         print(f"Note: `zarrsmith {args.command}` is now `{args.renamed_to}`; the old name still works for now.",
               file=sys.stderr)

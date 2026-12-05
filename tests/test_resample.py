@@ -416,14 +416,23 @@ def test_shrunk_uncompressed_store_holds_almost_no_padding(tmp_path):
         assert all(c <= n for c, n in zip(level.chunks, level.shape))
 
 
-def test_coarse_levels_skip_pixels_of_the_level_below(tmp_path):
+def test_coarse_levels_are_built_from_level0_with_the_image_method(tmp_path):
+    """As every writer builds them (populate_pyramid): each level from the one above it, with
+    the input's factors and the downsampling method the image records (mean for intensities)."""
+    from zarrsmith.utils.downsampling import downsample_numpy, recorded_downsampling_method
+
     _store(tmp_path / "in.zarr")
     z = mm.ZarrManager(str(tmp_path / "in.zarr"))
     out = z.resample_to_zarr(tmp_path / "out.zarr", (1.0, 0.7, 0.7), progress=False)
 
+    root = zarr.open_group(str(tmp_path / "out.zarr"), mode="r")
+    multiscales = ngff._get_group_multiscales(root)[0]
+    method = recorded_downsampling_method(multiscales) or "mean"
     level0, level1, level2 = (level.compute() for level in out.data)
-    np.testing.assert_array_equal(level1, level0[:, :, :, ::2, ::2])
-    np.testing.assert_array_equal(level2, level1[:, :, :, ::2, ::2])
+    np.testing.assert_array_equal(level1, downsample_numpy(level0, (1, 2, 2), (2, 3, 4), method))
+    np.testing.assert_array_equal(level2, downsample_numpy(level1, (1, 2, 2), (2, 3, 4), method))
+    scales = [d["coordinateTransformations"][0]["scale"][-3:] for d in multiscales["datasets"]]
+    np.testing.assert_allclose(scales, [[1.0, 0.7, 0.7], [1.0, 1.4, 1.4], [1.0, 2.8, 2.8]])
 
 
 @pytest.mark.slow

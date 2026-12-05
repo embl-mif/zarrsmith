@@ -112,7 +112,7 @@ z.write_image_region(
 )
 ```
 
-With `aligned=True`, `write_image_region` and `write_label_region` raise `ValueError` unless the region starts and ends on the shard grid (the chunk grid on zarr v2 or without shards) of every level they write. Only such regions are safe to write from several processes at once.
+`write_image_region` and `write_label_region` write through the engine every writer shares (see [Parallel writing](advanced.md#parallel-writing)): whole write blocks on `num_workers` threads, and a dask array slab by slab within the memory budget, never computed whole. With `aligned=True`, they raise `ValueError` unless the region starts and ends on the shard grid (the chunk grid on zarr v2 or without shards) of every level they write. Only such regions are safe to write from several processes at once.
 
 The data must fit the region at the level it is written to: the same number of axes as the image, and the shape of the selection there (a slice past the image edge is clipped, so 4 rows asked from row 14 of a 16-row image hold 2). Otherwise both raise `ValueError` naming the expected shape, and nothing is written. A coarser level of a pyramid given as a list that does not fit is skipped with a warning. `write_label_region` takes `c` for a label image that has a channel axis.
 
@@ -265,7 +265,7 @@ z.populate_pyramid(num_levels=6, start_level=2)   # keep levels 0-2, rebuild 3-5
 
 `method` is `"mean"`, `"nearest"` or `"mode"`; by default the method the image records (`populate_pyramid`), else `"nearest"` for labels and `"mean"` otherwise. `ZarrManager.populate_pyramid` (and `zarrsmith pyramid`) also sets the display window of every channel still at the writer's default (the whole dtype range) from the new coarsest level. The lazy `build_pyramid` (what `zarrsmith convert` and the napari Convert widget use; `-me/--method` and *Downsampling* there) takes `method` too, with the same default, as does `fuse_tiles` (`pyramid_method`, which fills the levels in place like `populate_pyramid`). Every pyramid zarrsmith writes, and every image `allocate_zarr` creates, records its method in the `multiscales` `type` and `metadata` fields, as the NGFF spec recommends, and `write_image_region` / `write_label_region` refresh the coarser levels with that method (unless given `update_pyramid=False`), so data and level translations stay consistent. A store that records no method is refreshed with `"nearest"`, as before.
 
-A sharded level is built one inner chunk at a time, so each task holds one output shard plus one chunk's source window; the number of threads is limited to what fits in memory, sharded or not.
+A sharded level is built one inner chunk at a time, so each task holds one output shard plus one chunk's source window; no more tasks run at once than fit in the memory budget, sharded or not (see [Parallel writing](advanced.md#parallel-writing)).
 
 NGFF 0.6 stores can be read (axes from `coordinateSystems`, `scale`/`translation` from a `sequence`), but zarrsmith writes only 0.4 and 0.5: `populate_pyramid` and `create_empty_group` refuse a 0.6 store rather than mix versions, and `allocate_zarr` from a 0.6 template writes 0.5.
 
@@ -304,7 +304,7 @@ z.to_zarr("resampled.zarr")
 
 Images use linear interpolation, with anti-aliasing on the axes that shrink; labels use nearest neighbour. The pyramid is rebuilt with the same number of levels. `fast=True` reads images from the coarsest pyramid level still fine enough instead of level 0: much less data, but the result keeps the aliasing of that level.
 
-For large stores, `resample_to_zarr` computes slabs of whole output blocks (shards, or chunks), each as large as the free memory allows, keeps the compression of the input, and fits the chunks and shards to each level. It is what [`zarrsmith resample`](cli.md) runs:
+For large stores, `resample_to_zarr` resamples level 0 in slabs of whole output blocks (shards, or chunks), each as large as the free memory allows, then builds the coarser levels from it with the input's factors and the image's downsampling method; it keeps the compression of the input and fits the chunks and shards to each level. It is what [`zarrsmith resample`](cli.md) runs:
 
 ```python
 z = mm.ZarrManager("input.zarr")
