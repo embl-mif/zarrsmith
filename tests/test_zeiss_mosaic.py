@@ -16,7 +16,7 @@ from zarrsmith.cli import zarrsmith as cli
 from zarrsmith.mosaic_manager import (CziTileArray, LuxendoMosaicManager, TiffStackArray, WrongReaderError,
                                       ZeissMosaicManager, detect_microscope)
 from zarrsmith.mosaic_manager import zeiss_mosaic_manager as zeiss
-from zarrsmith.utils.czi import CziBlock, block_key, read_block, read_block_index
+from zarrsmith.utils.czi import CziBlock, block_key, read_block, read_block_index, read_block_metadata
 
 pytest.importorskip("aicspylibczi")  # zarrsmith[readers]
 pytest.importorskip("bioio")
@@ -136,6 +136,42 @@ def test_tile_data_is_picklable_and_displayed_per_plane(czi_path):
     copy = pickle.loads(pickle.dumps(t.data))
     np.testing.assert_array_equal(copy[:], t.data[:])
     assert mosaic._lazy(t).chunksize == (1, SIZE, SIZE)
+
+
+def test_subblock_metadata_is_read_directly(czi_path):
+    """The metadata XML of every plane, as aicspylibczi gives it, without reading the pixels."""
+    from aicspylibczi import CziFile
+
+    index = read_block_index(czi_path, np.uint16)
+    keys = sorted(index)
+    direct = dict(zip(keys, read_block_metadata(czi_path, [index[k] for k in keys], threads=4)))
+    with open(czi_path, "rb") as f:
+        library = {block_key({k: v for k, v in dict(d).items() if k not in ("X", "Y")}): xml
+                   for d, xml in CziFile(f).read_subblock_metadata()}
+    assert direct == {k: library[k] for k in keys}
+
+
+def test_focus_positions_do_not_read_whole_subblocks(czi_path, monkeypatch):
+    """aicspylibczi reads a whole subblock to give its metadata: 20 minutes for an 81-timepoint mosaic
+    on a network drive. Indexed planes are read directly; their FocusPosition places the tiles in z."""
+    from aicspylibczi import CziFile
+
+    def refuse(*args, **kwargs):
+        raise AssertionError("read through aicspylibczi")
+
+    monkeypatch.setattr(CziFile, "read_subblock_metadata", refuse)
+    real = zeiss.read_block_metadata
+    calls = []
+
+    def with_focus(path, blocks, *a, **k):
+        calls.append(len(blocks))
+        return [f"<METADATA><Tags><FocusPosition>{10.0 + i}</FocusPosition></Tags></METADATA>{xml}"
+                for i, xml in enumerate(real(path, blocks, *a, **k))]
+
+    monkeypatch.setattr(zeiss, "read_block_metadata", with_focus)
+    mosaic = ZeissMosaicManager(czi_path)
+    assert calls == [3 * 2]  # plane 0 of channel 0 of every tile and timepoint, in one call
+    assert sorted({t.origin[0] for t in mosaic.tiles}) == [10.0 + i for i in range(6)]
 
 
 def test_missing_plane_is_read_as_zeros(czi_path):
