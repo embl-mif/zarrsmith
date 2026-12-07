@@ -117,7 +117,7 @@ Then:
 
 ### Credits of a dataset
 
-The metadata panel starts with the credits of the dataset, when its root `zarr.json` has them: the lab, the people of the project and who acquired the data. Names with an ORCID link to the ORCID record. The credits are a `credits` attribute next to `ome` (not inside it: `ome` holds the OME-Zarr metadata only). ZarrSmith keeps this attribute when it writes a new image from the dataset.
+The metadata panel starts with the credits of the dataset, when its root `zarr.json` has them: the lab, the people of the project, who acquired the data, and the microscope and objective used. Names with an ORCID link to the ORCID record. The credits are a `credits` attribute next to `ome` (not inside it: `ome` holds the OME-Zarr metadata only). ZarrSmith keeps this attribute when it writes a new image from the dataset.
 
 ```json
 {
@@ -134,13 +134,15 @@ The metadata panel starts with the credits of the dataset, when its root `zarr.j
         ]
       },
       "acquisition": {
-        "acquired_by": [{"name": "Person name", "orcid": "0000-0000-0000-0000"}]
+        "acquired_by": [{"name": "Person name", "orcid": "0000-0000-0000-0000"}],
+        "microscope": {"name": "Microscope name", "type": "Light-sheet", "manufacturer": "Manufacturer"},
+        "objective": {"magnification": 4, "numerical_aperture": 0.28, "immersion": "air"}
       }
     }
   }
 }
 ```
 
-Each person is an object (`name`, and optional `orcid` and `role`) or a plain name; `lab` may also be a plain name. More fields (microscope, objective, sample, license...) can sit in `credits`: the panel shows the three above.
+Each person is an object (`name`, and optional `orcid` and `role`) or a plain name; `lab` and `microscope` may also be plain names, and `objective` a plain magnification (`4`). Every field is optional. More fields (sample, license...) can sit in `credits`: the panel shows the ones above.
 
 To start napari with the widget already docked: `napari -w zarrsmith "MIF Public Datasets"`.

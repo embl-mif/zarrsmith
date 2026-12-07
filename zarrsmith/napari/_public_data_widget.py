@@ -213,16 +213,46 @@ def _lab(lab) -> str:
     return f"{text} (head: {head})" if text and head else text or head
 
 
+def _microscope(microscope) -> str:
+    """The microscope of the credits: its name, then its type and manufacturer."""
+    if isinstance(microscope, str):
+        return html.escape(microscope)
+    if not isinstance(microscope, dict):
+        return ""
+    details = ", ".join(str(microscope[k]) for k in ("type", "manufacturer") if microscope.get(k))
+    name = str(microscope.get("name") or "")
+    return html.escape(f"{name} ({details})" if name and details else name or details)
+
+
+def _objective(objective) -> str:
+    """The objective of the credits: magnification, numerical aperture, immersion (``4x, NA 0.28, air``)."""
+    if isinstance(objective, (str, int, float)) and not isinstance(objective, bool):
+        return html.escape(f"{objective:g}x" if isinstance(objective, (int, float)) else objective)
+    if not isinstance(objective, dict):
+        return ""
+    parts = []
+    magnification, na = objective.get("magnification"), objective.get("numerical_aperture")
+    if magnification not in (None, ""):
+        parts.append(f"{magnification:g}x" if isinstance(magnification, (int, float)) else str(magnification))
+    if na not in (None, ""):
+        parts.append(f"NA {na:g}" if isinstance(na, (int, float)) else f"NA {na}")
+    parts += [str(objective[k]) for k in ("immersion", "name") if objective.get(k)]
+    return html.escape(", ".join(parts))
+
+
 def credits_summary(credits) -> list[tuple[str, str]]:
     """The rows of the ``credits`` attribute of a dataset (see the documentation of the widget): the lab,
-    the people of the project and who acquired the data. Anything missing or malformed is left out."""
+    the people of the project, who acquired the data and with which microscope and objective. Anything
+    missing or malformed is left out."""
     if not isinstance(credits, dict):
         return []
     project = credits.get("project") if isinstance(credits.get("project"), dict) else {}
     acquisition = credits.get("acquisition") if isinstance(credits.get("acquisition"), dict) else {}
     rows = [("Lab", _lab(credits.get("lab"))),
             ("People", _people(project.get("people") or [])),
-            ("Acquired by", _people(acquisition.get("acquired_by") or []))]
+            ("Acquired by", _people(acquisition.get("acquired_by") or [])),
+            ("Microscope", _microscope(acquisition.get("microscope", credits.get("microscope")))),
+            ("Objective", _objective(acquisition.get("objective", credits.get("objective"))))]
     return [(name, value) for name, value in rows if value]
 
 

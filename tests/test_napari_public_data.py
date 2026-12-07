@@ -158,6 +158,18 @@ def test_credits_summary():
     assert pw.credits_summary({"lab": "Lab X"}) == [("Lab", "Lab X")]
 
 
+def test_credits_microscope_and_objective():
+    rows = dict(pw.credits_summary({"acquisition": {
+        "microscope": {"name": "mesoSPIM", "type": "Light-sheet", "manufacturer": "<Lab-built>"},
+        "objective": {"magnification": 4, "numerical_aperture": 0.28, "immersion": "air"}}}))
+    assert rows["Microscope"] == "mesoSPIM (Light-sheet, &lt;Lab-built&gt;)"
+    assert rows["Objective"] == "4x, NA 0.28, air"
+    # plain values, at the top of the credits too
+    rows = dict(pw.credits_summary({"microscope": "OPT scanner", "objective": 1.5}))
+    assert rows == {"Microscope": "OPT scanner", "Objective": "1.5x"}
+    assert pw.credits_summary({"acquisition": {"microscope": {}, "objective": [4]}}) == []
+
+
 def test_the_credits_come_first_in_the_summary(sample, tmp_path):
     import shutil
 
