@@ -95,66 +95,144 @@ def test_an_answer_that_is_not_a_listing_raises():
         pw.list_public_datasets(BASE, _get=lambda url, timeout: b"not xml")
 
 
-def test_offline_the_widget_warns_and_opens_nothing(app, monkeypatch):
-    warnings, opened = [], []
-    monkeypatch.setattr(pw, "show_warning", warnings.append)
-
-    def lister(url):
-        raise pw.PublicDataUnavailable(f"Cannot reach {url}")
-
-    panel = pw.PublicDataPanel(ViewerModel(), url=BASE, lister=lister, opener=opened.append)
-    _wait(app, lambda: panel._listing is None)
-    assert len(warnings) == 1 and "internet" in warnings[0] and "nothing was downloaded" in warnings[0]
-    assert panel.menu.count() == 0 and not panel.open_button.isEnabled()
-    assert panel.refresh_button.isEnabled()
-    panel.open()
-    assert opened == []
-
-
-def test_the_widget_lists_and_opens_a_dataset(app, tmp_path, monkeypatch):
-    monkeypatch.setattr(pw, "show_info", lambda *_: None)
+@pytest.fixture(scope="module")
+def sample(tmp_path_factory):
+    """A small two-channel OME-Zarr image with two levels."""
     data = np.arange(2 * 4 * 32 * 32, dtype=np.uint16).reshape(2, 4, 32, 32)
     md = {"axes": "czyx", "scales": [(2.0, 0.5, 0.5)], "units": ("micrometer",) * 3,
           "channel_names": ["DAPI", "GFP"], "channel_colors": ["0000FF", "00FF00"], "data_type": "intensity"}
     image = mm.ArrayManager([da.from_array(data, chunks=(1, 4, 16, 16))], md)
     image.build_pyramid(num_levels=2, downscale_factor=(1, 2, 2))
-    path = tmp_path / "sample.ome.zarr"
+    path = tmp_path_factory.mktemp("public") / "sample.ome.zarr"
     image.to_zarr(str(path), progress=False)
+    return path
 
-    listed = [pw.PublicDataset("other", str(tmp_path / "missing.ome.zarr")), pw.PublicDataset("sample", str(path))]
+
+def _reader(path, calls=None):
+    """Reads ``path`` whatever the address asked (no network); records the addresses in ``calls``."""
+    def read(url):
+        if calls is not None:
+            calls.append(url)
+        return pw.read_dataset(str(path))
+    return read
+
+
+def _rows(panel):
+    """The metadata panel as {label: text}."""
+    from qtpy.QtWidgets import QFormLayout
+
+    form, rows = panel.metadata_form, {}
+    for i in range(form.rowCount()):
+        label = form.itemAt(i, QFormLayout.LabelRole)
+        field = form.itemAt(i, QFormLayout.FieldRole) or form.itemAt(i, QFormLayout.SpanningRole)
+        key = label.widget().text().rstrip(":") if label else ""
+        rows[key] = field.widget().text()
+    return rows
+
+
+def test_dataset_summary(sample):
+    rows = dict(pw.dataset_summary(pw.read_dataset(str(sample))))
+    assert "DAPI" in rows["Channels"] and "color:#0000FF" in rows["Channels"]
+    assert rows["Size"] == "4 × 32 × 32 px (zyx)"
+    assert rows["Voxel"] == "2 × 0.5 × 0.5 µm"
+    assert rows["Extent"] == "8 × 16 × 16 µm"
+    assert rows["Levels"] == "2: 4 × 32 × 32 to 4 × 16 × 16"
+    assert rows["Data"].startswith("uint16, 16.4 kB")
+    assert rows["Format"].startswith("OME-Zarr 0.")
+
+
+def test_offline_the_widget_warns_and_reads_nothing(app, monkeypatch):
+    warnings, read, asked = [], [], []
+    monkeypatch.setattr(pw, "show_warning", warnings.append)
+
+    def lister(url):
+        asked.append(url)
+        raise pw.PublicDataUnavailable(f"Cannot reach {url}")
+
+    panel = pw.PublicDataPanel(ViewerModel(), url=BASE, lister=lister, reader=read.append)
+    _wait(app, lambda: panel._listing is None)
+    assert len(warnings) == 1 and "internet" in warnings[0] and "nothing was downloaded" in warnings[0]
+    assert panel.menu.count() == 0 and "try again" in panel.menu.placeholderText()
+    assert not panel.open_button.isEnabled() and panel.address.text() == ""
+    panel.open()
+    # clicking the dropdown tries again
+    panel.menu.showPopup()
+    _wait(app, lambda: panel._listing is None)
+    panel.menu.hidePopup()
+    assert len(asked) == 2 and len(warnings) == 2 and read == []
+
+
+def test_choosing_shows_the_address_and_metadata_and_open_adds_it(app, sample, monkeypatch):
+    monkeypatch.setattr(pw, "show_info", lambda *_: None)
+    calls = []
+    listed = [pw.PublicDataset("other", f"{BASE}/other.ome.zarr"), pw.PublicDataset("sample", f"{BASE}/s.ome.zarr")]
     viewer = ViewerModel()
-    panel = pw.PublicDataPanel(viewer, url=BASE, lister=lambda url: listed)
+    panel = pw.PublicDataPanel(viewer, url=BASE, lister=lambda url: list(listed), reader=_reader(sample, calls))
     _wait(app, lambda: panel._listing is None)
     assert [panel.menu.itemText(i) for i in range(panel.menu.count())] == ["other", "sample"]
+    assert panel.menu.currentIndex() == -1 and not panel.open_button.isEnabled()
     assert "2 datasets" in panel.status.text()
 
-    panel.menu.setCurrentIndex(1)
-    assert panel.open_button.isEnabled()
-    panel.open()
+    panel.menu.setCurrentIndex(1)  # choosing shows the dataset, without opening it
+    assert panel.address.text() == f"{BASE}/s.ome.zarr" and panel.open_button.isEnabled()
+    _wait(app, lambda: panel._reading is None)
+    rows = _rows(panel)
+    assert "DAPI" in rows["Channels"] and rows["Size"].endswith("px (zyx)")
+    assert len(viewer.layers) == 0
+
+    panel.open_button.click()
     _wait(app, lambda: panel._opening is None)
     assert [layer.name for layer in viewer.layers] == ["sample: DAPI", "sample: GFP"]
     assert all(layer.multiscale and len(layer.data) == 2 for layer in viewer.layers)
-    assert "2 ch (DAPI, GFP)" in panel.info.text() and "2 levels" in panel.info.text()
+    assert calls == [f"{BASE}/s.ome.zarr"]  # the metadata read for the panel is reused to open it
+    assert "Opened sample" in panel.info.text()
 
-    # a refresh keeps the chosen dataset
-    panel.refresh()
+
+def test_opening_the_dropdown_reads_the_list_again(app, sample):
+    listed = [pw.PublicDataset("a", f"{BASE}/a.ome.zarr")]
+    panel = pw.PublicDataPanel(ViewerModel(), url=BASE, lister=lambda url: list(listed), reader=_reader(sample))
     _wait(app, lambda: panel._listing is None)
-    assert panel.current().name == "sample"
+    panel.menu.setCurrentIndex(0)
+    listed.append(pw.PublicDataset("b", f"{BASE}/b.ome.zarr"))  # added to the bucket meanwhile
+    panel.menu.showPopup()
+    _wait(app, lambda: panel._listing is None)
+    panel.menu.hidePopup()
+    assert [panel.menu.itemText(i) for i in range(panel.menu.count())] == ["a", "b"]
+    assert panel.current().name == "a"  # the dataset shown stays
+    # it leaves the bucket: nothing is shown any more
+    listed.pop(0)
+    panel.refresh()
+    _wait(app, lambda: panel._listing is None and panel._reading is None)
+    assert panel.current() is None and panel.address.text() == "" and not panel.open_button.isEnabled()
 
 
-def test_a_failed_open_warns(app, monkeypatch):
+def test_the_dropdown_opens_by_itself_when_the_widget_opens(app):
+    panel = pw.PublicDataPanel(ViewerModel(), url=BASE, lister=lambda url: [pw.PublicDataset("a", f"{BASE}/a")],
+                               reader=lambda url: None)
+    panel.show()
+    _wait(app, lambda: panel._listing is None)
+    _wait(app, lambda: panel.menu.view().isVisible())
+    panel.menu.hidePopup()
+    panel.close()
+
+
+def test_failed_reads_warn(app, monkeypatch):
     warnings = []
     monkeypatch.setattr(pw, "show_warning", warnings.append)
     monkeypatch.setattr(pw.traceback, "print_exception", lambda *_: None)
 
-    def opener(url):
+    def reader(url):
         raise OSError("network is unreachable")
 
     viewer = ViewerModel()
     panel = pw.PublicDataPanel(viewer, url=BASE, lister=lambda url: [pw.PublicDataset("x", f"{url}/x.ome.zarr")],
-                               opener=opener)
+                               reader=reader)
     _wait(app, lambda: panel._listing is None)
-    panel.open()
+    panel.menu.setCurrentIndex(0)
+    _wait(app, lambda: panel._reading is None)
+    assert len(warnings) == 1 and "metadata" in warnings[0] and "internet" in warnings[0]
+    assert "Could not read" in next(iter(_rows(panel).values()))
+    panel.open_button.click()
     _wait(app, lambda: panel._opening is None)
-    assert len(warnings) == 1 and "internet" in warnings[0]
-    assert len(viewer.layers) == 0 and panel.open_button.isEnabled()
+    assert len(warnings) == 2 and "internet" in warnings[1]
+    assert len(viewer.layers) == 0

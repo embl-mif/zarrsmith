@@ -110,8 +110,9 @@ Then:
 
 `Plugins > ZarrSmith > Public Datasets` opens the public OME-Zarr datasets of the EMBL mesoscopic-imaging collection (<https://mif-hd.buckets.embl.de/mesoscopic-imaging>) straight from the internet.
 
-- **The list is read from the bucket each time the widget opens**, so new datasets appear the next time you start napari, without updating ZarrSmith. **Refresh** reads it again. Every top-level `*.zarr` folder of the bucket is a dataset.
-- **Pick a dataset in the menu and click Open in viewer**: its metadata is read (a few kB) and it is added with one layer per channel, in the colours and contrast stored in the file. napari then downloads only the tiles of the resolution level it shows, as you pan and zoom. Nothing is saved to disk.
-- **Without an internet connection**, or when the server cannot be reached, the widget shows a warning and downloads nothing; click **Refresh** once you are back online.
+- **The list is read on the spot.** When the widget opens, it reads the list of the bucket and opens the dropdown for you to choose from. Every time you click the dropdown, the list is read again, so a dataset added to the bucket appears at once, without updating ZarrSmith or restarting napari. Every top-level `*.zarr` folder of the bucket is a dataset.
+- **Choosing a dataset shows it**: its full address (with a **Copy** button, to open it elsewhere, e.g. `zarrsmith ... -i <address>`) and a panel with its metadata: channels and their colours, size in voxels, voxel size, physical extent, pyramid levels, data type and uncompressed size, chunks and shards, OME-Zarr version, and the software that made it. Only the metadata is read (a few kB).
+- **Open in viewer** adds it with one layer per channel, in the colours and contrast stored in the file. napari then downloads only the tiles of the resolution level it shows, as you pan and zoom. Nothing is saved to disk.
+- **Without an internet connection**, or when the server cannot be reached, the widget shows a warning and downloads nothing; click the dropdown to try again once you are back online.
 
 To start napari with the widget already docked: `napari -w zarrsmith "Public Datasets"`.

@@ -1,18 +1,22 @@
 """napari widget that opens the public OME-Zarr datasets of the EMBL mesoscopic-imaging bucket.
 
-The bucket (:data:`PUBLIC_DATA_URL`) is public object storage. The widget lists it every time it
-opens, so a dataset added to the bucket shows up the next time napari starts, without a new
-ZarrSmith release. **Refresh** lists it again.
+The bucket (:data:`PUBLIC_DATA_URL`) is public object storage. The widget reads its list on the spot:
 
-* The list is read with one small request (an S3 ``ListObjects`` with ``delimiter=/``): every
-  top-level folder named ``*.zarr`` is a dataset.
-* **Open in viewer** reads the dataset's metadata (a few kB) and adds it to the viewer lazily: napari
-  then reads only the tiles of the pyramid level it shows, as you look around.
-* Without an internet connection (or when the bucket cannot be reached), the widget shows a warning
-  and reads nothing: no data is downloaded and nothing is cached.
+* **when the widget opens**, the list is read and the dropdown opens by itself to choose from;
+* **every time the dropdown is clicked**, the list is read again, so a dataset added to the bucket shows
+  up at once, without a new ZarrSmith release.
+
+The list is read with one small request (an S3 ``ListObjects`` with ``delimiter=/``): every top-level
+folder named ``*.zarr`` is a dataset. **Choosing a dataset** shows its address and its metadata (read from
+its ``zarr.json`` files, a few kB). **Open in viewer** adds it to the viewer lazily: napari then reads
+only the tiles of the pyramid level it shows.
+
+Without an internet connection (or when the bucket cannot be reached), the widget shows a warning and
+reads nothing: no data is downloaded and nothing is cached on disk.
 """
 from __future__ import annotations
 
+import html
 import socket
 import traceback
 import urllib.error
@@ -22,10 +26,15 @@ import xml.etree.ElementTree as ET
 from dataclasses import dataclass
 from datetime import datetime
 
+import numpy as np
 from napari import current_viewer
 from napari.qt.threading import create_worker
 from napari.utils.notifications import show_info, show_warning
-from qtpy.QtWidgets import QComboBox, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
+from qtpy.QtCore import Qt, QTimer, Signal
+from qtpy.QtGui import QGuiApplication
+from qtpy.QtWidgets import (
+    QComboBox, QFormLayout, QHBoxLayout, QLabel, QLineEdit, QPushButton, QVBoxLayout, QWidget,
+)
 
 from ._layout import compose_dock, make_button_holder, make_section, make_title
 
@@ -118,145 +127,330 @@ def list_public_datasets(url: str = PUBLIC_DATA_URL, *, timeout: float = TIMEOUT
     return [PublicDataset(dataset_name(s), f"{base}/{s.rstrip('/')}") for s in stores]
 
 
-def open_dataset(url: str):
-    """The OME-Zarr image at ``url`` (runs in a background thread): ``(image, contrast limits)``. Reads the
-    metadata only when it records display windows; else the contrast comes from the coarsest level."""
+def read_dataset(url: str):
+    """The OME-Zarr image at ``url``, from its metadata only (runs in a background thread): the levels
+    are lazy arrays, read when napari shows them."""
     import zarrsmith.microscope_manager as mm
 
+    return mm.ZarrManager(url)
+
+
+def dataset_contrast_limits(image):
+    """The contrast of each channel: the display windows stored in the file (no pixel is read), else from
+    the coarsest level (which is then downloaded)."""
     from ._explorer_widget import image_contrast_limits
 
-    image = mm.ZarrManager(url)
     windows = image.metadata.get("channel_windows")
     if windows and all(w is not None for w in windows):
-        return image, [tuple(float(v) for v in w) for w in windows]
-    return image, image_contrast_limits(image)
+        return [tuple(float(v) for v in w) for w in windows]
+    return image_contrast_limits(image)
 
 
-def describe(image) -> str:
-    """One line about an opened image: channels, full-resolution size, voxel size, levels."""
-    from ._dataset_helpers import dataset_axes
+#: Short names of the common units.
+_UNITS = {"micrometer": "\u00b5m", "millimeter": "mm", "nanometer": "nm", "meter": "m", "second": "s",
+          "millisecond": "ms", "minute": "min", "hour": "h"}
+
+
+def _unit(unit) -> str:
+    return _UNITS.get(str(unit), str(unit)) if unit else ""
+
+
+def _times(values) -> str:
+    return " \u00d7 ".join(f"{v:g}" if isinstance(v, float) else str(v) for v in values)
+
+
+def _bytes(n: float) -> str:
+    for unit in ("B", "kB", "MB", "GB", "TB"):
+        if n < 1000 or unit == "TB":
+            return f"{n:.3g} {unit}"
+        n /= 1000
+
+
+def _extent(values, unit) -> str:
+    """A physical size, in mm when its micrometres run into the thousands."""
+    if unit == "micrometer" and max(values, default=0) >= 1000:
+        return f"{_times([round(v / 1000, 2) for v in values])} mm"
+    return f"{_times([round(v, 2) for v in values])} {_unit(unit)}".strip()
+
+
+def dataset_summary(image) -> list[tuple[str, str]]:
+    """What the metadata panel shows of an image: ``(label, value)`` rows, the values in Qt rich text."""
     from zarrsmith.utils.visualize import channel_names
 
-    axes = dataset_axes(image)
+    from ._dataset_helpers import dataset_axes
+
+    md, axes = image.metadata, dataset_axes(image)
     shape = dict(zip(axes, image.data[0].shape))
-    parts = []
+    spatial = [a for a in axes if a in "zyx"]
+    esc = html.escape
+    rows = []
     if "c" in shape:
-        parts.append(f"{shape['c']} ch ({', '.join(channel_names(image.metadata, shape['c']))})")
-    parts.append(" x ".join(str(shape[a]) for a in axes if a != "c") + f" px ({axes.replace('c', '')})")
-    scales, units = image.metadata.get("scales"), image.metadata.get("units")
+        names = channel_names(md, shape["c"])
+        colours = md.get("channel_colors") or []
+        colours = colours if len(colours) == len(names) else [None] * len(names)
+        rows.append(("Channels", ", ".join(
+            (f"<span style='color:#{esc(str(c).lstrip('#')[:6])}'>\u25a0</span> " if c else "") + esc(n)
+            for n, c in zip(names, colours))))
+    if "t" in shape:
+        step = md.get("time_increment")
+        every = f", every {step:g} {_unit(md.get('time_increment_unit'))}".rstrip() if step else ""
+        rows.append(("Timepoints", f"{shape['t']}{every}"))
+    rows.append(("Size", f"{_times([shape[a] for a in spatial])} px ({''.join(spatial)})"))
+    scales, units = md.get("scales"), list(md.get("units") or [])
     if scales:
-        unit = f" {units[0]}" if units and len(set(units)) == 1 else ""
-        parts.append("voxel " + " x ".join(f"{s:g}" for s in scales[0]) + unit)
-    parts.append(f"{len(image.data)} levels")
-    return ", ".join(parts)
+        unit = units[0] if units and len(set(units)) == 1 else None
+        voxel = scales[0][:len(spatial)]
+        rows.append(("Voxel", f"{_times(voxel)} {_unit(unit)}".strip()))
+        rows.append(("Extent", _extent([shape[a] * s for a, s in zip(spatial, voxel)], unit)))
+    levels = [tuple(d.shape[axes.index(a)] for a in spatial) for d in image.data]
+    rows.append(("Levels", f"{len(levels)}: {_times(levels[0])} to {_times(levels[-1])}"
+                 if len(levels) > 1 else "1"))
+    dtype = np.dtype(md.get("dtype") or image.data[0].dtype)
+    rows.append(("Data", f"{dtype}, {_bytes(float(np.prod(image.data[0].shape)) * dtype.itemsize)} "
+                         "uncompressed at full resolution"))
+    chunks = (md.get("chunksize") or [None])[0]
+    if chunks:
+        shards = (md.get("shards") or [None])[0]
+        stored = f"chunks {_times([chunks[axes.index(a)] for a in spatial])}"
+        if shards:
+            stored += f" in shards of {_times([shards[axes.index(a)] for a in spatial])}"
+        rows.append(("Stored", stored))
+    version = md.get("ngff_version")
+    rows.append(("Format", f"OME-Zarr {version or '?'}, Zarr v{md.get('zarr_format') or '?'}"))
+    steps = (md.get("extra_attributes") or {}).get("provenance:steps") or []
+    if steps:
+        software = steps[0].get("software") or {}
+        made = " ".join(str(software.get(k)) for k in ("name", "version") if software.get(k))
+        when = str(steps[0].get("ended") or "")[:10]
+        rows.append(("Made with", esc(", ".join(x for x in (made, when) if x)) or "?"))
+    return rows
 
 
 # ---------------------------------------------------------------------------
 # widget
 # ---------------------------------------------------------------------------
 
-class PublicDataPanel(QWidget):
-    """The panel: the datasets of the bucket in a menu, and a button to open the chosen one."""
+class DatasetMenu(QComboBox):
+    """A dropdown that says when the user opens it (:attr:`opening`), so its list can be read again then.
+    :meth:`show_list` opens it without saying so."""
 
-    def __init__(self, viewer, url: str = PUBLIC_DATA_URL, lister=list_public_datasets, opener=open_dataset):
+    opening = Signal()
+
+    def showPopup(self):  # noqa: N802 - Qt name
+        self.opening.emit()
+        super().showPopup()
+
+    def show_list(self):
+        super().showPopup()
+
+
+class PublicDataPanel(QWidget):
+    """The panel: the datasets of the bucket in a dropdown (read again each time it opens), the address and
+    metadata of the chosen one, and a button that opens it in the viewer."""
+
+    def __init__(self, viewer, url: str = PUBLIC_DATA_URL, lister=list_public_datasets, reader=read_dataset):
         super().__init__()
         self.viewer, self.url = viewer, url
-        self._lister, self._opener = lister, opener
-        self._listing = self._opening = None  # running workers
+        self._lister, self._reader = lister, reader
+        self._listing = self._reading = self._opening = None  # running workers
+        self._first = True  # the first list (when the widget opens) opens the dropdown by itself
         self.datasets: list[PublicDataset] = []
+        self._images: dict[str, object] = {}  # url -> image whose metadata was read (in memory only)
+        self._failed: set[str] = set()  # urls whose metadata could not be read, until chosen again
 
-        self.menu = QComboBox()
-        self.menu.setToolTip("The datasets of the public bucket, listed when the widget opens")
+        self.menu = DatasetMenu()
+        self.menu.setPlaceholderText("Listing the datasets ...")
+        self.menu.setToolTip("The datasets of the public bucket: the list is read again each time you open it.")
+        self.menu.opening.connect(self.refresh)
         self.menu.currentIndexChanged.connect(lambda *_: self._selected())
-        self.refresh_button = QPushButton("Refresh")
-        self.refresh_button.setToolTip(f"List the datasets of {url} again")
-        self.refresh_button.clicked.connect(self.refresh)
-        menu_row = QWidget()
-        row = QHBoxLayout(menu_row)
-        row.setContentsMargins(0, 0, 0, 0)
-        row.addWidget(self.menu, 1)
-        row.addWidget(self.refresh_button)
+        self.menu.activated.connect(lambda *_: self._chosen())
         self.status = QLabel("")
         self.status.setWordWrap(True)
+
+        self.address = QLineEdit()
+        self.address.setReadOnly(True)
+        self.address.setPlaceholderText("The address of the chosen dataset")
+        self.copy_button = QPushButton("Copy")
+        self.copy_button.setToolTip("Copy the address")
+        self.copy_button.clicked.connect(lambda: QGuiApplication.clipboard().setText(self.address.text()))
+        address_row = QWidget()
+        row = QHBoxLayout(address_row)
+        row.setContentsMargins(0, 0, 0, 0)
+        row.addWidget(self.address, 1)
+        row.addWidget(self.copy_button)
+
+        self.metadata = QWidget()
+        self.metadata_form = QFormLayout(self.metadata)
+        self.metadata_form.setContentsMargins(0, 0, 0, 0)
+        self.metadata_form.setLabelAlignment(Qt.AlignRight | Qt.AlignTop)
+
         self.open_button = QPushButton("Open in viewer")
         self.open_button.setToolTip("Add the dataset to the viewer. Only the tiles you look at are downloaded.")
-        self.open_button.clicked.connect(self.open)
+        self.open_button.clicked.connect(lambda: self.open())
         self.info = QLabel("")
         self.info.setWordWrap(True)
-        self.info.setOpenExternalLinks(True)
 
         source = QLabel(f"From <a href='{url}'>{url}</a>")
         source.setOpenExternalLinks(True)
         source.setWordWrap(True)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(4, 4, 4, 4)
-        layout.addWidget(make_section(make_title("Public datasets:"), source, menu_row, self.status,
+        layout.addWidget(make_section(make_title("Public datasets:"), source, self.menu, self.status))
+        layout.addWidget(make_section(make_title("Dataset:"), address_row, self.metadata,
                                       make_button_holder(self.open_button), self.info))
         layout.addStretch(1)
-        self.open_button.setEnabled(False)
+        self._show_metadata(None)
+        self._update_buttons()
         self.refresh()
 
     def current(self) -> PublicDataset | None:
         i = self.menu.currentIndex()
         return self.datasets[i] if 0 <= i < len(self.datasets) else None
 
+    def _update_buttons(self):
+        dataset = self.current()
+        self.open_button.setEnabled(dataset is not None and self._opening is None)
+        self.copy_button.setEnabled(dataset is not None)
+
     # ----------------------------------------------------------------- listing
     def refresh(self):
-        """List the bucket in the background (nothing is read if it cannot be reached)."""
+        """Read the list of the bucket in the background (nothing is read if it cannot be reached)."""
         if self._listing is not None:
             return
-        self.refresh_button.setEnabled(False)
-        self.open_button.setEnabled(False)
-        self.status.setText("Listing the public datasets ...")
+        self.status.setText("Updating the list ...")
         self._listing = create_worker(self._lister, self.url, _connect={
             "returned": self._listed, "errored": self._list_failed,
-            "finished": self._list_finished})
+            "finished": lambda: setattr(self, "_listing", None)})
 
     def _listed(self, datasets):
-        chosen = self.current()
-        self.datasets = list(datasets)
-        self.menu.blockSignals(True)
-        self.menu.clear()
-        self.menu.addItems([d.name for d in self.datasets])
-        names = [d.name for d in self.datasets]
-        if chosen is not None and chosen.name in names:
-            self.menu.setCurrentIndex(names.index(chosen.name))
-        self.menu.blockSignals(False)
-        when = datetime.now().strftime("%H:%M")
-        n = len(self.datasets)
-        self.status.setText(f"{n} dataset{'s' if n != 1 else ''} available (listed at {when})." if n
-                            else f"No dataset found in the bucket (listed at {when}).")
-        self._selected()
+        datasets = list(datasets)
+        n, when = len(datasets), datetime.now().strftime("%H:%M:%S")
+        self.status.setText(f"{n} dataset{'s' if n != 1 else ''} available (list read at {when})." if n
+                            else f"No dataset found in the bucket (list read at {when}).")
+        self.menu.setPlaceholderText("Choose a dataset" if n else "No dataset: click to look again")
+        if datasets != self.datasets:  # else leave the dropdown alone (it may be open)
+            shown = self.current()
+            self.datasets = datasets
+            urls = {d.url for d in datasets}
+            self._images = {u: im for u, im in self._images.items() if u in urls}
+            was_open = self.menu.view().isVisible()
+            self.menu.blockSignals(True)
+            self.menu.clear()
+            self.menu.addItems([d.name for d in datasets])
+            self.menu.setCurrentIndex(datasets.index(shown) if shown in datasets else -1)
+            self.menu.blockSignals(False)
+            if self.current() != shown:  # the dataset shown left the bucket
+                self._selected()
+            if was_open:  # show the new list at its new size
+                self.menu.hidePopup()
+                self.menu.show_list()
+        if self._first:
+            self._first = False
+            QTimer.singleShot(0, self._show_first_list)
+
+    def _show_first_list(self):
+        """Open the dropdown to choose from, when the widget has just opened and is on screen."""
+        if self.isVisible() and self.datasets:
+            self.menu.show_list()
 
     def _list_failed(self, error):
-        self.datasets = []
+        self._first = False
+        self.menu.hidePopup()
+        self.datasets, self._images = [], {}
         self.menu.clear()
+        self.menu.setPlaceholderText("No connection: click to try again")
         message = (f"No internet connection, or the public data server cannot be reached: the datasets "
-                   f"cannot be listed and nothing was downloaded. Click Refresh to try again.\n({error})")
+                   f"cannot be listed and nothing was downloaded. Click the dropdown to try again.\n({error})")
         self.status.setText(message)
         show_warning(message)
 
-    def _list_finished(self):
-        self._listing = None
-        self.refresh_button.setEnabled(True)
-        self.open_button.setEnabled(self.current() is not None and self._opening is None)
+    # ----------------------------------------------------------------- the chosen dataset
+    def _chosen(self):
+        """The user picked an item (perhaps the one already shown): read its metadata again if it failed."""
+        dataset = self.current()
+        if dataset is not None and dataset.url in self._failed:
+            self._failed.discard(dataset.url)
+            self._selected()
 
     def _selected(self):
         dataset = self.current()
-        self.info.setText(f"<a href='{dataset.url}'>{dataset.url}</a>" if dataset else "")
-        self.open_button.setEnabled(dataset is not None and self._opening is None and self._listing is None)
+        self.address.setText(dataset.url if dataset else "")
+        self.address.setToolTip(dataset.url if dataset else "")  # whole, when the field is too narrow
+        self.address.setCursorPosition(0)
+        self.info.setText("")
+        self._update_buttons()
+        if dataset is None:
+            self._show_metadata(None)
+        elif dataset.url in self._images:
+            self._show_metadata(dataset_summary(self._images[dataset.url]))
+        elif dataset.url in self._failed:
+            self._show_metadata(f"Could not read the metadata of {dataset.name}: choose it again to retry.")
+        else:
+            self._show_metadata("Reading the metadata ...")
+            self._read(dataset)
+
+    def _read(self, dataset):
+        if self._reading is not None:  # read when the running one ends (see _read_finished)
+            return
+        self._reading = create_worker(self._reader, dataset.url, _connect={
+            "returned": lambda image: self._read_done(dataset, image),
+            "errored": lambda error: self._read_failed(dataset, error),
+            "finished": self._read_finished})
+
+    def _read_done(self, dataset, image):
+        self._images[dataset.url] = image
+        if self.current() == dataset:
+            self._show_metadata(dataset_summary(image))
+
+    def _read_failed(self, dataset, error):
+        self._failed.add(dataset.url)
+        if self.current() == dataset:
+            message = (f"Could not read the metadata of {dataset.name}: check the internet connection. "
+                       f"Choose it again to retry.\n({type(error).__name__}: {error})")
+            self._show_metadata(message)
+            show_warning(message)
+
+    def _read_finished(self):
+        self._reading = None
+        dataset = self.current()  # another dataset was chosen meanwhile
+        if dataset is not None and dataset.url not in self._images and dataset.url not in self._failed:
+            self._read(dataset)
+
+    def _show_metadata(self, rows):
+        """Fill the metadata panel: ``(label, rich text)`` rows, a message, or ``None`` (nothing chosen)."""
+        while self.metadata_form.rowCount():
+            self.metadata_form.removeRow(0)
+        if rows is None or isinstance(rows, str):
+            label = QLabel(rows or "Choose a dataset to see its metadata.")
+            label.setWordWrap(True)
+            self.metadata_form.addRow(label)
+            return
+        for name, value in rows:
+            label = QLabel(value)
+            label.setTextFormat(Qt.RichText)
+            label.setWordWrap(True)
+            label.setTextInteractionFlags(Qt.TextSelectableByMouse)
+            self.metadata_form.addRow(f"{name}:", label)
 
     # ----------------------------------------------------------------- opening
-    def open(self):
-        dataset = self.current()
+    def open(self, dataset: PublicDataset | None = None):
+        """Add ``dataset`` (default: the chosen one) to the viewer, in the background."""
+        dataset = dataset or self.current()
         if dataset is None or self._opening is not None:
             return
-        self.open_button.setEnabled(False)
         self.info.setText(f"Opening {dataset.name} ...")
-        self._opening = create_worker(self._opener, dataset.url, _connect={
+        image = self._images.get(dataset.url)
+        reader = self._reader
+
+        def prepare():
+            im = image if image is not None else reader(dataset.url)
+            return im, dataset_contrast_limits(im)
+
+        self._opening = create_worker(prepare, _connect={
             "returned": lambda result: self._opened(dataset, result),
             "errored": lambda error: self._open_failed(dataset, error),
             "finished": self._open_finished})
+        self._update_buttons()
 
     def _opened(self, dataset, result):
         from zarrsmith.utils.display_window import widen_contrast_ranges
@@ -264,11 +458,12 @@ class PublicDataPanel(QWidget):
         from ._explorer_widget import add_image_layers
 
         image, limits = result
+        self._images[dataset.url] = image
         layers = list(add_image_layers(self.viewer, image, dataset.name, limits))
         widen_contrast_ranges(layers)  # the slider over the whole dtype range, from the stored window
         if layers:
             self.viewer.reset_view()
-        self.info.setText(f"{dataset.name}: {describe(image)}")
+        self.info.setText(f"Opened {dataset.name} in the viewer.")
         show_info(f"Opened {dataset.name} from {dataset.url}")
 
     def _open_failed(self, dataset, error):
@@ -280,7 +475,7 @@ class PublicDataPanel(QWidget):
 
     def _open_finished(self):
         self._opening = None
-        self.open_button.setEnabled(self.current() is not None and self._listing is None)
+        self._update_buttons()
 
 
 def public_data_widget():
