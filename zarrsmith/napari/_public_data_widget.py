@@ -18,6 +18,7 @@ reads nothing: no data is downloaded and nothing is cached on disk.
 from __future__ import annotations
 
 import html
+import re
 import socket
 import traceback
 import urllib.error
@@ -177,6 +178,54 @@ def _extent(values, unit) -> str:
     return f"{_times([round(v, 2) for v in values])} {_unit(unit)}".strip()
 
 
+#: An ORCID iD, bare or as its https://orcid.org/ address.
+_ORCID = re.compile(r"^(?:https?://orcid\.org/)?(\d{4}-\d{4}-\d{4}-\d{3}[\dX])$")
+
+
+def _person(person) -> str:
+    """A person of the credits as rich text: the name (linked to the ORCID record when there is one) and
+    the role. A plain string is a name."""
+    if isinstance(person, str):
+        return html.escape(person)
+    if not isinstance(person, dict) or not person.get("name"):
+        return ""
+    text = html.escape(str(person["name"]))
+    orcid = _ORCID.match(str(person.get("orcid") or "").strip())
+    if orcid:
+        text = f"<a href='https://orcid.org/{orcid.group(1)}'>{text}</a>"
+    role = person.get("role")
+    return f"{text} ({html.escape(str(role))})" if role else text
+
+
+def _people(people) -> str:
+    people = people if isinstance(people, list) else [people]
+    return ", ".join(t for t in (_person(p) for p in people) if t)
+
+
+def _lab(lab) -> str:
+    """The lab of the credits: its name and institute, and its head."""
+    if isinstance(lab, str):
+        return html.escape(lab)
+    if not isinstance(lab, dict):
+        return ""
+    text = html.escape(", ".join(str(lab[k]) for k in ("name", "institute") if lab.get(k)))
+    head = _people(lab.get("head")) if lab.get("head") else ""
+    return f"{text} (head: {head})" if text and head else text or head
+
+
+def credits_summary(credits) -> list[tuple[str, str]]:
+    """The rows of the ``credits`` attribute of a dataset (see the documentation of the widget): the lab,
+    the people of the project and who acquired the data. Anything missing or malformed is left out."""
+    if not isinstance(credits, dict):
+        return []
+    project = credits.get("project") if isinstance(credits.get("project"), dict) else {}
+    acquisition = credits.get("acquisition") if isinstance(credits.get("acquisition"), dict) else {}
+    rows = [("Lab", _lab(credits.get("lab"))),
+            ("People", _people(project.get("people") or [])),
+            ("Acquired by", _people(acquisition.get("acquired_by") or []))]
+    return [(name, value) for name, value in rows if value]
+
+
 def dataset_summary(image) -> list[tuple[str, str]]:
     """What the metadata panel shows of an image: ``(label, value)`` rows, the values in Qt rich text."""
     from zarrsmith.utils.visualize import channel_names
@@ -187,7 +236,7 @@ def dataset_summary(image) -> list[tuple[str, str]]:
     shape = dict(zip(axes, image.data[0].shape))
     spatial = [a for a in axes if a in "zyx"]
     esc = html.escape
-    rows = []
+    rows = credits_summary((md.get("extra_attributes") or {}).get("credits"))
     if "c" in shape:
         names = channel_names(md, shape["c"])
         colours = md.get("channel_colors") or []
@@ -437,7 +486,8 @@ class PublicDataPanel(QWidget):
             label = QLabel(value)
             label.setTextFormat(Qt.RichText)
             label.setWordWrap(True)
-            label.setTextInteractionFlags(Qt.TextSelectableByMouse)
+            label.setTextInteractionFlags(Qt.TextBrowserInteraction)  # selectable, ORCID links clickable
+            label.setOpenExternalLinks(True)
             self.metadata_form.addRow(f"{name}:", label)
 
     # ----------------------------------------------------------------- opening

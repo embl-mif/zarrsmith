@@ -141,6 +141,37 @@ def test_dataset_summary(sample):
     assert rows["Format"].startswith("OME-Zarr 0.")
 
 
+def test_credits_summary():
+    credits = {
+        "lab": {"name": "Sharpe Lab", "institute": "EMBL Barcelona", "head": "James Sharpe"},
+        "project": {"people": [
+            {"name": "Ada <Lovelace>", "orcid": "https://orcid.org/0000-0002-1825-0097", "role": "Investigation"},
+            {"name": "Bob"}, "Carol", {"role": "no name"}, 42]},
+        "acquisition": {"acquired_by": {"name": "Dan", "orcid": "javascript:alert(1)"}},
+    }
+    rows = dict(pw.credits_summary(credits))
+    assert rows["Lab"] == "Sharpe Lab, EMBL Barcelona (head: James Sharpe)"
+    assert rows["People"] == ("<a href='https://orcid.org/0000-0002-1825-0097'>Ada &lt;Lovelace&gt;</a> "
+                              "(Investigation), Bob, Carol")
+    assert rows["Acquired by"] == "Dan"  # not a link: the ORCID is not one
+    assert pw.credits_summary(None) == [] and pw.credits_summary({"lab": 3}) == []
+    assert pw.credits_summary({"lab": "Lab X"}) == [("Lab", "Lab X")]
+
+
+def test_the_credits_come_first_in_the_summary(sample, tmp_path):
+    import shutil
+
+    import zarr
+
+    path = tmp_path / "credited.ome.zarr"
+    shutil.copytree(sample, path)
+    zarr.open_group(str(path), mode="r+").attrs["credits"] = {
+        "lab": "Lab X", "acquisition": {"acquired_by": [{"name": "Eve", "role": "MIF"}]}}
+    rows = pw.dataset_summary(pw.read_dataset(str(path)))
+    assert rows[:2] == [("Lab", "Lab X"), ("Acquired by", "Eve (MIF)")]
+    assert rows[2][0] == "Channels"
+
+
 def test_offline_the_widget_warns_and_reads_nothing(app, monkeypatch):
     warnings, read, asked = [], [], []
     monkeypatch.setattr(pw, "show_warning", warnings.append)
