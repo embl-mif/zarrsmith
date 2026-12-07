@@ -19,7 +19,7 @@ contributions:
       title: Threshold Preview
     - id: zarrsmith.public_data
       python_name: zarrsmith.napari._public_data_widget:public_data_widget
-      title: Public Datasets
+      title: MIF Public Datasets
   # napari lists the widgets in this order in Plugins > ZarrSmith
   widgets:
     - command: zarrsmith.convert
@@ -33,7 +33,7 @@ contributions:
     - command: zarrsmith.export_widget
       display_name: Export Viewer
     - command: zarrsmith.public_data
-      display_name: Public Datasets
+      display_name: MIF Public Datasets
   menus:
     "napari/menu/plugins":
       - submenu: ZarrSmith

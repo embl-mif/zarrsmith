@@ -1,4 +1,4 @@
-"""The Public Datasets widget: listing the bucket, opening a dataset, and the warning when offline.
+"""The MIF Public Datasets widget: listing the bucket, opening a dataset, and the warning when offline.
 
 No test reaches the internet: the bucket listing is served by fakes.
 """
@@ -204,6 +204,16 @@ def test_opening_the_dropdown_reads_the_list_again(app, sample):
     panel.refresh()
     _wait(app, lambda: panel._listing is None and panel._reading is None)
     assert panel.current() is None and panel.address.text() == "" and not panel.open_button.isEnabled()
+
+
+def test_the_disclaimer_is_at_the_top(app):
+    from qtpy.QtWidgets import QLabel
+
+    panel = pw.PublicDataPanel(ViewerModel(), url=BASE, lister=lambda url: [], reader=lambda url: None)
+    _wait(app, lambda: panel._listing is None)
+    first = panel.layout().itemAt(0).widget()
+    texts = [label.text() for label in first.findChildren(QLabel)]
+    assert texts == [pw.DISCLAIMER] and "EMBL Barcelona Mesoscopic Imaging Facility (MIF)" in pw.DISCLAIMER
 
 
 def test_the_dropdown_opens_by_itself_when_the_widget_opens(app):

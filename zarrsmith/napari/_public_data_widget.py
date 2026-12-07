@@ -1,4 +1,5 @@
-"""napari widget that opens the public OME-Zarr datasets of the EMBL mesoscopic-imaging bucket.
+"""napari widget (MIF Public Datasets) that opens the public OME-Zarr datasets of the EMBL Barcelona
+Mesoscopic Imaging Facility (MIF), from its mesoscopic-imaging bucket.
 
 The bucket (:data:`PUBLIC_DATA_URL`) is public object storage. The widget reads its list on the spot:
 
@@ -40,6 +41,9 @@ from ._layout import compose_dock, make_button_holder, make_section, make_title
 
 #: The public bucket of the mesoscopic-imaging datasets.
 PUBLIC_DATA_URL = "https://mif-hd.buckets.embl.de/mesoscopic-imaging"
+#: Shown at the top of the widget.
+DISCLAIMER = ("The datasets listed here come from the EMBL Barcelona Mesoscopic Imaging Facility (MIF). "
+              "They are opened from the internet.")
 #: Seconds to wait for the bucket before saying it cannot be reached.
 TIMEOUT = 8
 #: The namespace of the S3 listing XML.
@@ -290,12 +294,16 @@ class PublicDataPanel(QWidget):
         self.info = QLabel("")
         self.info.setWordWrap(True)
 
+        disclaimer = QLabel(DISCLAIMER)
+        disclaimer.setObjectName("zarrsmithDisclaimer")
+        disclaimer.setWordWrap(True)
         source = QLabel(f"From <a href='{url}'>{url}</a>")
         source.setOpenExternalLinks(True)
         source.setWordWrap(True)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(4, 4, 4, 4)
-        layout.addWidget(make_section(make_title("Public datasets:"), source, self.menu, self.status))
+        layout.addWidget(make_section(disclaimer))
+        layout.addWidget(make_section(make_title("MIF public datasets:"), source, self.menu, self.status))
         layout.addWidget(make_section(make_title("Dataset:"), address_row, self.metadata,
                                       make_button_holder(self.open_button), self.info))
         layout.addStretch(1)
@@ -479,7 +487,7 @@ class PublicDataPanel(QWidget):
 
 
 def public_data_widget():
-    """The Public Datasets dock. It exposes ``dock.panel`` (:class:`PublicDataPanel`)."""
+    """The MIF Public Datasets dock. It exposes ``dock.panel`` (:class:`PublicDataPanel`)."""
     panel = PublicDataPanel(current_viewer())
     dock = compose_dock(panel)
     dock.panel = panel
