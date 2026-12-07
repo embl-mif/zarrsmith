@@ -17,6 +17,7 @@ The widgets are built to be docked on any side of the napari window, or floated,
 - The output field is empty until a dataset is loaded. The output is then named after the input, with the scene for a file with several (`scan_TR1.zarr`, `scan_P1.zarr`), and with the region once you crop it: every cropped axis and a channel subset are added, as inclusive voxel indices (`scan_TR1_c1_z10-50_y100-611_x200-711.zarr`). It follows the scene, the ROI and the ranges until you type your own path. **Convert to zarr** refuses an output that already exists unless **Overwrite output** is ticked. Changing the scene reloads the dataset and resets the ranges and channels; click **Visualize in napari** to see it.
 - Above the button, a line recaps the output at full resolution and follows the T/Z/Y/X ranges, the selected channels and **Drop singleton axes**, for example `3 t x 2 ch x 120 x 1024 x 1024 px (tczyx), 1.51 GB, voxel 2 x 0.65 x 0.65 micrometer`. The size is uncompressed, so the files on disk are usually smaller.
 - The ROI layer holds one rectangle. Draw it, and the layer switches to select mode: dragging the rectangle then moves it at the same size (it stops at the image edge), and its handles resize it. To convert or batch several regions of one size, draw once, click **Convert to zarr** or **Append to batch CSV**, drag the rectangle, and click again. Drawing a new rectangle (rectangle tool) replaces the old one.
+- The ROI crops the two axes on screen, and the range points (the `Zrange` layer) crop the axis the slider moves through. Reslice the view with napari's roll or transpose buttons to see the XZ or YZ plane: the ROI then crops Z and X (or Z and Y), the points become `Yrange` (or `Xrange`), and the ROI follows the slider. The crop box shows all three ranges in 3D. With time or channel on screen, the ROI and points are hidden.
 - The batch CSV field starts empty and is never filled in for you. **Choose file** opens a save dialog: browse to a folder and type a name (a `.csv` suffix is added if missing), or pick an existing CSV to append to. When a row of the CSV already writes to the same output, **Append to batch CSV** asks whether to add the row anyway; the question names that row and the settings that differ from it, and on Yes the new row writes to the next free name (`_1`, `_2`, ...). The Mosaic Fusion widget does the same.
 - The log is a separate pane under a drag handle: drag it taller to see more lines, or shorter to give room to the parameters. Progress bars update a single line instead of filling the log.
 
@@ -104,3 +105,13 @@ Then:
 
 - **Write whole image** writes the labels of every level of the image, and **Write the view** those of the visible region, placed at its position, to **Output**, exactly as `zarrsmith threshold` (and `-roi`) does; the threshold used is recorded in the output.
 - **Command** is the `zarrsmith threshold` command with these settings (with *Command for the view*, its `-roi`); **Copy** puts it on the clipboard. In a pipeline the same settings are `otsu_channel`, `otsu_resolution_level` and `otsu_multiplier`.
+
+## Public Datasets
+
+`Plugins > ZarrSmith > Public Datasets` opens the public OME-Zarr datasets of the EMBL mesoscopic-imaging collection (<https://mif-hd.buckets.embl.de/mesoscopic-imaging>) straight from the internet.
+
+- **The list is read from the bucket each time the widget opens**, so new datasets appear the next time you start napari, without updating ZarrSmith. **Refresh** reads it again. Every top-level `*.zarr` folder of the bucket is a dataset.
+- **Pick a dataset in the menu and click Open in viewer**: its metadata is read (a few kB) and it is added with one layer per channel, in the colours and contrast stored in the file. napari then downloads only the tiles of the resolution level it shows, as you pan and zoom. Nothing is saved to disk.
+- **Without an internet connection**, or when the server cannot be reached, the widget shows a warning and downloads nothing; click **Refresh** once you are back online.
+
+To start napari with the widget already docked: `napari -w zarrsmith "Public Datasets"`.

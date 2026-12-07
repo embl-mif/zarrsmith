@@ -17,6 +17,9 @@ contributions:
     - id: zarrsmith.threshold
       python_name: zarrsmith.napari._threshold_widget:threshold_widget
       title: Threshold Preview
+    - id: zarrsmith.public_data
+      python_name: zarrsmith.napari._public_data_widget:public_data_widget
+      title: Public Datasets
   # napari lists the widgets in this order in Plugins > ZarrSmith
   widgets:
     - command: zarrsmith.convert
@@ -29,6 +32,8 @@ contributions:
       display_name: Threshold Preview
     - command: zarrsmith.export_widget
       display_name: Export Viewer
+    - command: zarrsmith.public_data
+      display_name: Public Datasets
   menus:
     "napari/menu/plugins":
       - submenu: ZarrSmith
@@ -38,3 +43,4 @@ contributions:
           - command: zarrsmith.explorer
           - command: zarrsmith.threshold
           - command: zarrsmith.export_widget
+          - command: zarrsmith.public_data

@@ -1,4 +1,5 @@
-"""The converter's ROI can be drawn, then dragged at its size; the batch CSV field starts empty."""
+"""The converter's ROI can be drawn, then dragged at its size, also on a resliced view; the batch CSV
+field starts empty."""
 from __future__ import annotations
 
 import os
@@ -40,12 +41,17 @@ def loaded(app, monkeypatch, tmp_path):
     dock.visualize_widget.file_format.value = "viventis"
     dock.visualize_widget.input_path.value = tmp_path
     dock.visualize_widget()  # "Visualize in napari"
+    viewer.dims.set_current_step(viewer.dims.ndim - 3, Z)  # the ROI follows the plane shown
     yield viewer, dock, app
     dock.close()
 
 
-def _rect(y0, x0, y1, x1):
-    return np.array([[y0, x0], [y0, x1], [y1, x1], [y1, x0]], dtype=float)
+Z = 3  # the plane shown
+
+
+def _rect(y0, x0, y1, x1, z=Z):
+    """A ROI on plane ``z`` (the ROI layer holds z, y, x)."""
+    return np.array([[z, y0, x0], [z, y0, x1], [z, y1, x1], [z, y1, x0]], dtype=float)
 
 
 def _draw(roi, rect):
@@ -92,6 +98,54 @@ def test_a_drag_in_progress_is_left_alone(loaded):
     roi.add(_rect(1, 2, 3, 4), shape_type="rectangle", gui=True)  # press of a new drawing
     roi.events.data(value=roi.data, action=ActionType.CHANGING, data_indices=(0,), vertex_indices=((),))
     assert len(roi.data) == 2 and _ranges(dock) == before
+
+
+def _box_ranges(viewer):
+    """The (lo, hi) of each z, y, x column of the crop box."""
+    vertices = np.concatenate([np.asarray(face) for face in viewer.layers["CropBox"].data])
+    return [(vertices[:, i].min(), vertices[:, i].max()) for i in range(3)]
+
+
+def test_a_resliced_view_moves_the_roi_range_points_and_box(loaded):
+    viewer, dock, _ = loaded
+    w = dock.convert_widget
+    roi = viewer.layers["ROI"]
+    w.z_range.value = (1, 4)
+    _draw(roi, _rect(10, 20, 30, 50))
+
+    # Z x X on screen (napari's roll / transpose buttons), the slider moving through Y
+    viewer.dims.order = (1, 0, 2)
+    viewer.dims.set_current_step(1, 12)
+    np.testing.assert_array_equal(roi.data[0], [[1, 12, 20], [1, 12, 50], [4, 12, 50], [4, 12, 20]])
+    points = next(layer for layer in viewer.layers if layer.name.endswith("range"))
+    assert points.name == "Yrange"
+    np.testing.assert_array_equal(points.data, [[2, 10, 35], [2, 30, 35]])
+
+    # A ROI drawn on this plane crops Z and X; Y keeps its range
+    _draw(roi, np.array([[0, 12, 5], [0, 12, 60], [5, 12, 60], [5, 12, 5]], dtype=float))
+    assert (w.z_range.value, w.y_range.value, w.x_range.value) == ((0, 5), (10, 30), (5, 60))
+
+    viewer.dims.set_current_step(1, 20)  # the ROI follows the slider
+    assert set(roi.data[0][:, 1]) == {20}
+
+    points.data = np.array([[2, 15, 35], [2, 40, 35]], dtype=float)  # the range points crop Y
+    assert w.y_range.value == (15, 40)
+    assert _box_ranges(viewer) == [(0, 5), (15, 40), (5, 60)]
+
+    viewer.dims.order = (0, 1, 2)  # back to Y x X
+    assert points.name == "Zrange"
+    np.testing.assert_array_equal(points.data[:, 0], [0, 5])
+    np.testing.assert_array_equal(roi.data[0][:, 1:], [[15, 5], [15, 60], [40, 60], [40, 5]])
+
+
+def test_a_transposed_view_keeps_the_roi_on_y_and_x(loaded):
+    viewer, dock, _ = loaded
+    roi = viewer.layers["ROI"]
+    viewer.dims.order = (0, 2, 1)  # X down, Y across
+    assert viewer.layers["Zrange"].visible
+    _draw(roi, _rect(10, 20, 30, 50))
+    assert _ranges(dock) == ((10, 30), (20, 50))
+    np.testing.assert_array_equal(roi.data[0], _rect(10, 20, 30, 50))
 
 
 def test_output_is_empty_until_a_dataset_is_loaded(app, monkeypatch):
