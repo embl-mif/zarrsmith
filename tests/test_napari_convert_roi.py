@@ -74,7 +74,7 @@ def test_fit_span_clips_a_drawn_roi_and_shifts_a_moved_one():
 
 def test_a_drawn_roi_replaces_the_old_one_and_can_then_be_dragged(loaded):
     viewer, dock, app = loaded
-    roi = viewer.layers["ROI"]
+    roi = viewer.layers["XY-ROI"]
     assert roi.mode == "add_rectangle"
 
     _draw(roi, _rect(10, 20, 30.4, 50.2))
@@ -93,7 +93,7 @@ def test_a_drawn_roi_replaces_the_old_one_and_can_then_be_dragged(loaded):
 
 def test_a_drag_in_progress_is_left_alone(loaded):
     viewer, dock, _ = loaded
-    roi = viewer.layers["ROI"]
+    roi = viewer.layers["XY-ROI"]
     before = _ranges(dock)
     roi.add(_rect(1, 2, 3, 4), shape_type="rectangle", gui=True)  # press of a new drawing
     roi.events.data(value=roi.data, action=ActionType.CHANGING, data_indices=(0,), vertex_indices=((),))
@@ -102,14 +102,14 @@ def test_a_drag_in_progress_is_left_alone(loaded):
 
 def _box_ranges(viewer):
     """The (lo, hi) of each z, y, x column of the crop box."""
-    vertices = np.concatenate([np.asarray(face) for face in viewer.layers["CropBox"].data])
+    vertices = np.concatenate([np.asarray(face) for face in viewer.layers["Crop volume"].data])
     return [(vertices[:, i].min(), vertices[:, i].max()) for i in range(3)]
 
 
 def test_a_resliced_view_moves_the_roi_range_points_and_box(loaded):
     viewer, dock, _ = loaded
     w = dock.convert_widget
-    roi = viewer.layers["ROI"]
+    roi = viewer.layers["XY-ROI"]
     w.z_range.value = (1, 4)
     _draw(roi, _rect(10, 20, 30, 50))
 
@@ -118,7 +118,7 @@ def test_a_resliced_view_moves_the_roi_range_points_and_box(loaded):
     viewer.dims.set_current_step(1, 12)
     np.testing.assert_array_equal(roi.data[0], [[1, 12, 20], [1, 12, 50], [4, 12, 50], [4, 12, 20]])
     points = next(layer for layer in viewer.layers if layer.name.endswith("range"))
-    assert points.name == "Yrange"
+    assert points.name == "Yrange" and roi.name == "XZ-ROI"
     np.testing.assert_array_equal(points.data, [[2, 10, 35], [2, 30, 35]])
 
     # A ROI drawn on this plane crops Z and X; Y keeps its range
@@ -133,19 +133,56 @@ def test_a_resliced_view_moves_the_roi_range_points_and_box(loaded):
     assert _box_ranges(viewer) == [(0, 5), (15, 40), (5, 60)]
 
     viewer.dims.order = (0, 1, 2)  # back to Y x X
-    assert points.name == "Zrange"
+    assert points.name == "Zrange" and roi.name == "XY-ROI"
     np.testing.assert_array_equal(points.data[:, 0], [0, 5])
     np.testing.assert_array_equal(roi.data[0][:, 1:], [[15, 5], [15, 60], [40, 60], [40, 5]])
 
 
 def test_a_transposed_view_keeps_the_roi_on_y_and_x(loaded):
     viewer, dock, _ = loaded
-    roi = viewer.layers["ROI"]
+    roi = viewer.layers["XY-ROI"]
     viewer.dims.order = (0, 2, 1)  # X down, Y across
-    assert viewer.layers["Zrange"].visible
+    assert roi.name == "XY-ROI" and roi.visible
     _draw(roi, _rect(10, 20, 30, 50))
     assert _ranges(dock) == ((10, 30), (20, 50))
     np.testing.assert_array_equal(roi.data[0], _rect(10, 20, 30, 50))
+
+
+def test_the_range_points_are_hidden_and_a_yz_view_names_the_roi(loaded):
+    viewer, _, _ = loaded
+    assert not viewer.layers["Zrange"].visible  # the range slider crops the sliced axis
+    viewer.dims.order = (2, 0, 1)  # Z x Y on screen, the slider moving through X
+    assert viewer.layers["Xrange"].name == "Xrange" and not viewer.layers["Xrange"].visible
+    assert viewer.layers["YZ-ROI"].visible
+
+
+def test_all_three_axes_crop_in_3d(loaded):
+    viewer, dock, _ = loaded
+    w = dock.convert_widget
+    roi = viewer.layers["XY-ROI"]
+    viewer.dims.ndisplay = 3
+    assert not roi.editable  # napari draws shapes on a plane only
+    assert w.z_range.enabled and w.y_range.enabled and w.x_range.enabled
+    w.z_range.value, w.y_range.value, w.x_range.value = (1, 4), (10, 30), (20, 50)
+    assert _box_ranges(viewer) == [(1, 4), (10, 30), (20, 50)]
+    viewer.dims.ndisplay = 2
+    assert roi.editable and w.y_range.enabled and w.x_range.enabled
+    assert _ranges(dock) == ((10, 30), (20, 50))
+    np.testing.assert_array_equal(roi.data[0], _rect(10, 20, 30, 50))
+
+
+def test_the_crop_volume_cannot_be_edited(loaded):
+    """Only the ROI and the range sliders change the crop volume: napari's layer controls make a
+    Shapes layer editable again on going back to 2D, and the widget locks it again."""
+    viewer, dock, _ = loaded
+    box = viewer.layers["Crop volume"]
+    for ndisplay in (3, 2):
+        viewer.dims.ndisplay = ndisplay
+        box.editable = True  # what napari's layer controls do on a 2D view
+        box.mode = "add_rectangle"
+        assert not box.editable and box.mode == "pan_zoom"
+    dock.convert_widget.x_range.value = (20, 50)
+    assert _box_ranges(viewer)[2] == (20, 50)
 
 
 def test_output_is_empty_until_a_dataset_is_loaded(app, monkeypatch):
@@ -165,7 +202,7 @@ def test_output_is_named_after_the_dataset_then_the_roi(loaded, tmp_path):
     w = dock.convert_widget
     assert w.output_path.value == tmp_path.parent / f"{tmp_path.name}.zarr"  # full dataset: no region
 
-    _draw(viewer.layers["ROI"], _rect(10, 20, 30, 50))
+    _draw(viewer.layers["XY-ROI"], _rect(10, 20, 30, 50))
     assert w.output_path.value.name == f"{tmp_path.name}_y10-30_x20-50.zarr"
     w.z_range.value = (1, 3)
     w.channels.value = (w.channels.choices[1],)
@@ -173,7 +210,7 @@ def test_output_is_named_after_the_dataset_then_the_roi(loaded, tmp_path):
 
     # A path typed by the user is kept when the ROI moves.
     w.output_path.value = tmp_path / "mine.zarr"
-    viewer.layers["ROI"].data = [_rect(12, 22, 32, 52)]
+    viewer.layers["XY-ROI"].data = [_rect(12, 22, 32, 52)]
     assert w.output_path.value == tmp_path / "mine.zarr"
 
 
@@ -191,7 +228,7 @@ def test_append_asks_before_reusing_an_output(loaded, tmp_path, monkeypatch):
     monkeypatch.setattr(_output_check, "ask_yes_no", ask)
     csv = tmp_path / "batch.csv"
     dock.batch_csv_widget.batch_csv_path.value = csv
-    _draw(viewer.layers["ROI"], _rect(10, 20, 30, 50))
+    _draw(viewer.layers["XY-ROI"], _rect(10, 20, 30, 50))
     name = dock.convert_widget.output_path.value
 
     dock.batch_csv_widget()
@@ -211,7 +248,7 @@ def test_append_asks_before_reusing_an_output(loaded, tmp_path, monkeypatch):
 
     # Dragging the ROI elsewhere gives a new output: added without a question.
     asked = len(questions)
-    viewer.layers["ROI"].data = [_rect(30, 20, 50, 50)]
+    viewer.layers["XY-ROI"].data = [_rect(30, 20, 50, 50)]
     dock.batch_csv_widget()
     assert len(questions) == asked and len(pd.read_csv(csv)) == 4
 

@@ -444,25 +444,17 @@ def convert_widget():
     viewer = current_viewer()
     
     def lock_roi_in_3d(event=None):
+        """In 3D the ROI rectangle cannot be drawn or dragged (napari edits shapes on a plane only);
+        the Z, Y and X range sliders still crop, and the crop box follows them."""
         roi = helper_layer("roi")
         if roi is None:
             return
-        if viewer.dims.ndisplay == 3:
-            roi.editable = False
-            roi.selectable = False
-            make_convert_widget.y_range.enabled = False
-            make_convert_widget.x_range.enabled = False
-        else:
-            roi.editable = True
-            roi.selectable = True
-            dataset = _state.get("dataset")
-            make_convert_widget.y_range.enabled = bool(dataset and _axis_index(dataset, "y") is not None)
-            make_convert_widget.x_range.enabled = bool(dataset and _axis_index(dataset, "x") is not None)
+        roi.editable = viewer.dims.ndisplay != 3
 
     def image_offset(n):
         """``translate`` of the last ``n`` (spatial) axes of the image layers in the viewer.
 
-        The ROI, range and CropBox layers hold voxel indices of the dataset; they take
+        The ROI, range and Crop volume layers hold voxel indices of the dataset; they take
         the offset of the image layers so they sit on the image wherever it is placed
         (at its stage position by ``visualize()``, at 0 by napari-ome-zarr)."""
         from napari.layers import Image
@@ -571,7 +563,7 @@ def convert_widget():
             layer = viewer.add_shapes(
                 data=rect,
                 shape_type="rectangle",
-                name="ROI",
+                name="XY-ROI",  # follow_view names it after the plane on screen
                 edge_color="orange",
                 face_color="transparent",
                 edge_width=10,
@@ -584,13 +576,15 @@ def convert_widget():
             _layers["roi"] = layer
 
         if helper_layer("range") is None and spatial == "zyx":
-            # the points are set by follow_view; the layer is named after the axis they crop
+            # the points are set by follow_view; the layer is named after the axis they crop.
+            # Hidden: the range slider crops that axis; show the layer to set it by moving the points.
             layer = viewer.add_points(
                 data=np.zeros((2, 3)),
                 name="Zrange",
                 face_color="lime",
                 size=20,
                 ndim=3,
+                visible=False,
                 **points_projection_kwargs(),
                 scale=_scale_for_axes(dataset, "zyx"),
                 translate=image_offset(3),
@@ -603,7 +597,7 @@ def convert_widget():
             layer = viewer.add_shapes(
                 data=np.empty((0, 2, 3)),
                 shape_type="polygon",
-                name="CropBox",
+                name="Crop volume",
                 edge_color="cyan",
                 face_color="transparent",
                 ndim=3,
@@ -611,13 +605,22 @@ def convert_widget():
                 translate=image_offset(3),
                 **_units_kwargs(dataset, "zyx"),
             )
-            layer.editable = False          # prevents adding/moving/editing shapes
-            layer.selectable = False        # prevents selecting the shape
-            layer.mode = "pan_zoom"         # ensures no shape tool is active
+            lock_layer(layer)
+            # napari makes a Shapes layer editable again whenever the view goes back to 2D:
+            # lock it again, so only the ROI and the range sliders change the crop volume
+            layer.events.editable.connect(lambda event=None, layer=layer: lock_layer(layer))
+            layer.events.mode.connect(lambda event=None, layer=layer: lock_layer(layer))
             layer.opacity = 0.7
             layer.edge_width = 2
             layer.blending = "additive"
             _layers["box"] = layer
+
+    def lock_layer(layer):
+        """No drawing, selecting, editing or transform tool on ``layer``: its edit buttons are disabled."""
+        if layer.editable:
+            layer.editable = False
+        if str(layer.mode) != "pan_zoom":
+            layer.mode = "pan_zoom"
 
     def update_3d_box():
         """Draw the crop box from the Z, Y and X ranges (napari turns it with the view)."""
@@ -651,17 +654,19 @@ def convert_widget():
             return
         view = view_plane()
         roi, points = helper_layer("roi"), helper_layer("range")
-        if view is None or _state.get("plane") is None:
+        if roi is not None and (view is None or _state.get("plane") is None):
             # hidden while time or channel is on screen; a layer the user hid stays hidden otherwise
-            for layer in (roi, points):
-                if layer is not None:
-                    layer.visible = view is not None
+            roi.visible = view is not None
         if view is None:
+            if points is not None:
+                points.visible = False  # shown again only by the user
             _state["plane"] = None
             return
         plane, sliced = view
         moved_plane = force or view != _state.get("plane")
         _state["plane"] = view
+        if moved_plane and roi is not None:
+            roi.name = f"{plane[::-1].upper()}-ROI"  # XY-ROI, XZ-ROI or YZ-ROI
         if moved_plane and points is not None and sliced:
             points.name = f"{sliced.upper()}range"
             _syncing["z"] = True

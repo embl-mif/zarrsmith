@@ -505,7 +505,7 @@ def test_luxendo_pyramid_levels_with_resampled_z(luxendo_dir):
 
 
 def test_plugin_helper_layers_use_dataset_units(image_pyramid, metadata):
-    """ROI / Zrange / CropBox layers must share the image layers' units (else napari warns)."""
+    """ROI / Zrange / Crop volume layers must share the image layers' units (else napari warns)."""
     pytest.importorskip("napari")
     from napari.components import ViewerModel
 
