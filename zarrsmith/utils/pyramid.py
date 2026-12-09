@@ -11,6 +11,9 @@ from .translation import normalize_translations, pyramid_translations
 
 SpatialFactor = Union[int, Sequence[int]]
 
+# metadata key: the integer factor per spatial axis between the levels build_pyramid made
+PYRAMID_FACTORS_KEY = "pyramid_factors"
+
 
 def _target_chunks(data_level: da.Array, metadata: Dict[str, Any]) -> tuple[int, ...]:
     """Choose the level-independent chunk shape for a pyramid build."""
@@ -136,6 +139,11 @@ def build_pyramid(
         source_translation, source_scale, new_scales, axes, method
     )
     metadata["downsampling_method"] = method
+    # Marks the levels as built from level 0, so the writer writes level 0 and builds the
+    # rest from it on disk (zarrsmith.utils.to_zarr._pyramid_from_level0).
+    metadata.pop(PYRAMID_FACTORS_KEY, None)
+    if num_levels > 1 and spatial_axes and all(float(f).is_integer() for f in factors):
+        metadata[PYRAMID_FACTORS_KEY] = {ax: int(f) for ax, f in zip(spatial_labels, factors)}
     metadata["size"] = [tuple(level.shape) for level in pyramid]
     metadata["chunksize"] = [tuple(level.chunksize) for level in pyramid]
     return pyramid, metadata

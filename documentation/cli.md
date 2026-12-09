@@ -17,6 +17,8 @@ The `zarrsmith` commands, grouped by the stage of a pipeline they belong to (`za
 | | `zarrsmith mask` | zero one channel outside the objects of a label image, and add it as a new channel |
 | | `zarrsmith measure` | regionprops of every label against the channels of an image, to a CSV |
 | | `zarrsmith filter-labels` | keep the labels whose measurements are within limits, renumbered 1..N |
+| Share an OME-Zarr | `zarrsmith zip` | pack an OME-Zarr into one zipped OME-Zarr file (`.ozx`, RFC-9) |
+| | `zarrsmith bioimage-archive-zip` | pack an OME-Zarr into the `.ome.zarr.zip` the BioImage Archive asks submitters for |
 
 `zarrsmith <command> -h` shows the options of a command, with examples and the batch CSV columns, and `zarrsmith <command> --help-all` every option. `zarrsmith --version` prints the installed version.
 
@@ -30,7 +32,7 @@ Every command lists its options in the same sections, in the same order, so an o
 | Pyramid | `-nl`, `-df`, `-me`, and for `fuse`/`fuse-labels` `--infer_downscale_factors` |
 | Storage layout | `-zf`, `-cs`, `-ms`, shards, compression, `-ds` |
 | Channel metadata | `-cn`, `-cc` |
-| Performance | `-nw`, `-rw` |
+| Performance | `-nw`, `-mf`, `-rw` |
 | Run | `-dr`, `-ow` |
 
 `-h` leaves out the options most runs do not need (most of *Storage layout*, *Channel metadata*, *Performance*, and a few fine-tuning options) and says how many there are; they work all the same, and `--help-all` shows them. A short flag means the same option in every command.
@@ -62,6 +64,7 @@ zarrsmith convert --batch datasets.csv
 | `-cpl`, `--compressor_level` | compression level, 0 to 9 | 1 |
 | `-ds`, `--drop_singleton` | drop size-1 `t`/`c`/`z` axes | true |
 | `-nw`, `--num_workers` | write threads | half the cores, at most 8 |
+| `-mf`, `--memory_fraction` | share of the free memory (within a Slurm job's `--mem`, or `ZARRSMITH_MEMORY_LIMIT`) the writes in flight may use, from 0 to 1 | 0.5, or `ZARRSMITH_MEMORY_FRACTION` |
 | `-ow`, `--overwrite` | replace an existing output (see [Existing outputs](advanced.md#existing-outputs)) | off |
 | `-dr`, `--dry_run` | print the output (axes, size, voxel), its chunks and shards (size and count) and the pyramid levels, the recap the napari converter shows, and stop: nothing is written. With `--batch`, for every row. Also for `fuse`, with the fusion workers (camera registration is skipped) | off |
 
@@ -127,6 +130,30 @@ input,microscope,output,downsample,projection,blend,num_levels,shards
 /path/to/acquisition_1,luxendo,/path/to/acq1_MIP.ome.zarr,1 8 8,max,midline,,none
 ```
 
+### Parallel jobs
+
+A large output, or a long time-lapse, can be fused by several jobs at once, for example a cluster job array. `fuse` and `fuse-labels` do it in three steps, each given the same input and options; only `-tp` and `--write_regions` differ between the jobs:
+
+```console
+# 1. the output, with every pyramid level and its metadata, empty
+zarrsmith fuse -i /path/to/acquisition -z out.ome.zarr -rds 2 4 4 --allocate_only
+
+# 2. one job per share of the level-0 regions (here job K of 8), and/or per set of timepoints (-tp)
+zarrsmith fuse -i /path/to/acquisition -z out.ome.zarr -rds 2 4 4 --write_regions K/8
+
+# 3. once every job is done: the coarser levels and the display windows
+zarrsmith pyramid -z out.ome.zarr
+```
+
+| Option | Does | Default |
+|---|---|---|
+| `-ao`, `--allocate_only` | create the output, with every pyramid level and its metadata, and the transforms file; write no data | off |
+| `-wr`, `--write_regions` | fuse into the output of `--allocate_only` instead of creating it: write share `K/N` of its level-0 regions (`K` from 1 to `N`, e.g. `${SLURM_ARRAY_TASK_ID}/8` in a job array) for `-tp` (any of the output's timepoints), nothing else. Without `K/N` it writes every region, for jobs split by timepoint only | off: create the output |
+
+Level 0 is cut into regions of whole write blocks (shards, or chunks without shards), the same in every job, so jobs never write the same file; shares `1/N` ... `N/N` have no region in common and together cover the timepoints they are given. The output records what it was allocated for (grid, voxel size, origin, dtype, data type, blending, downsampling and region size) and the timepoints it holds: a job with other tiles or options is refused before it writes anything. `zarrsmith pyramid` then builds the allocated levels with the recorded downsampling method and sets the display windows from the coarsest level. The result is the image a single `fuse` writes, except that its display windows are estimated from the coarsest level rather than from the fused values.
+
+Shares hold about the same work, not the same number of regions: a region's work is estimated as its volume times the number of tiles that overlap it, so the jobs take about as long. Every job leaves a small record next to the output when it finishes (`out.ome.zarr` -> `out.write_regions/`). `zarrsmith pyramid` reads them first: while a timepoint or share is missing it warns, listing them, builds the pyramid from the incomplete level 0, records the missing parts in its [provenance](#provenance) step and keeps the records, so a failed job is never hidden. Rerun only the jobs it lists, then build the pyramid again. Once every job is recorded, the pyramid removes the records (and the allocation), which were needed only until then. A new `--allocate_only` clears the records. [`examples/nextflow_parallel_fuse`](https://github.com/embl-mif/zarrsmith/tree/main/examples/nextflow_parallel_fuse) runs the three steps with Nextflow.
+
 ## Change the pixel size
 
 `resample` writes a copy of an OME-Zarr image with a new pixel size, and rescales the data accordingly. Other formats go through `convert` first:
@@ -145,11 +172,12 @@ The output has the compression and number of pyramid levels of the input. Its ch
 | `-f`, `--fast` | read images from the coarsest pyramid level still fine enough, instead of level 0 | off (level 0) |
 | `-ig`, `--include_groups` / `-il`, `--include_labels` | also resample image groups and labels (`true` or `false`) | true |
 | `-nw`, `--num_workers` | number of write threads | half the cores, at most 8, fewer if memory requires it |
+| `-mf`, `--memory_fraction` | share of the free memory (within a Slurm job's `--mem`, or `ZARRSMITH_MEMORY_LIMIT`) the writes in flight may use, from 0 to 1 | 0.5, or `ZARRSMITH_MEMORY_FRACTION` |
 | `-ow`, `--overwrite` | replace an existing output | off |
 
-`--fast` reads much less data when shrinking, but pyramid levels are usually built by skipping pixels, so the result keeps their aliasing. Leave it out for data you will measure. Labels always read the coarsest suitable level, because they have no intensities to average.
+`--fast` reads much less data when shrinking, but the input's pyramid levels may have been built by skipping pixels, so the result keeps their aliasing. Leave it out for data you will measure. Labels always read the coarsest suitable level, because they have no intensities to average.
 
-Large datasets are written one batch at a time, each as large as the free memory allows, in whole chunks or shards. Memory use therefore depends on the batch size rather than on the number of timepoints or the size of the volume. Only the blocks of one batch run in parallel, so a block as large as the batch (very large shards with little memory) runs on one thread.
+Level 0 is resampled in slabs of whole output blocks (shards, or chunks without shards), each slab as large as the free memory allows (within the job's limit under Slurm). A slab reads only the input under it, plus the overlap the interpolation needs, so every input chunk is read once except at slab borders. Memory use therefore depends on the free memory rather than on the number of timepoints or the size of the volume. With little memory the slabs shrink down to single blocks, and very large shards run on fewer threads. The coarser levels are then built from level 0, with the factors between the input's levels and the image's downsampling method (`mean` for images, `nearest` for labels), as `zarrsmith pyramid` builds them.
 
 The batch CSV has the columns `input`, `output`, `pixel_size`, plus any of `fast`, `include_groups`, `include_labels`, `overwrite`, `num_workers`.
 
@@ -194,6 +222,7 @@ zarrsmith chromatic-shift --batch images.csv
 | `-ig`, `-il` | also write image subgroups / labels (`true` or `false`) | true |
 | `-ow`, `--overwrite` | replace an existing output and report | off |
 | `-nw`, `--num_workers` | write threads | half the cores, at most 8 |
+| `-mf`, `--memory_fraction` | share of the free memory (within a Slurm job's `--mem`, or `ZARRSMITH_MEMORY_LIMIT`) the writes in flight may use, from 0 to 1 | 0.5, or `ZARRSMITH_MEMORY_FRACTION` |
 
 In a pipeline (e.g. a Nextflow process), use `-r` to keep the report next to the output and `--fail_on_warning` so that a doubtful estimate (search limit reached, no usable crop) fails the step instead of producing a wrongly corrected image.
 
@@ -243,7 +272,7 @@ A last tile smaller than the halo (at least 2 voxels) is merged into the one bef
 # 1. an empty image with the geometry and pyramid levels of raw.ome.zarr, float32, 3 channels
 zarrsmith allocate -t raw.ome.zarr -z prob.ome.zarr --dtype float32 --num_channels 3
 
-# 2. jobs write tiles of level 0, e.g. with ZarrManager(..., mode="r+").write_image_region(tile, ..., aligned=True)
+# 2. jobs write tiles of level 0, e.g. with ZarrManager(..., mode="r+").write_image_region(tile, ..., aligned=True, update_pyramid=False)
 
 # 3. fill the other levels from level 0 on disk (same levels and factors as raw.ome.zarr)
 zarrsmith pyramid -z prob.ome.zarr
@@ -270,6 +299,7 @@ zarrsmith allocate -z new.ome.zarr --axes tczyx --size 5 2 100 2048 2048 --scale
 | `-at`, `--attrs` | custom group attributes, as JSON or a `.json` file, e.g. `'{"t_range": [0, 10]}'` | none |
 | `-cp`, `--compressor` / `-cpl`, `--compressor_level` | codec | blosc, level 1 |
 | `-ow`, `--overwrite` | replace an existing output | off |
+| `--track_writes [T ...]` | the image will be written by parallel jobs that record what they write; `pyramid` waits for all of it (see [Writing from parallel jobs](#writing-from-parallel-jobs)). Without a value: every timepoint | off |
 
 Zarr v2 has no shards: an explicit `--shards` shape is refused, `--shards auto` is dropped with a warning, and a v3 template's shards are not carried over. Parallel jobs must write tiles that start and end on the shard grid (the chunk grid on zarr v2 or without shards), so no two jobs write the same file; `aligned=True` raises an error for any other tile.
 
@@ -284,8 +314,32 @@ Zarr v2 has no shards: an explicit `--shards` shape is refused, `--shards auto` 
 | `-me`, `--method` | `mean` (average), `nearest` (one pixel per block) or `mode` (most frequent value, smoother label pyramids) | `mean` for intensity data, `nearest` for labels |
 | `-sl`, `--start_level` | level to build from, by index or path; it and the levels above it are kept | 0 |
 | `-nw`, `--num_workers` | number of threads | half the cores, at most 8 |
+| `-mf`, `--memory_fraction` | share of the free memory (within a Slurm job's `--mem`, or `ZARRSMITH_MEMORY_LIMIT`) the writes in flight may use, from 0 to 1 | 0.5, or `ZARRSMITH_MEMORY_FRACTION` |
 
 Translations follow the NGFF 0.6 convention, where a pixel's position is its centre: with `mean` and `mode` a coarse pixel sits at the centre of the block it summarizes, so level `k` is at `t_s + (s_k - s_s) / 2` (`s_k` its pixel size, `s` the start level); with `nearest` it keeps the origin of the start level.
+
+### Writing from parallel jobs
+
+An image written by many jobs at once (one per tile, or per batch of timepoints) is allocated with `--track_writes`: every job then records each region of level 0 it writes, one small file per region next to the image (`prob.ome.zarr` -> `prob.write_regions/`, the folder `fuse --write_regions` jobs also use). `zarrsmith pyramid` reads them first: until every write block of level 0 (shard, or chunk without shards) is recorded for every expected timepoint, it warns, listing what is missing, records it in its provenance step and keeps the records, so a failed job never ends up hidden. Run the missing jobs, then build the pyramid again; once level 0 is complete, the records and the tracking are removed.
+
+```bash
+zarrsmith allocate -t raw.ome.zarr -z prob.ome.zarr --dtype float32 --num_channels 3 --track_writes
+# jobs write their tiles: ZarrManager(...).write_image_region(...) records the region by itself
+zarrsmith pyramid -z prob.ome.zarr
+#   UserWarning: prob.ome.zarr: level 0 is not complete, so its pyramid is built from an incomplete level 0. Still missing:
+#     timepoint 4: 1 of 16 write blocks missing: z=0:40, y=1024:2048, x=0:1024
+```
+
+ZarrSmith's region writers (`write_image_region`, `write_label_region`) record what they write to level 0. A job that writes the zarr array itself records its region once the data is on disk:
+
+```python
+from zarrsmith.utils.write_records import record_region
+
+out["0"][t0:t1, :, y0:y1, x0:x1] = probabilities
+record_region("prob.ome.zarr", {"t": (t0, t1), "y": (y0, y1), "x": (x0, x1)})  # axes left out: all of them
+```
+
+`--track_writes 0 1 2` expects only those timepoints (indices along `t`), e.g. when the jobs process part of a time-lapse. A region counts for the write blocks it covers whole, so jobs must write whole write blocks, as they must anyway to never share a file. Writing a region again replaces its record, so a retried job leaves no duplicate. `zarrsmith.utils.write_records.write_status` lists what is missing without building anything.
 
 ## Stitch label tiles
 
@@ -303,10 +357,32 @@ zarrsmith fuse-labels -i tiles/ -z merged.ome.zarr -lo offsets.csv -lm mapping.j
 |---|---|---|
 | `-i`, `--input_path` / `-z`, `--zarr_path` | the folder of tile stores, and the merged image | none, required |
 | `-lo`, `--label_offsets` | CSV with the columns `store` (store name, with or without `.ome.zarr`) and `offset`, added to every non-zero id of that store; every store needs one | none |
-| `-lm`, `--label_mapping` | JSON `{"id": new_id}` applied after the offsets, e.g. the objects a tile edge cut in two, merged by a label solver; ids not listed are kept | none |
+| `-lo` optional columns | `t_min`: the timepoint of the store's first `t` index (its timepoints are `t_min`, `t_min + 1`, ...); `tile`: the tile the store holds, shared by the stores of one tile at different timepoints | timepoints from 0, the store name |
+| `-lm`, `--label_mapping` | JSON `{"id": new_id}` applied after the offsets, e.g. the objects a tile edge cut in two, merged by a label solver; ids not listed are kept. One JSON for every timepoint, or one per timepoint as `T=JSON` | none |
 | `-dt`, `--dtype` | output dtype, an integer type | `uint32` |
-| `--tiles_csv` / `--label_offset_step` | instead of `-lo`: a CSV with the columns `tile_index` and `segmented_tile_path` (or `store`) of every tile, e.g. the tiles CSV of `plan-tiles` with the segmented store of each tile; each store gets the offset `tile_index * step` (written next to the output as `<name>.label_offsets.csv`) | |
+| `--tiles_csv` / `--label_offset_step` | instead of `-lo`: a CSV with the columns `tile_index` and `segmented_tile_path` (or `store`) of every tile store, e.g. the tiles CSV of `plan-tiles` with the segmented store of each tile; each store gets the offset `tile_index * step` (written next to the output as `<name>.label_offsets.csv`). Optional column `t_min` as for `-lo`; the stores of one `tile_index` are one tile over time | |
+| `-tp`, `--timepoints` | the timepoints to fuse (with `t_min`, those of the time-lapse) | all of the stores |
+| `-ao`, `-wr` | fuse in parallel jobs, see [Parallel jobs](#parallel-jobs) | |
 | `-idf`, `--infer_downscale_factors` / `-sl`, `--start_level` | make the pyramid follow this image from that level on: the same number of levels below it and the same factor, so level `k` of the labels matches level `start + k` of the image; `-nl`/`-df` override it | the convert defaults |
+
+### Time-lapses
+
+A time-lapse segmented tile by tile gives tile stores with a `t` axis, often one store per tile and batch of timepoints. Give every store its first timepoint (`t_min`) and objects are merged across tile edges within each timepoint, with one mapping per timepoint (an object at timepoint 0 is not the same as one with the same ids at timepoint 1). Only the mappings of the fused timepoints (`-tp`) are needed. To fuse a long time-lapse in [parallel jobs](#parallel-jobs), put every store in one folder and give every step the same arguments:
+
+```console
+# 1. the merged image, every timepoint, empty
+zarrsmith fuse-labels -i tiles/ -z merged.ome.zarr --tiles_csv tiles.csv --label_offset_step 100000 \
+    -lm 0=mapping_t0.json ... 99=mapping_t99.json --allocate_only
+
+# 2. one job per batch of timepoints (here 40-49), all its regions; --write_regions K/N would split a batch further
+zarrsmith fuse-labels -i tiles/ -z merged.ome.zarr --tiles_csv tiles.csv --label_offset_step 100000 \
+    -lm 40=mapping_t40.json ... 49=mapping_t49.json --write_regions -tp 40 41 42 43 44 45 46 47 48 49
+
+# 3. once every job is done (labels: nearest, as recorded)
+zarrsmith pyramid -z merged.ome.zarr
+```
+
+Every job reads the metadata of every store, so all of them compute the same grid; each reads the pixels of its own timepoints only.
 
 The storage, performance and run options of `fuse` apply too (`--help-all`). Labels are never blended: every voxel is copied from one tile, overlaps are cut in their middle, and the pyramid levels sample voxels instead of averaging them. Each tile is given only the mapping entries between its offset and the next larger one, so the ids of a tile must stay below the next tile's offset (see [Renumbering label tiles](mosaic.md#renumbering-label-tiles)). Without `--label_offsets` and `--label_mapping` the ids must already agree across tiles, and only stores marked as labels are read.
 
@@ -331,7 +407,7 @@ zarrsmith mask -i mip.ome.zarr -l kept.ome.zarr -c DAPI -z mip_clean.ome.zarr   
 | `measure` | `-l`, `--labels`; `-oc`, `--output_csv`; `-ch`, `--channels` (indices or names); `-lv`/`-llv` the levels of the image and of the labels; `--properties` / `--intensity_properties` extra regionprops properties; `--dataset_id` a first column | every channel, level 0 |
 | `filter-labels` | `-l`, `--labels`; `-tb`, `--table` (a CSV with a `label` column, and `timepoint` for labels with a `t` axis); `-z` and `-oc` the filtered labels and the kept rows (with `original_label`); `--min_area`/`--max_area`; `--filters "property:min:max;..."` on any column; `--keep_ids` keeps the ids instead of renumbering | renumbered 1..N per timepoint |
 
-`threshold` computes the Otsu value over the whole level, chunk by chunk, so the image is never in memory at once (the value is the one `skimage.filters.threshold_otsu` gives for the whole level); only the labelling holds `--level` in memory. A coarser `--otsu_level` gives nearly the same value faster. With `--roi`, only the region is read and labelled, with the threshold of the whole image, so it is segmented as the whole image would be (objects are cut at its border); the output is the region, placed at its position, with the pyramid of the image from `--level` on. Every output records what was done in its attributes, `zarrsmith_threshold`: the method, channel, levels, factor, the threshold per timepoint, the region and the number of objects.
+`threshold` computes the Otsu value over the whole level, chunk by chunk, so the image is never in memory at once (the value is the one `skimage.filters.threshold_otsu` gives for the whole level); only the labelling holds `--level` in memory. A coarser `--otsu_level` gives nearly the same value faster. With `--roi`, only the region is read and labelled, with the threshold of the whole image, so it is segmented as the whole image would be (objects are cut at its border); the output is the region, placed at its position, with the pyramid of the image from `--level` on. Every output records what was done in its [provenance](#provenance), as the `result` of its threshold step: the method, channel, levels, factor, the threshold per timepoint, the region and the number of objects.
 
 ```console
 zarrsmith threshold -i big.ome.zarr -z x.ome.zarr -c DAPI --otsu_level 3 -dr            # only the threshold
@@ -339,6 +415,109 @@ zarrsmith threshold -i big.ome.zarr -z test.ome.zarr -c DAPI --otsu_level 3 -roi
 ```
 
 `measure` writes one row per label (and timepoint): `label`, `area`, `bbox-*`, `centroid-*`, `solidity`, `extent` (2D also `perimeter`, `orientation`, `eccentricity`, axis lengths and `form_factor`), and per channel `mean_intensity`, `min_intensity`, `max_intensity` as `<property>_ch<i>_<name>`. A `t` of 1 on the image alone is dropped.
+
+## Remote inputs
+
+Every command that reads OME-Zarr also reads it at a remote address: `https://…`, `s3://…` and, with `pip install "zarrsmith[remote]"`, `gs://…`. Public S3 buckets are read anonymously when no AWS credentials are configured (environment or `~/.aws`); the endpoint of another S3 service is set with `AWS_ENDPOINT_URL`. Outputs are always local paths: a remote `-z` is refused when the arguments are read, so write locally and copy the result up.
+
+`--storage_options JSON` (in `--help-all`) gives the options of every remote read of a command, e.g. `'{"endpoint_url": "https://s3.example.org"}'` for an S3 service other than AWS, `'{"profile": "lab"}'` for an AWS profile or `'{"requester_pays": true}'`. Credentials are refused there (keys such as `key`, `secret` or `token`): the command line is kept in the shell history and shown in the process list, so set them in the environment (`AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`) or in a profile.
+
+`fuse` and `fuse-labels` read a remote folder of OME-Zarr tile stores, or one remote store:
+
+```console
+zarrsmith fuse -i s3://bucket/tiles/ -z fused.ome.zarr
+zarrsmith fuse-labels -i https://host/tiles/ -z merged.ome.zarr --tiles_csv tiles.csv --label_offset_step 100000
+```
+
+The stores of an `s3://` or `gs://` folder are found by listing it. Object storage served over plain `https://` cannot list folders: `fuse-labels` then reads the stores named by `--tiles_csv`, and `fuse` reads the stores named by `--stores FILE` (one store name per line), or needs the `s3://` or `gs://` address of the folder. Raw microscope acquisitions (Luxendo, Opera, Zeiss) are read from local or mounted folders only. Read small levels when trying a command on a large public store: one full-resolution level can be hundreds of GB.
+
+## Zip an OME-Zarr
+
+`zip` packs an OME-Zarr into one zipped OME-Zarr file, following RFC-9 of OME-NGFF ("Zipped OME-Zarr", a proposal under review):
+
+```console
+zarrsmith zip -i image.ome.zarr -z image.ozx
+```
+
+| Option | Does | Default |
+|---|---|---|
+| `-i`, `--input_path` | the local OME-Zarr store to pack: Zarr v3 (NGFF 0.5 or later); Zarr v2 is refused, convert it first with `zarrsmith convert -zf 3` | required |
+| `-z`, `--zarr_path` | the `.ozx` file to write (local) | required |
+| `--verify` | after writing, read every byte back against its CRC (reads the whole zip) | off: the zip's entries are read back |
+| `-ow`, `--overwrite` | replace an existing file | off |
+
+As RFC-9 asks: the zip's root is the image's root; entries are stored without zip compression (the chunks are already compressed), with ZIP64 throughout; the root `zarr.json` comes first, then every other `zarr.json` breadth-first, then the chunks and shards; the archive comment is `{"ome": {"version": …, "zipFile": {"centralDirectory": {"jsonFirst": true}}}}`. Sharded arrays are recommended, so that a shard, not every chunk, is a zip entry: an input without shards is packed with a warning. The input is kept, so the disk needs room for both. Files whose name starts with `.` (e.g. `.DS_Store`) are left out.
+
+### For the BioImage Archive
+
+The [BioImage Archive](https://www.ebi.ac.uk/bioimage-archive/help-zarr/) (EMBL-EBI) asks for one zip per OME-Zarr, named `<name>.ome.zarr.zip`, holding the image folder: unzipping it gives `<name>.ome.zarr/` back. That is a different layout from RFC-9, whose zip holds the image's contents at its root. `bioimage-archive-zip` writes it:
+
+```console
+zarrsmith bioimage-archive-zip -i image.ome.zarr            # image.ome.zarr.zip, next to the input
+zarrsmith bioimage-archive-zip -i image.ome.zarr -z /upload/image.ome.zarr.zip --verify
+```
+
+| Option | Does | Default |
+|---|---|---|
+| `-i`, `--input_path` | the local OME-Zarr store to pack, Zarr v2 or v3 | required |
+| `-z`, `--zarr_path` | the zip to write, ending with `.ome.zarr.zip` (lower case) | next to the input: `image.ome.zarr` -> `image.ome.zarr.zip` |
+| `--verify` | after writing, read every byte back against its CRC (reads the whole zip) | off: the zip's entries are read back |
+| `-ow`, `--overwrite` | replace an existing zip | off |
+
+The Archive accepts no file larger than 2 TB: a larger image is refused before anything is written. It recommends zips below 100 GB for reliable uploads (the web upload tool: below 20 GB per file and 50 GB in total; FTP up to 1 TB; Aspera above): a larger zip is written with a warning. Entries are stored without zip compression and with ZIP64, metadata first, as for `zip`. The Archive's OME-Zarr support is in alpha and its guidance may change.
+
+## Provenance
+
+Every command, napari widget or function that writes or changes an OME-Zarr image records what it did in
+the image itself, as
+`provenance:steps` in its attributes (`zarr.json` on zarr v3, next to `ome`; `.zattrs` on zarr v2),
+following the [Zarr provenance convention v0.1.0](https://github.com/BioImageTools/zarr-convention-provenance).
+One step per command:
+
+```json
+{
+  "name": "Resample", "category": "Resampling",
+  "software": {"name": "zarrsmith", "version": "0.7.1.dev12+g09d8f4e", "entry_point": "zarrsmith resample",
+               "uri": "https://github.com/embl-mif/zarrsmith"},
+  "parameters": {"zarr_path": "res.ome.zarr", "pixel_size": "1", "fast": false, "num_workers": null},
+  "inputs": [{"uri": "file:///data/conv.ome.zarr", "name": "image"}],
+  "ended": "2026-12-04T15:02:14+01:00",
+  "zarrsmith:step_id": "5f0c…"
+}
+```
+
+- **When:** `ended` is the date and time the step was done.
+- **What ran:** `software.entry_point` is the command (`zarrsmith fuse-labels`), the napari widget
+  (`napari: Mosaic Fusion`, `napari: Converter Plugin`, `napari: Threshold Preview`, `napari: Objects
+  Explorer`) or, from Python, the function (`zarrsmith.mosaic_manager.fuse_tiles`).
+- **Parameters** are those the command ran with, defaults included. Other files a command writes (e.g.
+  the kept rows of `filter-labels`) are listed as `outputs`; what a command found (e.g. the threshold of
+  `threshold`) is its `result`.
+- **History.** An image made from one other image (`convert` of an OME-Zarr, `resample`, `chromatic-shift`,
+  `project`, `threshold`, `mask`, `filter-labels`, `allocate` from a template) starts with that image's
+  steps, so it carries its whole history; `pyramid` appends to the image it changes. A fusion (`fuse`,
+  `fuse-labels`) lists its tiles as `inputs` (their common folder when there are more than 20) without
+  copying their steps, and records the timepoints its `t` axis holds and the reference timepoint. Steps are only appended, never
+  replaced, and a failed command records nothing.
+- **Working state is not history.** What ZarrSmith reads back to work (`zarrsmith_fusion`,
+  `zarrsmith_sources`, `zarrsmith_write_records`) is never copied to the images made from an image. The
+  state of parallel jobs (the allocation, and the job and region records in `<name>.write_regions/`) is
+  needed only until level 0 is complete: `zarrsmith pyramid` then sums it up in its step
+  (`parallel_fusion`, `parallel_writes`) and removes it. While some of level 0 is missing, `zarrsmith
+  pyramid` warns, the step lists the missing parts (`incomplete_level0`) and the state stays, so the missing
+  jobs can still run.
+- **Workflow managers** add their own details (container, repository commit, task) to the steps of the
+  work they run, rather than a second step for the same work: set `ZARRSMITH_PROVENANCE_EXTRA` to a JSON
+  object of prefixed keys, and every step written gets them, e.g.
+
+  ```bash
+  export ZARRSMITH_PROVENANCE_EXTRA='{"nextflow:process": "ZARRSMITH_PYRAMID", "nextflow:container": "ghcr.io/org/zarrsmith:1.0"}'
+  ```
+
+  Keys must have a prefix (`tool:key`), as the convention asks, and never replace the step's own. Each step
+  also has a `zarrsmith:step_id`, for a tool that adds its details later.
+- **Your own functions** can record steps with `zarrsmith.utils.provenance.records` (a decorator) or
+  `recording` (a context manager).
 
 ## Old command names and flags
 

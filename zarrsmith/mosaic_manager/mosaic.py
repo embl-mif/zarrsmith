@@ -148,9 +148,11 @@ class MosaicManager(ABC):
     """
 
     def __init__(self, path: str | Path):
+        from ..utils.remote import is_remote
         from .readers import check_reader
 
-        self.path = Path(path)
+        # a remote address stays a URL (Path would turn s3:// into s3:/); only OME-Zarr stores are read remotely
+        self.path = str(path).strip() if is_remote(path) else Path(path)
         check_reader(type(self), self.path)  # before a scan of the wrong layout (slow, or misleading)
         self._open_files: list = []
         self.tiles: List[Tile] = self._scan()

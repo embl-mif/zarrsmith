@@ -1,13 +1,10 @@
 from __future__ import annotations
 
-import contextlib
-import math
 import os
 import warnings
 from dataclasses import dataclass
 from typing import Any, Literal, Sequence
 
-import dask
 import dask.array as da
 import numpy as np
 import zarr
@@ -74,10 +71,48 @@ DEFAULT_COMPRESSOR_LEVEL = 1
 # saturate) while memory use keeps growing.
 DEFAULT_WORKER_FRACTION = 0.5
 DEFAULT_MAX_WORKERS = 8
-# Share of free RAM the in-flight shard-sized blocks may use, and the fallback
-# budget (MB) when psutil is unavailable.
+# Share of free RAM the work in flight may use (every writer, see zarrsmith.utils.block_writer),
+# and the budget (MB) when the free memory cannot be read (no psutil and no cgroup limit).
 DEFAULT_MEMORY_FRACTION = 0.5
 FALLBACK_MEMORY_BUDGET_MB = 4096.0
+#: Environment variable that sets the share of free RAM for every write of the process (and of
+#: the worker processes it starts), e.g. ``0.8``; see :func:`memory_fraction`.
+MEMORY_FRACTION_ENV = "ZARRSMITH_MEMORY_FRACTION"
+#: Environment variable with the memory this process (and the worker processes it starts) may use
+#: in all, read like a cgroup limit: for runs where nothing enforces one (Nextflow's local executor,
+#: a Slurm cluster that does not confine jobs to their ``--mem``). Bytes, or a number with a unit
+#: (``16 GB``, ``512MB``, ``2.5G``; units of 1024). See :func:`memory_limit_bytes`.
+MEMORY_LIMIT_ENV = "ZARRSMITH_MEMORY_LIMIT"
+_UNITS = {"": 1, "B": 1, "K": 1024, "M": 1024**2, "G": 1024**3, "T": 1024**4}
+
+
+def check_memory_fraction(value, name: str = "memory_fraction") -> float:
+    """``value`` as a share of the free memory, a number in (0, 1]; ``ValueError`` naming ``name``
+    (the option or variable it came from) otherwise. Every way of setting it is checked here."""
+    try:
+        fraction = float(value)
+    except (TypeError, ValueError):
+        raise ValueError(f"{name} must be a number in (0, 1], got {value!r}.") from None
+    if not 0 < fraction <= 1:
+        raise ValueError(f"{name} must be in (0, 1], got {fraction}.")
+    return fraction
+
+
+def memory_fraction() -> float:
+    """Share of the free memory the work in flight of every writer may use:
+    :data:`MEMORY_FRACTION_ENV` when set (by :func:`set_memory_fraction` or ``zarrsmith ...
+    --memory_fraction``), else :data:`DEFAULT_MEMORY_FRACTION` (0.5)."""
+    value = os.environ.get(MEMORY_FRACTION_ENV, "").strip()
+    return check_memory_fraction(value, MEMORY_FRACTION_ENV) if value else DEFAULT_MEMORY_FRACTION
+
+
+def set_memory_fraction(fraction: float | None) -> None:
+    """Set the share of the free memory every writer may use (``None``: back to the default). It
+    is kept in :data:`MEMORY_FRACTION_ENV`, so worker processes started afterwards use it too."""
+    if fraction is None:
+        os.environ.pop(MEMORY_FRACTION_ENV, None)
+        return
+    os.environ[MEMORY_FRACTION_ENV] = repr(check_memory_fraction(fraction))
 
 
 @dataclass(slots=True)
@@ -253,9 +288,12 @@ def _extra_group_attributes(group: zarr.Group) -> dict[str, Any]:
     """Group attributes that are not NGFF metadata (e.g. a pipeline's ``t_range``).
 
     These are the top-level attributes other than ``ome`` on zarr v3, and the
-    attributes next to ``multiscales`` other than the NGFF keys on zarr v2.
+    attributes next to ``multiscales`` other than the NGFF keys on zarr v2. ZarrSmith's working state
+    (``provenance.STATE_KEYS``) is left out: it belongs to this image, not to the ones made from it.
     """
-    return {k: v for k, v in group.attrs.asdict().items() if k not in _NGFF_ATTRIBUTE_KEYS}
+    from .provenance import STATE_KEYS
+
+    return {k: v for k, v in group.attrs.asdict().items() if k not in _NGFF_ATTRIBUTE_KEYS and k not in STATE_KEYS}
 
 
 def _write_extra_attributes(group: zarr.Group, extra: dict[str, Any] | None) -> None:
@@ -440,74 +478,255 @@ def _resolve_write_chunks(
     return [_rechunk_to_shape(arr, c) for arr, c in zip(data_levels, chunks)]
 
 
+_PROC_CGROUP = "/proc/self/cgroup"
+_CGROUP_ROOT = "/sys/fs/cgroup"
+
+
+def _read_int(path: str) -> int | None:
+    try:
+        with open(path, encoding="ascii") as handle:
+            text = handle.read().strip()
+    except OSError:
+        return None
+    return int(text) if text.isdigit() else None  # "max" (cgroup v2) means no limit
+
+
+def _stat_value(path: str, key: str) -> int:
+    try:
+        with open(path, encoding="ascii") as handle:
+            for line in handle:
+                name, _, value = line.partition(" ")
+                if name == key:
+                    return int(value)
+    except (OSError, ValueError):
+        pass
+    return 0
+
+
+def _cgroup_available_bytes() -> int | None:
+    """Memory this process may still use under its cgroup limits (a Slurm job's ``--mem``, a
+    container's limit), or ``None`` without a limit. The whole machine's free memory, which
+    psutil reports, can be far more than a job is allowed to use. Reclaimable file cache
+    counts as free, as in psutil's figure."""
+    try:
+        with open(_PROC_CGROUP, encoding="ascii") as handle:
+            lines = handle.read().splitlines()
+    except OSError:
+        return None
+    candidates = []
+    for line in lines:
+        _, controllers, path = line.split(":", 2)
+        if controllers == "":  # cgroup v2
+            root, files = _CGROUP_ROOT, ("memory.max", "memory.current", "memory.stat", "inactive_file")
+        elif "memory" in controllers.split(","):  # cgroup v1
+            root, files = f"{_CGROUP_ROOT}/memory", ("memory.limit_in_bytes", "memory.usage_in_bytes",
+                                                     "memory.stat", "total_inactive_file")
+        else:
+            continue
+        parts = [p for p in path.split("/") if p]
+        # the limit may be set on the group or on any group above it (e.g. the Slurm job above its step)
+        for depth in range(len(parts), -1, -1):
+            folder = "/".join([root, *parts[:depth]])
+            limit = _read_int(f"{folder}/{files[0]}")
+            usage = _read_int(f"{folder}/{files[1]}")
+            if limit is None or usage is None or limit >= 1 << 60:
+                continue
+            candidates.append(max(0, limit - usage + _stat_value(f"{folder}/{files[2]}", files[3])))
+    return min(candidates) if candidates else None
+
+
+def memory_limit_bytes() -> int | None:
+    """The memory limit :data:`MEMORY_LIMIT_ENV` sets, in bytes, or ``None`` when it is not set.
+    ``ValueError`` for a value that is not a size."""
+    import re
+
+    value = os.environ.get(MEMORY_LIMIT_ENV, "").strip()
+    if not value:
+        return None
+    match = re.fullmatch(r"(\d+(?:\.\d+)?)\s*([KMGT]?)(?:I?B)?", value.upper())
+    if not match or float(match.group(1)) <= 0:
+        raise ValueError(f"{MEMORY_LIMIT_ENV} must be a size such as 16GB, 512 MB or a number of bytes, "
+                         f"got {value!r}.")
+    return int(float(match.group(1)) * _UNITS[match.group(2)])
+
+
+def _process_tree_bytes() -> int:
+    """Resident memory of this process and of the processes it started (fusion workers)."""
+    import psutil
+
+    process = psutil.Process()
+    total = process.memory_info().rss
+    for child in process.children(recursive=True):
+        try:
+            total += child.memory_info().rss
+        except Exception:  # it ended meanwhile
+            pass
+    return total
+
+
+def _env_limit_available_bytes() -> int | None:
+    """What :data:`MEMORY_LIMIT_ENV` leaves for this process: the limit minus what it and its
+    workers hold (the limit whole without psutil), or ``None`` without a limit."""
+    limit = memory_limit_bytes()
+    if limit is None:
+        return None
+    try:
+        return max(0, limit - _process_tree_bytes())
+    except Exception:
+        return limit
+
+
 def _available_memory_mb() -> float:
-    """Free RAM in MB, or a fixed fallback budget when psutil is missing."""
+    """Free RAM in MB, within this process's cgroup limit (e.g. a Slurm job's ``--mem``) and the
+    limit :data:`MEMORY_LIMIT_ENV` sets, or a fixed fallback budget when none of them is known."""
+    free = []
     try:
         import psutil
 
-        return psutil.virtual_memory().available / (1024 * 1024)
+        free.append(psutil.virtual_memory().available)
     except Exception:
-        return FALLBACK_MEMORY_BUDGET_MB / DEFAULT_MEMORY_FRACTION
+        pass
+    for limited in (_cgroup_available_bytes(), _env_limit_available_bytes()):
+        if limited is not None:
+            free.append(limited)
+    if not free:
+        return FALLBACK_MEMORY_BUDGET_MB / memory_fraction()  # so the budget is the fallback, whatever the share
+    return min(free) / (1024 * 1024)
 
 
-def _resolve_num_workers(cfg: ZarrWriteConfig, block_bytes: int = 0) -> int:
-    """Number of write threads for ``cfg``, limited by the in-flight block size.
+def _resolve_num_workers(cfg: ZarrWriteConfig) -> int:
+    """Number of write threads for ``cfg``: ``cfg.num_workers``, or half of the cores, at most 8.
 
-    ``block_bytes`` is the uncompressed size of the largest block a worker
-    holds at once (a whole shard for sharded levels, ``0`` otherwise). Each
-    worker may also hold a compressed copy, hence the factor of 2.
+    Memory is not considered here: the write engine (:mod:`zarrsmith.utils.block_writer`) runs no
+    more of them at once than fit in the memory budget.
     """
     if cfg.num_workers is not None:
         if int(cfg.num_workers) < 1:
             raise ValueError(f"num_workers must be >= 1, got {cfg.num_workers}.")
-        workers = int(cfg.num_workers)
-    else:
-        cores = os.cpu_count() or 1
-        workers = min(max(1, int(cores * DEFAULT_WORKER_FRACTION)), DEFAULT_MAX_WORKERS)
-
-    if block_bytes > 0:
-        budget = _available_memory_mb() * DEFAULT_MEMORY_FRACTION * 1024 * 1024
-        fit = max(1, int(budget // (2 * block_bytes)))
-        if fit < workers:
-            if cfg.num_workers is not None or fit == 1:
-                warnings.warn(
-                    f"Blocks of {block_bytes / 1024**2:.0f} MB (a shard, or a chunk without "
-                    f"shards) limit write parallelism to {fit} worker(s) (requested {workers}). "
-                    "Use smaller shards (shard_target_mb / shards) or chunks to write in parallel.",
-                    stacklevel=3,
-                )
-            workers = fit
-    return workers
+        return int(cfg.num_workers)
+    cores = os.cpu_count() or 1
+    return min(max(1, int(cores * DEFAULT_WORKER_FRACTION)), DEFAULT_MAX_WORKERS)
 
 
-@contextlib.contextmanager
-def _progress_bar(enabled: bool, desc: str | None):
-    """Show a tqdm progress bar for the dask computation run inside the block."""
-    if not enabled:
-        yield
+def _task_block_shape(shape: Sequence[int], chunks: Sequence[int], shards: Sequence[int] | None,
+                       itemsize: int, cfg: ZarrWriteConfig, axes: Sequence[str] | None) -> tuple[int, ...]:
+    """The shape of a task block, the part of an array one write task computes and stores: a
+    shard, or, without shards, whole chunks grouped up to ``cfg.shard_target_mb`` (as
+    ``shards="auto"`` would group them), so a task is neither a tiny chunk nor larger than a
+    shard would be. Either way it is whole write blocks (files), so no two tasks write the same
+    file. See :mod:`zarrsmith.utils.block_writer` for both terms."""
+    if shards is not None:
+        return tuple(int(s) for s in shards)
+    grouped = _auto_shard_for_level(shape, chunks, itemsize, int(cfg.shard_target_mb * 1024 * 1024),
+                                    axes=axes, exclude_axes=cfg.shard_exclude_axes)
+    return tuple(int(c) for c in (grouped or chunks))
+
+
+def _store_by_slabs(stores, cfg: ZarrWriteConfig, desc: str | None = None,
+                    pixel_bytes: float | None = None) -> None:
+    """Write each ``(source, zarr array, block shape)`` of ``stores`` slab by slab, each slab as
+    large as the free memory allows, under one progress bar: see
+    :func:`zarrsmith.utils.block_writer.write_slabs` (``source`` is a dask or NumPy array of the
+    zarr array's shape, or a function of a region)."""
+    from .block_writer import count_blocks, full_region, new_bar, write_slabs
+
+    stores = [(src, target, tuple(min(int(b), int(n)) for b, n in zip(block, target.shape)))
+              for src, target, block in stores if target.size]
+    if not stores:
         return
+    total = sum(count_blocks(full_region(t.shape), b) for _, t, b in stores)
+    bar = new_bar(total, desc) if cfg.progress else None
     try:
-        from tqdm.dask import TqdmCallback
-    except ImportError:  # tqdm is optional at runtime: just skip the bar
-        yield
-        return
-    with TqdmCallback(desc=desc or "Writing zarr", unit="task"):
-        yield
+        for src, target, block in stores:
+            write_slabs(target, src, block=block, num_workers=cfg.num_workers, bar=bar,
+                        pixel_bytes=pixel_bytes)
+    finally:
+        if bar is not None:
+            bar.close()
 
 
-def _run_stores(tasks, cfg: ZarrWriteConfig, block_bytes: int = 0, desc: str | None = None):
-    """Run (or return) the per-level store tasks of one multiscale dataset.
+def _create_pyramid_arrays(
+    *,
+    root: zarr.Group,
+    data_levels: Sequence[da.Array],
+    cfg: ZarrWriteConfig,
+    zarr_format: int,
+    axes: Sequence[str] | None = None,
+):
+    """Create the empty arrays of the pyramid levels ``data_levels`` in ``root`` (named ``"0"``,
+    ``"1"``...), with the chunks, shards and codecs ``cfg`` asks for.
 
-    All levels are computed in a single dask pass so shared upstream work (for
-    example reading the source file) happens once instead of once per level.
-    With ``cfg.compute`` false the unevaluated tasks are returned unchanged.
-    ``desc`` labels the progress bar (see ``ZarrWriteConfig.progress``).
-    """
-    if not cfg.compute:
-        return list(tasks)
-    with dask.config.set(num_workers=_resolve_num_workers(cfg, block_bytes)), _progress_bar(cfg.progress, desc):
-        dask.compute(*tasks)
-    return []
+    Returns ``(levels, arrays, blocks)``: the levels rechunked to the chunks written, the arrays,
+    and the task-block shape of each (a shard, or grouped whole chunks, see :func:`_task_block_shape`)."""
+    if zarr_format == 2 and cfg.shards is not None:
+        warnings.warn(
+            f"Sharding (shards={cfg.shards!r}) is only supported for zarr_format=3 "
+            "(NGFF v0.5) datasets; it will be set to None (no sharding) for "
+            "zarr_format=2.",
+            UserWarning,
+            stacklevel=5,
+        )
+    data_levels = _resolve_write_chunks(data_levels, cfg.chunks)
+    chunks_per_level = [_get_chunks(arr) for arr in data_levels]
+    if zarr_format == 3:
+        shard_shapes = _resolve_shards_for_levels(
+            [tuple(arr.shape) for arr in data_levels],
+            chunks_per_level,
+            data_levels[0].dtype,
+            cfg.shards,
+            zarr_format=3,
+            target_bytes=int(cfg.shard_target_mb * 1024 * 1024),
+            axes=axes,
+            exclude_axes=cfg.shard_exclude_axes,
+        )
+    else:
+        shard_shapes = [None] * len(data_levels)
+
+    arrays, blocks = [], []
+    for i, arr in enumerate(data_levels):
+        if zarr_format == 3:
+            create_kwargs = _array_create_kwargs(
+                str(i), arr.shape, arr.dtype, chunks_per_level[i],
+                zarr_format=3,
+                compressor=cfg.compressor,
+                compressor_level=cfg.compressor_level,
+                shards=shard_shapes[i],
+                dimension_names=axes,
+                storage_options=cfg.storage_options,
+                always_pass_compressors=True,
+            )
+        else:
+            create_kwargs = _array_create_kwargs(
+                str(i), arr.shape, arr.dtype, chunks_per_level[i],
+                zarr_format=2,
+                compressor=cfg.compressor,
+                compressor_level=cfg.compressor_level,
+                storage_options=cfg.storage_options,
+            )
+        arrays.append(root.create_array(**create_kwargs))
+        blocks.append(_task_block_shape(arr.shape, chunks_per_level[i], shard_shapes[i],
+                                         np.dtype(arr.dtype).itemsize, cfg, axes))
+    return data_levels, arrays, blocks
+
+
+def _write_pyramid(root, data_levels, cfg, axes, desc, zarr_format):
+    levels, arrays, blocks = _create_pyramid_arrays(root=root, data_levels=data_levels, cfg=cfg,
+                                                   zarr_format=zarr_format, axes=axes)
+    if cfg.compute:
+        # Slab by slab of whole task blocks (shards, or groups of whole chunks), see _store_by_slabs: no two
+        # threads write the same file, so no lock is needed.
+        _store_by_slabs(list(zip(levels, arrays, blocks)), cfg, desc=desc)
+        return []
+    # compute=False: dask store tasks, run with the caller's scheduler. When a level is sharded,
+    # several chunks land in the same shard file, so threads writing different chunks of one shard
+    # would race (zarr read-modify-writes the shard on every partial write). Instead make each dask
+    # block exactly one shard: a block then encodes and writes a whole shard file, and no two
+    # blocks ever touch the same file, so no lock is needed.
+    tasks = []
+    for arr, z in zip(levels, arrays):
+        shards = getattr(z, "shards", None)
+        tasks.append(da.store(arr.rechunk(tuple(shards)) if shards else arr, z, lock=False, compute=False))
+    return tasks
 
 
 def _write_pyramid_v2(
@@ -515,35 +734,11 @@ def _write_pyramid_v2(
     root: zarr.Group,
     data_levels: Sequence[da.Array],
     cfg: ZarrWriteConfig,
+    axes: Sequence[str] | None = None,
     desc: str | None = None,
 ):
     """Create and populate zarr v2 arrays for each pyramid level."""
-    if cfg.shards is not None:
-        warnings.warn(
-            f"Sharding (shards={cfg.shards!r}) is only supported for zarr_format=3 "
-            "(NGFF v0.5) datasets; it will be set to None (no sharding) for "
-            "zarr_format=2.",
-            UserWarning,
-            stacklevel=4,
-        )
-
-    data_levels = _resolve_write_chunks(data_levels, cfg.chunks)
-    tasks = []
-
-    for i, arr in enumerate(data_levels):
-        create_kwargs = _array_create_kwargs(
-            str(i), arr.shape, arr.dtype, _get_chunks(arr),
-            zarr_format=2,
-            compressor=cfg.compressor,
-            compressor_level=cfg.compressor_level,
-            storage_options=cfg.storage_options,
-        )
-
-        z = root.create_array(**create_kwargs)
-
-        tasks.append(da.store(arr, z, lock=False, compute=False))
-
-    return _run_stores(tasks, cfg, desc=desc)
+    return _write_pyramid(root, data_levels, cfg, axes, desc, zarr_format=2)
 
 
 def _write_pyramid_v3(
@@ -555,52 +750,7 @@ def _write_pyramid_v3(
     desc: str | None = None,
 ):
     """Create and populate zarr v3 arrays for each pyramid level."""
-    data_levels = _resolve_write_chunks(data_levels, cfg.chunks)
-    tasks = []
-    block_bytes = 0
-
-    chunks_per_level = [_get_chunks(arr) for arr in data_levels]
-    shard_shapes = _resolve_shards_for_levels(
-        [tuple(arr.shape) for arr in data_levels],
-        chunks_per_level,
-        data_levels[0].dtype,
-        cfg.shards,
-        zarr_format=3,
-        target_bytes=int(cfg.shard_target_mb * 1024 * 1024),
-        axes=axes,
-        exclude_axes=cfg.shard_exclude_axes,
-    )
-
-    for i, arr in enumerate(data_levels):
-        create_kwargs = _array_create_kwargs(
-            str(i), arr.shape, arr.dtype, chunks_per_level[i],
-            zarr_format=3,
-            compressor=cfg.compressor,
-            compressor_level=cfg.compressor_level,
-            shards=shard_shapes[i],
-            dimension_names=axes,
-            storage_options=cfg.storage_options,
-            always_pass_compressors=True,
-        )
-
-        z = root.create_array(**create_kwargs)
-
-        # When a level is sharded, several chunks land in the same shard file,
-        # so threads writing different chunks of one shard would race (zarr
-        # read-modify-writes the shard on every partial write). Instead make
-        # each dask block exactly one shard: a block then encodes and writes a
-        # whole shard file, and no two blocks ever touch the same file, so no
-        # lock is needed.
-        to_store = arr
-        if shard_shapes[i] is not None:
-            to_store = arr.rechunk(tuple(shard_shapes[i]))
-            block_bytes = max(
-                block_bytes,
-                math.prod(int(c) for c in shard_shapes[i]) * np.dtype(arr.dtype).itemsize,
-            )
-        tasks.append(da.store(to_store, z, lock=False, compute=False))
-
-    return _run_stores(tasks, cfg, block_bytes=block_bytes, desc=desc)
+    return _write_pyramid(root, data_levels, cfg, axes, desc, zarr_format=3)
 
 
 def _auto_shard_for_level(

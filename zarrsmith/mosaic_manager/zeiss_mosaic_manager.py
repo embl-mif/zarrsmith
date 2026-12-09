@@ -8,7 +8,7 @@ import numpy as np
 
 from ..utils.czi import FOCUS_POSITION as _FOCUS
 from ..utils.axes import UNRECORDED_SCALE_KEY
-from ..utils.czi import block_key, czi_distance, czi_has_distance, read_block_index
+from ..utils.czi import block_key, czi_distance, czi_has_distance, read_block_index, read_block_metadata
 from .czi_array import CziTileArray
 from .mosaic import MosaicManager
 from .tile import Tile
@@ -101,8 +101,10 @@ class ZeissMosaicManager(MosaicManager):
                     raise ValueError(f"Invalid scene index {self.scene_index}: {self.path.name} has scenes {scenes}.")
             zs = [z for s in stacks.values() for z in s["boxes"]]
             first_z, last_z = min(zs), max(zs)
-            focus = self._focus_positions(czi, first_z, min(key[3] for key in stacks))
-        index = read_block_index(self.path, dtype)
+            index = read_block_index(self.path, dtype)
+            first_c = min(key[3] for key in stacks)
+            focus = self._focus_positions(czi, first_z, first_c, self.path, index,
+                                          {key[:3] for key, s in stacks.items() if key[3] == first_c and first_z in s["boxes"]})
         default_focus = next(iter(focus.values()), 0.0)
         names = channel_names(md, sorted({key[3] for key in stacks}))
         scenes = scene_names(md)
@@ -150,9 +152,27 @@ class ZeissMosaicManager(MosaicManager):
         return stacks
 
     @staticmethod
-    def _focus_positions(czi, z: int, c: int) -> Dict[Tuple, float]:
-        """``{(scene, m, t): focus position (um)}`` of plane ``z`` of channel ``c`` (one read per tile)."""
+    def _focus_positions(czi, z: int, c: int, path=None, index=None, wanted=None) -> Dict[Tuple, float]:
+        """``{(scene, m, t): focus position (um)}`` of plane ``z`` of channel ``c``.
+
+        Planes in ``index`` (from :func:`~zarrsmith.utils.czi.read_block_index`) are read
+        directly, one small read per tile, in parallel; aicspylibczi reads whole subblocks, so
+        it is asked only when some of the ``wanted`` ``(scene, m, t)`` are not in the index
+        (e.g. JPEG XR planes).
+        """
         out = {}
+        if index:
+            planes = []
+            for key, block in index.items():
+                d = dict(key)
+                if d.get("Z", 0) == z and d.get("C", 0) == c and d.get("H", 0) == 0:
+                    planes.append(((d.get("S"), d.get("M"), d.get("T", 0)), block))
+            for (tile, _), xml in zip(planes, read_block_metadata(path, [block for _, block in planes])):
+                found = _FOCUS.search(xml)
+                if found:
+                    out[tile] = float(found.group(1))
+            if wanted is not None and set(wanted) <= {tile for tile, _ in planes}:
+                return out
         for d, xml in czi.read_subblock_metadata(Z=z, C=c):
             d = dict(d)
             found = _FOCUS.search(xml)

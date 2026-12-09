@@ -1,10 +1,11 @@
 from __future__ import annotations
 
+import os
 import shlex
 import sys
 import warnings
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple, Union
+from typing import Any, Dict, List, Optional, Sequence, Tuple, Union
 
 import numpy as np
 import pandas as pd
@@ -16,12 +17,15 @@ from zarrsmith.utils.chunks import (default_chunk_size, default_num_levels, layo
 from zarrsmith.utils.downsampling import normalize_spatial_factor
 from zarrsmith.utils.labels import resolve_channel
 from zarrsmith.utils.ngff import DEFAULT_COMPRESSOR, DEFAULT_SHARD_TARGET_MB
-from zarrsmith.utils.output_path import output_refusal
+from zarrsmith.utils.output_path import has_content, output_refusal
+from zarrsmith.utils.provenance import parameters_of, records
+from zarrsmith.utils.remote import is_remote
 from zarrsmith.cli.__arguments import (
     _parse_arguments,
     parse_bool,
     parse_color,
     parse_downscale_factor,
+    parse_write_regions,
     parse_shard_exclude_axes_spec,
     parse_shards_spec,
     parse_subset_spec,
@@ -171,6 +175,7 @@ def _resolve_zarr_manager(input_path: str, microscope: Optional[str] = None):
         )
     return found
 
+@records("Convert to OME-Zarr", "Conversion")
 def zarr_convert(
     input_path, 
     zarr_path, 
@@ -708,6 +713,11 @@ def mosaic_convert(
     register_channel: Optional[str] = None,
     register_model: str = "rigid",
     dry_run: bool = False,
+    allocate_only: bool = False,
+    write_regions: Optional[Any] = None,
+    tile_stores: Optional[List[str]] = None,
+    entry_point: str = "zarrsmith fuse",
+    provenance_parameters: Optional[Dict[str, Any]] = None,
 ):
     """Fuse a mosaic into an OME-Zarr image (CLI helper for ``zarrsmith fuse``).
 
@@ -724,9 +734,18 @@ def mosaic_convert(
     ``read_workers`` its ``workers`` (0: automatic, see :func:`~zarrsmith.mosaic_manager.fusion.fusion_workers`). ``flatfield`` is passed to readers that correct
     the tiles (Opera); the others ignore it.
 
-    ``label_offsets`` (CSV ``store,offset``) and ``label_mapping`` (JSON ``{id: new_id}``)
+    ``label_offsets`` (CSV ``store,offset``, optionally ``t_min`` and ``tile``) and
+    ``label_mapping`` (JSON ``{id: new_id}``, or a list of ``(timepoint or None, JSON)``)
     renumber label tiles as they are read, see :func:`_relabel_tiles`; either implies
     ``data_type="label"``.
+
+    ``input_path`` may be a remote folder of OME-Zarr tile stores (``s3://``, ``gs://``, ``https://``...);
+    ``tile_stores`` names its stores when it cannot be listed (object storage over https). Raw
+    microscope acquisitions are read locally only.
+
+    Parallel jobs (see :func:`~zarrsmith.mosaic_manager.fuse_tiles`): ``allocate_only`` creates
+    the output without fusing; ``write_regions`` (``(K, N)`` or ``"K/N"``) fuses share K of N of
+    the level-0 regions of ``timepoints`` into such an output.
 
     The transforms (where every tile goes) are written to
     :func:`~zarrsmith.mosaic_manager.default_transforms_path` of ``zarr_path`` before
@@ -743,12 +762,18 @@ def mosaic_convert(
     the napari widget shows them) and returns ``True`` without writing anything (camera
     registration, which reads the images, is skipped).
     """
+    call = dict(locals())  # the options as given, for the output's provenance
     from zarrsmith.mosaic_manager import (default_transforms_path, fuse_tiles, plan_fusion, reader_options,
                                           transforms_document, write_transforms)
     from zarrsmith.mosaic_manager.fusion import SIGMOID_STEEPNESS, default_fusion_levels
 
     transforms_only = bool(parse_bool(transforms_only)) if transforms_only is not None else False
-    relabel = _present(label_offsets) or _present(label_mapping)
+    # --label_mapping: one JSON path (also from a batch CSV), or a list of (timepoint or None, path)
+    if isinstance(label_mapping, (list, tuple)):
+        label_mapping = list(label_mapping) or None
+    elif not _present(label_mapping):
+        label_mapping = None
+    relabel = _present(label_offsets) or label_mapping is not None
     # The reader picks stores by the data type asked for; tiles renumbered as labels may come
     # from stores that do not say they hold labels (e.g. written by another tool), so only an
     # explicit --data_type restricts it.
@@ -757,18 +782,32 @@ def mosaic_convert(
         if data_type not in (None, "label"):
             raise ValueError("--label_offsets/--label_mapping renumber label tiles: they need --data_type label.")
         data_type = "label"
-    if dry_run:
+    allocate_only = bool(parse_bool(allocate_only)) if allocate_only is not None else False
+    if isinstance(write_regions, str):
+        write_regions = parse_write_regions(write_regions) if write_regions.strip() else None
+    if allocate_only and write_regions is not None:
+        raise ValueError("--allocate_only creates the output and --write_regions fuses into it: give one of them.")
+    if write_regions is not None:  # fail before reading the tiles (a remote --zarr_path is refused when parsing)
+        if not has_content(Path(zarr_path)):
+            raise FileNotFoundError(f"--write_regions: {zarr_path} does not exist: make it first with "
+                                    "--allocate_only (same input and options).")
+    elif dry_run:
         _report_output_path(zarr_path, overwrite=overwrite, input_path=input_path)
     elif not transforms_only:
         _refuse_output(zarr_path, overwrite=overwrite, input_path=input_path)
 
     reader, resolved = _resolve_mosaic_manager(input_path, microscope)
+    if is_remote(input_path) and resolved != "zarr":
+        raise ValueError(f"{input_path} is a remote address: only OME-Zarr tile stores are read remotely. Copy "
+                         f"the {resolved} acquisition to a local or mounted folder first.")
     print(f"\n--->Using mosaic manager: {reader.__name__} ({resolved})")
     if scene_index is not None and resolved != "zeiss":
         print(f"\tscene_index={scene_index} is ignored for {resolved} mosaics.")
     options = reader_options(reader, flatfield=flatfield, scene_index=scene_index, data_type=reader_data_type)
     if not flatfield and "flatfield" not in options:
         print(f"\t--no_flatfield is ignored for {resolved} mosaics (no flat-field correction).")
+    if tile_stores:
+        options["stores"] = list(tile_stores)
     mosaic = reader(input_path, **options)
     print(f"{len(mosaic.tiles)} tiles, channels {mosaic.channels}, groups {mosaic.groups}, "
           f"fields {mosaic.fields}")
@@ -804,8 +843,8 @@ def mosaic_convert(
         if not use:
             raise ValueError(f"No tile of cameras {sorted(wanted)}; available: {mosaic.cameras}.")
     if relabel:
-        _relabel_tiles(use, label_offsets if _present(label_offsets) else None,
-                       label_mapping if _present(label_mapping) else None, out_dtype or "uint32")
+        _relabel_tiles(use, label_offsets if _present(label_offsets) else None, label_mapping,
+                       out_dtype or "uint32", timepoints=timepoints)
 
     if register_cameras and parse_bool(register_cameras) and dry_run:
         print("--register_cameras: skipped in a dry run (it reads the images); the output may move a little.")
@@ -834,6 +873,21 @@ def mosaic_convert(
     if plan.error:
         print(f"ERROR: {plan.error}")
         return False
+    # the plan printed above is the one fused: fuse_tiles does not plan again
+    fusion_options = dict(
+        plan=plan, workers=int(read_workers),
+        sigmoid_steepness=SIGMOID_STEEPNESS if sigmoid_steepness is None else float(sigmoid_steepness),
+    )
+    if write_regions is not None:
+        what = f"timepoint(s) {plan.timepoints}, regions {write_regions[0]}/{write_regions[1]},"
+        if dry_run:
+            print(f"Dry run: would write level 0 of {what} into {zarr_path}.")
+            return True
+        print(f"\n--->Fusing level 0 of {what} into {zarr_path}")
+        fuse_tiles(use, zarr_path, write_regions=write_regions, **fusion_options)
+        print(f"Wrote level 0 of {what} into {zarr_path}. Once every job is done: zarrsmith pyramid -z {zarr_path}")
+        return True
+
     transforms_path = default_transforms_path(zarr_path)
     if transforms_only and not dry_run:
         write_transforms(transforms_path, transforms_document(plan, tile_id=mosaic.tile_id, source=str(input_path)))
@@ -889,67 +943,97 @@ def mosaic_convert(
     print(f"PYRAMID LEVELS: {num_levels}, DOWNSCALE FACTOR: {factor}, "
           f"METHOD: {method or 'default (mean for intensity, nearest for labels)'}.")
     print(f"WRITE OPTIONS: {write_kwargs}")
-    print("\n--->Fusing to zarr")
+    print("\n--->Allocating the output (nothing fused: --allocate_only)" if allocate_only else "\n--->Fusing to zarr")
     fuse_tiles(
         use,
         zarr_path,
-        ds=ds,
-        projection=projection,
-        blend=blend,
-        channels=plan.channels,
+        **fusion_options,
         channel_names=channel_names,
         channel_colors=channel_colors,
-        crop=crop,
-        skip=skip,
         levels=int(num_levels),
         downscale_factor=factor,
         pyramid_method=method,
-        workers=int(read_workers),
-        out_dtype=out_dtype,
-        data_type=data_type,
-        midline_axis=midline_axis,
-        sigmoid_steepness=SIGMOID_STEEPNESS if sigmoid_steepness is None else float(sigmoid_steepness),
-        timepoints=timepoints,
-        reference_timepoint=reference_timepoint,
         overwrite=bool(overwrite),
         temp_dir=temp_dir,
         transforms_path=transforms_path,
         tile_id=mosaic.tile_id,
         source=str(input_path),
+        allocate_only=allocate_only,
+        provenance={"entry_point": entry_point, "parameters": provenance_parameters
+                    or parameters_of(call, drop=("entry_point", "provenance_parameters"))},
         **write_kwargs,
     )
+    if allocate_only:
+        print(f"Allocated {zarr_path} (transforms: {transforms_path}). Fuse into it with --write_regions K/N (same "
+              "input and options, plus --timepoints to split the timepoints too), then run zarrsmith pyramid.")
+        return True
     print(f"Saved {zarr_path} (transforms: {transforms_path})")
     return True
 
 
-def _relabel_tiles(tiles, offsets_csv: Optional[str], mapping_json: Optional[str], dtype: str = "uint32") -> None:
-    """Renumber label tiles in place as they are read (``zarrsmith fuse --label_offsets/--label_mapping``).
+def _label_mappings(mapping_json) -> Tuple[Optional[Dict[int, int]], Dict[int, Dict[int, int]]]:
+    """``(mapping for every timepoint or None, {timepoint: mapping})`` from ``--label_mapping``: one
+    JSON path, or a list of ``(timepoint or None, path)`` (see ``parse_label_mapping``)."""
+    import json
+
+    specs = [] if mapping_json is None else (
+        [(None, mapping_json)] if isinstance(mapping_json, (str, Path)) else list(mapping_json))
+    common, per_timepoint = None, {}
+    for spec in specs:
+        timepoint, path = spec if isinstance(spec, (tuple, list)) else (None, spec)
+        with open(path, encoding="utf-8") as handle:
+            mapping = {int(k): int(v) for k, v in json.load(handle).items()}
+        if timepoint is None:
+            if common is not None:
+                raise ValueError("Several --label_mapping files for every timepoint: give one, or one per "
+                                 "timepoint as T=JSON.")
+            common = mapping
+        elif int(timepoint) in per_timepoint:
+            raise ValueError(f"Several --label_mapping files for timepoint {timepoint}.")
+        else:
+            per_timepoint[int(timepoint)] = mapping
+    return common, per_timepoint
+
+
+def _relabel_tiles(tiles, offsets_csv: Optional[str], mapping_json=None, dtype: str = "uint32",
+                   timepoints: Optional[Sequence[int]] = None) -> None:
+    """Renumber label tiles in place as they are read (``zarrsmith fuse-labels --label_offsets/--label_mapping``).
 
     ``offsets_csv`` has the columns ``store`` (a store name, with or without ``.ome.zarr``)
     and ``offset``: every non-zero id of that store's tiles gets the offset added, so
-    tiles numbered separately do not clash. Every tile needs one. ``mapping_json``
-    (``{"id": new_id}``) is applied afterwards, e.g. the objects a label solver merged
-    across tile edges; ids it does not list are kept. Each tile is given only the
-    entries between its offset and the next larger one (the ids it can hold), so the
-    workers do not each carry the whole mapping. The tiles are marked as label data.
-    """
-    import json
+    tiles numbered separately do not clash. Every tile needs one. Optional columns, for
+    time-lapses: ``t_min``, the timepoint of the store's first ``t`` index (its tiles get
+    timepoints ``t_min``, ``t_min + 1``, ...), and ``tile``, the position the store holds,
+    shared by the stores of one tile at different timepoints so that they are fused as one
+    tile over time (its ``stack``).
 
+    ``mapping_json`` (``{"id": new_id}``) is applied afterwards, e.g. the objects a label
+    solver merged across tile edges; ids it does not list are kept. It is one JSON path for
+    every timepoint, or a list of ``(timepoint or None, path)``: a tile takes the mapping of
+    its timepoint, else the one for every timepoint (a fused timepoint, of ``timepoints`` or
+    of the tiles, with neither is an error once any per-timepoint mapping is given). Each tile is given only the entries between
+    its offset and the next larger one (the ids it can hold), so the workers do not each
+    carry the whole mapping. The tiles are marked as label data.
+    """
     from zarrsmith.mosaic_manager import RelabeledArray
 
     offsets: Dict[str, int] = {}
+    starts: Dict[str, int] = {}
+    positions: Dict[str, str] = {}
     if offsets_csv is not None:
-        table = pd.read_csv(offsets_csv)
+        table = pd.read_csv(offsets_csv, dtype={"store": str, "tile": str})
         missing_cols = {"store", "offset"} - set(table.columns)
         if missing_cols:
             raise ValueError(f"{offsets_csv} needs the columns store and offset; missing {sorted(missing_cols)}.")
-        for store, offset in zip(table["store"].astype(str), table["offset"]):
-            name = store.strip()
-            offsets[name[:-len(".ome.zarr")] if name.endswith(".ome.zarr") else name] = int(offset)
-    mapping: Dict[int, int] = {}
-    if mapping_json is not None:
-        with open(mapping_json, encoding="utf-8") as handle:
-            mapping = {int(k): int(v) for k, v in json.load(handle).items()}
+        for _, row in table.iterrows():
+            name = str(row["store"]).strip()
+            name = name[:-len(".ome.zarr")] if name.endswith(".ome.zarr") else name
+            offsets[name] = int(row["offset"])
+            if "t_min" in table.columns and _present(row["t_min"]):
+                starts[name] = int(float(row["t_min"]))
+            if "tile" in table.columns and _present(row["tile"]):
+                positions[name] = str(row["tile"]).strip()
+    common, per_timepoint = _label_mappings(mapping_json)
 
     def stack_of(tile) -> str:
         name = str(tile.attrs.get("store") or tile.attrs.get("stack") or "")
@@ -959,9 +1043,23 @@ def _relabel_tiles(tiles, offsets_csv: Optional[str], mapping_json: Optional[str
         unknown = sorted({stack_of(t) for t in tiles} - set(offsets))
         if unknown:
             raise ValueError(f"No offset for the tile store(s) {unknown} in {offsets_csv}.")
-    bounds = sorted(set(offsets.values()))
-    keys = np.array(sorted(mapping), dtype=np.int64)
+    # time-lapses: every tile at its timepoint, and the stores of one tile as one position
     for tile in tiles:
+        name = stack_of(tile)
+        tile.timepoint = starts.get(name, 0) + int(tile.timepoint)
+        if name in positions:
+            tile.attrs["stack"] = positions[name]
+    if per_timepoint and common is None:
+        fused = {t.timepoint for t in tiles} if timepoints is None else {int(tp) for tp in timepoints}
+        missing = sorted(fused - set(per_timepoint))
+        if missing:
+            raise ValueError(f"No --label_mapping for timepoint(s) {missing} (given for {sorted(per_timepoint)}).")
+
+    bounds = sorted(set(offsets.values()))
+    sorted_keys = {}
+    for tile in tiles:
+        mapping = per_timepoint.get(tile.timepoint, common) or {}
+        keys = sorted_keys.setdefault(id(mapping), np.array(sorted(mapping), dtype=np.int64))
         offset = offsets.get(stack_of(tile), 0)
         if offsets:
             i = bounds.index(offset)
@@ -973,7 +1071,9 @@ def _relabel_tiles(tiles, offsets_csv: Optional[str], mapping_json: Optional[str
             own = mapping
         tile.data = RelabeledArray(tile.data, offset=offset, mapping=own, dtype=dtype)
         tile.attrs["data_type"] = "label"
-    print(f"Renumbered {len(tiles)} label tile(s): {len(offsets)} offset(s), {len(mapping)} mapped id(s)")
+    n_mapped = len(common or {}) + sum(len(m) for m in per_timepoint.values())
+    per = f" ({len(per_timepoint)} timepoint(s) with their own)" if per_timepoint else ""
+    print(f"Renumbered {len(tiles)} label tile(s): {len(offsets)} offset(s), {n_mapped} mapped id(s){per}")
 
 
 def _apply_infer_downscale_factors(kwargs: Dict[str, Any]) -> None:
@@ -1011,18 +1111,27 @@ def fuse_labels_single(args):
     print(f"Fusing label tiles {args.input_path} -> {args.zarr_path}")
     kwargs = _fusion_kwargs(args)
     kwargs["microscope"] = "zarr"
+    kwargs["entry_point"] = "zarrsmith fuse-labels"
+    kwargs["provenance_parameters"] = parameters_of(args)  # the command's own options (e.g. --tiles_csv)
     tiles_csv, step = kwargs.pop("tiles_csv", None), kwargs.pop("label_offset_step", None)
     if tiles_csv is not None:
-        kwargs["label_offsets"] = _offsets_from_tiles_csv(tiles_csv, int(step), args.input_path, args.zarr_path)
+        kwargs["label_offsets"], names = _offsets_from_tiles_csv(tiles_csv, int(step), args.input_path,
+                                                                 args.zarr_path)
+        if is_remote(args.input_path):  # read the CSV's stores: a remote folder may not be listable
+            kwargs["tile_stores"] = names
     if "label_offsets" not in kwargs and "label_mapping" not in kwargs:
         kwargs["data_type"] = "label"  # ids already agree: read the label stores as they are
     if not mosaic_convert(**kwargs):
         raise SystemExit(1)
 
 
-def _offsets_from_tiles_csv(tiles_csv, step: int, tiles_dir, zarr_path) -> str:
-    """``fuse-labels --tiles_csv --label_offset_step``: the offsets CSV (store, tile_index * step),
-    written next to the output, after checking that the CSV and the folder list the same stores."""
+def _offsets_from_tiles_csv(tiles_csv, step: int, tiles_dir, zarr_path) -> Tuple[str, List[str]]:
+    """``fuse-labels --tiles_csv --label_offset_step``: ``(the offsets CSV, the store names)``. The CSV
+    (store, tile_index * step, and for time-lapses t_min and tile) is written next to the output,
+    after checking that the CSV and the folder list the same stores; a remote folder that cannot be
+    listed (object storage over https) is not checked: its stores are the CSV's. The stores of one
+    tile_index are one tile (``tile``) at different timepoints. Parallel jobs given the same
+    arguments write the same file: it is replaced whole, never half written."""
     table = pd.read_csv(tiles_csv)
     store_column = "segmented_tile_path" if "segmented_tile_path" in table.columns else "store"
     missing = {"tile_index", store_column} - set(table.columns)
@@ -1031,17 +1140,31 @@ def _offsets_from_tiles_csv(tiles_csv, step: int, tiles_dir, zarr_path) -> str:
                          f"missing {sorted(missing)}.")
     if step < 1:
         raise ValueError(f"--label_offset_step must be >= 1, got {step}.")
-    offsets = {Path(str(s)).name: int(i) * step for s, i in zip(table[store_column], table["tile_index"])}
-    stores = {p.name for p in Path(tiles_dir).iterdir() if p.is_dir()}
-    absent, extra = sorted(set(offsets) - stores), sorted(stores - set(offsets))
+    names = [Path(str(s)).name for s in table[store_column]]
+    if len(set(names)) != len(names):
+        raise ValueError(f"{tiles_csv} lists a tile store more than once.")
+    offsets = {n: int(i) * step for n, i in zip(names, table["tile_index"])}
+    from zarrsmith.mosaic_manager.zarr_mosaic_manager import store_name, zarr_stores
+
+    try:
+        stores = {store_name(s) for s in zarr_stores(tiles_dir)}
+    except ValueError:  # a remote folder that cannot be listed (https): the CSV names the stores
+        stores = None
+    absent, extra = (sorted(set(offsets) - stores), sorted(stores - set(offsets))) if stores is not None else ([], [])
     if absent or extra:
         raise ValueError(f"The tile stores and {tiles_csv} disagree: missing stores {absent}, "
                          f"stores not in the CSV {extra}.")
+    out_table = pd.DataFrame({"store": names, "offset": list(offsets.values())})
+    if "t_min" in table.columns:
+        out_table["t_min"] = [int(float(v)) if _present(v) else 0 for v in table["t_min"]]
+        out_table["tile"] = [f"tile{int(i)}" for i in table["tile_index"]]
     out = Path(str(zarr_path)).with_suffix("").with_suffix("")
     path = out.parent / f"{out.name}.label_offsets.csv"
-    pd.DataFrame({"store": list(offsets), "offset": list(offsets.values())}).to_csv(path, index=False)
+    partial = path.with_name(f".{path.name}.{os.getpid()}.partial")
+    out_table.to_csv(partial, index=False)
+    os.replace(partial, path)
     print(f"Offsets of {len(offsets)} tile store(s) (tile_index * {step}): {path}")
-    return str(path)
+    return str(path), names
 
 
 def _derived_write(manager, args, source_metadata) -> None:
@@ -1053,6 +1176,7 @@ def _derived_write(manager, args, source_metadata) -> None:
     print(f"Wrote {args.zarr_path}: axes {manager.metadata['axes']}, {len(manager.data)} level(s)")
 
 
+@records("Project", "Projection", "zarrsmith project")
 def project_single(args):
     """``zarrsmith project``."""
     from zarrsmith.utils.labels import project
@@ -1102,6 +1226,7 @@ def _channel_or_exit(command: str, spec, image) -> int:
         sys.exit(f"zarrsmith {command}: error: {error}")
 
 
+@records("Mask a channel", "Masking", "zarrsmith mask", inputs=(("input_path", "image"), ("labels", "labels")))
 def mask_single(args):
     """``zarrsmith mask``."""
     from zarrsmith.utils.labels import mask_channel
@@ -1129,6 +1254,29 @@ def measure_single(args):
     print(f"Wrote {len(table)} row(s) to {args.output_csv}")
 
 
+def zip_single(args):
+    """``zarrsmith zip``: pack an OME-Zarr into a zipped OME-Zarr (``.ozx``, RFC-9)."""
+    from zarrsmith.utils.ozx import write_ozx
+
+    out = write_ozx(args.input_path, args.zarr_path, overwrite=args.overwrite, verify=args.verify)
+    print(f"Wrote {out} ({out.stat().st_size / 1e9:.3f} GB, {_checked(args)}) from {args.input_path}")
+
+
+def _checked(args) -> str:
+    return "every byte checked against its CRC" if args.verify else "entries checked"
+
+
+def bioimage_archive_zip_single(args):
+    """``zarrsmith bioimage-archive-zip``: pack an OME-Zarr into a BioImage Archive ``.ome.zarr.zip``."""
+    from zarrsmith.utils.ozx import write_bia_zip
+
+    out = write_bia_zip(args.input_path, args.zarr_path, overwrite=args.overwrite, verify=args.verify)
+    print(f"Wrote {out} ({out.stat().st_size / 1e9:.3f} GB, {_checked(args)}); it unzips to "
+          f"{out.name[:-len('.zip')]}/")
+
+
+@records("Filter labels", "Filtering", "zarrsmith filter-labels", inputs=(("labels", "labels"), ("table", "table")),
+         outputs=(("output_csv", "kept rows"),), inherit="labels")
 def filter_labels_single(args):
     """``zarrsmith filter-labels``."""
     from zarrsmith.utils.labels import filter_labels, parse_limits
@@ -1428,6 +1576,7 @@ def chromatic_shift_batch(args):
 # Pixel size: resample / resample --batch
 # ---------------------------------------------------------------------------
 
+@records("Resample", "Resampling")
 def resample_zarr(
     input_path: str,
     zarr_path: str,
@@ -1536,6 +1685,7 @@ def allocate_single(args):
         extra_attributes=args.attrs,
         name=args.name,
         overwrite=args.overwrite,
+        track_writes=False if args.track_writes is None else (args.track_writes or True),
         **compression,
     )
     level0 = root["0"]
@@ -1553,18 +1703,50 @@ def _pyramid_groups(z, groups) -> List[Optional[str]]:
 
 
 def pyramid_single(args):
-    """Runmode building the pyramid of an OME-Zarr image in place."""
+    """Runmode building the pyramid of an OME-Zarr image in place. Each image built records a step in its
+    provenance. When parallel jobs wrote level 0 (``fuse --allocate_only``, ``allocate --track_writes``):
+    if every one of them is recorded, their working state (allocation, job and region records) is summed
+    up in that step and removed, as it was needed only until now; if some of level 0 is missing, a warning
+    lists it, the step records it, and the state is kept so the missing jobs can still run (then build
+    the pyramid again)."""
+    from zarrsmith.mosaic_manager.fusion import PROVENANCE_KEY, finish_fusion_jobs, fusion_status
+    from zarrsmith.utils.provenance import recording
+    from zarrsmith.utils.write_records import finish_tracking, tracking, write_status
+
     z = mm.ZarrManager(path=str(args.zarr_path), mode="r+")
-    for group in _pyramid_groups(z, args.group):
+    groups = _pyramid_groups(z, args.group)
+    missing = {}  # group -> what level 0 still lacks
+    if (z.root.attrs.asdict().get(PROVENANCE_KEY) or {}).get("allocation"):  # fuse --allocate_only
+        missing[None] = fusion_status(args.zarr_path)
+    tracked = {group for group in groups if tracking(z.root, group)}  # allocate --track_writes
+    for group in tracked:
+        missing[group] = missing.get(group, []) + write_status(args.zarr_path, group=group)
+    for group, lines in missing.items():
+        if lines:
+            where = args.zarr_path if group is None else f"{args.zarr_path}/{group}"
+            warnings.warn(f"{where}: level 0 is not complete, so its pyramid is built from an incomplete level 0. "
+                          "Still missing:\n  " + "\n  ".join(lines) + "\nThe records of the parallel jobs are "
+                          "kept: run the missing jobs, then build the pyramid again.", UserWarning, stacklevel=2)
+
+    for group in groups:
         print(f"\n--->Building the pyramid of {args.zarr_path}{'' if group is None else '/' + group}")
-        z.populate_pyramid(
-            group=group,
-            num_levels=args.num_levels,
-            downscale_factor=_single_or_tuple(args.downscale_factor),
-            method=args.method,
-            start_level=args.start_level,
-            num_workers=args.num_workers,
-        )
+        with recording(args.zarr_path, "Build pyramid", "Pyramid", "zarrsmith pyramid", group=group,
+                       parameters=parameters_of(args, drop=("zarr_path", "group")) | {"group": group}) as step:
+            z.populate_pyramid(
+                group=group,
+                num_levels=args.num_levels,
+                downscale_factor=_single_or_tuple(args.downscale_factor),
+                method=args.method,
+                start_level=args.start_level,
+                num_workers=args.num_workers,
+            )
+            if missing.get(group):  # kept: the missing jobs can still run
+                step["parameters"]["incomplete_level0"] = missing[group]
+            else:  # complete: the parallel jobs' state becomes this step's history, then goes
+                if group in tracked:
+                    step["parameters"]["parallel_writes"] = finish_tracking(args.zarr_path, group=group)
+                if group is None and None in missing:
+                    step["parameters"]["parallel_fusion"] = finish_fusion_jobs(args.zarr_path)
     print(f"Saved {args.zarr_path}")
 
 
@@ -1572,6 +1754,17 @@ def main(argv=None):
     """Entry point of the ``zarrsmith`` command: ``convert``, ``fuse``, ``resample``, ``chromatic-shift``,
     ``plan-tiles``, ``allocate``, ``fuse-labels`` or ``pyramid``."""
     args = _parse_arguments(argv)
+    if hasattr(args, "storage_options"):  # for every remote read of this run, not a command's own option
+        from zarrsmith.utils.remote import set_storage_options
+
+        set_storage_options(args.storage_options)
+        del args.storage_options
+    if hasattr(args, "memory_fraction"):  # for every write of this run (and its worker processes)
+        if args.memory_fraction is not None:
+            from zarrsmith.utils.ngff import set_memory_fraction
+
+            set_memory_fraction(args.memory_fraction)
+        del args.memory_fraction
     if args.renamed_to:
         print(f"Note: `zarrsmith {args.command}` is now `{args.renamed_to}`; the old name still works for now.",
               file=sys.stderr)
@@ -1593,8 +1786,16 @@ def main(argv=None):
         "mask": mask_single,
         "measure": measure_single,
         "filter_labels": filter_labels_single,
+        "zip": zip_single,
+        "bioimage_archive_zip": bioimage_archive_zip_single,
     }
-    runners[args.mode](args)
+    # every step this run writes names the command that ran, e.g. "zarrsmith fuse-labels"
+    from zarrsmith.utils.provenance import running_as
+
+    name = str(args.renamed_to or args.command).replace("zarrsmith ", "").replace("_", "-")
+    command = f"zarrsmith {name}" + (" --batch" if args.mode.endswith("_batch") else "")
+    with running_as(command):
+        runners[args.mode](args)
 
 if __name__ == "__main__":
     main()

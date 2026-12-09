@@ -3,6 +3,7 @@ fuse-labels --tiles_csv."""
 from __future__ import annotations
 
 import json
+from types import SimpleNamespace
 
 import dask.array as da
 import numpy as np
@@ -11,9 +12,18 @@ import pytest
 
 import zarrsmith.microscope_manager as mm
 from zarrsmith.cli import zarrsmith as cli
-from zarrsmith.utils.labels import (filter_labels, fit_shape, format_limits, limits_mask, mask_channel, otsu_thresholds,
-                                    parse_limits, project, resolve_channel, threshold_labels)
+from zarrsmith.utils.labels import (filter_labels, fit_shape, format_limits, grid_mismatch, limits_mask, mask_channel,
+                                    otsu_thresholds, parse_limits, project, resolve_channel, threshold_labels)
 from zarrsmith.utils.measure import measure_labels
+
+
+def _threshold_record(path):
+    """What threshold did: the result of the image's last provenance step."""
+    from zarrsmith.utils.provenance import steps_of
+
+    step = steps_of(path)[-1]
+    assert step["name"] == "Threshold"
+    return step["parameters"]["result"]
 
 
 def _image(path, axes="czyx", shape=(2, 8, 64, 96), levels=3, translated=True):
@@ -94,6 +104,28 @@ def test_measure_filter_and_mask(tmp_path):
     assert np.array_equal(level0[2], np.where(lab0 != 0, level0[0], 0))
     only = mask_channel(image, labels, 0, append=False)
     assert only.metadata["channel_names"] == ["DAPI_clean"] and only.data[0].shape[0] == 1
+
+
+def test_labels_of_another_resolution_are_refused(tmp_path):
+    image = _image(tmp_path / "img.ome.zarr")  # z, y, x levels: 8 x 64 x 96, 8 x 32 x 48, 8 x 16 x 24
+    labels_am = threshold_labels(image, "DAPI")
+    labels_am.to_zarr(str(tmp_path / "labels.ome.zarr"), drop_singleton=False, progress=False)
+    labels = mm.ZarrManager(str(tmp_path / "labels.ome.zarr"), mode="r")
+
+    # a pixel or two of rounding is fitted; another level is refused, naming the level that matches
+    assert grid_mismatch((8, 63, 95), (8, 64, 96), "zyx") is None
+    assert "8 x 32 x 48" in grid_mismatch((8, 32, 48), (8, 64, 96), "zyx")
+    with pytest.raises(ValueError, match=r"not the same grid.*Labels level 1 matches image level 1"):
+        measure_labels(image, labels, level=1, labels_level=0)
+    with pytest.raises(ValueError, match="No labels level matches"):
+        measure_labels(image, SimpleNamespace(data=labels.data[1:], metadata=labels.metadata), level=0,
+                       labels_level=0)
+    assert len(measure_labels(image, labels, level=1, labels_level=1)) == 4
+
+    # a labels pyramid with as many levels as the image's, each a level coarser (as in some public stores)
+    shifted = SimpleNamespace(data=[*labels.data[1:], labels.data[2][:, ::2, ::2]], metadata=labels.metadata)
+    with pytest.raises(ValueError, match="At pyramid level 0, the labels are 8 x 32 x 48"):
+        mask_channel(image, shifted, "DAPI")
 
 
 @pytest.mark.slow
@@ -239,14 +271,14 @@ def test_threshold_command_line_otsu_level_region_dry_run_and_record(tmp_path, c
 
     cli.main(["threshold", "-i", str(img), "-z", str(tmp_path / "all.ome.zarr"), "-c", "DAPI", "--otsu_level", "2",
               "-fa", "1.1"])
-    record = zarr.open_group(str(tmp_path / "all.ome.zarr"), mode="r").attrs["zarrsmith_threshold"]
+    record = _threshold_record(str(tmp_path / "all.ome.zarr"))
     assert record["otsu_level"] == 2 and record["factor"] == 1.1 and record["objects"] == 4
     assert record["cutoffs"] == [1.1 * v for v in otsu_thresholds(mm.ZarrManager(str(img), mode="r"), "DAPI", level=2)]
 
     cli.main(["threshold", "-i", str(img), "-z", str(tmp_path / "roi.ome.zarr"), "-c", "DAPI",
               "-roi", "y=5:25.5;x=5:25", "--threshold", "500"])
     roi = mm.ZarrManager(str(tmp_path / "roi.ome.zarr"), mode="r")
-    record = zarr.open_group(str(tmp_path / "roi.ome.zarr"), mode="r").attrs["zarrsmith_threshold"]
+    record = _threshold_record(str(tmp_path / "roi.ome.zarr"))
     assert record["method"] == "given" and record["roi"]["y"] == [5, 26] and record["objects"] == 1
     assert roi.data[0].shape == (8, 21, 20) and roi.metadata["translations"][0]["y"] == pytest.approx(7.5)
     assert len(roi.data) == 3  # the pyramid of the image from the level on
@@ -289,7 +321,7 @@ def test_an_image_without_a_channel_axis_is_one_channel(tmp_path, capsys):
 
     # the command line: no -c needed; a several-channel image asks for one, in one line
     cli.main(["threshold", "-i", str(tmp_path / "one.ome.zarr"), "-z", str(tmp_path / "cli.ome.zarr")])
-    assert zarr.open_group(str(tmp_path / "cli.ome.zarr"), mode="r").attrs["zarrsmith_threshold"]["objects"] == 4
+    assert _threshold_record(str(tmp_path / "cli.ome.zarr"))["objects"] == 4
     with pytest.raises(SystemExit, match="has 2 channels: choose one"):
         cli.main(["threshold", "-i", str(tmp_path / "two.ome.zarr"), "-z", str(tmp_path / "x.ome.zarr"), "-dr"])
 

@@ -8,8 +8,8 @@ import zarr
 from scipy import ndimage as ndi
 
 import zarrsmith.microscope_manager as mm
+from zarrsmith.utils.provenance import steps_of
 from zarrsmith.utils.chromatic_shift import (
-    PROVENANCE_KEY,
     plan_z_extent,
     shift_along_axis,
 )
@@ -17,6 +17,13 @@ from zarrsmith.utils.chromatic_shift import (
 SPACING = (2.0, 0.5, 0.5)
 # Content displacement of each channel in Z planes: I_c(z) = I_ref(z - d).
 DISPLACEMENTS = (0.0, 2.6, -1.3)
+
+def _shift_record(root):
+    """What the chromatic shift correction applied: the parameters of the last step of the output's history."""
+    step = steps_of(root)[-1]
+    assert step["name"] == "Correct chromatic shift"
+    return step["parameters"]
+
 
 
 def _synthetic_sample(shape=(48, 96, 96), displacements=DISPLACEMENTS, seed=0):
@@ -231,7 +238,7 @@ def test_apply_preserves_structure_and_metadata(tmp_path, store):
     ome_in = src_root.attrs["ome"]
     ome_out = dst_root.attrs["ome"]
     assert ome_out == ome_in
-    provenance = dst_root.attrs[PROVENANCE_KEY]
+    provenance = _shift_record(dst_root)
     assert provenance["shifts"] == shifts
     assert provenance["z_offset"] == 3 * SPACING[0]
     assert provenance["extent"] == "union"
@@ -244,7 +251,7 @@ def test_apply_aligns_channels(tmp_path, store):
 
     residual = out.estimate_chromatic_shift(max_shift=10.0)
     np.testing.assert_allclose(residual["shifts"], 0.0, atol=0.25 * SPACING[0])
-    assert out.root.attrs[PROVENANCE_KEY]["estimate"]["n_regions_used"] == report["n_regions_used"]
+    assert _shift_record(out.root)["estimate"]["n_regions_used"] == report["n_regions_used"]
 
 
 @pytest.mark.slow
@@ -260,6 +267,20 @@ def test_apply_integer_shift_is_exact(tmp_path, store, sample):
     np.testing.assert_array_equal(data[1, :2], 0)
     np.testing.assert_array_equal(data[2, :-1], sample[2, 1:])   # -2 um = -1 plane
     np.testing.assert_array_equal(data[2, -1], 0)
+
+
+@pytest.mark.slow
+def test_apply_builds_the_coarse_levels_from_level0(tmp_path, store):
+    """Only level 0 is shifted; the coarser levels are built from it, as every writer builds them
+    (the input's factors, the image's downsampling method)."""
+    from zarrsmith.utils.downsampling import downsample_numpy, recorded_downsampling_method
+    from zarrsmith.utils.ngff import _get_group_multiscales
+
+    out = store.apply_chromatic_shift(tmp_path / "out.zarr", _expected_shifts(), progress=False)
+    method = recorded_downsampling_method(_get_group_multiscales(out.root)[0]) or "mean"
+    levels = [np.asarray(level) for level in out.data]
+    for fine, coarse in zip(levels, levels[1:]):
+        np.testing.assert_array_equal(coarse, downsample_numpy(fine, (1, 2, 2), (1, 2, 3), method))
 
 
 @pytest.mark.slow
@@ -326,7 +347,7 @@ def test_apply_rejects_bad_input(tmp_path, store):
 def test_correct_chromatic_shift_one_call(tmp_path, store):
     out = store.correct_chromatic_shift(tmp_path / "out.zarr", max_shift=10.0, progress=False)
 
-    shifts = out.root.attrs[PROVENANCE_KEY]["shifts"]
+    shifts = _shift_record(out.root)["shifts"]
     np.testing.assert_allclose(shifts, _expected_shifts(), atol=0.25 * SPACING[0])
 
 
@@ -409,7 +430,7 @@ def test_apply_gives_every_timepoint_the_same_shift(timelapse, tmp_path):
 def test_correct_records_the_timepoint_it_measured(timelapse, tmp_path):
     arr, z = timelapse
     out = z.correct_chromatic_shift(tmp_path / "out.zarr", 0, timepoint=1, max_shift=10.0, progress=False)
-    record = out.root.attrs[PROVENANCE_KEY]
+    record = _shift_record(out.root)
     assert record["estimate"]["timepoint"] == 1 and record["estimate"]["reference_channel"] == 0
     assert out.data[0].shape[0] == arr.shape[0]
     # timepoint 1, whose shift was measured, is now aligned; timepoint 0 moved by the same amount
@@ -437,6 +458,8 @@ def test_correct_a_fused_timelapse(tmp_path):
     expected = [-d * SPACING[0] for d in TIMELAPSE_DISPLACEMENTS[1]]
     np.testing.assert_allclose(report["shifts"], expected, atol=0.25 * SPACING[0])
     out = fused.apply_chromatic_shift(tmp_path / "out.zarr", report, progress=False)
-    assert out.root.attrs["zarrsmith_fusion"]["timepoints"] == [0, 1]  # the fusion record is kept
-    assert out.root.attrs[PROVENANCE_KEY]["estimate"]["timepoint"] == 1
+    steps = [s["name"] for s in steps_of(out.root)]
+    assert steps == ["Fuse tiles", "Correct chromatic shift"]  # the fused image's history, then the correction
+    assert "zarrsmith_fusion" not in out.root.attrs  # the fusion's working state stays with the fused image
+    assert _shift_record(out.root)["estimate"]["timepoint"] == 1
 

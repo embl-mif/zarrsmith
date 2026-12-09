@@ -8,7 +8,8 @@ import textwrap
 
 from zarrsmith import __version__
 from zarrsmith.utils.colors import parse_color as _parse_color
-from zarrsmith.utils.ngff import DEFAULT_SHARD_TARGET_MB
+from zarrsmith.utils.ngff import DEFAULT_SHARD_TARGET_MB, check_memory_fraction
+from zarrsmith.utils.remote import is_remote, remote_output_refusal
 
 
 class MultilineDefaultsHelpFormatter(
@@ -21,12 +22,96 @@ class MultilineDefaultsHelpFormatter(
 
 # Valid type of's
 def valid_input_path(x):
-    """Validate an existing input file or directory argument."""
+    """Validate an existing input file or directory argument; a remote address (https://, s3://, gs://...)
+    is passed on as it is, and read where the command supports it."""
+    if x is not None and is_remote(x):
+        return str(x).strip()
     if x is not None:
         if os.path.isdir(x) or os.path.isfile(x):
             return os.path.abspath(x)
         raise argparse.ArgumentTypeError(f'Input path {x} is not a valid directory')
     return None
+
+
+#: storage_options keys that carry credentials: never given on the command line (shell history, process list).
+_SECRET_OPTIONS = {"key", "secret", "token", "password", "session_token", "access_key", "secret_key",
+                   "aws_access_key_id", "aws_secret_access_key", "aws_session_token", "account_key",
+                   "sas_token", "client_secret", "credentials"}
+
+
+def parse_storage_options(value: str):
+    """A --storage_options value: a JSON object of fsspec options for remote inputs, without credentials."""
+    import json
+
+    try:
+        options = json.loads(value)
+    except json.JSONDecodeError as e:
+        raise argparse.ArgumentTypeError(f"--storage_options must be a JSON object, e.g. "
+                                         f"'{{\"endpoint_url\": \"https://s3.example.org\"}}': {e}") from e
+    if not isinstance(options, dict):
+        raise argparse.ArgumentTypeError("--storage_options must be a JSON object ({...}).")
+
+    def keys(d):
+        for k, v in d.items():
+            yield str(k).lower()
+            if isinstance(v, dict):
+                yield from keys(v)
+
+    found = sorted(set(keys(options)) & _SECRET_OPTIONS)
+    if found:
+        raise argparse.ArgumentTypeError(
+            f"--storage_options holds credentials ({', '.join(found)}): never put them on the command line, where "
+            "shell history and the process list keep them. Set them in the environment (e.g. AWS_ACCESS_KEY_ID, "
+            "AWS_SECRET_ACCESS_KEY) or in a profile (~/.aws, then --storage_options '{\"profile\": \"NAME\"}').")
+    return options
+
+
+def parse_store_list(value: str):
+    """A --stores file: one store name (or path relative to the input folder) per line; a CSV's first
+    column, under an optional header such as store or segmented_tile_path."""
+    path = valid_input_path(value)
+    if not os.path.isfile(path):
+        raise argparse.ArgumentTypeError(f"--stores {value} is not a file.")
+    with open(path, encoding="utf-8") as handle:
+        rows = [line.split(",")[0].strip().strip('"') for line in handle if line.strip()]
+    if rows and rows[0].lower() in ("store", "stores", "segmented_tile_path", "path", "name"):
+        rows = rows[1:]
+    if not rows:
+        raise argparse.ArgumentTypeError(f"--stores {value} names no store.")
+    return [r.rstrip("/").rsplit("/", 1)[-1] if "://" in r else r for r in rows]
+
+
+def local_input_path(x):
+    """An existing local input file or folder; a remote address is refused (for commands that read
+    local stores only)."""
+    if x is not None and is_remote(x):
+        raise argparse.ArgumentTypeError(f"{x} is a remote address: this command reads a local store.")
+    return valid_input_path(x)
+
+
+def local_output_path(x):
+    """An output path, made absolute; a remote address is refused (ZarrSmith only reads remote stores)."""
+    refusal = remote_output_refusal(x)
+    if refusal is not None:
+        raise argparse.ArgumentTypeError(refusal)
+    return os.path.abspath(x)
+
+
+def parse_label_mapping(value: str):
+    """A --label_mapping value: ``JSON`` (every timepoint) or ``T=JSON`` (timepoint T), as ``(T or None, path)``."""
+    head, sep, tail = str(value).partition("=")
+    timepoint, path = (int(head), tail) if sep and head.strip().isdigit() else (None, value)
+    if not os.path.isfile(path):
+        raise argparse.ArgumentTypeError(f"Label mapping {path} is not a file.")
+    return timepoint, os.path.abspath(path)
+
+
+def parse_write_regions(value: str):
+    """A --write_regions value ``K/N`` (share K of N of the regions, K from 1 to N) as ``(K, N)``."""
+    head, sep, tail = str(value).partition("/")
+    if not (sep and head.strip().isdigit() and tail.strip().isdigit()) or not 1 <= int(head) <= int(tail):
+        raise argparse.ArgumentTypeError(f"--write_regions must be K/N with 1 <= K <= N (e.g. 3/8), got {value!r}.")
+    return int(head), int(tail)
 
 
 def parse_color(value: str) -> str:
@@ -84,6 +169,19 @@ def parse_bool(value) -> bool:
     raise argparse.ArgumentTypeError(
         f"Invalid boolean value '{value}'. Use true or false."
     )
+
+
+def parse_memory_fraction(value) -> float:
+    """Parse a --memory_fraction value: a share of the free memory, in (0, 1]."""
+    try:
+        return check_memory_fraction(value, "--memory_fraction")
+    except ValueError as e:
+        raise argparse.ArgumentTypeError(str(e)) from None
+
+
+MEMORY_FRACTION_HELP = ('Share of the free memory (within the memory limit of a Slurm job, or the '
+                        'ZARRSMITH_MEMORY_LIMIT environment variable, e.g. 16GB) the writes in flight may use, '
+                        'from 0 to 1. Default: 0.5, or the ZARRSMITH_MEMORY_FRACTION environment variable.')
 
 
 def parse_shards_spec(value):
@@ -329,7 +427,7 @@ def _finish_help(parser, command, show_all):
 # ---- Sections shared by several commands -----------------------------------------------
 
 def _io_section(parser, *, input_help, output_help='Path to the output .ome.zarr.', batch=True,
-                required=False, output_type=os.path.abspath, input_type=None):
+                required=False, output_type=local_output_path, input_type=None):
     group = _section(parser, 'Input and output' + (' (or --batch)' if batch and not required else ''))
     _add(group, '-i', '--input_path', required=required, type=input_type or valid_input_path, help=input_help)
     _add(group, '-z', '--zarr_path', required=required, type=output_type, help=output_help)
@@ -337,6 +435,35 @@ def _io_section(parser, *, input_help, output_help='Path to the output .ome.zarr
         _add(group, '--batch', metavar='CSV', type=valid_input_path,
              help='Run every row of this CSV file instead (see the description above).')
     return group
+
+
+PARALLEL_HELP = """\
+    Parallel jobs: fuse one large output in several jobs (e.g. a cluster job array), in three steps.
+    Give every step the same input and options; only --timepoints and --write_regions may differ.
+      1. --allocate_only creates the output, with every pyramid level and its metadata, empty.
+      2. Every job runs with --write_regions K/N, and with --timepoints to split the timepoints too:
+         level 0 is cut into regions of whole shards (chunks without shards), and job K of N writes
+         share K of them into the output, nothing else. Jobs never write the same file, and shares
+         1/N ... N/N together cover the timepoints they are given. A job split by timepoint only
+         writes every region of its timepoints: --write_regions (no K/N) --timepoints 40 41 ...
+      3. zarrsmith pyramid -z OUTPUT, once every job is done, builds the levels and display windows.
+         Every job leaves a record next to the output (OUTPUT.write_regions/): the pyramid step warns
+         about the timepoints and shares still missing and keeps the records, so those jobs can still run
+         (then build the pyramid again); once every job is recorded, the records are removed.
+"""
+
+
+def _parallel_section(parser):
+    group = _section(parser, 'Parallel jobs (see the description)')
+    _add(group, '-ao', '--allocate_only', action='store_true',
+         help='Create the output, with every pyramid level and its metadata, without fusing anything: jobs then '
+              'fuse into it with --write_regions.')
+    _add(group, '-wr', '--write_regions', type=parse_write_regions, metavar='K/N', nargs='?', const=(1, 1),
+         help='Fuse into the output made by --allocate_only (same input and options) instead of creating it: write '
+              'share K of N of its level-0 regions (K from 1 to N), or all of them without K/N, for --timepoints '
+              '(default: all of the output\'s), nothing else. E.g. 3/8 in the third of eight jobs '
+              '(${SLURM_ARRAY_TASK_ID}/8 in a job array); no K/N for jobs split by timepoint only. Then run '
+              'zarrsmith pyramid.')
 
 
 def _pyramid_section(parser, *, infer=False, start_level=False, defaults=None, method=True,
@@ -407,6 +534,7 @@ def _performance_section(parser, *, read_workers=False, temp_dir=False, num_work
     group = _section(parser, 'Performance', advanced=True)
     kwargs = {} if num_workers_default is None else {'default': num_workers_default}
     _add(group, '-nw', '--num_workers', type=int, help=num_workers_help, **kwargs)
+    _add(group, '-mf', '--memory_fraction', type=parse_memory_fraction, default=None, help=MEMORY_FRACTION_HELP)
     if read_workers:
         _add(group, '-rw', '--read_workers', type=int, default=0,
              help='Regions fused in parallel (worker processes). Default: 0, chosen from the cores, the regions and '
@@ -515,6 +643,8 @@ FUSE_HELP = """\
     mirrored back, and they are blended along z, each camera on the side it images sharply. Tile ids
     then end with the camera (DAPI/0-x00-y00/right); DAPI/0-x00-y00 still names both cameras.
 
+    A large output can be fused by several jobs at once: see Parallel jobs below.
+
     Before fusing, the position of every tile at every timepoint is written to
     <output>.transforms.json (fused.ome.zarr -> fused.transforms.json). -tfo only writes this file;
     -tf FILE fuses with the positions of such a file instead of the stage positions.
@@ -535,7 +665,8 @@ FUSE_HELP = """\
     separated; put a name that contains spaces in double quotes in channels, groups, cameras, fields, tiles and
     skip_tiles, e.g. "Alexa 488" Brightfield.
     The napari "Mosaic Fusion" widget writes such files with "Append to batch CSV".
-"""
+
+""" + PARALLEL_HELP
 
 FUSE_MICROSCOPES = ['luxendo', 'opera', 'zeiss', 'zarr']
 
@@ -585,6 +716,11 @@ def _add_fuse_arguments(parser, *, legacy=False):
          help='Timepoint whose tiles set the geometry (output size, tile positions, transitions): every '
               'timepoint is fused with it. It need not be among --timepoints. "all" places every timepoint '
               'at its own stage positions instead. Default: the first timepoint.')
+    if not legacy:
+        _add(read, '--stores', dest='tile_stores', type=parse_store_list, metavar='FILE', advanced=True,
+             help='For a folder of OME-Zarr tile stores: read only the stores this file names (one per line, or '
+                  'the first column of a CSV), instead of listing the folder. Needed for a remote folder served '
+                  'over https, which cannot be listed.')
     _add(read, '-s', '--subset', type=str,
          help='Crop the fused output and/or select channels: axis=selection pairs separated by semicolons, '
               'e.g. "z=0:100;y=200:900;c=1" or "c=DAPI,GFP" (channels by index or name). z/y/x are in output '
@@ -647,6 +783,8 @@ def _add_fuse_arguments(parser, *, legacy=False):
               'timepoint with -rtp all.')
 
     _pyramid_section(parser, infer=not legacy)
+    if not legacy:
+        _parallel_section(parser)
     _storage_section(parser, **_MOSAIC_STORAGE_HELP)
     _channel_metadata_section(parser, names_help='Names of the output channels. Example: -cn autofluo cfos')
     _performance_section(parser, read_workers=True, temp_dir=True)
@@ -667,13 +805,23 @@ FUSE_LABELS_HELP = """\
       zarrsmith fuse-labels -i tiles/ -z merged.ome.zarr -lo offsets.csv -lm mapping.json \\
           --infer_downscale_factors image.ome.zarr --start_level 1
       zarrsmith fuse-labels -i tiles/ -z merged.ome.zarr        (ids already agree across tiles)
+      zarrsmith fuse-labels -i tiles/ -z merged.ome.zarr --tiles_csv tiles.csv --label_offset_step 100000 \\
+          -lm 0=mapping_t0.json 1=mapping_t1.json ...                  (a time-lapse, one mapping per timepoint)
 
     --label_offsets is a CSV with the columns store (the store name, with or without .ome.zarr) and
     offset, added to every non-zero id of that store; every store needs one. --label_mapping is a JSON
     {"id": new_id} applied after the offsets; ids not listed are kept. Each tile is given only the
     mapping entries between its offset and the next larger one, so the ids of a tile must stay below
     the next tile's offset. Without either, only stores marked as labels are read, as they are.
-"""
+
+    Time-lapses: a store's t axis gives the timepoints 0, 1, ... of its tile, or t_min, t_min + 1, ...
+    with a t_min column in --label_offsets (or --tiles_csv). The stores of one tile at different
+    timepoints (e.g. segmented in batches of timepoints) name that tile in a tile column (--tiles_csv:
+    tile_index): they are fused as one position over time. Objects are merged across tile edges
+    within a timepoint: give one mapping per timepoint as T=JSON (T the timepoint), or one JSON for
+    every timepoint. Only the mappings of the fused timepoints (--timepoints) are needed.
+
+""" + PARALLEL_HELP
 
 
 def _add_fuse_labels_arguments(parser):
@@ -682,15 +830,20 @@ def _add_fuse_labels_arguments(parser):
     labels = _section(parser, 'Labels')
     _add(labels, '-lo', '--label_offsets', metavar='CSV', type=valid_input_path,
          help='CSV store,offset: the offset added to every non-zero id of each store.')
-    _add(labels, '-lm', '--label_mapping', metavar='JSON', type=valid_input_path,
-         help='JSON {"id": new_id}, applied after the offsets (e.g. objects merged across tile edges).')
+    _add(labels, '-lm', '--label_mapping', metavar='[T=]JSON', nargs='+', type=parse_label_mapping,
+         help='JSON {"id": new_id}, applied after the offsets (e.g. objects merged across tile edges): one for '
+              'every timepoint, or one per timepoint as T=JSON.')
     _add(labels, '--tiles_csv', metavar='CSV', type=valid_input_path,
          help='Instead of --label_offsets: a CSV with the columns tile_index and segmented_tile_path (or store) of '
-              'every tile; each store gets the offset tile_index * --label_offset_step.')
+              'every tile store; each store gets the offset tile_index * --label_offset_step. Optional column '
+              't_min: the timepoint of the store\'s first t index (stores of one tile_index are one tile over time).')
     _add(labels, '--label_offset_step', type=int, metavar='N',
          help='With --tiles_csv: the step between the offsets of consecutive tiles.')
     _add(labels, '-dt', '--dtype', dest='out_dtype', default='uint32', help='Output dtype (an integer type).')
+    _add(labels, '-tp', '--timepoints', nargs='+', type=int,
+         help='Timepoints to fuse (with t_min, the time-lapse\'s timepoints). Default: all of the stores.')
     _pyramid_section(parser, infer=True)
+    _parallel_section(parser)
     _storage_section(parser, **_MOSAIC_STORAGE_HELP,
                      shard_target_help='Target uncompressed shard size in MB, used when --shards auto. Default: 256 '
                                        '(each fusion worker holds one shard).')
@@ -766,7 +919,7 @@ def parse_roi_spec(value):
 def _add_plan_tiles_arguments(parser):
     io = _section(parser, 'Input and output')
     _add(io, '-i', '--input_path', required=True, type=valid_input_path, help='OME-Zarr image to tile.')
-    _add(io, '-oc', '--output_csv', required=True, type=os.path.abspath, help='Path of the tiles CSV.')
+    _add(io, '-oc', '--output_csv', required=True, type=local_output_path, help='Path of the tiles CSV.')
     _add(io, '-id', '--source_id',
          help='source_dataset_id of the rows (dataset_id is <id>__<tile_id>). Default: the store name without '
               '.ome.zarr.')
@@ -852,7 +1005,7 @@ def _add_chromatic_shift_arguments(parser):
     io = _io_section(parser, input_help='Path to the input OME-Zarr image.', batch=False,
                      output_help='Path to the corrected .ome.zarr. Leave out to only measure the shift.')
     io.title = 'Input and output (or --batch)'
-    _add(io, '-r', '--report', type=os.path.abspath, help='Save the estimate report (JSON) to this file.')
+    _add(io, '-r', '--report', type=local_output_path, help='Save the estimate report (JSON) to this file.')
     _add(io, '--batch', metavar='CSV', type=valid_input_path,
          help='Run every row of this CSV file instead (see the description above).')
 
@@ -965,8 +1118,8 @@ ALLOCATE_HELP = """\
     Zarr v2 outputs (NGFF 0.4) have no shards: explicit --shards are refused, "auto" is dropped.
 
     Write tiles that start and end on the shard grid (the chunk grid without shards), e.g. with
-    ZarrManager(..., mode="r+").write_image_region(tile, ..., aligned=True), so parallel writers
-    never share a file.
+    ZarrManager(..., mode="r+").write_image_region(tile, ..., aligned=True, update_pyramid=False),
+    so parallel writers never share a file, then fill the other levels with `zarrsmith pyramid`.
 """
 
 
@@ -1027,8 +1180,8 @@ def _add_allocate_arguments(parser):
     _add(src, '-ti', '--time_increment', type=float, help="Time step. Default: the template's, else 1.")
 
     out = _section(parser, 'Output')
-    _add(out, '-z', '--zarr_path', dest='out', type=os.path.abspath, help='Path of the new .ome.zarr.')
-    _deprecated(out, '-o', '--out', dest='out', new='-z/--zarr_path', type=os.path.abspath)
+    _add(out, '-z', '--zarr_path', dest='out', type=local_output_path, help='Path of the new .ome.zarr.')
+    _deprecated(out, '-o', '--out', dest='out', new='-z/--zarr_path', type=local_output_path)
     _add(out, '-dt', '--dtype', help="Data type, e.g. uint16, uint32, float32. Default: the template's.")
     _add(out, '-dty', '--data_type', choices=['intensity', 'label'],
          help="intensity (images, probabilities) or label. Default: the template's.")
@@ -1066,6 +1219,12 @@ def _add_allocate_arguments(parser):
          help='Custom group attributes as a JSON object (or a .json file), e.g. \'{"t_range": [0, 10]}\'. Stored '
               'next to the NGFF metadata.')
     _add(meta, '-n', '--name', help="Name of the image in the metadata. Default: the template's.")
+    jobs = _section(parser, 'Parallel writers')
+    _add(jobs, '--track_writes', nargs='*', type=int, default=None, metavar='T',
+         help='The image will be written by parallel jobs that record each region they write (ZarrSmith\'s '
+              'region writers do it themselves; other writers call zarrsmith.utils.write_records.record_region). '
+              'zarrsmith pyramid warns about the write blocks of level 0 not recorded yet for these timepoints, '
+              'and keeps the records until they all are. Without a value: every timepoint.')
     _run_section(parser, dry_run=False)
 
 
@@ -1111,6 +1270,7 @@ def _add_pyramid_arguments(parser):
     perf = _section(parser, 'Performance')
     _add(perf, '-nw', '--num_workers', type=int, default=None,
          help='Number of threads. Default: half of the available cores, capped at 8.')
+    _add(perf, '-mf', '--memory_fraction', type=parse_memory_fraction, default=None, help=MEMORY_FRACTION_HELP)
 
 
 # ---- segment and measure: project, threshold, mask, measure, filter-labels ---------------
@@ -1136,7 +1296,7 @@ THRESHOLD_HELP = """\
     region (with the threshold of the whole image, so as the whole image would be): the output
     is that region, placed at its position, with the pyramid of the image from --level on.
     --dry_run prints the threshold and writes nothing. The threshold used is recorded in the
-    output's attributes (zarrsmith_threshold).
+    output's provenance (provenance:steps, the result of its threshold step).
 
     Examples:
       zarrsmith threshold -i image.ome.zarr -z nuclei.ome.zarr -c DAPI
@@ -1188,7 +1348,7 @@ def _derived_io(parser, *, input_help, labels=False, labels_help='Label OME-Zarr
     if labels:
         _add(io, '-l', '--labels', required=True, type=valid_input_path, help=labels_help)
     if output:
-        _add(io, '-z', '--zarr_path', required=True, type=os.path.abspath, help=output_help)
+        _add(io, '-z', '--zarr_path', required=True, type=local_output_path, help=output_help)
     return io
 
 
@@ -1250,7 +1410,7 @@ def _add_mask_arguments(parser):
 
 def _add_measure_arguments(parser):
     io = _derived_io(parser, input_help='OME-Zarr intensity image.', labels=True, output=False)
-    _add(io, '-oc', '--output_csv', required=True, type=os.path.abspath, help='Path of the features CSV.')
+    _add(io, '-oc', '--output_csv', required=True, type=local_output_path, help='Path of the features CSV.')
     read = _section(parser, 'What to read')
     _add(read, '-ch', '--channels', nargs='+', help='Channels to measure, by index or name. Default: all.')
     _add(read, '-lv', '--level', type=int, default=0, help='Pyramid level of the intensity image.')
@@ -1269,8 +1429,8 @@ def _add_filter_labels_arguments(parser):
     _add(io, '-l', '--labels', required=True, type=valid_input_path, help='Label OME-Zarr image to filter.')
     _add(io, '-tb', '--table', required=True, type=valid_input_path,
          help='CSV of measurements with a label column (and timepoint for labels with a t axis).')
-    _add(io, '-z', '--zarr_path', required=True, type=os.path.abspath, help='Path of the filtered label .ome.zarr.')
-    _add(io, '-oc', '--output_csv', required=True, type=os.path.abspath, help='Path of the CSV of the kept rows.')
+    _add(io, '-z', '--zarr_path', required=True, type=local_output_path, help='Path of the filtered label .ome.zarr.')
+    _add(io, '-oc', '--output_csv', required=True, type=local_output_path, help='Path of the CSV of the kept rows.')
     lim = _section(parser, 'Limits')
     _add(lim, '--min_area', type=float, help='Smallest area kept (the area column, in voxels).')
     _add(lim, '--max_area', type=float, help='Largest area kept.')
@@ -1292,6 +1452,77 @@ RENAMED = {
     'batch-mosaic2zarr': ('fuse_batch', 'zarrsmith fuse --batch'),
     'batchmosaic2zarr': ('fuse_batch', 'zarrsmith fuse --batch'),
 }
+
+ZIP_HELP = """\
+    Pack an OME-Zarr (Zarr v3, NGFF 0.5 or later) into one zipped OME-Zarr file (.ozx), following
+    RFC-9 of OME-NGFF ("Zipped OME-Zarr", a proposal under review): one file to share, upload or
+    attach, that readers supporting RFC-9 open in place.
+
+    Examples:
+      zarrsmith zip -i image.ome.zarr -z image.ozx
+      zarrsmith zip -i image.ome.zarr -z image.ozx --overwrite
+
+    The zip's root is the image's root; entries are stored without zip compression (the chunks
+    are already compressed) and with ZIP64; every zarr.json comes first, the root one first, then
+    the chunks and shards; the archive comment records the OME-Zarr version. The input is left as
+    it is, so the disk needs room for both. Sharded arrays are recommended (one zip entry per
+    shard instead of per chunk): an input without shards is packed with a warning. Zarr v2 inputs
+    (NGFF 0.4) are refused: convert them first with zarrsmith convert -zf 3. The output is always
+    local: copy it to remote storage afterwards.
+"""
+
+
+def _add_zip_arguments(parser, *, versions='Zarr v3, NGFF 0.5 or later', output_help='Path of the .ozx file.',
+                        output_required=True):
+    """The options of ``zip`` (and, with other texts, ``bioimage-archive-zip``)."""
+    io = _section(parser, 'Input and output')
+    _add(io, '-i', '--input_path', required=True, type=local_input_path,
+         help=f'Local OME-Zarr store to pack ({versions}).')
+    _add(io, '-z', '--zarr_path', required=output_required, type=local_output_path, help=output_help)
+    run = _run_section(parser, dry_run=False)
+    _add(run, '--verify', action='store_true',
+         help='After writing, read every byte of the zip back against its CRC (reads the whole zip); the '
+              'entries are always read back.')
+
+
+BIA_ZIP_HELP = """\
+    Pack an OME-Zarr into the .ome.zarr.zip the BioImage Archive (EMBL-EBI) asks submitters for:
+    one zip per image, holding the image folder, so that unzipping image.ome.zarr.zip gives
+    image.ome.zarr/ back. Zarr v2 (NGFF 0.4) and v3 (NGFF 0.5) images are both packed.
+
+    Examples:
+      zarrsmith bioimage-archive-zip -i image.ome.zarr                  (writes image.ome.zarr.zip next to it)
+      zarrsmith bioimage-archive-zip -i image.ome.zarr -z /upload/image.ome.zarr.zip --verify
+
+    The Archive accepts no file larger than 2 TB: a larger image is refused before anything is
+    written (split it, e.g. one image per position or batch of timepoints). It recommends zips
+    below 100 GB, for reliable uploads: a larger one is packed with a warning. Entries are stored
+    without zip compression (the chunks are already compressed), with ZIP64, metadata first. The
+    archive's entries are read back once written; --verify also reads every byte against its CRC,
+    as the Archive advises checking a zip before uploading it. The input is left as it is, so the
+    disk needs room for both. OME-Zarr support at the Archive is in alpha, and its guidance may
+    change: see https://www.ebi.ac.uk/bioimage-archive/help-zarr/
+"""
+
+
+def _add_bia_zip_arguments(parser):
+    _add_zip_arguments(parser, versions='Zarr v2 or v3', output_required=False,
+                       output_help='Path of the zip, ending with .ome.zarr.zip. Default: next to the input, '
+                                   'image.ome.zarr -> image.ome.zarr.zip.')
+
+
+#: Commands that read local stores only (no --storage_options).
+_LOCAL_ONLY_COMMANDS = {'zip', 'bioimage-archive-zip', 'allocate'}
+
+
+def _remote_section(parser):
+    group = _section(parser, 'Remote inputs', advanced=True)
+    _add(group, '--storage_options', type=parse_storage_options, metavar='JSON',
+         help='Options for reading inputs at remote addresses (s3://, gs://, https://), as JSON, e.g. '
+              '\'{"endpoint_url": "https://s3.example.org"}\', \'{"profile": "lab"}\' or \'{"requester_pays": true}\'. '
+              'Credentials are refused here: set them in the environment or a profile. Default: anonymous for '
+              'public S3 when no AWS credentials are configured.')
+
 
 #: The commands, by stage: (stage title, [(command, mode, one-line help, help text, builder)])
 STAGES = [
@@ -1328,6 +1559,11 @@ STAGES = [
         ('filter-labels', 'filter_labels', 'keep the labels whose measurements are within limits, renumbered',
          FILTER_LABELS_HELP, _add_filter_labels_arguments),
     ]),
+    ('Share an OME-Zarr', [
+        ('zip', 'zip', 'pack an OME-Zarr into one zipped .ozx file (RFC-9)', ZIP_HELP, _add_zip_arguments),
+        ('bioimage-archive-zip', 'bioimage_archive_zip', 'pack an OME-Zarr into the .ome.zarr.zip the BioImage '
+         'Archive asks for', BIA_ZIP_HELP, _add_bia_zip_arguments),
+    ]),
 ]
 
 
@@ -1356,6 +1592,8 @@ def _build_parser(show_all: bool = False):
                                         formatter_class=MultilineDefaultsHelpFormatter)
             sub.set_defaults(mode=mode, renamed_to=None)
             builder(sub)
+            if name not in _LOCAL_ONLY_COMMANDS:
+                _remote_section(sub)
             _finish_help(sub, name, show_all)
 
     # Old names (not listed in the help), with their original arguments

@@ -4,8 +4,9 @@ from .tiff_array import PlaneStackArray, TiffStackArray
 from .czi_array import CziTileArray
 from .fields import MultipleFieldsError, connected_components, label_fields
 from .mosaic import MosaicManager, reader_options
-from .fusion import (FusionPlan, default_transforms_path, display_windows, fuse_tiles, load_transforms,
-                     plan_fusion, tile_data_type, transforms_document, write_transforms)
+from .fusion import (FusionPlan, default_jobs_path, default_transforms_path, display_windows, fuse_tiles,
+                     fusion_status, load_transforms, plan_fusion, tile_data_type, transforms_document,
+                     write_transforms)
 from .luxendo_mosaic_manager import LuxendoMosaicManager
 from .opera_mosaic_manager import OperaFlatfield, OperaMosaicManager
 from .zeiss_mosaic_manager import ZeissMosaicManager

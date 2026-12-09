@@ -12,6 +12,7 @@ from qtpy.QtCore import Qt, QTimer
 from qtpy.QtWidgets import QWidget, QVBoxLayout, QLabel, QToolButton
 
 from zarrsmith.microscope_manager.readers import READERS
+from zarrsmith.utils.provenance import records
 from zarrsmith.utils.axes import recorded_voxel_size, spatial_axes_in_order
 from zarrsmith.utils.chunks import default_num_levels, output_summary_line
 from ._batch_csv import append_batch_csv, same_path, split_zarr_name
@@ -24,6 +25,7 @@ from ._dataset_helpers import scale_for_axes as _scale_for_axes
 from ._dataset_helpers import points_projection_kwargs
 from ._dataset_helpers import units_kwargs as _units_kwargs
 from zarrsmith.utils.output_path import has_zarr_name
+from zarrsmith.utils.remote import is_remote, remote_name
 from ._output_check import confirm_batch_output, output_allowed
 from ._zarr_options import (DEFAULT_CHUNK_MB, DEFAULT_SHARD_MB, NGFF_FORMATS, PYRAMID_METHODS, auto_channel_names,
                             channel_error, channel_option_problems, channel_warning_text, chunk_shard_layout,
@@ -310,6 +312,8 @@ def _compact_advanced_rows(widget, insert_after):
     return rows
 
 
+@records("Convert to OME-Zarr", "Conversion", "napari: Converter Plugin", output="output_path",
+         inputs=(("path", "image"),), inherit="path", drop=("reader",))
 def _run_conversion(
     reader,
     path,
@@ -734,7 +738,9 @@ def convert_widget():
 
         viewer.layers.clear()
 
-        if make_visualize_widget.file_format.value in ["zarr"]:
+        # a remote store is shown from the dataset already open: napari-ome-zarr would read it again
+        # without zarrsmith's storage options (anonymous S3, endpoint)
+        if make_visualize_widget.file_format.value in ["zarr"] and not is_remote(_input_path()):
             viewer.open(make_visualize_widget.input_path.value, plugin='napari-ome-zarr')
             # napari-ome-zarr opens at the stored display window and limits the slider to it
             from zarrsmith.utils.display_window import widen_contrast_ranges
@@ -861,7 +867,7 @@ def convert_widget():
         overwrite=False,
     ):
 
-        path = make_visualize_widget.input_path.value
+        path = _input_path()
         if not output_allowed(output_path, overwrite=overwrite, sources=[path]):
             return
         try:
@@ -1131,7 +1137,8 @@ def convert_widget():
 
         overwrite = bool(make_convert_widget.overwrite.value)
         output = make_convert_widget.output_path.value
-        sources = [make_visualize_widget.input_path.value]
+        input_path = _input_path()
+        sources = [input_path]
         if not output or not has_zarr_name(output):
             output_allowed(output, overwrite=overwrite, sources=sources)  # warns why
             return
@@ -1161,7 +1168,7 @@ def convert_widget():
         # one value per dataset axis, as zarrsmith convert expects
         chunk_size = _chunk_shape_for_dataset(dataset, *_chunk_zyx())
         row = {
-            "input": str(Path(make_visualize_widget.input_path.value).resolve()),
+            "input": str(input_path) if is_remote(input_path) else str(Path(input_path).resolve()),
             "microscope": str(make_visualize_widget.file_format.value),
             "output": str(Path(output)),
             "chunk_size": " ".join(str(v) for v in chunk_size),
@@ -1216,6 +1223,12 @@ def convert_widget():
         else: 
             make_visualize_widget.input_path.mode = "r"
 
+    def _input_path():
+        """The input as typed: a remote address (``s3://``, ``https://``...) stays text, since the
+        ``Path`` of the FileEdit turns ``s3://bucket`` into ``s3:/bucket``; else the FileEdit's ``Path``."""
+        text = make_visualize_widget.input_path.line_edit.value.strip()
+        return text if is_remote(text) else make_visualize_widget.input_path.value
+
     def _open_dataset(path):
         """Open ``path`` at the scene of the widget, limited to the scenes of this file."""
         reader = dataset_reader(make_visualize_widget.file_format.value)
@@ -1236,13 +1249,23 @@ def convert_widget():
     def _on_input_path_change(path):
         if not path:
             return
-        _load_dataset(path)
+        path = _input_path()
+        if not is_remote(path):
+            _load_dataset(path)
+            return
+        if make_visualize_widget.file_format.value != "zarr":
+            print(f"ERROR: {path} is a remote address: only OME-Zarr stores (file format 'zarr') are read "
+                  "remotely. Read microscope files from a local or mounted folder.")
+            return
+        try:  # an address being typed, a missing store or no network: say so, keep the widget usable
+            _load_dataset(path)
+        except Exception as e:
+            print(f"ERROR: cannot open {path}: {type(e).__name__}: {e}")
 
     @make_visualize_widget.scene_index.changed.connect
     def _on_scene_change(scene):
-        path = make_visualize_widget.input_path.value
         if _state["dataset"] is not None and make_visualize_widget.scene_index.enabled:
-            _load_dataset(Path(path), new_scene=True)
+            _load_dataset(_input_path(), new_scene=True)
 
     def _load_dataset(path, new_scene=False):
         dataset = _open_dataset(path)
@@ -1252,11 +1275,15 @@ def convert_widget():
 
         _state["dataset"] = dataset
 
-        is_zarr_input = path.name.lower().endswith(".zarr")
+        remote = is_remote(path)
+        path_name = remote_name(path) if remote else path.name
+        # outputs are always local: the output of a remote store goes to the home folder
+        out_parent = Path.home() if remote else path.parent
+        is_zarr_input = path_name.lower().endswith(".zarr")
         if is_zarr_input:
-            _, name, out_suffix = split_zarr_name(path)  # scan.ome.zarr -> scan, .ome.zarr
+            _, name, out_suffix = split_zarr_name(path_name)  # scan.ome.zarr -> scan, .ome.zarr
         else:
-            name = path.stem if path.is_file() else path.name  # a directory name as-is
+            name = path.stem if not remote and path.is_file() else path_name  # a directory name as-is
             out_suffix = ".zarr"
 
         tag = _scene_tag(dataset, make_visualize_widget.scene_index.value)
@@ -1265,7 +1292,7 @@ def convert_widget():
         follow_output = not new_scene or current is None or (auto is not None and same_path(current, auto))
         if follow_output:
             _state["auto_output"] = None  # the previous name is not the user's
-        _state["output_base"] = (path.parent, f"{name}{tag}", out_suffix, is_zarr_input)
+        _state["output_base"] = (out_parent, f"{name}{tag}", out_suffix, is_zarr_input)
         if follow_output:
             _follow_output_name(force=True)
         make_convert_widget.overwrite.value = False  # asked for one output, not for the next one

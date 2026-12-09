@@ -39,14 +39,13 @@ import numpy as np
 import zarr
 from scipy import ndimage as ndi
 
-from .axes import normalize_axes, spatial_axes_in_order
+from .axes import normalize_axes, spatial_axes_in_order, spatial_axis_indices
 
 logger = logging.getLogger("zarrsmith")
 
 Extent = Literal["union", "same", "intersection"]
 
 # Root attribute recording the applied correction in the output store.
-PROVENANCE_KEY = "zarrsmith_chromatic_shift"
 
 # Extra planes read around each crop so the Gaussian derivative has context.
 _FILTER_MARGIN = 3
@@ -744,11 +743,15 @@ def write_chromatic_shift_corrected(
     ``datasets`` are ``(name, dataset)`` pairs as yielded by
     ``ZarrManager._iter_datasets``, the raw image first; each dataset needs
     ``data``, ``zarr_data`` (the source arrays), ``metadata`` and ``path``.
-    Every output array copies its source's chunks, shards, codecs, fill value
-    and dimension names, and every group copies its source attributes, so
-    the output has the structure of the input with only the Z size changed.
-    The applied correction is recorded in the root attribute
-    ``zarrsmith_chromatic_shift``.
+    Level 0 of every dataset is shifted and copies its source's chunks, shards,
+    codecs, fill value and dimension names; every group copies its source
+    attributes. The coarser levels are built from the new level 0, with the
+    factors between the input's levels and the image's downsampling method (see
+    :func:`~zarrsmith.utils.populate_pyramid.build_levels`), as every writer of
+    zarrsmith builds them. So the output has the structure of the input with
+    only the Z size changed.
+    The applied correction is recorded as the ``parameters`` of a "Correct chromatic shift" step in the
+    output's provenance (``provenance:steps``).
 
     Image datasets whose channel count matches ``shifts`` are corrected
     channel by channel. Datasets without a channel axis (labels) follow the
@@ -770,7 +773,9 @@ def write_chromatic_shift_corrected(
         int(raw.data[0].shape[raw_axes.index("z")]), raw_z, shifts, extent
     )
 
-    from .ngff import ZarrWriteConfig, _run_stores
+    from .ngff import ZarrWriteConfig
+    from .populate_pyramid import build_levels, level_factors
+    from .write_image_region import _write_region
 
     cfg = ZarrWriteConfig(num_workers=num_workers, progress=progress)
     root = open_store_copy(source_root, path, datasets, overwrite=overwrite)
@@ -792,20 +797,22 @@ def write_chromatic_shift_corrected(
             )
             continue
 
-        levels = shift_levels(dataset.data, dataset.metadata, dataset_shifts, pad_below, pad_total, order=order)
+        # Level 0 is shifted; the coarser levels are built from it, as every writer builds them.
+        (level0,) = shift_levels(dataset.data[:1], dataset.metadata, dataset_shifts, pad_below, pad_total,
+                                 order=order)
 
         group = copy_group(root, source_root, dataset)
-
-        tasks = []
-        block_bytes = 0
-        for arr, src in zip(levels, dataset.zarr_data):
-            dst = group.create_array(**_mirrored_array_kwargs(src, arr.shape))
-            dst.attrs.update(src.attrs.asdict())
-            block = src.shards or src.chunks
-            if src.shards is not None:
-                block_bytes = max(block_bytes, math.prod(block) * np.dtype(src.dtype).itemsize)
-            tasks.append(da.store(arr.rechunk(block), dst, lock=False, compute=False))
-        _run_stores(tasks, cfg, block_bytes=block_bytes, desc=name)
+        src0 = dataset.zarr_data[0]
+        dst = group.create_array(**_mirrored_array_kwargs(src0, level0.shape))
+        dst.attrs.update(src0.attrs.asdict())
+        # Through the region writer: slab by slab of whole task blocks (shards, or groups of whole chunks), each
+        # slab as large as the free memory allows (zarrsmith.utils.block_writer.write_slabs).
+        _write_region(root=group, mode="r+", data=level0, selectors={}, level=0, group_name=None,
+                      downscale_factor=None, aligned=True, update_pyramid=False, config=cfg, desc=name)
+        spatial = spatial_axis_indices(axes)
+        shapes = [a.shape for a in dataset.zarr_data]
+        build_levels(group, [level_factors(a, b, spatial) for a, b in zip(shapes, shapes[1:])],
+                     num_workers=num_workers, progress=progress)
 
     provenance: dict[str, Any] = {
         "shifts": [float(s) for s in shifts],
@@ -822,6 +829,12 @@ def write_chromatic_shift_corrected(
                         "coarse_shifts", "spread", "n_regions_used")
             if key in report
         }
-    root.attrs[PROVENANCE_KEY] = provenance
+    # What was done, as a step of the output's history (which it copied from the source).
+    from .provenance import append_step, data_reference, now, software
+
+    source = getattr(source_root.store, "root", None) or getattr(source_root.store, "path", None)
+    append_step(root, {"name": "Correct chromatic shift", "category": "Registration",
+                       "software": software("zarrsmith.utils.chromatic_shift.write_chromatic_shift_corrected"), "parameters": provenance,
+                       **({"inputs": [data_reference(source, "image")]} if source else {}), "ended": now()})
     logger.info("Chromatic shift corrected dataset written to %s (shifts %s).", path, provenance["shifts"])
     return root

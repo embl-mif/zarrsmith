@@ -18,6 +18,14 @@ from zarrsmith.mosaic_manager.tile import first_of_series, series_keys
 
 from .test_luxendo_mosaic import _write_tile
 
+def _fusion_record(node):
+    """The timepoints of the ``t`` axis and the reference of a fused image: from its fusion step."""
+    from zarrsmith.utils.provenance import steps_of
+
+    step = [s for s in steps_of(node) if s["name"] in ("Fuse tiles", "Fuse label tiles")][-1]
+    return {k: step["parameters"][k] for k in ("timepoints", "reference_timepoint")}
+
+
 
 def _tile(value, x, tp, channel="A", group=None, stack=None, shape=(4, 8, 8), y=0.0, z=0.0):
     attrs = {} if stack is None else {"stack": stack}
@@ -111,7 +119,7 @@ def test_timelapse_output_has_a_t_axis(tmp_path):
     assert [int(data[t].max()) for t in range(3)] == [10, 20, 30]
     assert [int(data[t].min()) for t in range(3)] == [10, 20, 30]
     # the original timepoints and the reference are recorded
-    attrs = zm.root.attrs[fusion.PROVENANCE_KEY]
+    attrs = _fusion_record(zm.root)
     assert attrs == {"timepoints": [0, 1, 2], "reference_timepoint": 0}
 
 
@@ -186,12 +194,12 @@ def test_timepoint_selection(tmp_path):
     data = two.data[0].compute()
     assert two.metadata["axes"] == "tzyx" and data.shape[0] == 2
     assert data[0, 0, 0, 0] == 20 and data[1, 0, 0, 0] == 40  # increasing order
-    assert two.root.attrs[fusion.PROVENANCE_KEY] == {"timepoints": [1, 3], "reference_timepoint": 0}
+    assert _fusion_record(two.root) == {"timepoints": [1, 3], "reference_timepoint": 0}
 
     # a single timepoint of a timelapse has no t axis, and says where it comes from
     one = fuse_tiles(tiles, tmp_path / "one.zarr", blend="max", timepoints=[2], progress=False)
     assert one.metadata["axes"] == "zyx" and one.data[0][0, 0, 0].compute() == 30
-    assert one.root.attrs[fusion.PROVENANCE_KEY] == {"timepoints": [2], "reference_timepoint": 0}
+    assert _fusion_record(one.root) == {"timepoints": [2], "reference_timepoint": 0}
 
     with pytest.raises(ValueError, match=r"Timepoints \[9\] not found; available: \[0, 1, 2, 3\]"):
         plan_fusion(tiles, timepoints=[9])
@@ -209,7 +217,7 @@ def test_parts_fused_separately_share_the_geometry(tmp_path):
     assert first.origin == second.origin and first.shape == second.shape
     # also when the reference timepoint is not fused
     only = fuse_tiles(tiles, tmp_path / "o.zarr", blend="max", timepoints=[3], reference_timepoint=1, progress=False)
-    assert only.root.attrs[fusion.PROVENANCE_KEY]["reference_timepoint"] == 1
+    assert _fusion_record(only.root)["reference_timepoint"] == 1
     assert only.data[0].shape == (4, 8, 12)
 
 
@@ -719,7 +727,7 @@ def test_fuse_timepoints_and_reference(timelapse, tmp_path, monkeypatch):
          "-sh", "none")
     z = mm.ZarrManager(str(out))
     assert z.data[0].shape[0] == 2 and z.data[0].chunksize == (1, 2, 4, 4)
-    assert z.root.attrs[fusion.PROVENANCE_KEY] == {"timepoints": [1, 2], "reference_timepoint": 1}
+    assert _fusion_record(z.root) == {"timepoints": [1, 2], "reference_timepoint": 1}
     assert int(z.data[0][0, 0, 0, 0].compute()) == 200
 
 
@@ -740,7 +748,7 @@ def test_fuse_batch_timepoints(timelapse, tmp_path, monkeypatch):
          "timepoints": None, "reference_timepoint": None},
     ]).to_csv(csv, index=False)
     _run(monkeypatch, "fuse", "--batch", csv)
-    assert zarr.open_group(str(tmp_path / "a.zarr"), mode="r").attrs[fusion.PROVENANCE_KEY] == {
+    assert _fusion_record(tmp_path / "a.zarr") == {
         "timepoints": [0, 2], "reference_timepoint": 2}
     assert mm.ZarrManager(str(tmp_path / "b.zarr")).data[0].shape[0] == 3
 
@@ -770,7 +778,7 @@ def test_own_positions_place_every_timepoint(tmp_path):
     assert data.shape == (2, 4, 8, 15)  # the grid covers both timepoints
     assert (data[0, ..., :4] == 100).all() and (data[0, ..., 4:12] == 200).all() and (data[0, ..., 12:] == 0).all()
     assert (data[1, ..., :7] == 100).all() and (data[1, ..., 7:15] == 200).all()
-    assert zm.root.attrs[fusion.PROVENANCE_KEY] == {"timepoints": [0, 1], "reference_timepoint": "all"}
+    assert _fusion_record(zm.root) == {"timepoints": [0, 1], "reference_timepoint": "all"}
 
 
 def test_own_positions_summary_and_invalid_value():
@@ -800,7 +808,7 @@ def test_own_positions_parts_line_up(tmp_path):
     part = fuse_tiles(_moving_tiles(), tmp_path / "p.zarr", timepoints=[1], **kw)
     assert part.metadata["axes"] == "zyx"
     np.testing.assert_array_equal(part.data[0].compute(), whole[1])
-    assert part.root.attrs[fusion.PROVENANCE_KEY] == {"timepoints": [1], "reference_timepoint": "all"}
+    assert _fusion_record(part.root) == {"timepoints": [1], "reference_timepoint": "all"}
 
 
 def test_own_positions_crop_is_on_the_common_grid(tmp_path):
@@ -868,7 +876,7 @@ def test_cli_own_positions(timelapse, tmp_path, monkeypatch, capsys):
     out = tmp_path / "out.ome.zarr"
     _run(monkeypatch, "fuse", "-i", timelapse, "-z", out, "-b", "max", "-rw", 1, "-rtp", "all")
     assert "own positions per timepoint" in capsys.readouterr().out
-    assert mm.ZarrManager(str(out)).root.attrs[fusion.PROVENANCE_KEY]["reference_timepoint"] == "all"
+    assert _fusion_record(mm.ZarrManager(str(out)).root)["reference_timepoint"] == "all"
     with pytest.raises(SystemExit):
         _run(monkeypatch, "fuse", "-i", timelapse, "-z", tmp_path / "x.zarr", "-rtp", "every")
 
@@ -883,7 +891,7 @@ def test_batch_own_positions(timelapse, tmp_path, monkeypatch):
     ]).to_csv(csv, index=False)
     _run(monkeypatch, "fuse", "--batch", csv)
     for name, reference in (("a.zarr", "all"), ("b.zarr", 2)):
-        record = zarr.open_group(str(tmp_path / name), mode="r").attrs[fusion.PROVENANCE_KEY]
+        record = _fusion_record(tmp_path / name)
         assert record["reference_timepoint"] == reference
 
 

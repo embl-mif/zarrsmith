@@ -14,12 +14,34 @@ import dask.array as da
 import numpy as np
 
 from .axes import SPATIAL_AXIS_SET, UNRECORDED_SCALE_KEY, metadata_axes, spatial_axes_in_order
+from .provenance import records
 from .translation import drop_axes
 
 
 # ---------------------------------------------------------------------------
 # Shared helpers
 # ---------------------------------------------------------------------------
+
+#: The most, in voxels along an axis, by which pyramids built separately from the same image
+#: round a level differently; :func:`grid_mismatch` refuses larger differences.
+ROUNDING_VOXELS = 2
+
+
+def grid_mismatch(label_shape: Sequence[int], image_shape: Sequence[int], axes: str) -> str | None:
+    """``None`` when labels of ``label_shape`` lie on the grid of an image of ``image_shape`` (both
+    along ``axes``), up to :data:`ROUNDING_VOXELS` of rounding per axis (which :func:`fit_shape`
+    then crops or pads); otherwise a description of the two shapes. A larger difference means the
+    labels are another resolution (e.g. another pyramid level): cropping or padding them would
+    misplace every object."""
+    if len(label_shape) != len(image_shape) or all(
+            abs(int(a) - int(b)) <= ROUNDING_VOXELS for a, b in zip(label_shape, image_shape)):
+        return None
+
+    def text(shape):
+        return " x ".join(str(int(n)) for n in shape)
+
+    return f"the labels are {text(label_shape)} voxels ({', '.join(axes)}), the image {text(image_shape)}"
+
 
 def fit_shape(array, shape: Sequence[int]):
     """Crop or zero-pad ``array`` (numpy or dask) at the high end of each axis to ``shape``.
@@ -334,6 +356,8 @@ def threshold_labels(image, channel, *, level: int = 0, method: str = "otsu", fa
     return _array_manager(out_levels, metadata)
 
 
+@records("Threshold", "Segmentation", output="path", inputs=(("image", "image"),),
+         inherit="image", drop=("cutoffs",), result_key="result")
 def threshold_to_zarr(image, channel, path, *, level: int = 0, factor: float = 1.0, otsu_level: int | None = None,
                       threshold=None, cutoffs=None, roi=None, physical: bool = False, levels: str = "all",
                       dtype="uint32", zarr_format: int | None = None, overwrite: bool = False) -> dict:
@@ -342,9 +366,9 @@ def threshold_to_zarr(image, channel, path, *, level: int = 0, factor: float = 1
     Without ``roi``, the whole image (:func:`threshold_labels`, ``levels`` as there); with ``roi``, that region
     only (:func:`threshold_region`), written at its position with the pyramid of the image from ``level`` on.
     The threshold is ``cutoffs`` when already computed, else :func:`threshold_cutoffs`. The output is in the
-    image's format unless ``zarr_format``. Returns the record of what was done, also written to the output's
-    attributes as ``zarrsmith_threshold``: method, channel, levels, factor, the threshold per timepoint, the
-    region and the number of objects (the highest id)."""
+    image's format unless ``zarr_format``. Returns the record of what was done, also recorded in the output's
+    provenance (the ``result`` of its threshold step): method, channel, levels, factor, the threshold per
+    timepoint, the region and the number of objects (the highest id)."""
     import zarr
 
     _, c = _channel_axes(image, channel, level)
@@ -370,7 +394,6 @@ def threshold_to_zarr(image, channel, path, *, level: int = 0, factor: float = 1
         fmt = int(zarr_format or image.metadata.get("zarr_format") or 3)
         labels.to_zarr(str(path), zarr_format=fmt, ngff_version="0.4" if fmt == 2 else "0.5",
                        drop_singleton=False, overwrite=overwrite, progress=False)
-    zarr.open_group(str(path), mode="r+").attrs["zarrsmith_threshold"] = record
     return record
 
 
@@ -511,8 +534,9 @@ def filter_labels(labels, table, limits: Mapping[str, tuple[float | None, float 
 
 def mask_channel(image, labels, channel, *, suffix: str = "_clean", append: bool = True):
     """Zero one channel of ``image`` outside the objects of ``labels``, on every pyramid level,
-    lazily. The two must share their pyramid (same number of levels); a level whose shape was
-    rounded differently is cropped or zero-padded to the image's. ``append`` keeps every
+    lazily. The two must share their pyramid (same number of levels, each on the image level's
+    grid); a level whose shape was rounded differently (by up to :data:`ROUNDING_VOXELS`) is
+    cropped or zero-padded to the image's. ``append`` keeps every
     channel and adds the masked one (named ``<name><suffix>``, with the channel's colour);
     otherwise the output holds only the masked channel."""
     metadata = copy.deepcopy(image.metadata)
@@ -536,9 +560,13 @@ def mask_channel(image, labels, channel, *, suffix: str = "_clean", append: bool
         raise ValueError(f"The labels have a channel axis (axes {label_axes}).")
 
     out_levels = []
-    for level, label_level in zip(data_levels, labels.data):
+    for i_level, (level, label_level) in enumerate(zip(data_levels, labels.data)):
         channel_data = da.take(level, [c], axis=c_axis)  # keeps a c axis of 1
         target = tuple(n for i, n in enumerate(channel_data.shape) if i != c_axis)
+        mismatch = grid_mismatch(label_level.shape, target, label_axes)
+        if mismatch:
+            raise ValueError(f"At pyramid level {i_level}, {mismatch}: the labels are not on the image's grid "
+                             "(they must share its pyramid, e.g. labels from `zarrsmith threshold` of this image).")
         lab = fit_shape(da.asarray(label_level), target)
         lab = da.expand_dims(lab, axis=c_axis)
         masked = da.where(lab != 0, channel_data, 0).astype(level.dtype)

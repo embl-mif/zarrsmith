@@ -52,6 +52,7 @@ zarrsmith = "zarrsmith.napari:napari.yaml"
 # pip install zarrsmith          the core (same as zarrsmith[core])
 # pip install zarrsmith[readers] + every microscope reader (convert, and fuse of raw tiles)
 # pip install zarrsmith[napari]  + the napari widgets, with every reader
+# pip install zarrsmith[remote]  + reading gs:// stores (https:// and s3:// work with the core)
 core = []
 readers = [
     "aicspylibczi>=4.0.1",      # Zeiss CZI tiles
@@ -61,6 +62,11 @@ readers = [
     "imagecodecs>=2026.10.10",  # compressed TIFF planes, read through tifffile
     "slideio>=2.10.0",          # Evident/Olympus VSI
     "tifffile>=2026.3.3",       # Opera, Viventis, Scape
+]
+remote = [
+    # gs:// stores. Not pinned: pip picks the gcsfs release of the fsspec and s3fs versions that
+    # ome-zarr brings (they are released together with matching versions).
+    "gcsfs",
 ]
 napari = [
     "zarrsmith[readers]",
@@ -95,7 +101,7 @@ docs = [
     "myst-parser>=5.0.0",
 ]
 all = [
-    "zarrsmith[readers,napari,notebooks,dev,docs]",
+    "zarrsmith[readers,remote,napari,notebooks,dev,docs]",
 ]
 
 [tool.setuptools]

@@ -9,6 +9,7 @@ import dask.array as da
 import zarr
 
 from .microscope_manager import MicroscopeManager
+from ..utils.remote import is_remote, local_path, remote_store
 from ..utils.axes import UNRECORDED_SCALE_KEY, normalize_axes, normalize_data_type
 from ..utils.downsampling import iter_dataset_transforms, multiscales_axes, recorded_downsampling_method
 from ..utils.ngff import (
@@ -113,6 +114,15 @@ class AttrDict(dict):
         except KeyError as e:
             raise AttributeError(name) from e
 
+def _group_names(group) -> list[str]:
+    """The names of the subgroups of ``group`` its store lists. A remote store served over plain https
+    (an object store) lists nothing: callers add the groups the NGFF metadata names."""
+    try:
+        return list(group.group_keys())
+    except Exception:  # noqa: BLE001 - listing is an optional capability of remote stores
+        return []
+
+
 class ZarrManager(MicroscopeManager):
     """
     A manager class for reading and handling OME-Zarr datasets.
@@ -130,13 +140,15 @@ class ZarrManager(MicroscopeManager):
         metadata: dict[str, Any] = None,
         ngff_version: str | None = None,
         zarr_format: int | None = None,
+        storage_options: dict[str, Any] | None = None,
     ):
         """Open or create an OME-Zarr dataset.
 
         Parameters
         ----------
         path : str or path-like
-            Path to the zarr root directory.
+            Path to the zarr root directory, or the address of a remote store to read
+            (``https://``, ``s3://``, ``gs://``...; see :mod:`zarrsmith.utils.remote`).
         chunks : tuple[int, ...] | None
             Optional dask chunking to use when lazily reopening arrays.
         mode : {"r", "r+", "a", "w"}
@@ -147,6 +159,10 @@ class ZarrManager(MicroscopeManager):
             reading an existing dataset.
         ngff_version, zarr_format : optional
             Explicit format override used when creating a new store.
+        storage_options : dict | None
+            fsspec options for a remote store, e.g. ``{"endpoint_url": ...}`` for an S3
+            service other than AWS. Default: anonymous access to ``s3://`` when no
+            credentials are configured (public buckets).
         """
         super().__init__()
         self.path = path
@@ -156,6 +172,22 @@ class ZarrManager(MicroscopeManager):
         self.ngff_version: str | None = None
         self.ngff_version_override = ngff_version
         self.zarr_format_override = zarr_format
+
+        if is_remote(self.path):
+            if mode != "r":
+                raise ValueError(f"{self.path} is a remote store: it can only be read (mode='r'), not "
+                                 f"opened with mode='{mode}'.")
+            try:
+                self.root = zarr.open(remote_store(str(self.path), storage_options=storage_options), mode="r")
+            except (zarr.errors.GroupNotFoundError, FileNotFoundError) as e:
+                raise FileNotFoundError(
+                    f"No OME-Zarr store found at {self.path}. Check the address; an s3:// bucket on a "
+                    "service other than AWS also needs its endpoint: storage_options={'endpoint_url': "
+                    "'https://...'} (zarrsmith --storage_options) or the AWS_ENDPOINT_URL environment "
+                    "variable.") from e
+            self.read()
+            return
+        self.path = local_path(self.path)
 
         if os.path.exists(self.path):
             if mode in ("r", "a", "r+"):
@@ -395,6 +427,7 @@ class ZarrManager(MicroscopeManager):
         pyramids in ``self.labels``.
         """
         data_levels, zarr_levels, metadata = self._read_multiscale_group(self.root)
+        root_version = self.ngff_version  # reading subgroups below must not change the root's version
 
         self.raw = ZarrDataset(
             data=data_levels,
@@ -411,7 +444,10 @@ class ZarrManager(MicroscopeManager):
         self.groups = AttrDict()
         self.labels = AttrDict()
 
-        for name in self.root.group_keys():
+        names = _group_names(self.root)
+        if "labels" not in names and "labels" in self.root:  # a store that cannot list (e.g. https)
+            names.append("labels")
+        for name in names:
             if name == "labels":
                 self.labels = self._load_labels()
             else:
@@ -424,7 +460,9 @@ class ZarrManager(MicroscopeManager):
                     if name.isidentifier() and not hasattr(self, name):
                         setattr(self, name, group_dataset)
 
-        logger.info("%s", self.root.tree())
+        self.ngff_version = root_version
+        if logger.isEnabledFor(logging.INFO) and not is_remote(self.path):  # a remote tree lists every key
+            logger.info("%s", self.root.tree())
         for k, v in self.metadata.items():
             logger.info("%s: %s", k.upper(), v)
 
@@ -528,8 +566,16 @@ class ZarrManager(MicroscopeManager):
             return labels
 
         labels_grp = self.root["labels"]
+        # the label images listed, and those the NGFF metadata names (all a store that cannot list shows)
+        names = _group_names(labels_grp)
+        attrs = labels_grp.attrs.asdict()
+        names += [str(n) for n in ((attrs.get("ome") or attrs).get("labels") or [])
+                  if str(n) not in names and str(n) in labels_grp]
 
-        for label_name, label_grp in labels_grp.groups():
+        for label_name in names:
+            label_grp = labels_grp[label_name]
+            if not isinstance(label_grp, zarr.Group):
+                continue
             try:
                 arrays, zarr_arrays, metadata = self._read_multiscale_group(label_grp)
             except ValueError:
@@ -785,6 +831,9 @@ class ZarrManager(MicroscopeManager):
         group: Optional[str] = None,
         downscale_factor: int | Sequence[int] | None = None,
         aligned: bool = False,
+        update_pyramid: bool = True,
+        num_workers: Optional[int] = None,
+        progress: bool = False,
     ):
         """Write an image patch into a root or subgroup pyramid and refresh lower levels.
 
@@ -792,6 +841,16 @@ class ZarrManager(MicroscopeManager):
         (the chunk grid on zarr v2 or unsharded arrays) of every level written raises
         ``ValueError`` before anything is written: only aligned regions are safe to
         write from several processes at once.
+
+        With ``update_pyramid=False`` only ``level`` is written and the other levels
+        are left as they are; build them once every region is written with
+        :meth:`populate_pyramid`. ``aligned=True`` then checks ``level`` alone, so
+        regions aligned on level 0 can be written in parallel into a store that
+        already has all its levels.
+
+        ``num_workers`` write threads (default: half of the cores, at most 8) and
+        ``progress`` (a bar per level) are those of
+        :func:`zarrsmith.utils.write_image_region.write_image_region`.
         """
         from ..utils.write_image_region import write_image_region as _write_image_region
         return _write_image_region(
@@ -807,6 +866,9 @@ class ZarrManager(MicroscopeManager):
             group_name=group,
             downscale_factor=downscale_factor,
             aligned=aligned,
+            update_pyramid=update_pyramid,
+            num_workers=num_workers,
+            progress=progress,
         )
 
     def write_label_region(
@@ -820,11 +882,17 @@ class ZarrManager(MicroscopeManager):
         group: str = None,
         downscale_factor: int | Sequence[int] | None = None,
         aligned: bool = False,
+        update_pyramid: bool = True,
+        c: int | slice = slice(None),
+        num_workers: Optional[int] = None,
+        progress: bool = False,
     ):
         """Write a label patch into a label pyramid and regenerate coarser levels.
 
-        ``aligned=True`` checks the region against the shard/chunk grid as in
-        :meth:`write_image_region`.
+        ``aligned=True`` checks the region against the shard/chunk grid, and
+        ``update_pyramid=False`` writes ``level`` only, as in :meth:`write_image_region`.
+        ``c`` selects channels of a label image that has a channel axis;
+        ``num_workers`` and ``progress`` are as in :meth:`write_image_region`.
         """
         from ..utils.write_label_region import write_label_region as _write_label_region
         return _write_label_region(
@@ -839,6 +907,10 @@ class ZarrManager(MicroscopeManager):
             group_name=group,
             downscale_factor=downscale_factor,
             aligned=aligned,
+            update_pyramid=update_pyramid,
+            c=c,
+            num_workers=num_workers,
+            progress=progress,
         )
 
     def subset_dataset(
@@ -993,8 +1065,10 @@ class ZarrManager(MicroscopeManager):
         the image already has (e.g. as ``allocate`` laid them out from a template).
         ``start_level`` (an index or a dataset path such as ``"1"``; default 0)
         and the levels above it are kept; the levels after it are rebuilt.
-        ``method`` is ``"mean"``, ``"nearest"`` or ``"mode"``;
-        ``None`` uses ``"nearest"`` for labels and ``"mean"`` otherwise. See
+        ``method`` is ``"mean"``, ``"nearest"`` or ``"mode"``; ``None`` uses the method
+        the image records, else ``"nearest"`` for labels and ``"mean"`` otherwise.
+        Channels of an intensity image whose display window is still the writer's
+        default (the whole dtype range) get one from the new coarsest level. See
         :func:`zarrsmith.utils.populate_pyramid.populate_pyramid` for the rest.
         The manager is re-read afterwards.
         """
@@ -1013,6 +1087,7 @@ class ZarrManager(MicroscopeManager):
             start_level=start_level,
             num_workers=num_workers,
             progress=progress,
+            display_windows=True,
         )
         self.read()
 
@@ -1161,8 +1236,8 @@ class ZarrManager(MicroscopeManager):
 
         Combines :meth:`estimate_chromatic_shift` (``estimate_kwargs``) and
         :meth:`apply_chromatic_shift`: the shift measured at ``timepoint`` is
-        applied to every timepoint. The estimate report is stored in the output
-        root attribute ``zarrsmith_chromatic_shift``.
+        applied to every timepoint. The estimate report is recorded in the output's
+        provenance, in the ``parameters`` of its "Correct chromatic shift" step.
         """
         from ..utils.output_path import output_refusal
 

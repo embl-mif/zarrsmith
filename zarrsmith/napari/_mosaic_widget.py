@@ -15,6 +15,7 @@ from qtpy.QtWidgets import QLabel, QPushButton, QVBoxLayout, QWidget
 from zarrsmith import mosaic_manager as mos
 from zarrsmith.mosaic_manager.fusion import ALL_TIMEPOINTS
 from zarrsmith.mosaic_manager.tile import series_keys
+from zarrsmith.utils.remote import is_remote, remote_name
 from ._batch_csv import append_batch_csv, same_path, split_zarr_name
 from ._layout import (compact_row, compose_dock, enable_drag_and_drop, make_button_holder, make_collapsible_toggle,
                       make_log_pane, make_section, make_title)
@@ -118,13 +119,17 @@ def field_summary(mosaic) -> str:
 def default_output(input_path: Path, projection: Optional[str], ds: Sequence[int],
                    field: Optional[str] = None) -> Path:
     """``<folder>/<name>_MIP_ds8-8.ome.zarr`` (projection) or ``<name>_3D_ds4-8-8.ome.zarr``,
-    with ``_<field>`` before the suffix when one ``field`` of several is fused."""
-    input_path = Path(input_path)
+    with ``_<field>`` before the suffix when one ``field`` of several is fused. Outputs are local:
+    the output of a remote input (``s3://...``) goes to the home folder."""
     if projection is None:
         kind = "3D_ds" + "-".join(str(v) for v in ds)
     else:
         kind = ("MIP" if projection == "max" else "SIP") + "_ds" + "-".join(str(v) for v in ds[1:])
     tag = f"_{field}" if field else ""
+    if is_remote(input_path):
+        name = split_zarr_name(remote_name(input_path))[1]  # tiles/ -> tiles, tile.ome.zarr -> tile
+        return Path.home() / f"{name}_{kind}{tag}.ome.zarr"
+    input_path = Path(input_path)
     if is_czi(input_path):  # next to the file
         return input_path.parent / f"{input_path.stem}_{kind}{tag}.ome.zarr"
     return input_path / f"{input_path.name}_{kind}{tag}.ome.zarr"
@@ -152,6 +157,30 @@ def output_for_drop(path: Path, current: Path) -> Path:
     return folder / name
 
 
+#: Output dtypes offered by the fusion widget ("auto": the tiles' dtype, float32 for blend=sum).
+OUT_DTYPES = ("auto", "uint8", "uint16", "uint32", "int32", "float32")
+#: The fuse_tiles arguments that are also planning arguments (the plan shown is the one fused).
+_PLAN_KEYS = ("channels", "projection", "blend", "ds", "skip", "crop", "out_dtype")
+
+
+def crop_from_text(text: Optional[str]) -> Optional[dict]:
+    """The fusion crop of a widget text such as ``"z=0:100;y=200:900"`` (output voxels, after the
+    read downsampling; the ``--subset`` z/y/x of ``zarrsmith fuse``): ``{"z": slice(0, 100), ...}``,
+    or ``None`` for an empty text. ``ValueError`` for anything else."""
+    import re
+
+    crop = {}
+    for part in re.split(r"[;,\s]+", str(text or "").strip()):
+        if not part:
+            continue
+        match = re.fullmatch(r"([zyxZYX])=(\d*):(\d*)", part)
+        if match is None:
+            raise ValueError(f"Crop {part!r}: use axis=start:stop with z, y or x, e.g. z=0:100;y=200:900.")
+        axis, start, stop = match.groups()
+        crop[axis.lower()] = slice(int(start) if start else None, int(stop) if stop else None)
+    return crop or None
+
+
 def fuse_kwargs(
     *,
     channels: Sequence[str],
@@ -168,6 +197,8 @@ def fuse_kwargs(
     channel_names: Optional[Sequence[str]] = None,
     channel_colors: Optional[Sequence[str]] = None,
     write_options: Optional[dict] = None,
+    crop: Optional[dict] = None,
+    out_dtype: Optional[str] = None,
 ) -> dict:
     """Map the fusion widget values onto :func:`~zarrsmith.mosaic_manager.fuse_tiles` arguments.
 
@@ -175,6 +206,8 @@ def fuse_kwargs(
     :data:`PYRAMID_METHODS` value (``"auto"``: the default of the data type),
     ``channel_names``/``channel_colors`` the output channels (``None`` or empty: the tile
     names and the default palette) and ``write_options`` those of :func:`write_options`.
+    ``crop`` is a :func:`crop_from_text` and ``out_dtype`` an :data:`OUT_DTYPES` value (``"auto"``:
+    not passed).
     Options left at ``None`` are not passed, so ``fuse_tiles`` uses its defaults.
     """
     kwargs = {
@@ -194,6 +227,10 @@ def fuse_kwargs(
         kwargs["channel_names"] = list(channel_names)
     if channel_colors:
         kwargs["channel_colors"] = list(channel_colors)
+    if crop:
+        kwargs["crop"] = crop
+    if out_dtype not in (None, "", "auto"):
+        kwargs["out_dtype"] = out_dtype
     kwargs.update(write_options or {})
     return kwargs
 
@@ -283,6 +320,7 @@ def run_fusion(mosaic, tiles, out, kwargs: dict, register: Optional[dict] = None
         path = mos.write_transforms(mos.default_transforms_path(out),
                                     mos.transforms_document(plan, tile_id=mosaic.tile_id, source=str(mosaic.path)))
         return path, registrations
+    kwargs = {"provenance": {"entry_point": "napari: Mosaic Fusion"}, **kwargs}
     return mos.fuse_tiles(tiles, out, **kwargs), registrations
 
 
@@ -523,7 +561,8 @@ def batch_row(*, input_path, microscope: str, output, values: dict, all_groups: 
     ``zarrsmith fuse`` default) when its value is missing: ``pyramid_z/y/x``
     (``downscale_factor``), ``pyramid_method`` (``method``, empty for ``"auto"``), ``ngff``
     (``zarr_format``), ``drop_singleton``, ``num_workers`` (empty for 0, automatic),
-    ``channel_names``/``channel_colors`` (lists), and ``layout``, a :func:`zarr_layout`
+    ``channel_names``/``channel_colors`` (lists), ``crop`` (``subset``, the crop text),
+    ``out_dtype`` (empty for ``"auto"``), and ``layout``, a :func:`zarr_layout`
     with ``shard_mb``: its chunks (``chunk_size``, in output axis order) and shards.
     """
     groups = list(values["groups"])
@@ -547,6 +586,8 @@ def batch_row(*, input_path, microscope: str, output, values: dict, all_groups: 
         "num_workers": str(num_workers) if num_workers > 0 else "",
         "channel_names": _join_names(values.get("channel_names") or ()),
         "channel_colors": " ".join(values.get("channel_colors") or ()),
+        "subset": str(values.get("crop") or "").strip(),
+        "out_dtype": "" if values.get("out_dtype") in (None, "", "auto") else str(values["out_dtype"]),
     }
     if layout is not None:
         sharded = layout["shards"] is not None
@@ -558,7 +599,7 @@ def batch_row(*, input_path, microscope: str, output, values: dict, all_groups: 
         })
     return {
         **zarr_columns,
-        "input": str(Path(input_path)),
+        "input": str(input_path) if is_remote(input_path) else str(Path(input_path)),
         "microscope": microscope,
         "output": str(Path(output)),
         "downsample": f"{values['ds_z']} {values['ds_y']} {values['ds_x']}",
@@ -714,9 +755,19 @@ def mosaic_widget():
                               "as in the images stitched by Harmony."},
     )
     def load_widget(microscope="luxendo", input_path: Path = Path(), flatfield: bool = True):
-        if not input_path or not (Path(input_path).is_dir() or (is_czi(input_path) and Path(input_path).is_file())):
+        # a remote address stays text: the FileEdit's Path turns s3://bucket into s3:/bucket
+        typed = load_widget.input_path.line_edit.value.strip()
+        if is_remote(typed):
+            if microscope != "zarr":
+                print(f"{typed} is a remote address: only folders of OME-Zarr stores (microscope 'zarr') "
+                      "are read remotely. Read raw acquisitions from a local or mounted folder.")
+                return
+            input_path = typed
+        elif not input_path or not (Path(input_path).is_dir() or (is_czi(input_path) and Path(input_path).is_file())):
             print("Select the acquisition folder or .czi file first.")
             return
+        else:
+            input_path = Path(input_path)
         _capture()
         print(f"Scanning {input_path} ...")
         reader = MOSAIC_READERS[microscope]
@@ -728,7 +779,7 @@ def mosaic_widget():
         def _done(mosaic):
             state["mosaic"] = mosaic
             state["flatfield"] = options.get("flatfield")
-            _populate(mosaic, Path(input_path))
+            _populate(mosaic, input_path)
             _busy(False)
             _release()
 
@@ -900,6 +951,11 @@ def mosaic_widget():
               "tooltip": "Downsampling of the tiles while they are read (each output voxel is the mean of a block)."},
         ds_y={"label": "Downsample Y", "min": 1, "max": 256, "value": 1},
         ds_x={"label": "Downsample X", "min": 1, "max": 256, "value": 1},
+        crop={"label": "Crop (z/y/x)", "widget_type": "LineEdit", "value": "",
+              "tooltip": "Part of the fused output to write, in output voxels (after the downsampling), e.g. "
+                         "z=0:100;y=200:900. Empty: all of it."},
+        out_dtype={"label": "Output dtype", "choices": list(OUT_DTYPES), "value": "auto",
+                   "tooltip": "auto: the tiles' dtype (float32 for blend sum). Labels need an integer dtype."},
         levels={"label": "Resolution levels", "min": 1, "max": 10, "value": 3,
                 "tooltip": "Number of pyramid levels of the output. Filled in as zarrsmith fuse chooses: "
                            "until no axis of the coarsest level is above 2048 voxels."},
@@ -975,6 +1031,8 @@ def mosaic_widget():
         ds_z=1,
         ds_y=1,
         ds_x=1,
+        crop="",
+        out_dtype="auto",
         levels=3,
         pyramid_method="auto",
         pyramid_z=2,
@@ -1007,15 +1065,20 @@ def mosaic_widget():
             print(f"Cannot use the transforms file: {e}")
             return
         tiles = picked_tiles(mosaic, select_tiles(mosaic, channels, groups, fields, cameras), _picked())
+        try:
+            crop_value = crop_from_text(crop)
+        except ValueError as e:
+            print(f"Cannot fuse: {e}")
+            return
         kwargs = fuse_kwargs(channels=channels, projection=projection, blend=blend, ds_z=ds_z,
                              ds_y=ds_y, ds_x=ds_x, levels=levels,
-                             workers=workers, overwrite=overwrite)
+                             workers=workers, overwrite=overwrite, crop=crop_value, out_dtype=out_dtype)
         skip = _skipped_tiles()
         kwargs["skip"] = skip
         kwargs.update(_time_options())
         kwargs.update(tile_id=mosaic.tile_id, source=str(mosaic.path))
         try:
-            plan = mos.plan_fusion(tiles, **{k: kwargs[k] for k in ("channels", "projection", "blend", "ds", "skip")},
+            plan = mos.plan_fusion(tiles, **{k: kwargs[k] for k in _PLAN_KEYS if k in kwargs},
                                    **_time_options())
         except ValueError as e:
             print(f"Cannot fuse: {e}")
@@ -1071,7 +1134,7 @@ def mosaic_widget():
         else:
             print(f"Fusing {len(plan.tiles)} tiles into {out}: {plan.summary()}")
             print(f"OME-Zarr {fuse_widget.ngff.value}: {layout_summary(plan.axes, plan.dtype, layout)}")
-        plan_kwargs = {k: kwargs[k] for k in ("channels", "projection", "blend", "ds", "skip")}
+        plan_kwargs = {k: kwargs[k] for k in _PLAN_KEYS if k in kwargs}
         plan_kwargs.update(_time_options())
         # all the tiles, not plan.tiles: skipped tiles and the reference timepoint set the geometry
         worker = _fuse_worker(mosaic, tiles, out, kwargs, register=register, transforms_only=transforms_only,
@@ -1131,6 +1194,8 @@ def mosaic_widget():
             blend=v["blend"],
             channels=list(v["channels"]),
             skip=_skipped_tiles(),
+            crop=crop_from_text(fuse_widget.crop.value),
+            out_dtype=None if fuse_widget.out_dtype.value == "auto" else fuse_widget.out_dtype.value,
             **_time_options(),
         )
 
@@ -1327,7 +1392,8 @@ def mosaic_widget():
             state["auto_output"] = new
 
     for name in ("channels", "groups", "cameras", "fields", "timepoints", "reference_timepoint", "tiles_to_fuse",
-                 "skip_all_channels", "projection", "blend", "ds_z", "ds_y", "ds_x", "transforms_file",
+                 "skip_all_channels", "projection", "blend", "ds_z", "ds_y", "ds_x", "crop", "out_dtype",
+                 "transforms_file",
                  "register_cameras", "register_model", "ngff", "chunk_auto", "chunk_mb", "chunk_z", "chunk_y",
                  "chunk_x", "shards", "shard_mb", "shard_exclude_axes", "workers"):
         getattr(fuse_widget, name).changed.connect(_update_plan)
@@ -1362,7 +1428,8 @@ def mosaic_widget():
         mosaic = state["mosaic"]
         values = {name: getattr(fuse_widget, name).value for name in
                   ("channels", "groups", "cameras", "fields", "projection", "blend", "ds_z", "ds_y", "ds_x",
-                   "levels", "workers", "overwrite", "transforms_only", "pyramid_method", "pyramid_z",
+                   "crop", "out_dtype", "levels", "workers", "overwrite", "transforms_only", "pyramid_method",
+                   "pyramid_z",
                    "pyramid_y", "pyramid_x", "ngff", "drop_singleton", "shard_mb", "num_workers")}
         values["transforms"] = fuse_widget.transforms_file.value
         if _register_shown():  # only for a mosaic with several cameras

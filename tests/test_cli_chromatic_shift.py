@@ -10,9 +10,17 @@ import pytest
 
 import zarrsmith.microscope_manager as mm
 from zarrsmith.cli import zarrsmith as cli
-from zarrsmith.utils.chromatic_shift import PROVENANCE_KEY
 
 from .test_chromatic_shift import SPACING, _expected_shifts, _synthetic_sample, _write_store
+
+def _shift_record(root):
+    """What the chromatic shift correction applied: the parameters of the last step of the output's history."""
+    from zarrsmith.utils.provenance import steps_of
+
+    step = steps_of(root)[-1]
+    assert step["name"] == "Correct chromatic shift"
+    return step["parameters"]
+
 
 
 @pytest.fixture(scope="module")
@@ -39,7 +47,7 @@ def test_estimate_and_correct(store, tmp_path, monkeypatch, capsys):
     shifts = json.loads(report.read_text())["shifts"]
     np.testing.assert_allclose(shifts, _expected_shifts(), atol=0.25 * SPACING[0])
     z = mm.ZarrManager(str(out))
-    assert z.root.attrs[PROVENANCE_KEY]["shifts"] == shifts
+    assert _shift_record(z.root)["shifts"] == shifts
     assert z.metadata["size"][0][1] == 48 + 5  # union: 3 planes below, 2 above
     assert "ch1: -5." in capsys.readouterr().out
 

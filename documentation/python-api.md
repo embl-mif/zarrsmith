@@ -10,10 +10,12 @@ import zarrsmith.microscope_manager as mm
 # Read a source dataset
 source = mm.ViventisManager("path/to/Position_1")
 
-# Build a pyramid in memory
+# Build a pyramid in memory (lazily: nothing is computed yet)
 source.build_pyramid(num_levels=3)
 
 # Export to OME-Zarr (default: NGFF v0.5 / zarr v3)
+# Level 0 is written first, then each coarser level from the one above it on disk;
+# see "Parallel writing" in Advanced writing options
 # An existing output is refused; see "Existing outputs" in Advanced writing options
 source.to_zarr("output.zarr")
 
@@ -110,7 +112,20 @@ z.write_image_region(
 )
 ```
 
-With `aligned=True`, `write_image_region` and `write_label_region` raise `ValueError` unless the region starts and ends on the shard grid (the chunk grid on zarr v2 or without shards) of every level they write. Only such regions are safe to write from several processes at once.
+`write_image_region` and `write_label_region` write through the engine every writer shares (see [Parallel writing](advanced.md#parallel-writing)): whole task blocks (shards, or groups of whole chunks without shards) on `num_workers` threads, and a dask array slab by slab within the memory budget, never computed whole. With `aligned=True`, they raise `ValueError` unless the region is whole *write blocks* (files: shards, or chunks on zarr v2 or without shards) of every level they write, i.e. starts and ends on their grid. Only such regions are safe to write from several processes at once.
+
+The data must fit the region at the level it is written to: the same number of axes as the image, and the shape of the selection there (a slice past the image edge is clipped, so 4 rows asked from row 14 of a 16-row image hold 2). Otherwise both raise `ValueError` naming the expected shape, and nothing is written. A coarser level of a pyramid given as a list that does not fit is skipped with a warning. `write_label_region` takes `c` for a label image that has a channel axis.
+
+By default both also refresh every other level of the pyramid from the region. With `update_pyramid=False` they write `level` only and leave the other levels untouched; `aligned=True` then checks that level alone. Use it to write many regions, possibly in parallel, into a store that already has all its levels, and build the coarser levels once at the end with `populate_pyramid`:
+
+```python
+z = mm.ZarrManager("prob.ome.zarr", mode="r+")    # e.g. allocated with the template's levels
+for region, block in tiles:                        # level-0 regions on the shard grid
+    z.write_image_region(block, aligned=True, update_pyramid=False, **region)
+z.populate_pyramid()                               # every coarser level, once
+```
+
+Refreshing the coarser levels per region is fine for a single edit, but a block of a coarse level spans many regions (parallel writers would rewrite the same files), and each region is downsampled without its neighbours, so a region whose start or size is not a multiple of the downscale factors gets misplaced or edge-padded pixels in the coarser levels.
 
 ## Read a region with a halo
 
@@ -169,11 +184,11 @@ for tile in plan.tiles:                        # in practice, one job per tile
 seg.populate_pyramid(num_levels=4, downscale_factor=(1, 1, 2, 2))  # e.g.; once every tile is written
 ```
 
-`allocate_kwargs` allocates **one level** (`num_levels=1`; pass another number, or `None` for the template's levels, to change it), and the pyramid is built once every tile is written: a block of a coarser level spans several tiles, so the tiles cannot write it in parallel, and `aligned=True` refuses a write to an output with more levels. Give `populate_pyramid` the source's factors (here not along z). [Notebook 12](https://github.com/embl-mif/zarrsmith/blob/main/examples/12_process_in_tiles.ipynb) runs this on synthetic data, and the variant with one store per tile stitched by `zarrsmith fuse-labels`.
+`allocate_kwargs` allocates **one level** (`num_levels=1`; pass another number, or `None` for the template's levels, to change it), and the pyramid is built once every tile is written: a block of a coarser level spans several tiles, so the tiles cannot write it in parallel, and `aligned=True` refuses a write to an output with more levels. To allocate every level up front, write the tiles with `update_pyramid=False`. Give `populate_pyramid` the source's factors (here not along z). [Notebook 12](https://github.com/embl-mif/zarrsmith/blob/main/examples/12_process_in_tiles.ipynb) runs this on synthetic data, and the variant with one store per tile stitched by `zarrsmith fuse-labels`.
 
-Only z, y and x are tiled. By default (`split="t"`) each write block holds one timepoint, so jobs can be split per tile and per timepoint: each writes `t=slice(k, k + 1)` with `aligned=True` and holds one timepoint of its tile in memory. A job writing every timepoint of its tile writes several whole blocks, which is safe too. `split=""` puts every timepoint of a tile in one block (fewer, larger files, but one job per tile); `split="tc"` also splits channels. `crop={"t": (0, 5)}` keeps part of `t`.
+Only z, y and x are tiled. By default (`split="t"`) each write block holds one timepoint, so jobs can be split per tile and per timepoint: each writes `t=slice(k, k + 1)` with `aligned=True` and holds one timepoint of its tile in memory. A job writing every timepoint of its tile writes several whole write blocks, which is safe too. `split=""` puts every timepoint of a tile in one write block (fewer, larger files, but one job per tile); `split="tc"` also splits channels. `crop={"t": (0, 5)}` keeps part of `t`.
 
-An axis without a tile size is not split: one tile spans the whole region of interest (`roi=`, the whole level by default). Tiles start every `stride = tile_size - overlap` pixels; each tile writes its *core*, from its start to the next tile's start, so cores cover the ROI once. `allocate_kwargs` makes the output's write block (the shard on zarr v3, with inner chunks dividing it; the chunk on zarr v2) equal to the stride on tiled axes and to the whole axis on the others, so each core is whole blocks and `aligned=True` passes. With `physical=True`, `roi`, `tile_size`, `overlap` and `halo` are in physical units. A last tile shorter than the halo (and than 2 pixels) is folded into the one before it.
+An axis without a tile size is not split: one tile spans the whole region of interest (`roi=`, the whole level by default). Tiles start every `stride = tile_size - overlap` pixels; each tile writes its *core*, from its start to the next tile's start, so cores cover the ROI once. `allocate_kwargs` makes the output's write block (the shard on zarr v3, with inner chunks dividing it; the chunk on zarr v2) equal to the stride on tiled axes and to the whole axis on the others, so each core is whole write blocks and `aligned=True` passes. With `physical=True`, `roi`, `tile_size`, `overlap` and `halo` are in physical units. A last tile shorter than the halo (and than 2 pixels) is folded into the one before it.
 
 ### Cut only when a tile would not fit
 
@@ -248,9 +263,9 @@ z.populate_pyramid(num_levels=4, method="mode")  # also group="labels/nuclei"
 z.populate_pyramid(num_levels=6, start_level=2)   # keep levels 0-2, rebuild 3-5 from level 2
 ```
 
-`method` is `"mean"`, `"nearest"` or `"mode"`; by default `"nearest"` for labels and `"mean"` otherwise. The lazy `build_pyramid` (what `zarrsmith convert` and the napari Convert widget use; `-me/--method` and *Downsampling* there) takes `method` too, with the same default, as does `fuse_tiles` (`pyramid_method`, which fills the levels in place like `populate_pyramid`). Every pyramid zarrsmith writes, and every image `allocate_zarr` creates, records its method in the `multiscales` `type` and `metadata` fields, as the NGFF spec recommends, and `write_image_region` / `write_label_region` refresh the coarser levels with that method, so data and level translations stay consistent. A store that records no method is refreshed with `"nearest"`, as before.
+`method` is `"mean"`, `"nearest"` or `"mode"`; by default the method the image records (`populate_pyramid`), else `"nearest"` for labels and `"mean"` otherwise. `ZarrManager.populate_pyramid` (and `zarrsmith pyramid`) also sets the display window of every channel still at the writer's default (the whole dtype range) from the new coarsest level. The lazy `build_pyramid` (what `zarrsmith convert` and the napari Convert widget use; `-me/--method` and *Downsampling* there) takes `method` too, with the same default, as does `fuse_tiles` (`pyramid_method`, which fills the levels in place like `populate_pyramid`). Every pyramid zarrsmith writes, and every image `allocate_zarr` creates, records its method in the `multiscales` `type` and `metadata` fields, as the NGFF spec recommends, and `write_image_region` / `write_label_region` refresh the coarser levels with that method (unless given `update_pyramid=False`), so data and level translations stay consistent. A store that records no method is refreshed with `"nearest"`, as before.
 
-A sharded level is built one inner chunk at a time, so each task holds one output shard plus one chunk's source window; the number of threads is limited to what fits in memory, sharded or not.
+A sharded level is built one inner chunk at a time, so each task holds one output shard plus one chunk's source window; no more tasks run at once than fit in the memory budget, sharded or not (see [Parallel writing](advanced.md#parallel-writing)).
 
 NGFF 0.6 stores can be read (axes from `coordinateSystems`, `scale`/`translation` from a `sequence`), but zarrsmith writes only 0.4 and 0.5: `populate_pyramid` and `create_empty_group` refuse a 0.6 store rather than mix versions, and `allocate_zarr` from a 0.6 template writes 0.5.
 
@@ -289,7 +304,7 @@ z.to_zarr("resampled.zarr")
 
 Images use linear interpolation, with anti-aliasing on the axes that shrink; labels use nearest neighbour. The pyramid is rebuilt with the same number of levels. `fast=True` reads images from the coarsest pyramid level still fine enough instead of level 0: much less data, but the result keeps the aliasing of that level.
 
-For large stores, `resample_to_zarr` computes one batch at a time, keeps the compression of the input, and fits the chunks and shards to each level. It is what [`zarrsmith resample`](cli.md) runs:
+For large stores, `resample_to_zarr` resamples level 0 in slabs of whole task blocks (shards, or groups of whole chunks without shards), each as large as the free memory allows, then builds the coarser levels from it with the input's factors and the image's downsampling method; it keeps the compression of the input and fits the chunks and shards to each level. It is what [`zarrsmith resample`](cli.md) runs:
 
 ```python
 z = mm.ZarrManager("input.zarr")
