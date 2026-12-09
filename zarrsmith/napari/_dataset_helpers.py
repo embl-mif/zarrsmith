@@ -37,7 +37,7 @@ def scale_for_axes(dataset, requested_axes):
 def units_kwargs(dataset, requested_axes):
     """``{"units": ...}`` for napari layers over ``requested_axes`` (empty if unavailable).
 
-    The ROI / Zrange / CropBox helper layers are scaled in physical units, so
+    The ROI / Zrange / Crop volume helper layers are scaled in physical units, so
     they need the same units as the image layers; otherwise napari warns
     "Inconsistent units across layers" and stops using units for rendering.
     """

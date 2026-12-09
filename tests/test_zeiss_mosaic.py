@@ -446,7 +446,7 @@ def test_converter_follows_the_scene(converter, czi_path, tmp_path):
     assert Path(convert.output_path.value) == typed
 
     load()
-    layer = next(l for l in converter.viewer.layers if l.name not in ("ROI", "Zrange"))
+    layer = next(l for l in converter.viewer.layers if l.name not in ("XY-ROI", "Zrange"))
     assert layer.data.shape[-1] == SIZE
     assert np.asarray(layer.data[0][0, 0]).max() == plane_value(1, 0, 0, 0, 0)
 

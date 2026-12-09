@@ -444,24 +444,17 @@ def convert_widget():
     viewer = current_viewer()
     
     def lock_roi_in_3d(event=None):
-        if "ROI" not in viewer.layers:
+        """In 3D the ROI rectangle cannot be drawn or dragged (napari edits shapes on a plane only);
+        the Z, Y and X range sliders still crop, and the crop box follows them."""
+        roi = helper_layer("roi")
+        if roi is None:
             return
-        if viewer.dims.ndisplay == 3:
-            viewer.layers["ROI"].editable = False
-            viewer.layers["ROI"].selectable = False
-            make_convert_widget.y_range.enabled = False
-            make_convert_widget.x_range.enabled = False
-        else:
-            viewer.layers["ROI"].editable = True
-            viewer.layers["ROI"].selectable = True
-            dataset = _state.get("dataset")
-            make_convert_widget.y_range.enabled = bool(dataset and _axis_index(dataset, "y") is not None)
-            make_convert_widget.x_range.enabled = bool(dataset and _axis_index(dataset, "x") is not None)
+        roi.editable = viewer.dims.ndisplay != 3
 
     def image_offset(n):
         """``translate`` of the last ``n`` (spatial) axes of the image layers in the viewer.
 
-        The ROI, Zrange and CropBox layers hold voxel indices of the dataset; they take
+        The ROI, range and Crop volume layers hold voxel indices of the dataset; they take
         the offset of the image layers so they sit on the image wherever it is placed
         (at its stage position by ``visualize()``, at 0 by napari-ome-zarr)."""
         from napari.layers import Image
@@ -471,54 +464,140 @@ def convert_widget():
                 return tuple(float(v) for v in layer.translate[-n:])
         return (0.0,) * n
 
-    def ensure_crop_layers(dataset):
+    def helper_layer(key):
+        """The ``roi``, ``range`` or ``box`` layer, or ``None`` once it left the viewer."""
+        layer = _layers.get(key)
+        return layer if layer is not None and layer in viewer.layers else None
+
+    def spatial_order():
+        """The spatial axes of the dataset in ``zyx`` order: the columns of the helper layers."""
+        dataset = _state.get("dataset")
+        if dataset is None:
+            return ""
         axes = _dataset_axes(dataset)
-        if "ROI" not in viewer.layers and {"y", "x"}.issubset(axes):
-            ymax = _axis_size(dataset, "y") - 1
-            xmax = _axis_size(dataset, "x") - 1
-            rect = np.array([
-                [0, 0],
-                [0, xmax],
-                [ymax, xmax],
-                [ymax, 0],
-            ])
+        return "".join(ax for ax in "zyx" if ax in axes)
+
+    def view_plane():
+        """``(plane, sliced)`` of the 2D view, as axis strings in ``zyx`` order.
+
+        napari lays the helper layers over the last world dimensions, so the spatial
+        axes of the dataset are the last world dimensions. ``plane`` holds the two axes
+        on screen (``"yx"``, ``"zx"`` once resliced to XZ, ...), ``sliced`` the spatial
+        axis the slider moves through (empty for a 2D dataset). ``None`` when the view
+        is not a plane of two spatial axes (time or channel on screen).
+        """
+        spatial = spatial_order()
+        ndim = viewer.dims.ndim
+        if len(spatial) < 2 or ndim < len(spatial):
+            return None
+        world = {ndim - len(spatial) + i: ax for i, ax in enumerate(spatial)}
+        shown = [world.get(int(d)) for d in viewer.dims.order[-2:]]
+        if None in shown:
+            return None
+        return "".join(ax for ax in spatial if ax in shown), "".join(ax for ax in spatial if ax not in shown)
+
+    def axis_max(axis):
+        return _axis_size(_state["dataset"], axis) - 1
+
+    def widget_range(axis):
+        """The ``(lo, hi)`` voxel range of ``axis`` in the widget, sorted and inside the image."""
+        lo, hi = getattr(make_convert_widget, f"{axis}_range").value
+        return tuple(sorted((clamp(lo, 0, axis_max(axis)), clamp(hi, 0, axis_max(axis)))))
+
+    def slice_index(layer, axis):
+        """Voxel index of ``axis`` at the slider position, in the data of ``layer``."""
+        spatial = spatial_order()
+        i = spatial.index(axis)
+        world = viewer.dims.ndim - len(spatial) + i
+        return int(np.floor((viewer.dims.point[world] - layer.translate[i]) / layer.scale[i] + 0.5))
+
+    def roi_rect(layer, plane, sliced, ranges):
+        """The ROI rectangle over ``ranges[a] x ranges[b]`` of the ``plane`` axes ``ab``.
+
+        In a 3D dataset the rectangle lies at the slider position of the ``sliced`` axis:
+        napari only shows a shape on its own plane.
+        """
+        spatial = spatial_order()
+        (a, b), ((a0, a1), (b0, b1)) = plane, (ranges[plane[0]], ranges[plane[1]])
+        rect = np.zeros((4, len(spatial)))
+        for k, (va, vb) in enumerate(((a0, b0), (a0, b1), (a1, b1), (a1, b0))):
+            rect[k, spatial.index(a)] = va
+            rect[k, spatial.index(b)] = vb
+            for c in sliced:
+                rect[k, spatial.index(c)] = slice_index(layer, c)
+        return rect
+
+    def set_roi(layer, rect):
+        """Show ``rect`` as the only ROI; the selected ROI stays selected."""
+        if len(layer.data) == 1 and np.array_equal(np.asarray(layer.data[0]), rect):
+            return
+        selected = set(layer.selected_data)
+        layer.data = [rect]
+        if selected and layer.mode == "select":
+            layer.selected_data = {0}
+
+    def range_points(layer, sliced, keep=True):
+        """The two range points: at both ends of the ``sliced`` range.
+
+        The other coordinates are kept (``keep``) or set to the middle of the crop, so
+        the points sit inside the ROI of the plane on screen.
+        """
+        spatial = spatial_order()
+        prev = np.asarray(layer.data, dtype=float)
+        points = np.zeros((2, len(spatial)))
+        for i, ax in enumerate(spatial):
+            if ax == sliced:
+                points[:, i] = widget_range(ax)
+            elif keep and prev.shape == points.shape:
+                points[:, i] = prev[:, i]
+            else:
+                points[:, i] = sum(widget_range(ax)) // 2
+        return points
+
+    def ensure_crop_layers(dataset):
+        spatial = spatial_order()
+        if helper_layer("roi") is None and len(spatial) >= 2:
+            # the whole Y x X plane; follow_view puts it on the plane on screen
+            rect = np.zeros((4, len(spatial)))
+            rect[:, -2:] = [[0, 0], [0, axis_max("x")], [axis_max("y"), axis_max("x")], [axis_max("y"), 0]]
             layer = viewer.add_shapes(
                 data=rect,
                 shape_type="rectangle",
-                name="ROI",
+                name="XY-ROI",  # follow_view names it after the plane on screen
                 edge_color="orange",
                 face_color="transparent",
                 edge_width=10,
-                ndim=2,
-                scale=_scale_for_axes(dataset, "yx"),
-                translate=image_offset(2),
-                **_units_kwargs(dataset, "yx"),
+                ndim=len(spatial),
+                scale=_scale_for_axes(dataset, spatial),
+                translate=image_offset(len(spatial)),
+                **_units_kwargs(dataset, spatial),
             )
             layer.mode = "add_rectangle"
+            _layers["roi"] = layer
 
-        if "Zrange" not in viewer.layers and {"z", "y", "x"}.issubset(axes):
-            points = np.array([
-                [0, _axis_size(dataset, "y") // 2, _axis_size(dataset, "x") // 2],
-                [_axis_size(dataset, "z") - 1, _axis_size(dataset, "y") // 2, _axis_size(dataset, "x") // 2],
-            ])
+        if helper_layer("range") is None and spatial == "zyx":
+            # the points are set by follow_view; the layer is named after the axis they crop.
+            # Hidden: the range slider crops that axis; show the layer to set it by moving the points.
             layer = viewer.add_points(
-                data=points,
+                data=np.zeros((2, 3)),
                 name="Zrange",
                 face_color="lime",
                 size=20,
                 ndim=3,
+                visible=False,
                 **points_projection_kwargs(),
                 scale=_scale_for_axes(dataset, "zyx"),
                 translate=image_offset(3),
                 **_units_kwargs(dataset, "zyx"),
             )
             layer.mode = "add"
+            _layers["range"] = layer
 
-        if "CropBox" not in viewer.layers and {"z", "y", "x"}.issubset(axes):
+        if helper_layer("box") is None and spatial == "zyx":
             layer = viewer.add_shapes(
                 data=np.empty((0, 2, 3)),
                 shape_type="polygon",
-                name="CropBox",
+                name="Crop volume",
                 edge_color="cyan",
                 face_color="transparent",
                 ndim=3,
@@ -526,44 +605,79 @@ def convert_widget():
                 translate=image_offset(3),
                 **_units_kwargs(dataset, "zyx"),
             )
-            layer.editable = False          # prevents adding/moving/editing shapes
-            layer.selectable = False        # prevents selecting the shape
-            layer.mode = "pan_zoom"         # ensures no shape tool is active
+            lock_layer(layer)
+            # napari makes a Shapes layer editable again whenever the view goes back to 2D:
+            # lock it again, so only the ROI and the range sliders change the crop volume
+            layer.events.editable.connect(lambda event=None, layer=layer: lock_layer(layer))
+            layer.events.mode.connect(lambda event=None, layer=layer: lock_layer(layer))
             layer.opacity = 0.7
             layer.edge_width = 2
             layer.blending = "additive"
+            _layers["box"] = layer
+
+    def lock_layer(layer):
+        """No drawing, selecting, editing or transform tool on ``layer``: its edit buttons are disabled."""
+        if layer.editable:
+            layer.editable = False
+        if str(layer.mode) != "pan_zoom":
+            layer.mode = "pan_zoom"
 
     def update_3d_box():
-        if any(name not in viewer.layers for name in ("ROI", "Zrange", "CropBox")):
+        """Draw the crop box from the Z, Y and X ranges (napari turns it with the view)."""
+        box = helper_layer("box")
+        if box is None or _state.get("dataset") is None:
             return
-        roi_layer = viewer.layers["ROI"]
-        zrange_layer = viewer.layers["Zrange"]
-        if len(roi_layer.data) == 0 or len(zrange_layer.data) < 2:
-            return
-        zvals = [d[0] for d in zrange_layer.data]
-
-        zrange = list(zvals[:2])
-
-        roi = [list(r) for r in roi_layer.data[0]]
-
+        (z0, z1), (y0, y1), (x0, x1) = (widget_range(ax) for ax in "zyx")
+        roi = [[y0, x0], [y0, x1], [y1, x1], [y1, x0]]
         polygon = [
-            [[zrange[0]] + roi[0], [zrange[0]] + roi[1], [zrange[0]] + roi[2], [zrange[0]] + roi[3]],
-            [[zrange[1]] + roi[0], [zrange[1]] + roi[1], [zrange[1]] + roi[2], [zrange[1]] + roi[3]],
-            [[zrange[0]] + roi[0], [zrange[1]] + roi[0], [zrange[1]] + roi[1], [zrange[0]] + roi[1]],
-            [[zrange[0]] + roi[0], [zrange[1]] + roi[0], [zrange[1]] + roi[3], [zrange[0]] + roi[3]],
-            [[zrange[0]] + roi[1], [zrange[1]] + roi[1], [zrange[1]] + roi[2], [zrange[0]] + roi[2]],
-            [[zrange[0]] + roi[3], [zrange[1]] + roi[3], [zrange[1]] + roi[2], [zrange[0]] + roi[2]],
+            [[z0] + roi[0], [z0] + roi[1], [z0] + roi[2], [z0] + roi[3]],
+            [[z1] + roi[0], [z1] + roi[1], [z1] + roi[2], [z1] + roi[3]],
+            [[z0] + roi[0], [z1] + roi[0], [z1] + roi[1], [z0] + roi[1]],
+            [[z0] + roi[0], [z1] + roi[0], [z1] + roi[3], [z0] + roi[3]],
+            [[z0] + roi[1], [z1] + roi[1], [z1] + roi[2], [z0] + roi[2]],
+            [[z0] + roi[3], [z1] + roi[3], [z1] + roi[2], [z0] + roi[2]],
         ]
-
-        viewer.layers["CropBox"].data = polygon
-        viewer.layers["CropBox"].refresh()
+        box.data = polygon
+        box.refresh()
 
     def clamp(v, vmin, vmax):
         return int(max(vmin, min(v, vmax)))
 
+    def follow_view(event=None, *, force=False):
+        """Put the ROI and the range points on the plane on screen.
+
+        The ROI crops the two axes on screen (Y and X; Z and X once resliced to XZ;
+        ...), the range points the axis the slider moves through. A slider move only
+        carries the ROI along, so it stays on the plane shown.
+        """
+        if _state.get("dataset") is None:
+            return
+        view = view_plane()
+        roi, points = helper_layer("roi"), helper_layer("range")
+        if roi is not None and (view is None or _state.get("plane") is None):
+            # hidden while time or channel is on screen; a layer the user hid stays hidden otherwise
+            roi.visible = view is not None
+        if view is None:
+            if points is not None:
+                points.visible = False  # shown again only by the user
+            _state["plane"] = None
+            return
+        plane, sliced = view
+        moved_plane = force or view != _state.get("plane")
+        _state["plane"] = view
+        if moved_plane and roi is not None:
+            roi.name = f"{plane[::-1].upper()}-ROI"  # XY-ROI, XZ-ROI or YZ-ROI
+        if moved_plane and points is not None and sliced:
+            points.name = f"{sliced.upper()}range"
+            _syncing["z"] = True
+            try:
+                points.data = range_points(points, sliced, keep=False)
+            finally:
+                _syncing["z"] = False
+        widget_to_roi(box=moved_plane)  # a slider move leaves the crop box as it is
 
     def roi_to_widget(event=None):
-        """Sync the ROI layer to the Y/X ranges once a rectangle is drawn, moved or resized.
+        """Sync the ROI layer to the ranges of the plane on screen once a rectangle is drawn, moved or resized.
 
         Only one ROI is kept: a newly drawn rectangle replaces the previous one, and the
         layer then switches to select mode so the next drag moves that rectangle (its
@@ -576,35 +690,30 @@ def convert_widget():
         _syncing["roi"] = True
 
         try:
-            if "ROI" not in viewer.layers:
-                return
-            layer = viewer.layers["ROI"]
-            if layer is None or len(layer.data) == 0:
+            layer = helper_layer("roi")
+            view = view_plane()
+            if layer is None or len(layer.data) == 0 or view is None:
                 return  # ROI deleted: the ranges stay as they are
+            plane, sliced = view
+            spatial = spatial_order()
 
             drawn = action == "added"
             vertices = np.asarray(layer.data[-1], dtype=float)
-            dataset = _state["dataset"]
-            y_max = _axis_size(dataset, "y") - 1
-            x_max = _axis_size(dataset, "x") - 1
 
             # A move keeps the size of the ROI the widget holds; a drawn or resized one is clipped.
             spans = {}
-            for i, (axis, vmax) in enumerate((("y", y_max), ("x", x_max))):
-                lo, hi = float(vertices[:, i].min()), float(vertices[:, i].max())
+            for axis in plane:
+                column = vertices[:, spatial.index(axis)]
+                lo, hi = float(column.min()), float(column.max())
                 previous = getattr(make_convert_widget, f"{axis}_range").value
                 old_size = int(previous[1]) - int(previous[0])
                 new_size = int(np.floor(hi + 0.5)) - int(np.floor(lo + 0.5))
                 moved = not drawn and new_size == old_size
-                spans[axis] = _fit_span(lo, hi, vmax, size=old_size if moved else None)
-            (y0, y1), (x0, x1) = spans["y"], spans["x"]
+                spans[axis] = _fit_span(lo, hi, axis_max(axis), size=old_size if moved else None)
 
-            rect = np.array([[y0, x0], [y0, x1], [y1, x1], [y1, x0]])
-            if len(layer.data) > 1 or not np.array_equal(np.asarray(layer.data[0]), rect):
-                layer.data = [rect]
-
-            make_convert_widget.y_range.value = (y0, y1)
-            make_convert_widget.x_range.value = (x0, x1)
+            set_roi(layer, roi_rect(layer, plane, sliced, spans))
+            for axis in plane:
+                getattr(make_convert_widget, f"{axis}_range").value = spans[axis]
 
             update_3d_box()
         finally:
@@ -613,112 +722,85 @@ def convert_widget():
         if drawn:
             # After napari finishes the drawing: drag now moves the ROI just drawn.
             def _select_roi():
-                if "ROI" in viewer.layers and viewer.layers["ROI"].editable:
-                    roi = viewer.layers["ROI"]
+                roi = helper_layer("roi")
+                if roi is not None and roi.editable:
                     roi.mode = "select"
                     roi.selected_data = {0} if len(roi.data) else set()
 
             QTimer.singleShot(0, _select_roi)
 
     def zpoints_to_widget(event=None):
+        """Sync the range points to the range of the axis the slider moves through."""
         if _syncing["z"]:
             return
         _syncing["z"] = True
-        
+
         try:
-            if "Zrange" not in viewer.layers:
+            layer = helper_layer("range")
+            view = view_plane()
+            if layer is None or len(layer.data) < 2 or view is None or len(view[1]) != 1:
                 return
-            layer = viewer.layers["Zrange"]
-            if layer is None or len(layer.data) < 2:
-                return
+            axis = view[1]
+            column = spatial_order().index(axis)
+            ends = sorted(clamp(np.floor(p[column] + 0.5), 0, axis_max(axis)) for p in layer.data[:2])
 
-            zs = sorted(int(p[0]) for p in layer.data[:2])
-
-            make_convert_widget.z_range.value = (zs[0], zs[1])
+            getattr(make_convert_widget, f"{axis}_range").value = (ends[0], ends[1])
 
             update_3d_box()
         finally:
             _syncing["z"] = False
 
-    def widget_to_roi(event=None):
+    def widget_to_roi(event=None, *, box=True):
         if _syncing["roi"]:
             return
         _syncing["roi"] = True
 
-        try:    
-            if "ROI" not in viewer.layers:
+        try:
+            layer = helper_layer("roi")
+            view = view_plane()
+            if layer is None or view is None or _state.get("dataset") is None:
                 return
-            layer = viewer.layers["ROI"]
+            plane, sliced = view
+            set_roi(layer, roi_rect(layer, plane, sliced, {ax: widget_range(ax) for ax in plane}))
 
-            dataset = _state["dataset"]
-            b = {
-                "y_max": _axis_size(dataset, "y") - 1,
-                "x_max": _axis_size(dataset, "x") - 1,
-            }
-
-            y0 = clamp(make_convert_widget.y_range.value[0], 0, b["y_max"])
-            y1 = clamp(make_convert_widget.y_range.value[1], 0, b["y_max"])
-            x0 = clamp(make_convert_widget.x_range.value[0], 0, b["x_max"])
-            x1 = clamp(make_convert_widget.x_range.value[1], 0, b["x_max"])
-
-            y0, y1 = sorted([y0, y1])
-            x0, x1 = sorted([x0, x1])
-
-            rect = np.array([
-                [y0, x0],
-                [y0, x1],
-                [y1, x1],
-                [y1, x0],
-            ])
-
-            layer.data = [rect]
-
-            update_3d_box()
+            if box:
+                update_3d_box()
         finally:
             _syncing["roi"] = False
-    
+
     def widget_to_zpoints(event=None):
         if _syncing["z"]:
             return
         _syncing["z"] = True
-        
+
         try:
-            if "Zrange" not in viewer.layers:
+            layer = helper_layer("range")
+            view = view_plane()
+            if layer is None or view is None or len(view[1]) != 1:
                 return
-            layer = viewer.layers["Zrange"]
-
-            z0 = make_convert_widget.z_range.value[0]
-            z1 = make_convert_widget.z_range.value[1]
-
-            prev_points = layer.data
-
-            points = np.array([
-                [z0, prev_points[0,1], prev_points[0,2]],
-                [z1, prev_points[1,1], prev_points[1,2]],
-            ])
-
-            layer.data = points
+            points = range_points(layer, view[1])
+            if not np.array_equal(np.asarray(layer.data), points):
+                layer.data = points
 
             update_3d_box()
         finally:
             _syncing["z"] = False
-        
+
     def keep_two_zpoints(event=None):
         if _syncing["z"]:
             return
         _syncing["z"] = True
-        
+
         try:
-            if "Zrange" not in viewer.layers:
-                return
-            layer = viewer.layers["Zrange"]
-            if len(layer.data) > 2:
+            layer = helper_layer("range")
+            if layer is not None and len(layer.data) > 2:
                 layer.data = layer.data[-2:]
         finally:
             _syncing["z"] = False
 
-    _state = {"dataset": None, "auto_output": None}
+    _state = {"dataset": None, "auto_output": None, "plane": None}
     _syncing = {"roi": False, "z": False}
+    _layers = {}  # the helper layers: "roi", "range" (named Zrange, Yrange or Xrange) and "box"
 
 
     @magicgui(
@@ -753,21 +835,20 @@ def convert_widget():
         # initialize ROI to full image when spatial axes are available
         ensure_crop_layers(dataset)
 
-        widget_to_roi()
-        widget_to_zpoints()
-        update_3d_box()
+        _state["plane"] = None
+        follow_view(force=True)  # the ROI and range points on the plane on screen, and the crop box
+        lock_roi_in_3d()
 
-        if "ROI" in viewer.layers:
+        roi = helper_layer("roi")
+        if roi is not None:
             # Draw the ROI first; once drawn, the layer switches to select mode to drag it.
-            viewer.layers["ROI"].mode = "add_rectangle"
-            viewer.layers["ROI"].events.data.connect(roi_to_widget)
-            make_convert_widget.y_range.changed.connect(widget_to_roi)
-            make_convert_widget.x_range.changed.connect(widget_to_roi)
+            roi.mode = "add_rectangle"
+            roi.events.data.connect(roi_to_widget)
 
-        if "Zrange" in viewer.layers:
-            viewer.layers["Zrange"].events.data.connect(keep_two_zpoints)
-            viewer.layers["Zrange"].events.data.connect(zpoints_to_widget)
-            make_convert_widget.z_range.changed.connect(widget_to_zpoints)
+        points = helper_layer("range")
+        if points is not None:
+            points.events.data.connect(keep_two_zpoints)
+            points.events.data.connect(zpoints_to_widget)
 
     enable_drag_and_drop(make_visualize_widget.input_path)
     # ---
@@ -1349,7 +1430,13 @@ def convert_widget():
     make_visualize_widget.scene_index.enabled = False
     _set_convert_enabled(False)
     viewer.dims.events.ndisplay.connect(lock_roi_in_3d)
-    # lock_roi_in_3d()
+    # reslicing (XZ, YZ) or transposing the view moves the ROI and range points to the new plane;
+    # a slider move carries the ROI along so it stays on the plane shown
+    viewer.dims.events.order.connect(follow_view)
+    viewer.dims.events.point.connect(follow_view)
+    for axis in "zyx":
+        getattr(make_convert_widget, f"{axis}_range").changed.connect(widget_to_roi)
+        getattr(make_convert_widget, f"{axis}_range").changed.connect(widget_to_zpoints)
 
     def sync_single_z(checked):
         dataset = _state.get("dataset")

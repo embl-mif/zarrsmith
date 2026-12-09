@@ -17,6 +17,8 @@ The widgets are built to be docked on any side of the napari window, or floated,
 - The output field is empty until a dataset is loaded. The output is then named after the input, with the scene for a file with several (`scan_TR1.zarr`, `scan_P1.zarr`), and with the region once you crop it: every cropped axis and a channel subset are added, as inclusive voxel indices (`scan_TR1_c1_z10-50_y100-611_x200-711.zarr`). It follows the scene, the ROI and the ranges until you type your own path. **Convert to zarr** refuses an output that already exists unless **Overwrite output** is ticked. Changing the scene reloads the dataset and resets the ranges and channels; click **Visualize in napari** to see it.
 - Above the button, a line recaps the output at full resolution and follows the T/Z/Y/X ranges, the selected channels and **Drop singleton axes**, for example `3 t x 2 ch x 120 x 1024 x 1024 px (tczyx), 1.51 GB, voxel 2 x 0.65 x 0.65 micrometer`. The size is uncompressed, so the files on disk are usually smaller.
 - The ROI layer holds one rectangle. Draw it, and the layer switches to select mode: dragging the rectangle then moves it at the same size (it stops at the image edge), and its handles resize it. To convert or batch several regions of one size, draw once, click **Convert to zarr** or **Append to batch CSV**, drag the rectangle, and click again. Drawing a new rectangle (rectangle tool) replaces the old one.
+- The ROI crops the two axes on screen and is named after them (`XY-ROI`); the third axis, which napari's slider moves through, is cropped with its range slider in the widget. Reslice the view with napari's roll or transpose buttons to see the XZ or YZ plane: the ROI becomes `XZ-ROI` (or `YZ-ROI`), crops Z and X (or Z and Y), and follows the slider. The range points (the `Zrange` layer, `Yrange` or `Xrange` once resliced) are hidden; show the layer to set that range by moving its two points. With time or channel on screen, the ROI is hidden.
+- In 3D view the **Z**, **Y** and **X range** sliders crop all three axes, and the `Crop volume` layer shows the result. That layer is locked: only the ROI and the range sliders change it. The ROI cannot be drawn or dragged in 3D (napari edits shapes on a plane only): switch back to 2D to draw it.
 - The batch CSV field starts empty and is never filled in for you. **Choose file** opens a save dialog: browse to a folder and type a name (a `.csv` suffix is added if missing), or pick an existing CSV to append to. When a row of the CSV already writes to the same output, **Append to batch CSV** asks whether to add the row anyway; the question names that row and the settings that differ from it, and on Yes the new row writes to the next free name (`_1`, `_2`, ...). The Mosaic Fusion widget does the same.
 - The log is a separate pane under a drag handle: drag it taller to see more lines, or shorter to give room to the parameters. Progress bars update a single line instead of filling the log.
 
@@ -104,3 +106,45 @@ Then:
 
 - **Write whole image** writes the labels of every level of the image, and **Write the view** those of the visible region, placed at its position, to **Output**, exactly as `zarrsmith threshold` (and `-roi`) does; the threshold used is recorded in the output.
 - **Command** is the `zarrsmith threshold` command with these settings (with *Command for the view*, its `-roi`); **Copy** puts it on the clipboard. In a pipeline the same settings are `otsu_channel`, `otsu_resolution_level` and `otsu_multiplier`.
+
+## MIF Public Datasets
+
+`Plugins > ZarrSmith > MIF Public Datasets` opens the public OME-Zarr datasets of the EMBL Barcelona Mesoscopic Imaging Facility (MIF), from its mesoscopic-imaging collection (<https://mif-hd.buckets.embl.de/mesoscopic-imaging>), straight from the internet. A note at the top of the widget says where the datasets come from.
+
+- **The list is read on the spot.** When the widget opens, it reads the list of the bucket and opens the dropdown for you to choose from. Every time you click the dropdown, the list is read again, so a dataset added to the bucket appears at once, without updating ZarrSmith or restarting napari. Every top-level `*.zarr` folder of the bucket is a dataset.
+- **Choosing a dataset shows it**: its full address (with a **Copy** button, to open it elsewhere, e.g. `zarrsmith ... -i <address>`) and a panel with its metadata: channels and their colours, size in voxels, voxel size, physical extent, pyramid levels, data type and uncompressed size, chunks and shards, OME-Zarr version, and the software that made it. Only the metadata is read (a few kB).
+- **Open in viewer** adds it with one layer per channel, in the colours and contrast stored in the file. napari then downloads only the tiles of the resolution level it shows, as you pan and zoom. Nothing is saved to disk.
+- **Without an internet connection**, or when the server cannot be reached, the widget shows a warning and downloads nothing; click the dropdown to try again once you are back online.
+
+### Credits of a dataset
+
+The metadata panel starts with the credits of the dataset, when its root `zarr.json` has them: the lab, the people of the project, who acquired the data, the microscope and objective used, and the sample and its preparation. Names with an ORCID link to the ORCID record. The credits are a `credits` attribute next to `ome` (not inside it: `ome` holds the OME-Zarr metadata only). ZarrSmith keeps this attribute when it writes a new image from the dataset.
+
+```json
+{
+  "zarr_format": 3,
+  "node_type": "group",
+  "attributes": {
+    "ome": { "...": "unchanged" },
+    "credits": {
+      "lab": {"name": "Lab name", "institute": "Institute", "head": "PI name"},
+      "project": {
+        "people": [
+          {"name": "Person name", "orcid": "https://orcid.org/0000-0000-0000-0000", "role": "Investigation"},
+          {"name": "Person name", "role": "Sample preparation"}
+        ]
+      },
+      "acquisition": {
+        "acquired_by": [{"name": "Person name", "orcid": "0000-0000-0000-0000"}],
+        "microscope": {"name": "Microscope name", "type": "Light-sheet", "manufacturer": "Manufacturer"},
+        "objective": {"magnification": 4, "numerical_aperture": 0.28, "immersion": "air"}
+      },
+      "sample": {"organism": "Mus musculus", "preparation": "BABB clearing"}
+    }
+  }
+}
+```
+
+Each person is an object (`name`, and optional `orcid` and `role`) or a plain name; `lab` and `microscope` may also be plain names, `objective` a plain magnification (`4`), and `sample` a plain organism. Every field is optional. More fields (license...) can sit in `credits`: the panel shows the ones above.
+
+To start napari with the widget already docked: `napari -w zarrsmith "MIF Public Datasets"`.
