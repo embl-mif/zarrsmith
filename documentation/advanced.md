@@ -52,7 +52,8 @@ dataset.to_zarr("out.zarr", shards=(1, 1, 8, 2160, 4096))
 zarrsmith convert -i INPUT -m opera -z OUT.zarr -sh auto -stm 256 -sea t c   # or: -sh none to disable
 ```
 
-- `shards="auto"` picks a shard shape per pyramid level and leaves small levels unsharded.
+- `shards="auto"` picks a shard shape per pyramid level and leaves small levels unsharded. For a pyramid made by `build_pyramid` (always the case with `zarrsmith convert` and the napari converter), this applies to level 0; each coarser level takes level 0's chunk and shard layout, with the chunks adjusted to divide the level evenly (e.g. 255 instead of 256 pixels) and shards of at most as many chunks as level 0's, as `zarrsmith pyramid` and `fuse` do (see [Parallel writing](#parallel-writing)).
+- `chunks` (or `--chunk_size`) is likewise exact on level 0 of such a pyramid and adjusted on the coarser levels.
 - `shard_exclude_axes` lists axes that `"auto"` never merges chunks along. It defaults to `t c`, so each timepoint and channel stays in its own shard. Use `none` (CLI/CSV) or `()` (Python) to allow every axis to merge. An explicit shard shape is always used exactly as given.
 - `shard_target_mb` is the largest uncompressed size of a shard: `"auto"` groups as many whole chunks as fit within it, so a shard is never larger (e.g. 500 MB for a 512 MB target with 4 MB chunks). The default is 512 MB (256 MB for fusion). Larger shards mean fewer files but more memory per write thread (see below).
 
@@ -99,17 +100,32 @@ dataset.to_zarr("out.zarr", num_workers=4)
 zarrsmith convert -i INPUT -m opera -z OUT.zarr -nw 4
 ```
 
-How it works:
+The share of the free memory the writes may use is half by default. Change it for every write of a run with `--memory_fraction` (`-mf`), or of a Python session with `zarrsmith.utils.ngff.set_memory_fraction(0.8)` or the `ZARRSMITH_MEMORY_FRACTION` environment variable (worker processes inherit it):
 
-- **Sharded levels** are written one whole shard per task, so threads never touch the same file and no locking is needed. Each thread holds one shard in memory, so the thread count is automatically reduced to fit in about half of the free RAM, and a warning is shown if that limits parallelism. If it does, use smaller shards (a lower `shard_target_mb`).
-- **All pyramid levels are written in a single pass**, so the source data is read once instead of once per level. This matters most for slow sources such as files on a network drive.
+```console
+zarrsmith convert -i INPUT -m opera -z OUT.zarr -mf 0.8
+```
+
+How it works. Every writer (convert and `to_zarr`, `write_image_region` / `write_label_region`, fuse and fuse-labels, `zarrsmith pyramid`, resample, chromatic shift) writes through the same engine, `zarrsmith.utils.block_writer`, with the same rules:
+
+- **Whole blocks**: a task stores whole write blocks (shards or, without shards, whole chunks grouped up to `shard_target_mb`), so threads and processes never touch the same file and no locking is needed. A region off the block grid is cut along it.
+- **One memory budget**: the work in flight may use half of the free memory (`--memory_fraction` / `ZARRSMITH_MEMORY_FRACTION` change the share), within the job's limit when it runs under Slurm (`--mem`) or in a container. The free memory is read again as the work goes on, and the estimate of what the work holds is corrected by the memory it is measured to use.
+- **Level 0** is written through the region writer, from its source, in slabs (below). Fusion writes it region by region instead: each region is one task, and as many run at once, in worker processes, as fit in the budget.
+- **The coarser levels** are built from the level above them on disk, one shard (or chunk) per task, as many at once as fit in the budget, as [`zarrsmith pyramid`](cli.md) does. Resample and chromatic shift build them this way too, from their new level 0, with the input's factors and the image's downsampling method.
+
+Slabs:
+
+- **Level 0 is written in slabs as large as the free memory allows**: a slab is a box of whole write blocks (shards or, without shards, whole chunks grouped up to `shard_target_mb`), written in one dask pass on all threads. Each task assembles one block from the source and writes it as a whole file, so threads never touch the same file and no locking is needed. Within a slab every source chunk is read once, even if it straddles several blocks; only chunks crossing a slab border are read again. A level that fits in memory is a single slab.
+- **Memory is checked before every slab**: one dask pass reads source chunks ahead of the blocks that need them and, when the chunks do not line up with the blocks, holds them until every such block is written. Over a whole level of a few TB this would exceed the RAM of even a large server. So before each slab ZarrSmith reads the free RAM again, within the job's limit when it runs under Slurm (`--mem`) or in a container. A slab whose estimated peak (the source it reads, plus the blocks being assembled and encoded) is more than the budget is halved, z first, then y and x, down to one block. The first slab of a level gets half of the budget (a quarter of the free RAM by default), and the memory it actually used corrects the estimate for the next slabs. If a slab still runs out of memory it is halved and written again. With little memory, slabs shrink to single blocks, and a warning is shown if even one block does not fit: use smaller shards (a lower `shard_target_mb`).
+- **A pyramid made by `build_pyramid` is written as the fusion writes one**: level 0 first, then each coarser level from the level above it on disk. The source is read for level 0 only, which matters most for slow sources such as files on a network drive.
+- **Levels supplied by the reader** (a file that already holds a pyramid, read without `build_pyramid`) and levels given one `chunks` or `shards` shape each are written as given, each from its own source, in slabs.
 - With `compute=False`, `to_zarr` returns the unevaluated dask tasks instead of writing, and `num_workers` does not apply: you run them with your own scheduler.
 
 Writing speed is also bounded by how fast the source can be read and decoded, which `num_workers` does not change.
 
 ## Progress bar
 
-`to_zarr` shows a [tqdm](https://tqdm.github.io/) progress bar (in a terminal or a notebook) while the arrays are written, labelled with the dataset being written (`raw`, a group or a label). The CLI shows it too. All pyramid levels of a dataset share one bar, because they are computed in a single pass.
+`to_zarr` shows a [tqdm](https://tqdm.github.io/) progress bar (in a terminal or a notebook) while the arrays are written, labelled with the dataset being written (`raw`, a group or a label). The CLI shows it too. It shows the share of the level written, so it moves while a slab is computed. A pyramid made by `build_pyramid` shows one bar for level 0, then one per coarser level; levels written as given share one bar.
 
 ```python
 dataset.to_zarr("out.zarr")                    # progress bar on (default)

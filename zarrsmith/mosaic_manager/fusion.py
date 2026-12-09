@@ -31,6 +31,7 @@ from __future__ import annotations
 
 import dataclasses
 import contextlib
+import functools
 import hashlib
 import itertools
 import json
@@ -39,8 +40,6 @@ import math
 import os
 import shutil
 import warnings
-from collections import deque
-from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 from concurrent.futures.process import BrokenProcessPool
 from dataclasses import dataclass
 from pathlib import Path
@@ -59,6 +58,8 @@ from ..utils.output_path import has_content, has_zarr_name, output_refusal
 from ..utils.populate_pyramid import populate_pyramid
 from ..utils.remote import refuse_remote_output
 from ..utils.to_zarr import _drop_axes_from_config_shapes
+from ..utils.write_image_region import write_image_region
+from ..utils.write_label_region import write_label_region
 from ..utils.display_window import (DISPLAY_PERCENTILES, read_display_windows, window_from_values,
                                     write_display_windows)
 from .fields import check_single_field, fields_of, multiple_fields_message
@@ -646,16 +647,20 @@ def _merge_views(canvases, sigmoid: bool, shape, projection: str) -> np.ndarray:
     return result
 
 
-def _fuse_region(r: _Region, arr, ds, projection, blend, dtype,
-                 steepness: float = SIGMOID_STEEPNESS, drop: Sequence[int] = ()) -> np.ndarray:
-    """Read the tiles of region ``r``, merge them, write the region into ``arr`` and
-    return a small sample of its non-zero values (for the display window).
+def _fuse_region(r: _Region, out, ds, projection, blend, dtype,
+                 steepness: float = SIGMOID_STEEPNESS, axes: str = "czyx",
+                 data_type: str = "intensity") -> np.ndarray:
+    """Read the tiles of region ``r``, merge them, write the region into level 0 of the
+    OME-Zarr image at ``out`` and return a small sample of its non-zero values (for the
+    display window).
 
-    Runs in the workers: regions are whole write blocks of ``arr`` (shards, or chunks
+    Runs in the workers: regions are whole write blocks of level 0 (shards, or chunks
     without shards), so two regions never write the same file and need no lock. A
     region is merged ``r.piece`` at a time, which bounds the memory of the canvases,
-    and written in one go. ``drop`` are the positions in the ``(t,) c, (z,) y, x``
-    index of the axes ``arr`` does not have (singleton axes left out of the output).
+    and written in one go with :func:`~zarrsmith.utils.write_image_region.write_image_region`
+    (:func:`~zarrsmith.utils.write_label_region.write_label_region` for labels), level 0
+    only and checked against the block grid; the coarser levels are built afterwards.
+    ``axes`` are the axes of the output (singleton axes may have been left out).
     """
     flat = projection is not None
     y0, y1, x0, x1 = r.bounds
@@ -677,12 +682,33 @@ def _fuse_region(r: _Region, arr, ds, projection, blend, dtype,
                 local = (slice(zrange[0] - z0, zrange[1] - z0),) + local
             piece = dataclasses.replace(r, bounds=bounds, zrange=zrange, placed=inside, piece=None)
             block[local] = _merge_region(piece, ds, projection, blend, dtype, steepness)
-    index = (r.channel_index,) if r.time_index is None else (r.time_index, r.channel_index)
-    key = index + ((slice(y0, y1), slice(x0, x1)) if flat else (slice(z0, z1), slice(y0, y1), slice(x0, x1)))
-    key = tuple(k for i, k in enumerate(key) if i not in drop)
-    arr[key] = block.reshape(tuple(k.stop - k.start for k in key if isinstance(k, slice)))
+    _write_fused_region(out, block, r, flat, axes, data_type)
     values = block.ravel()[:: max(1, block.size // r.samples)]
     return values[values != 0]
+
+
+def _write_fused_region(out, block: np.ndarray, r: _Region, flat: bool, axes: str, data_type: str) -> None:
+    """Write the fused ``block`` of region ``r`` into level 0 of ``out``, nothing else.
+
+    Selectors of axes the output does not have (singletons left out) are ignored by the
+    region writers; ``block`` is given the output's axes, 1 along ``t`` and ``c``. The
+    image is the root of ``out`` (``group_name=None``: ``write_label_region`` would
+    otherwise look for ``labels/nuclei``).
+    """
+    y0, y1, x0, x1 = r.bounds
+    z0, z1 = r.zrange
+    selectors = {"c": slice(r.channel_index, r.channel_index + 1), "y": slice(y0, y1), "x": slice(x0, x1)}
+    if r.time_index is not None:
+        selectors["t"] = slice(r.time_index, r.time_index + 1)
+    if not flat:
+        selectors["z"] = slice(z0, z1)
+    sizes = {"t": 1, "c": 1, "z": z1 - z0, "y": y1 - y0, "x": x1 - x0}
+    data = block.reshape(tuple(sizes[ax] for ax in axes))
+    root = zarr.open_group(str(out), mode="r+")
+    writer = write_label_region if data_type == "label" else write_image_region
+    # one thread: the region is one worker's task, and the workers already use the cores
+    writer(root, "r+", data, level=0, group_name=None, aligned=True, update_pyramid=False, num_workers=1,
+           **selectors)
 
 
 def _merge_region(r: _Region, ds, projection, blend, dtype, steepness: float) -> np.ndarray:
@@ -759,12 +785,12 @@ def _workers_that_fit(workers: int, region, piece, dtype, flat: bool, free_mb: O
     the OME-Zarr writer (half of the free memory ``free_mb``, measured when ``None``, see
     :func:`zarrsmith.utils.ngff._resolve_num_workers`).
     """
-    from ..utils.ngff import DEFAULT_MEMORY_FRACTION, _available_memory_mb
+    from ..utils.ngff import _available_memory_mb, memory_fraction
 
     workers = max(1, int(workers))
     per_worker = _worker_bytes(region, piece, dtype, flat)
     free_mb = _available_memory_mb() if free_mb is None else float(free_mb)
-    budget = free_mb * DEFAULT_MEMORY_FRACTION * 1024 * 1024
+    budget = free_mb * memory_fraction() * 1024 * 1024
     fit = max(1, int(budget // per_worker))
     if fit < workers:
         if warn:
@@ -856,49 +882,37 @@ def _process_context():
     return context
 
 
-def _fuse_level0(regions, arr, *, ds, projection, blend, dtype, steepness: float,
-                 workers: int, executor: str, progress: bool, drop: Sequence[int] = ()) -> Dict[int, np.ndarray]:
-    """Fuse and write every region of level 0; return a sample of values per channel index.
+def _fuse_region_task(args: tuple, r: _Region) -> np.ndarray:
+    """:func:`_fuse_region` of ``r`` with the fusion's ``args``, as a task of the write engine."""
+    return _fuse_region(r, *args)
 
-    The unit of parallel work is one whole region: a worker reads the tiles that
-    overlap it, merges them and writes the result. Regions are whole write blocks of
-    ``arr`` (shards, or chunks), so concurrent writes never touch the same file. At
-    most ``2 * workers`` regions are submitted at a time.
+
+def _fuse_level0(regions, out, *, ds, projection, blend, dtype, steepness: float,
+                 workers: int, executor: str, progress: bool, axes: str,
+                 data_type: str = "intensity", task_bytes: float = 0) -> Dict[int, np.ndarray]:
+    """Fuse and write every region of level 0 of the image at ``out``; return a sample of
+    values per channel index.
+
+    The unit of parallel work is one whole region: a worker reads the tiles that overlap it,
+    merges them and writes the result (see :func:`_fuse_region`). Regions are whole write blocks
+    of level 0 (shards, or chunks), so concurrent writes never touch the same file. They run as
+    tasks of the write engine (:func:`zarrsmith.utils.block_writer.run_tasks`): at most
+    ``workers`` at once, and no more than fit in the memory budget at ``task_bytes`` each (see
+    :func:`_worker_bytes`), re-checked as the regions are fused.
     """
-    from tqdm.auto import tqdm
+    from ..utils.block_writer import run_tasks
 
-    pool = None
-    if workers > 1:
-        if executor == "process":
-            pool = ProcessPoolExecutor(max_workers=workers, mp_context=_process_context())
-        else:
-            pool = ThreadPoolExecutor(max_workers=workers)
-    window = 2 * workers
     samples: Dict[int, List[np.ndarray]] = {}
-    args = (arr, ds, projection, blend, dtype, steepness, tuple(drop))
+    args = (str(out), ds, projection, blend, dtype, steepness, str(axes), str(data_type))
 
     def collect(r, values):
         samples.setdefault(r.channel_index, []).append(values)
-        bar.update(1)
 
-    try:
-        with tqdm(total=len(regions), desc="fusing regions", unit="region", disable=not progress) as bar:
-            if pool is None:
-                for r in regions:
-                    collect(r, _fuse_region(r, *args))
-            else:
-                in_flight = deque()
-                for r in regions:
-                    in_flight.append((r, pool.submit(_fuse_region, r, *args)))
-                    while len(in_flight) >= window:
-                        done_r, fut = in_flight.popleft()
-                        collect(done_r, fut.result())
-                while in_flight:
-                    done_r, fut = in_flight.popleft()
-                    collect(done_r, fut.result())
-    finally:
-        if pool is not None:
-            pool.shutdown(cancel_futures=True)
+    process = executor == "process" and workers > 1
+    run_tasks(regions, functools.partial(_fuse_region_task, args), task_bytes=task_bytes,
+              workers=workers, executor="process" if process else "thread",
+              mp_context=_process_context() if process else None, progress=progress,
+              desc="fusing regions", unit="region", total=len(regions), on_result=collect)
     return {c: np.concatenate(v) for c, v in samples.items()}
 
 
@@ -931,17 +945,20 @@ def _region_share(cells: Sequence[tuple], k: int, n: int) -> List[tuple]:
     return share
 
 
-def _write_level0(plan: "FusionPlan", level0, block: Sequence[int], drop: Sequence[int], *, ds, projection,
+def _write_level0(plan: "FusionPlan", out, block: Sequence[int], axes: str, *, ds, projection,
                   blend, dtype, steepness: float, workers: int, executor: str, progress: bool,
+                  data_type: str = "intensity",
                   time_index: Optional[Callable[[int], int]] = None, region: Optional[Sequence[int]] = None,
                   write_regions: Optional[Tuple[int, int]] = None) -> Dict[int, np.ndarray]:
-    """Fuse the plan's tiles into ``level0``, region by region; return a sample of values per channel.
+    """Fuse the plan's tiles into level 0 of the OME-Zarr image at ``out``, region by region;
+    return a sample of values per channel.
 
-    ``block`` is the write block of ``level0`` (its shards, or chunks) in ``plan.axes`` order,
-    with 1 along the axes ``level0`` has not. A region is a whole write block, so workers never
-    write the same file; it is merged ``piece`` at a time to bound the memory. ``drop`` are the
-    positions, in the ``(t,) c, (z,) y, x`` index of a region, of the axes ``level0`` has not;
-    ``time_index`` the position of a timepoint on its ``t`` axis (default: its place among the
+    ``block`` is the write block of level 0 (its shards, or chunks) in ``plan.axes`` order,
+    with 1 along the axes level 0 has not. A region is a whole write block, so workers never
+    write the same file; it is merged ``piece`` at a time to bound the memory, and written with
+    :func:`~zarrsmith.utils.write_image_region.write_image_region` (``write_label_region`` when
+    ``data_type`` is ``"label"``), level 0 only. ``axes`` are the axes of the output (singleton
+    ``t``, ``c`` and ``z`` may have been left out); ``time_index`` the position of a timepoint on its ``t`` axis (default: its place among the
     fused timepoints). ``region`` is the ``(z, y, x)`` size of the regions (default: from
     :func:`fusion_regions`). ``write_regions=(k, n)`` writes only share ``k`` of ``n`` of the
     regions of every timepoint and channel (see :func:`_region_share`): separate jobs given the
@@ -980,16 +997,18 @@ def _write_level0(plan: "FusionPlan", level0, block: Sequence[int], drop: Sequen
         picklable = all(getattr(t.data, "picklable", False) for t in plan.tiles)
         executor = "process" if workers > 1 and picklable else "thread"
     options = dict(ds=ds, projection=projection, blend=blend, dtype=dtype,
-                   steepness=float(steepness), workers=workers, progress=progress, drop=tuple(drop))
+                   steepness=float(steepness), workers=workers, progress=progress,
+                   axes=str(axes), data_type=data_type,
+                   task_bytes=_worker_bytes(region, piece, dtype, flat))
     try:
-        return _fuse_level0(regions, level0, executor=executor, **options)
+        return _fuse_level0(regions, out, executor=executor, **options)
     except (BrokenProcessPool, RuntimeError) as e:
         if not (auto and executor == "process"):
             raise
         # e.g. worker processes cannot be spawned from this interpreter (some GUI
         # launchers); every region is rewritten as a whole, so redoing them is safe.
         logger.warning("Worker processes failed (%s); retrying with threads.", e)
-        return _fuse_level0(regions, level0, executor="thread", **options)
+        return _fuse_level0(regions, out, executor="thread", **options)
 
 
 class _RegionSeries:
@@ -2025,9 +2044,12 @@ def fuse_tiles(
 
     The output is allocated first, with every level and its metadata (see
     :func:`~zarrsmith.utils.allocate.build_allocation_metadata`); level 0 is fused
-    straight into it and the coarser levels are then built from it on disk (see
-    :func:`~zarrsmith.utils.populate_pyramid.populate_pyramid`), so level 0 is written
-    once. Each fused region is one shard of level 0 (one or more whole chunks without
+    straight into it, region by region, with
+    :func:`~zarrsmith.utils.write_image_region.write_image_region` (or
+    :func:`~zarrsmith.utils.write_label_region.write_label_region`) and
+    ``update_pyramid=False, aligned=True``, and the coarser levels are then built from it
+    on disk (see :func:`~zarrsmith.utils.populate_pyramid.populate_pyramid`), so level 0
+    is written once. Each fused region is one shard of level 0 (one or more whole chunks without
     shards): a worker holds one shard, in the output dtype, plus the canvases of the
     piece it is merging, and the number of shards bounds the parallelism. An existing
     output is replaced at the end: the fusion is written next to it (``.NAME.partial.zarr``).
@@ -2085,11 +2107,12 @@ def fuse_tiles(
     if allocate_only and write_regions is not None:
         raise ValueError("allocate_only creates the output and write_regions fuses into it: give one of them.")
     if write_regions is not None:
-        level0, block, drop, time_index, region, zm = _open_allocated(plan, out)
+        _, block, _, time_index, region, zm = _open_allocated(plan, out)
         logger.info("Fusing timepoint(s) %s, regions %d of %d, into %s", plan.timepoints, *write_regions, out)
-        _write_level0(plan, level0, block, drop, ds=ds, projection=projection, blend=blend, dtype=out_dtype,
-                      steepness=float(sigmoid_steepness), workers=workers, executor=executor,
-                      progress=progress, time_index=time_index, region=region, write_regions=write_regions)
+        _write_level0(plan, out, block, "".join(zm.metadata["axes"]).lower(), ds=ds, projection=projection,
+                      blend=blend, dtype=out_dtype, steepness=float(sigmoid_steepness), workers=workers,
+                      executor=executor, progress=progress, data_type=data_type, time_index=time_index,
+                      region=region, write_regions=write_regions)
         _record_job(Path(out), plan.timepoints, write_regions)
         return zm
 
@@ -2174,9 +2197,9 @@ def fuse_tiles(
             allocation = _allocation_record(plan, fusion_regions(plan, block)[0])
         else:
             # ----- 2. level 0, region by region, straight into the output -----
-            samples = _write_level0(plan, level0, block, drop, ds=ds, projection=projection, blend=blend,
+            samples = _write_level0(plan, target, block, out_axes, ds=ds, projection=projection, blend=blend,
                                     dtype=out_dtype, steepness=float(sigmoid_steepness), workers=workers,
-                                    executor=executor, progress=progress)
+                                    executor=executor, progress=progress, data_type=data_type)
             windows = _display_windows(samples, n_ch, out_dtype)
 
             # ----- 3. the coarser levels, in place, from level 0 on disk -----

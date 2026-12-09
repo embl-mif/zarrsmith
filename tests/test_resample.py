@@ -11,7 +11,6 @@ from scipy.ndimage import gaussian_filter1d
 import zarrsmith.microscope_manager as mm
 from zarrsmith.utils import ngff
 from zarrsmith.utils.resample import (
-    _batches,
     _fitted_array_kwargs,
     resample_array,
     resample_levels,
@@ -313,7 +312,7 @@ def test_a_small_leftover_is_merged_when_it_cannot_hold_the_overlap():
     assert result.compute().shape == (10,)
 
 
-# --- regions and batches ------------------------------------------------------
+# --- regions ----------------------------------------------------------------
 
 @pytest.mark.slow
 @pytest.mark.parametrize("nearest", [False, True])
@@ -333,37 +332,6 @@ def test_regions_reassemble_the_full_result(factors, nearest):
         )
         pieces.append(resample_region(source, factors, region, (z_chunk, 16, 16), nearest=nearest).compute())
     assert np.abs(np.concatenate(pieces).astype(int) - expected.astype(int)).max() <= 1
-
-
-@pytest.mark.parametrize("max_pixels", [1, 4 * 16 * 40 * 2, 25 * 40 * 40, 3 * 2 * 25 * 40 * 40])
-def test_batches_cover_every_pixel_once_in_whole_blocks(max_pixels):
-    shape, block = (3, 2, 25, 40, 40), (1, 1, 4, 16, 16)
-    seen = np.zeros(shape, dtype=np.uint8)
-    for region in _batches(shape, block, max_pixels):
-        seen[region] += 1
-        for piece, b, n in zip(region, block, shape):
-            assert piece.start % b == 0
-            assert piece.stop % b == 0 or piece.stop == n
-    assert (seen == 1).all()
-
-
-def test_batches_stay_as_large_as_memory_allows():
-    # Plenty of memory: everything runs in parallel, in one batch.
-    assert len(list(_batches((81, 3, 20, 100, 100), (1, 1, 12, 100, 100), 1e12))) == 1
-
-    # Room for ten volumes: timepoints are grouped, and volumes are not split.
-    volume = 20 * 100 * 100
-    regions = list(_batches((81, 3, 20, 100, 100), (1, 1, 12, 100, 100), 10 * volume))
-    assert regions[0][0] == slice(0, 3)
-    assert regions[0][1] == slice(0, 3)
-    assert regions[0][2] == slice(0, 20)
-    assert len(regions) == 27
-
-
-def test_batches_never_go_below_one_block():
-    regions = list(_batches((8, 32, 32), (4, 16, 16), max_pixels=1))
-    assert len(regions) == 2 * 2 * 2
-    assert all(r[0].stop - r[0].start == 4 for r in regions)
 
 
 # --- write_resampled: the store on disk ---------------------------------------
@@ -448,39 +416,50 @@ def test_shrunk_uncompressed_store_holds_almost_no_padding(tmp_path):
         assert all(c <= n for c, n in zip(level.chunks, level.shape))
 
 
-def test_coarse_levels_skip_pixels_of_the_level_below(tmp_path):
+def test_coarse_levels_are_built_from_level0_with_the_image_method(tmp_path):
+    """As every writer builds them (populate_pyramid): each level from the one above it, with
+    the input's factors and the downsampling method the image records (mean for intensities)."""
+    from zarrsmith.utils.downsampling import downsample_numpy, recorded_downsampling_method
+
     _store(tmp_path / "in.zarr")
     z = mm.ZarrManager(str(tmp_path / "in.zarr"))
     out = z.resample_to_zarr(tmp_path / "out.zarr", (1.0, 0.7, 0.7), progress=False)
 
+    root = zarr.open_group(str(tmp_path / "out.zarr"), mode="r")
+    multiscales = ngff._get_group_multiscales(root)[0]
+    method = recorded_downsampling_method(multiscales) or "mean"
     level0, level1, level2 = (level.compute() for level in out.data)
-    np.testing.assert_array_equal(level1, level0[:, :, :, ::2, ::2])
-    np.testing.assert_array_equal(level2, level1[:, :, :, ::2, ::2])
+    np.testing.assert_array_equal(level1, downsample_numpy(level0, (1, 2, 2), (2, 3, 4), method))
+    np.testing.assert_array_equal(level2, downsample_numpy(level1, (1, 2, 2), (2, 3, 4), method))
+    scales = [d["coordinateTransformations"][0]["scale"][-3:] for d in multiscales["datasets"]]
+    np.testing.assert_allclose(scales, [[1.0, 0.7, 0.7], [1.0, 1.4, 1.4], [1.0, 2.8, 2.8]])
 
 
 @pytest.mark.slow
-def test_batches_do_not_change_the_store(tmp_path, monkeypatch):
+def test_slab_size_does_not_change_the_store(tmp_path, monkeypatch):
     _store(tmp_path / "in.zarr", shards=None)
     z = mm.ZarrManager(str(tmp_path / "in.zarr"))
     whole = z.resample_to_zarr(tmp_path / "whole.zarr", (1.3, 0.7, 0.7), progress=False)
 
-    monkeypatch.setattr(ngff, "_available_memory_mb", lambda: 0.1)  # a batch per block
-    small = z.resample_to_zarr(tmp_path / "small.zarr", (1.3, 0.7, 0.7), progress=False)
+    monkeypatch.setattr(ngff, "_available_memory_mb", lambda: 0.1)  # one block per slab
+    with pytest.warns(UserWarning, match="One write block"):
+        small = z.resample_to_zarr(tmp_path / "small.zarr", (1.3, 0.7, 0.7), progress=False)
 
     for a, b in zip(whole.data, small.data):
         assert np.abs(a.compute().astype(int) - b.compute().astype(int)).max() <= 1
 
 
 @pytest.mark.slow
-def test_sharded_store_with_small_batches(tmp_path, monkeypatch):
-    # With shards along z, a batch is whole shards: a race would lose pixels.
+def test_sharded_store_is_written_in_whole_shards(tmp_path, monkeypatch):
+    # With shards along z, every write is a whole shard: a race would lose pixels.
     shape, chunks = (1, 1, 32, 64, 64), (1, 1, 4, 16, 16)
     image = _store(tmp_path / "in.zarr", shape=shape, chunks=chunks, num_levels=2, shards=(1, 1, 8, 32, 32))
     z = mm.ZarrManager(str(tmp_path / "in.zarr"))
     assert z.zarr_data[0].shards == (1, 1, 8, 32, 32)
 
-    monkeypatch.setattr(ngff, "_available_memory_mb", lambda: 0.1)
-    out = z.resample_to_zarr(tmp_path / "out.zarr", (1.0, 0.25, 0.25), progress=False)
+    monkeypatch.setattr(ngff, "_available_memory_mb", lambda: 0.1)  # one shard per slab
+    with pytest.warns(UserWarning, match="One write block"):
+        out = z.resample_to_zarr(tmp_path / "out.zarr", (1.0, 0.25, 0.25), progress=False)
 
     assert out.zarr_data[0].shards == (1, 1, 8, 32, 32)
     expected = resample_array(da.from_array(image), {2: 0.5, 3: 0.5, 4: 0.5}).compute()

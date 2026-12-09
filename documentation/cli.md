@@ -32,7 +32,7 @@ Every command lists its options in the same sections, in the same order, so an o
 | Pyramid | `-nl`, `-df`, `-me`, and for `fuse`/`fuse-labels` `--infer_downscale_factors` |
 | Storage layout | `-zf`, `-cs`, `-ms`, shards, compression, `-ds` |
 | Channel metadata | `-cn`, `-cc` |
-| Performance | `-nw`, `-rw` |
+| Performance | `-nw`, `-mf`, `-rw` |
 | Run | `-dr`, `-ow` |
 
 `-h` leaves out the options most runs do not need (most of *Storage layout*, *Channel metadata*, *Performance*, and a few fine-tuning options) and says how many there are; they work all the same, and `--help-all` shows them. A short flag means the same option in every command.
@@ -64,6 +64,7 @@ zarrsmith convert --batch datasets.csv
 | `-cpl`, `--compressor_level` | compression level, 0 to 9 | 1 |
 | `-ds`, `--drop_singleton` | drop size-1 `t`/`c`/`z` axes | true |
 | `-nw`, `--num_workers` | write threads | half the cores, at most 8 |
+| `-mf`, `--memory_fraction` | share of the free memory (within a Slurm job's `--mem`) the writes in flight may use, from 0 to 1 | 0.5, or `ZARRSMITH_MEMORY_FRACTION` |
 | `-ow`, `--overwrite` | replace an existing output (see [Existing outputs](advanced.md#existing-outputs)) | off |
 | `-dr`, `--dry_run` | print the output (axes, size, voxel), its chunks and shards (size and count) and the pyramid levels, the recap the napari converter shows, and stop: nothing is written. With `--batch`, for every row. Also for `fuse`, with the fusion workers (camera registration is skipped) | off |
 
@@ -171,11 +172,12 @@ The output has the compression and number of pyramid levels of the input. Its ch
 | `-f`, `--fast` | read images from the coarsest pyramid level still fine enough, instead of level 0 | off (level 0) |
 | `-ig`, `--include_groups` / `-il`, `--include_labels` | also resample image groups and labels (`true` or `false`) | true |
 | `-nw`, `--num_workers` | number of write threads | half the cores, at most 8, fewer if memory requires it |
+| `-mf`, `--memory_fraction` | share of the free memory (within a Slurm job's `--mem`) the writes in flight may use, from 0 to 1 | 0.5, or `ZARRSMITH_MEMORY_FRACTION` |
 | `-ow`, `--overwrite` | replace an existing output | off |
 
-`--fast` reads much less data when shrinking, but pyramid levels are usually built by skipping pixels, so the result keeps their aliasing. Leave it out for data you will measure. Labels always read the coarsest suitable level, because they have no intensities to average.
+`--fast` reads much less data when shrinking, but the input's pyramid levels may have been built by skipping pixels, so the result keeps their aliasing. Leave it out for data you will measure. Labels always read the coarsest suitable level, because they have no intensities to average.
 
-Large datasets are written one batch at a time, each as large as the free memory allows, in whole chunks or shards. Memory use therefore depends on the batch size rather than on the number of timepoints or the size of the volume. Only the blocks of one batch run in parallel, so a block as large as the batch (very large shards with little memory) runs on one thread.
+Level 0 is resampled in slabs of whole output blocks (shards, or chunks without shards), each slab as large as the free memory allows (within the job's limit under Slurm). A slab reads only the input under it, plus the overlap the interpolation needs, so every input chunk is read once except at slab borders. Memory use therefore depends on the free memory rather than on the number of timepoints or the size of the volume. With little memory the slabs shrink down to single blocks, and very large shards run on fewer threads. The coarser levels are then built from level 0, with the factors between the input's levels and the image's downsampling method (`mean` for images, `nearest` for labels), as `zarrsmith pyramid` builds them.
 
 The batch CSV has the columns `input`, `output`, `pixel_size`, plus any of `fast`, `include_groups`, `include_labels`, `overwrite`, `num_workers`.
 
@@ -220,6 +222,7 @@ zarrsmith chromatic-shift --batch images.csv
 | `-ig`, `-il` | also write image subgroups / labels (`true` or `false`) | true |
 | `-ow`, `--overwrite` | replace an existing output and report | off |
 | `-nw`, `--num_workers` | write threads | half the cores, at most 8 |
+| `-mf`, `--memory_fraction` | share of the free memory (within a Slurm job's `--mem`) the writes in flight may use, from 0 to 1 | 0.5, or `ZARRSMITH_MEMORY_FRACTION` |
 
 In a pipeline (e.g. a Nextflow process), use `-r` to keep the report next to the output and `--fail_on_warning` so that a doubtful estimate (search limit reached, no usable crop) fails the step instead of producing a wrongly corrected image.
 
@@ -269,7 +272,7 @@ A last tile smaller than the halo (at least 2 voxels) is merged into the one bef
 # 1. an empty image with the geometry and pyramid levels of raw.ome.zarr, float32, 3 channels
 zarrsmith allocate -t raw.ome.zarr -z prob.ome.zarr --dtype float32 --num_channels 3
 
-# 2. jobs write tiles of level 0, e.g. with ZarrManager(..., mode="r+").write_image_region(tile, ..., aligned=True)
+# 2. jobs write tiles of level 0, e.g. with ZarrManager(..., mode="r+").write_image_region(tile, ..., aligned=True, update_pyramid=False)
 
 # 3. fill the other levels from level 0 on disk (same levels and factors as raw.ome.zarr)
 zarrsmith pyramid -z prob.ome.zarr
@@ -311,6 +314,7 @@ Zarr v2 has no shards: an explicit `--shards` shape is refused, `--shards auto` 
 | `-me`, `--method` | `mean` (average), `nearest` (one pixel per block) or `mode` (most frequent value, smoother label pyramids) | `mean` for intensity data, `nearest` for labels |
 | `-sl`, `--start_level` | level to build from, by index or path; it and the levels above it are kept | 0 |
 | `-nw`, `--num_workers` | number of threads | half the cores, at most 8 |
+| `-mf`, `--memory_fraction` | share of the free memory (within a Slurm job's `--mem`) the writes in flight may use, from 0 to 1 | 0.5, or `ZARRSMITH_MEMORY_FRACTION` |
 
 Translations follow the NGFF 0.6 convention, where a pixel's position is its centre: with `mean` and `mode` a coarse pixel sits at the centre of the block it summarizes, so level `k` is at `t_s + (s_k - s_s) / 2` (`s_k` its pixel size, `s` the start level); with `nearest` it keeps the origin of the start level.
 

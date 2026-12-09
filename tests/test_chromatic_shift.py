@@ -270,6 +270,20 @@ def test_apply_integer_shift_is_exact(tmp_path, store, sample):
 
 
 @pytest.mark.slow
+def test_apply_builds_the_coarse_levels_from_level0(tmp_path, store):
+    """Only level 0 is shifted; the coarser levels are built from it, as every writer builds them
+    (the input's factors, the image's downsampling method)."""
+    from zarrsmith.utils.downsampling import downsample_numpy, recorded_downsampling_method
+    from zarrsmith.utils.ngff import _get_group_multiscales
+
+    out = store.apply_chromatic_shift(tmp_path / "out.zarr", _expected_shifts(), progress=False)
+    method = recorded_downsampling_method(_get_group_multiscales(out.root)[0]) or "mean"
+    levels = [np.asarray(level) for level in out.data]
+    for fine, coarse in zip(levels, levels[1:]):
+        np.testing.assert_array_equal(coarse, downsample_numpy(fine, (1, 2, 2), (1, 2, 3), method))
+
+
+@pytest.mark.slow
 def test_apply_intersection_crops(tmp_path, store, sample):
     out = store.apply_chromatic_shift(
         tmp_path / "out.zarr", [0.0, 4.0, -2.0], order=0, extent="intersection", progress=False

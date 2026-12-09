@@ -166,6 +166,50 @@ def read_block_index(path, dtype) -> Dict[Tuple[Tuple[str, int], ...], CziBlock]
     return index
 
 
+#: Bytes read at once for the metadata of a subblock: its header and, almost always, all of its XML.
+_METADATA_READ = 4096
+#: Metadata reads in flight: on a network file system each read waits for the storage, mostly
+#: the same time whatever its size, so many run at once.
+METADATA_READ_THREADS = 32
+
+
+def read_block_metadata(path, blocks: Sequence[CziBlock], threads: int = METADATA_READ_THREADS) -> list:
+    """The metadata XML of each of ``blocks`` (from :func:`read_block_index`), in their order.
+
+    One small read per block, in ``threads`` threads. aicspylibczi's
+    ``read_subblock_metadata`` reads the whole subblock, pixels included, through many
+    reads: about 15 s per 240 tiles on a network drive, so 20 minutes for the first plane
+    of every tile of an 81-timepoint mosaic, against seconds here.
+    """
+    import threading
+    from concurrent.futures import ThreadPoolExecutor
+
+    local = threading.local()
+    handles = []
+
+    def read(block: CziBlock) -> str:
+        handle = getattr(local, "handle", None)
+        if handle is None:
+            handle = local.handle = open(path, "rb", buffering=0)  # unbuffered: no read-ahead
+            handles.append(handle)
+        start = block.position + _SEGMENT_HEADER  # the sizes, then the directory entry, then the XML
+        head = block.data_offset - start
+        handle.seek(start)
+        raw = handle.read(head + _METADATA_READ)
+        size = _SUBBLOCK_SIZES.unpack_from(raw)[0]
+        if head + size > len(raw):
+            handle.seek(start)
+            raw = handle.read(head + size)
+        return raw[head:head + size].decode("utf-8", "replace")
+
+    try:
+        with ThreadPoolExecutor(max(1, int(threads))) as pool:
+            return list(pool.map(read, blocks))
+    finally:
+        for handle in handles:
+            handle.close()
+
+
 def read_block(path, block: CziBlock, shape: Sequence[int], dtype) -> np.ndarray:
     """Read one plane of shape ``(y, x)`` from ``block`` of :func:`read_block_index`."""
     with open(path, "rb") as f:

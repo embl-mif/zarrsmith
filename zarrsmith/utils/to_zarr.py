@@ -10,11 +10,14 @@ import numpy as np
 import zarr
 
 from .axes import normalize_axes, normalize_data_type, spatial_axes_in_order
+from .chunks import shape_tuple as _shape_tuple
 from .display_window import update_display_windows
 from .output_path import check_output_path
+from .pyramid import PYRAMID_FACTORS_KEY
 from .translation import drop_axes, normalize_translations
 from .ngff import (
     ZarrWriteConfig,
+    _create_pyramid_arrays,
     _resolve_format,
     _validate_metadata,
     _write_ngff_metadata,
@@ -145,19 +148,84 @@ def _prepare_write(data_levels, metadata, cfg, *, is_label=None):
     return data_levels, axes, effective_metadata, cfg
 
 
+def _per_level(spec, ndim: int) -> bool:
+    """Whether a ``chunks``/``shards`` setting gives one shape per level (not one for all)."""
+    return spec is not None and not isinstance(spec, str) and _shape_tuple(spec, ndim) is None
+
+
+def _pyramid_from_level0(data_levels, metadata: dict, axes, cfg: ZarrWriteConfig) -> tuple[int, ...] | None:
+    """The factor per spatial axis to build the coarser levels from level 0 on disk, or ``None``
+    to write every level as given.
+
+    Levels made by :func:`~zarrsmith.utils.pyramid.build_pyramid` are lazy downsamplings of
+    level 0. Computing them all in one dask pass keeps level-0 blocks in memory until every
+    level that needs them is written, which outgrows the RAM on large images. Instead, as the
+    fusion does, level 0 is written alone and :func:`~zarrsmith.utils.populate_pyramid.populate_pyramid`
+    builds each coarser level from the one above it on disk, one output block per task.
+
+    That needs the factors ``build_pyramid`` recorded, the level shapes it gives (the levels were
+    not changed since), ``cfg.compute`` (it writes at once) and no per-level ``chunks``/``shards``
+    (it fits the coarser levels' layout to level 0's)."""
+    recorded = metadata.get(PYRAMID_FACTORS_KEY)
+    if len(data_levels) < 2 or not recorded or not cfg.compute or not metadata.get("downsampling_method"):
+        return None
+    ndim = data_levels[0].ndim
+    if _per_level(cfg.chunks, ndim) or _per_level(cfg.shards, ndim):
+        return None
+    spatial = spatial_axes_in_order(axes)
+    if not spatial or any(ax not in recorded for ax in spatial):
+        return None
+    factors = tuple(int(recorded[ax]) for ax in spatial)
+    per_axis = [int(recorded[ax]) if ax in spatial else 1 for ax in axes]
+    for fine, coarse in zip(data_levels, data_levels[1:]):
+        if tuple(coarse.shape) != tuple(-(-int(n) // f) for n, f in zip(fine.shape, per_axis)):
+            return None
+    return factors
+
+
 def _write_levels(group, data_levels, metadata, axes, cfg, *, zarr_format, ngff_version, desc, name,
                   label_source=None):
     """Write the pyramid levels into ``group`` (as zarr v2 or v3), then its NGFF metadata and the
     channels' display windows. Returns the delayed writes (computed already unless ``cfg.compute``
-    is off)."""
-    if zarr_format == 3:
-        delayed = _write_pyramid_v3(root=group, data_levels=data_levels, cfg=cfg, axes=axes, desc=desc)
-    else:
-        delayed = _write_pyramid_v2(root=group, data_levels=data_levels, cfg=cfg, desc=desc)
+    is off).
+
+    The levels are written as the fusion writes them: the arrays and metadata first, then level 0
+    through the region writer (:func:`~zarrsmith.utils.write_image_region._write_region`, slab by
+    slab within the memory budget, see :mod:`zarrsmith.utils.block_writer`), then each coarser
+    level from the one above it on disk (:func:`~zarrsmith.utils.populate_pyramid.populate_pyramid`).
+    Levels that are not a plain downsampling of level 0 (see :func:`_pyramid_from_level0`) are
+    all written as given, by the region writer too."""
+    factors = _pyramid_from_level0(data_levels, metadata, axes, cfg)
+    written = list(data_levels[:1]) if factors else list(data_levels)
+    if not cfg.compute:  # the dask store tasks, for the caller to compute
+        if zarr_format == 3:
+            delayed = _write_pyramid_v3(root=group, data_levels=written, cfg=cfg, axes=axes, desc=desc)
+        else:
+            delayed = _write_pyramid_v2(root=group, data_levels=written, cfg=cfg, axes=axes, desc=desc)
+        _write_ngff_metadata(group, metadata, axes, data_levels[0], ngff_version=ngff_version, name=name,
+                             label_source=label_source)
+        _set_display_windows(group, metadata, axes, cfg)
+        return delayed
+
+    from .write_image_region import _write_region
+
+    levels, _, _ = _create_pyramid_arrays(root=group, data_levels=written, cfg=cfg, zarr_format=zarr_format,
+                                          axes=axes)
     _write_ngff_metadata(group, metadata, axes, data_levels[0], ngff_version=ngff_version, name=name,
                          label_source=label_source)
+    _write_region(root=group, mode="r+", data=levels[0] if factors else levels, selectors={}, level=0,
+                  group_name=None, downscale_factor=None, aligned=True, update_pyramid=not factors,
+                  config=cfg, desc=desc)
+    if factors:
+        from .populate_pyramid import populate_pyramid
+
+        method = metadata["downsampling_method"]
+        if method == "mean" and metadata.get("data_type") == "label":
+            method = "nearest"  # as _record_downsampling: labels are never averaged
+        populate_pyramid(group, num_levels=len(data_levels), downscale_factor=factors, method=method,
+                         num_workers=cfg.num_workers, progress=cfg.progress)
     _set_display_windows(group, metadata, axes, cfg)
-    return delayed
+    return []
 
 
 def to_zarr(

@@ -449,6 +449,65 @@ def test_aligned_region_writes(tmp_path, zarr_format, ngff):
     z.write_image_region(np.ones((8, 16, 16), dtype=np.uint16), z=slice(0, 8), y=slice(8, 24), x=slice(0, 16))
 
 
+@pytest.mark.parametrize("zarr_format,ngff", FORMATS, ids=FORMAT_IDS)
+def test_region_writes_without_updating_the_pyramid(tmp_path, zarr_format, ngff):
+    """update_pyramid=False writes one level only: aligned=True checks that level alone, so
+    level-0 blocks can be written into a store that already has all its levels, and the
+    coarser levels are built once at the end."""
+    out = tmp_path / "img.ome.zarr"
+    shards = (8, 64, 64) if zarr_format == 3 else None
+    allocate_zarr(out, size=(16, 128, 128), axes="zyx", zarr_format=zarr_format,
+                  chunk_size=(8, 32, 32), shards=shards, num_levels=3, downscale_factor=2)
+    z = ZarrManager(str(out), mode="r+")
+    assert len(z.data) == 3
+    block = (8, 64, 64) if zarr_format == 3 else (8, 32, 32)
+    tile = np.full(block, 7, dtype=np.uint16)
+    region = dict(z=slice(0, block[0]), y=slice(0, block[1]), x=slice(block[2], 2 * block[2]))
+
+    # A level-0 block covers only part of a block of the coarser levels.
+    with pytest.raises(ValueError, match="not aligned"):
+        z.write_image_region(tile, aligned=True, **region)
+
+    z.write_image_region(tile, aligned=True, update_pyramid=False, **region)
+    root = zarr.open_group(str(out), mode="r")
+    np.testing.assert_array_equal(root["0"][region["z"], region["y"], region["x"]], tile)
+    for level in ("1", "2"):
+        assert not np.any(root[level][...])  # left untouched
+
+    # The level checked is the one written: misaligned there still raises.
+    with pytest.raises(ValueError, match="not aligned"):
+        z.write_image_region(np.ones((8, 16, 16), dtype=np.uint16), z=slice(0, 8), y=slice(8, 24),
+                             x=slice(0, 16), aligned=True, update_pyramid=False)
+
+    # A pyramid given as a list: only the entry of `level` is written.
+    small = [np.full(block, 3, dtype=np.uint16), np.full((4, 16, 16), 9, dtype=np.uint16)]
+    with pytest.warns(UserWarning, match="Provided pyramid has 2 levels"):
+        z.write_image_region(small, z=slice(8, 16), y=slice(0, block[1]), x=slice(0, block[2]),
+                             update_pyramid=False)
+    np.testing.assert_array_equal(root["0"][8:16, :block[1], :block[2]], small[0])
+    assert not np.any(root["1"][...])
+
+    z.populate_pyramid(progress=False)
+    assert np.any(np.asarray(z.data[1])) and np.any(np.asarray(z.data[2]))
+
+
+@pytest.mark.parametrize("zarr_format,ngff", FORMATS, ids=FORMAT_IDS)
+def test_label_region_writes_without_updating_the_pyramid(tmp_path, zarr_format, ngff):
+    template = tmp_path / "raw.ome.zarr"
+    _make_template(template, zarr_format, ngff)
+    out = tmp_path / "seg.ome.zarr"
+    allocate_zarr(out, template=template, data_type="label", dtype="uint32",
+                  num_levels=2, downscale_factor=2)
+    z = ZarrManager(str(out), mode="r+")
+    labels = np.zeros((2, 8, 64, 64), dtype=np.uint32)
+    labels[:, 2:6, 10:40, 10:40] = 5
+    z.write_label_region(labels, update_pyramid=False)
+    assert set(np.unique(np.asarray(z.data[0]))) == {0, 5}
+    assert not np.any(np.asarray(z.data[1]))
+    z.populate_pyramid(progress=False)
+    assert set(np.unique(np.asarray(z.data[1]))) == {0, 5}
+
+
 # ---------------------------------------------------------------------------
 # Command line
 # ---------------------------------------------------------------------------
