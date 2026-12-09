@@ -170,6 +170,15 @@ def test_credits_microscope_and_objective():
     assert pw.credits_summary({"acquisition": {"microscope": {}, "objective": [4]}}) == []
 
 
+def test_credits_sample_and_preparation():
+    rows = pw.credits_summary({"sample": {"organism": "Mus musculus", "preparation": "BABB clearing"},
+                               "license": "CC-BY-4.0"})
+    assert rows == [("Sample", "Mus musculus"), ("Preparation", "BABB clearing")]
+    assert pw.credits_summary({"sample": "Zebrafish <larva>"}) == [("Sample", "Zebrafish &lt;larva&gt;")]
+    assert pw.credits_summary({"sample": {"preparation": "CUBIC"}}) == [("Preparation", "CUBIC")]
+    assert pw.credits_summary({"sample": ["Mus musculus"]}) == []
+
+
 def test_the_credits_come_first_in_the_summary(sample, tmp_path):
     import shutil
 

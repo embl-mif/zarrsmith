@@ -240,10 +240,20 @@ def _objective(objective) -> str:
     return html.escape(", ".join(parts))
 
 
+def _sample(sample) -> tuple[str, str]:
+    """The sample of the credits: its organism (a plain string is the organism) and its preparation."""
+    if isinstance(sample, str):
+        return html.escape(sample), ""
+    if not isinstance(sample, dict):
+        return "", ""
+    return (html.escape(str(sample.get("organism") or "")),
+            html.escape(str(sample.get("preparation") or "")))
+
+
 def credits_summary(credits) -> list[tuple[str, str]]:
     """The rows of the ``credits`` attribute of a dataset (see the documentation of the widget): the lab,
-    the people of the project, who acquired the data and with which microscope and objective. Anything
-    missing or malformed is left out."""
+    the people of the project, who acquired the data and with which microscope and objective, and the
+    sample and its preparation. Anything missing or malformed is left out."""
     if not isinstance(credits, dict):
         return []
     project = credits.get("project") if isinstance(credits.get("project"), dict) else {}
@@ -253,6 +263,8 @@ def credits_summary(credits) -> list[tuple[str, str]]:
             ("Acquired by", _people(acquisition.get("acquired_by") or [])),
             ("Microscope", _microscope(acquisition.get("microscope", credits.get("microscope")))),
             ("Objective", _objective(acquisition.get("objective", credits.get("objective"))))]
+    organism, preparation = _sample(credits.get("sample"))
+    rows += [("Sample", organism), ("Preparation", preparation)]
     return [(name, value) for name, value in rows if value]
 
 
