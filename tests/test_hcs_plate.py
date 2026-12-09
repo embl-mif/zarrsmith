@@ -47,6 +47,16 @@ def test_names():
     assert hcs.column_name(1, 12) == "01" and hcs.column_name(12, 12) == "12"
     assert hcs.column_name(3, 4) == "03" and hcs.column_name(7, 100) == "007"
     assert hcs.well_name(2, 1) == "B1"
+    assert hcs.parse_well("C9") == (3, 9) and hcs.parse_well("AA01") == (27, 1)
+    assert hcs.parse_well("expt_A01") is None and hcs.parse_well("expt_A01", at_end=True) == (1, 1)
+    assert hcs.parse_well("A1_field0") is None
+
+
+def test_store_stem():
+    from zarrsmith.utils.output_path import store_stem
+
+    assert store_stem("a/expt_A1_field0.ome.zarr") == "expt_A1_field0"
+    assert store_stem("x/b.ZARR/") == "b" and store_stem("plain") == "plain"
     with pytest.raises(ValueError):
         hcs.row_name(0)
 

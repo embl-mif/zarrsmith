@@ -11,7 +11,7 @@ from xml.sax.saxutils import unescape
 import numpy as np
 from tqdm.auto import tqdm
 
-from ..utils.hcs import well_name
+from ..utils.hcs import parse_well, well_name
 from .fields import FIELD_PREFIX, connected_components
 from .mosaic import MosaicManager
 from .tiff_array import TiffStackArray
@@ -199,11 +199,6 @@ class OperaFlatfield:
 # index
 # ---------------------------------------------------------------------------
 
-def _well_name(row: int, col: int) -> str:
-    """``(1, 3)`` -> ``"A3"``, ``(27, 1)`` -> ``"AA1"``."""
-    return well_name(row, col)
-
-
 def _tags(block: bytes) -> Dict[str, Tuple[str, Optional[str]]]:
     """``{tag: (text, unit)}`` of the simple child elements of an index block."""
     out = {}
@@ -292,17 +287,6 @@ def _orientation(settings) -> Optional[List[List[float]]]:
     return json.loads(text) if text else None
 
 
-def _well_index(name: str) -> Optional[Tuple[int, int]]:
-    """``"C9"`` -> ``(3, 9)``, ``"AA1"`` -> ``(27, 1)`` (``None`` if not a well name)."""
-    m = re.fullmatch(r"([A-Za-z]+)(\d+)", name)
-    if not m:
-        return None
-    row = 0
-    for letter in m.group(1).upper():
-        row = row * 26 + ord(letter) - ord("A") + 1
-    return row, int(m.group(2))
-
-
 def stitched_position(tiff_path: str | Path) -> Optional[Dict[str, float]]:
     """Position (µm) of voxel ``[0, 0, 0]`` of an image stitched by Harmony, or ``None``.
 
@@ -331,7 +315,7 @@ def stitched_position(tiff_path: str | Path) -> Optional[Dict[str, float]]:
         logger.warning("Cannot read %s (%s): position not used.", index, e)
         return None
     wells = sorted({key[:2] for key in stacks})
-    well = _well_index(name.group(1)) if name else (wells[0] if len(wells) == 1 else None)
+    well = parse_well(name.group(1)) if name else (wells[0] if len(wells) == 1 else None)
     if well is None or well not in wells:
         logger.info("Well of %s not found in %s: position not used.", tiff_path.name, index)
         return None
@@ -531,7 +515,7 @@ class OperaMosaicManager(MosaicManager):
             # stage positions are relative to the well centre: place the well on the plate,
             # A1 at the top left, as in Harmony's plate view
             wy, wx = (row - 1) * pitch, (col - 1) * pitch
-            well = _well_name(row, col)
+            well = well_name(row, col)
             stack = f"r{row:02d}c{col:02d}f{field:02d}"
             data = TiffStackArray([p[2] for p in members], (len(members), ny, nx),
                                   dtype, folder=folder, transform=corrections[c])

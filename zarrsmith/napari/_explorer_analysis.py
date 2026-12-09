@@ -27,6 +27,7 @@ from qtpy.QtWidgets import (
 import zarrsmith.microscope_manager as mm
 from zarrsmith.utils.labels import filter_labels, format_limits, limits_mask
 from zarrsmith.utils.measure import measure_labels
+from zarrsmith.utils.output_path import store_stem
 from zarrsmith.utils.provenance import records
 
 from ._explorer_widget import (
@@ -68,12 +69,7 @@ def measure_features(image_path, labels_path, table_path, level=0, channels=None
 def kept_rows_path(zarr_output) -> Path:
     """The CSV of the kept rows written next to the filtered labels: ``<name>.csv``."""
     path = Path(str(zarr_output).rstrip("/\\"))
-    name = path.name
-    for suffix in (".ome.zarr", ".zarr"):
-        if name.lower().endswith(suffix):
-            name = name[: -len(suffix)]
-            break
-    return path.parent / f"{name}.csv"
+    return path.parent / f"{store_stem(path)}.csv"
 
 
 @records("Filter labels", "Filtering", "napari: Objects Explorer", output="zarr_output",

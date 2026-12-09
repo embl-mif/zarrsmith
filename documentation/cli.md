@@ -469,7 +469,7 @@ What viewers show:
 | vizarr | wells in a grid | fields in a grid | yes |
 | Fiji (OME-Zarr plugin) | no | no | yes |
 
-napari-ome-zarr and ome-zarr-py place fields side by side as if they all had the same size: they cannot show a plate whose wells' first fields differ in size, or a well whose fields differ. `plate` warns when that is the case; every field image still opens on its own.
+napari-ome-zarr and ome-zarr-py place fields side by side as if they all had the same size: they cannot show a plate whose wells' first fields differ in size, or a well whose fields differ. `plate` warns when that is the case; every field image still opens on its own, and the ZarrSmith [Plate View](napari-plugin.md#plate-view) shows every field whatever its size.
 
 ## Zip an OME-Zarr
 

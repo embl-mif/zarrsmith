@@ -29,6 +29,8 @@ from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
 
 import zarr
 
+from .output_path import store_stem
+
 logger = logging.getLogger(__name__)
 
 #: Root attribute of a field image: where it sits on its plate (see the module docstring).
@@ -37,9 +39,10 @@ HCS_KEY = "zarrsmith_hcs"
 #: Layouts :func:`arrange_fields` writes.
 LAYOUTS = ("plate", "well")
 
-_ZARR_SUFFIXES = (".ome.zarr", ".zarr")
+#: A well name: row letters and column number (``A1``, ``A01``, ``AF48``).
+_WELL = r"(?P<row>[A-Za-z]+)(?P<col>\d+)"
 #: ``..._A1_field0`` at the end of a store name (stores fused before :data:`HCS_KEY` existed).
-_FIELD_NAME = re.compile(r"^(?P<stem>.*?)_?(?P<row>[A-Za-z]+)(?P<col>\d+)_field(?P<index>\d+)$")
+_FIELD_NAME = re.compile(rf"^(?P<stem>.*?)_?{_WELL}_field(?P<index>\d+)$")
 
 
 # ---------------------------------------------------------------------------
@@ -80,13 +83,22 @@ def well_name(row: int, column: int) -> str:
     return f"{row_name(row)}{column}"
 
 
-def store_stem(path: str | Path) -> str:
-    """Name of a store without ``.ome.zarr`` / ``.zarr``."""
-    name = Path(path).name
-    for suffix in _ZARR_SUFFIXES:
-        if name.lower().endswith(suffix):
-            return name[: -len(suffix)]
-    return name
+def parse_well(name: str, *, at_end: bool = False) -> Optional[Tuple[int, int]]:
+    """``(row, column)``, from 1, of a well name: ``"C9"`` -> ``(3, 9)``, ``"AA01"`` -> ``(27, 1)``;
+    ``None`` if ``name`` is not one. With ``at_end``, the well that ends ``name``
+    (``"expt_A01"`` -> ``(1, 1)``)."""
+    m = re.search(rf"(?:^|[^A-Za-z]){_WELL}$", name) if at_end else re.fullmatch(_WELL, name)
+    return (row_number(m["row"]), int(m["col"])) if m else None
+
+
+def refuse_duplicate_fields(fields: Iterable[Any]) -> None:
+    """Refuse two fields (with ``row``, ``column``, ``index`` and ``path``) at one place on the plate."""
+    seen: Dict[Tuple[int, int, int], Any] = {}
+    for f in fields:
+        key = (f.row, f.column, f.index)
+        if key in seen:
+            raise ValueError(f"{seen[key]} and {f.path} are both field {f.index} of well {well_name(f.row, f.column)}.")
+        seen[key] = f.path
 
 
 # ---------------------------------------------------------------------------
@@ -144,14 +156,25 @@ class FieldStore:
     plate_format: Optional[Tuple[int, int]]
     zarr_format: int
     ngff_version: str
-    channels: Tuple[str, ...]
-    scale: Tuple[float, ...]
-    shape: Tuple[int, ...]  # of the full-resolution level
     identity: Dict[str, Any]
+    image: Any  # its geometry and channels (:class:`~zarrsmith.utils.screen.ScreenField`)
 
     @property
     def well(self) -> Tuple[int, int]:
         return self.row, self.column
+
+    @property
+    def channels(self) -> Tuple[str, ...]:
+        return tuple(self.image.channels)
+
+    @property
+    def scale(self) -> Tuple[float, ...]:
+        return self.image.scales[0]
+
+    @property
+    def shape(self) -> Tuple[int, ...]:
+        """Of the full-resolution level."""
+        return self.image.shapes[0]
 
 
 def read_field_store(path: str | Path) -> FieldStore:
@@ -159,49 +182,34 @@ def read_field_store(path: str | Path) -> FieldStore:
     :data:`HCS_KEY` attribute, else (stores fused by older ZarrSmith versions) from a name
     ending in ``_<well>_field<k>``, e.g. ``expt_A1_field0.ome.zarr``."""
     from .ngff import _get_group_ome_attrs, _infer_ngff_version
+    from .screen import read_field
 
     path = Path(path)
     group = zarr.open_group(str(path), mode="r")
     ome = _get_group_ome_attrs(group)
-    multiscales = ome.get("multiscales")
-    if not multiscales:
-        if "well" in ome or "plate" in ome:
-            raise ValueError(f"{path} is already an OME-Zarr {'well' if 'well' in ome else 'plate'}, not a field "
-                             "image: pass the field images ZarrSmith fused.")
-        raise ValueError(f"{path} is not an OME-Zarr image (no multiscales metadata).")
+    if "multiscales" not in ome and ("well" in ome or "plate" in ome):
+        raise ValueError(f"{path} is already an OME-Zarr {'well' if 'well' in ome else 'plate'}, not a field "
+                         "image: pass the field images ZarrSmith fused.")
     identity = dict(group.attrs.get(HCS_KEY) or {})
     stem = store_stem(path)
+    named = _FIELD_NAME.match(stem)
     if not identity:
-        m = _FIELD_NAME.match(stem)
-        if m is None:
+        if named is None:
             raise ValueError(f"{path} does not say which well it belongs to: it has no {HCS_KEY} attribute and its "
                              "name does not end in _<well>_field<k> (e.g. expt_A1_field0.ome.zarr).")
-        row, column = row_number(m["row"]), int(m["col"])
-        identity = {"plate": m["stem"] or None, "well": well_name(row, column), "row": row, "column": column,
-                    "field": f"{m['row'].upper()}{column}_field{m['index']}", "field_index": int(m["index"])}
-        identity = {k: v for k, v in identity.items() if v is not None}
+        row, column = row_number(named["row"]), int(named["col"])
+        identity = {"well": well_name(row, column), "row": row, "column": column,
+                    "field": f"{well_name(row, column)}_field{named['index']}", "field_index": int(named["index"])}
         logger.info("%s: well %s, field %d, read from its name.", path.name, identity["well"], identity["field_index"])
     if "row" not in identity or "column" not in identity:
         raise ValueError(f"{path}: its {HCS_KEY} attribute has no row and column.")
-    index = identity.get("field_index")
-    if index is None:
-        m = re.search(r"field(\d+)$", str(identity.get("field", "")))
-        index = int(m.group(1)) if m else 0
-    m = _FIELD_NAME.match(stem)
-    short = (m["stem"] if m else "") or stem
-    plate = identity.get("plate") or short
+    row, column, index = int(identity["row"]), int(identity["column"]), int(identity.get("field_index", 0))
+    short = (named["stem"] if named else "") or stem
     fmt = identity.get("plate_format")
-    datasets = multiscales[0].get("datasets") or [{}]
-    level0 = group.get(str(datasets[0].get("path", "0")))
-    shape = tuple(int(v) for v in level0.shape) if level0 is not None else ()
-    scale = next((t.get("scale") for t in datasets[0].get("coordinateTransformations", [])
-                  if t.get("type") == "scale"), None) or ()
-    omero = ome.get("omero") or {}
-    channels = tuple(str(c.get("label", "")) for c in omero.get("channels", []))
-    return FieldStore(path=path, plate=str(plate), stem=short, row=int(identity["row"]), column=int(identity["column"]),
-                      index=int(index), plate_format=tuple(int(v) for v in fmt) if fmt else None,
+    return FieldStore(path=path, plate=str(identity.get("plate") or short), stem=short, row=row, column=column,
+                      index=index, plate_format=tuple(int(v) for v in fmt) if fmt else None,
                       zarr_format=int(group.metadata.zarr_format), ngff_version=_infer_ngff_version(group),
-                      channels=channels, scale=tuple(float(v) for v in scale), shape=shape, identity=identity)
+                      identity=identity, image=read_field(str(path), row, column, index, group))
 
 
 def find_field_stores(paths: Iterable[str | Path]) -> List[Path]:
@@ -282,13 +290,7 @@ def _check_fields(fields: Sequence[FieldStore]) -> None:
         raise ValueError("The fields mix OME-Zarr versions "
                          f"({', '.join(f'NGFF {v} (Zarr v{z})' for z, v in sorted(formats))}): one plate holds one "
                          "version. Convert them to one first (zarrsmith convert -zf).")
-    seen: Dict[Tuple[int, int, int], Path] = {}
-    for f in fields:
-        key = (f.row, f.column, f.index)
-        if key in seen:
-            raise ValueError(f"{seen[key].name} and {f.path.name} are both field {f.index} of well "
-                             f"{well_name(f.row, f.column)}.")
-        seen[key] = f.path
+    refuse_duplicate_fields(fields)
     if len({f.channels for f in fields}) > 1:
         logger.warning("The fields do not all have the same channels: viewers show a plate with the channels of "
                        "its first field.")

@@ -54,7 +54,7 @@ from ..utils.create_empty_dataset import create_empty_dataset
 from ..utils.downsampling import resolve_downsampling_method
 from ..utils.hcs import field_identity, write_field_identity
 from ..utils.ngff import ZarrWriteConfig, _resolve_format
-from ..utils.output_path import has_content, has_zarr_name, output_refusal
+from ..utils.output_path import has_content, has_zarr_name, output_refusal, store_stem
 from ..utils.populate_pyramid import populate_pyramid
 from ..utils.block_writer import WorkersUnavailable
 from ..utils.region import selection_bounds
@@ -1677,12 +1677,7 @@ def _check_write_options(options: dict) -> None:
 def default_transforms_path(out: str | Path) -> Path:
     """Transforms file of a fused output: ``fused.ome.zarr`` -> ``fused.transforms.json`` next to it."""
     out = Path(out)
-    name = out.name
-    for suffix in (".ome.zarr", ".zarr"):
-        if name.lower().endswith(suffix):
-            name = name[: -len(suffix)]
-            break
-    return out.with_name(f"{name}.transforms.json")
+    return out.with_name(f"{store_stem(out)}.transforms.json")
 
 
 def _default_tile_id(t: Tile) -> str:

@@ -1,6 +1,6 @@
 # Napari plugin
 
-ZarrSmith provides napari widgets for conversion, mosaic fusion and the exploration of segmented objects. After installing the napari extras (`pip install "zarrsmith[napari]"`), they are in the `Plugins > ZarrSmith` menu.
+ZarrSmith provides napari widgets for conversion, mosaic fusion, viewing a screen (plate) and the exploration of segmented objects. After installing the napari extras (`pip install "zarrsmith[napari]"`), they are in the `Plugins > ZarrSmith` menu.
 
 ## Converter
 
@@ -31,6 +31,20 @@ Before writing, or appending a row to a batch CSV, the Converter and Mosaic Fusi
 `Plugins > ZarrSmith > Mosaic Fusion` loads the raw tiles of a mosaic, shows them as one layer per tile at its stage position (with a time slider, starting on the first timepoint, for a mosaic with several timepoints), and fuses them into an OME-Zarr image in the background, with a live estimate of the output size. See [Mosaics](mosaic.md#napari) for details.
 
 ![mosaic-demo](mosaic-demo.png)
+
+## Plate View
+
+`Plugins > ZarrSmith > Plate View` shows a screen: the whole plate at low resolution, then any well at full resolution. It opens
+
+- the fields fused by ZarrSmith, one store per field (the folder of `expt_A1_field0.ome.zarr`, ...);
+- OME-Zarr well stores (a folder of `expt_A01.ome.zarr`, ..., or one of them), e.g. from `zarrsmith plate --layout well`;
+- an OME-Zarr plate (`expt.ome.zarr`), from `zarrsmith plate` or another tool (IDR, Fractal, ...), on a local or mounted drive.
+
+**Show plate** reads the metadata of every field, then builds one image per channel of the whole plate, about `Plate image` pixels along its longer side (4096 by default), from the coarsest pyramid level of each field that is still fine enough: full resolution is not read. Fields are matched by channel name; a z stack shows its maximum projection, a time-lapse its first timepoint. The wells are outlined and named. Fields fused by ZarrSmith are shown where they are on the plate (their positions); fields without positions, or whose wells would overlap, are shown in a grid: each well at its row and column, its fields side by side.
+
+**Open well at full resolution**, or a double-click on a well in the viewer, adds its fields as multiscale layers (only what is shown is read), at the place the plate shows them and with the plate's contrast; the well opened before is removed. Layer names are `<well>/<field>`, e.g. `A1/0`.
+
+Unlike napari-ome-zarr, which shows only the first field of each well and needs every well's first field to be the same size, the Plate View shows every field, of any size.
 
 ## Objects Explorer
 
