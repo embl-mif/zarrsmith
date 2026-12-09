@@ -17,7 +17,8 @@ The `zarrsmith` commands, grouped by the stage of a pipeline they belong to (`za
 | | `zarrsmith mask` | zero one channel outside the objects of a label image, and add it as a new channel |
 | | `zarrsmith measure` | regionprops of every label against the channels of an image, to a CSV |
 | | `zarrsmith filter-labels` | keep the labels whose measurements are within limits, renumbered 1..N |
-| Share an OME-Zarr | `zarrsmith zip` | pack an OME-Zarr into one zipped OME-Zarr file (`.ozx`, RFC-9) |
+| Share an OME-Zarr | `zarrsmith plate` | arrange the fields fused from a plate (Opera) into one OME-Zarr plate, or one OME-Zarr well per store |
+| | `zarrsmith zip` | pack an OME-Zarr into one zipped OME-Zarr file (`.ozx`, RFC-9) |
 | | `zarrsmith bioimage-archive-zip` | pack an OME-Zarr into the `.ome.zarr.zip` the BioImage Archive asks submitters for |
 
 `zarrsmith <command> -h` shows the options of a command, with examples and the batch CSV columns, and `zarrsmith <command> --help-all` every option. `zarrsmith --version` prints the installed version.
@@ -430,6 +431,45 @@ zarrsmith fuse-labels -i https://host/tiles/ -z merged.ome.zarr --tiles_csv tile
 ```
 
 The stores of an `s3://` or `gs://` folder are found by listing it. Object storage served over plain `https://` cannot list folders: `fuse-labels` then reads the stores named by `--tiles_csv`, and `fuse` reads the stores named by `--stores FILE` (one store name per line), or needs the `s3://` or `gs://` address of the folder. Raw microscope acquisitions (Luxendo, Opera, Zeiss) are read from local or mounted folders only. Read small levels when trying a command on a large public store: one full-resolution level can be hundreds of GB.
+
+## Arrange fields into a plate
+
+`zarrsmith fuse` writes one OME-Zarr image per field (`expt_A1_field0.ome.zarr`, `expt_A1_field1.ome.zarr`, `expt_B1_field0.ome.zarr`, ...), and that stays the default output. Each field fused from a plate (Opera) records where it sits, in the root attribute `zarrsmith_hcs`:
+
+```json
+"zarrsmith_hcs": {"plate": "plate-Measurement 1", "plate_format": [8, 12], "well": "A1", "row": 1, "column": 1, "field": "A1_field0", "field_index": 0}
+```
+
+`plate` arranges those fields into the layouts other tools read as a screen:
+
+```bash
+# one OME-Zarr plate: expt.ome.zarr/A/01/0, A/01/1, B/01/0
+zarrsmith plate -i results/ -z expt.ome.zarr
+
+# one OME-Zarr well per store: wells/expt_A01.ome.zarr/0, /1 and wells/expt_B01.ome.zarr/0
+zarrsmith plate -i results/ -z wells/ --layout well
+```
+
+| Option | Does | Default |
+|---|---|---|
+| `-i`, `--input_path` | fused field images, or folders of them (their `*.zarr` entries) | required |
+| `-z`, `--zarr_path` | the plate store (`--layout plate`), or the folder of the well stores (`--layout well`) | required |
+| `--layout` | `plate`: one OME-Zarr plate; `well`: one OME-Zarr well per store | `plate` |
+| `--name` | plate name, in the metadata and the well store names | metadata: the plate the fields record (the Harmony export folder); well stores: the name the fields were fused under |
+| `--move` | move the field images instead of copying them: instant on one filesystem, no extra space, but the fields are no longer where they were | copy |
+| `-ow`, `--overwrite` | replace existing outputs | off |
+
+Each field image is placed unchanged (its pyramid, labels and translation) at `<row>/<column>/<k>` of the plate, or `<k>` of its well store, where `k` is the field's number within its well. Rows are named `A`, `B`, ...; columns `01`, `02`, ..., zero-padded so wells sort in order. The plate lists every row and column of its format (8 × 12 for a 96-well plate) and the wells that have fields. No pixel data is rewritten: only the well and plate metadata are written. Fields fused by older versions, without `zarrsmith_hcs`, are placed from their names (`..._A1_field0.ome.zarr`); the plate format is then unknown, and the plate lists only the rows and columns used. The fields must come from one plate and share one OME-Zarr version (NGFF 0.4 or 0.5).
+
+What viewers show:
+
+| Viewer | Plate | Well store | Field image (`.../A/01/0`) |
+|---|---|---|---|
+| napari-ome-zarr | the first field of each well, side by side | not opened | yes |
+| vizarr | wells in a grid | fields in a grid | yes |
+| Fiji (OME-Zarr plugin) | no | no | yes |
+
+napari-ome-zarr and ome-zarr-py place fields side by side as if they all had the same size: they cannot show a plate whose wells' first fields differ in size, or a well whose fields differ. `plate` warns when that is the case; every field image still opens on its own.
 
 ## Zip an OME-Zarr
 
