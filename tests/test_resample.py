@@ -442,7 +442,7 @@ def test_slab_size_does_not_change_the_store(tmp_path, monkeypatch):
     whole = z.resample_to_zarr(tmp_path / "whole.zarr", (1.3, 0.7, 0.7), progress=False)
 
     monkeypatch.setattr(ngff, "_available_memory_mb", lambda: 0.1)  # one block per slab
-    with pytest.warns(UserWarning, match="One write block"):
+    with pytest.warns(UserWarning, match="One task block"):
         small = z.resample_to_zarr(tmp_path / "small.zarr", (1.3, 0.7, 0.7), progress=False)
 
     for a, b in zip(whole.data, small.data):
@@ -458,7 +458,7 @@ def test_sharded_store_is_written_in_whole_shards(tmp_path, monkeypatch):
     assert z.zarr_data[0].shards == (1, 1, 8, 32, 32)
 
     monkeypatch.setattr(ngff, "_available_memory_mb", lambda: 0.1)  # one shard per slab
-    with pytest.warns(UserWarning, match="One write block"):
+    with pytest.warns(UserWarning, match="One task block"):
         out = z.resample_to_zarr(tmp_path / "out.zarr", (1.0, 0.25, 0.25), progress=False)
 
     assert out.zarr_data[0].shards == (1, 1, 8, 32, 32)

@@ -64,7 +64,7 @@ zarrsmith convert --batch datasets.csv
 | `-cpl`, `--compressor_level` | compression level, 0 to 9 | 1 |
 | `-ds`, `--drop_singleton` | drop size-1 `t`/`c`/`z` axes | true |
 | `-nw`, `--num_workers` | write threads | half the cores, at most 8 |
-| `-mf`, `--memory_fraction` | share of the free memory (within a Slurm job's `--mem`) the writes in flight may use, from 0 to 1 | 0.5, or `ZARRSMITH_MEMORY_FRACTION` |
+| `-mf`, `--memory_fraction` | share of the free memory (within a Slurm job's `--mem`, or `ZARRSMITH_MEMORY_LIMIT`) the writes in flight may use, from 0 to 1 | 0.5, or `ZARRSMITH_MEMORY_FRACTION` |
 | `-ow`, `--overwrite` | replace an existing output (see [Existing outputs](advanced.md#existing-outputs)) | off |
 | `-dr`, `--dry_run` | print the output (axes, size, voxel), its chunks and shards (size and count) and the pyramid levels, the recap the napari converter shows, and stop: nothing is written. With `--batch`, for every row. Also for `fuse`, with the fusion workers (camera registration is skipped) | off |
 
@@ -172,7 +172,7 @@ The output has the compression and number of pyramid levels of the input. Its ch
 | `-f`, `--fast` | read images from the coarsest pyramid level still fine enough, instead of level 0 | off (level 0) |
 | `-ig`, `--include_groups` / `-il`, `--include_labels` | also resample image groups and labels (`true` or `false`) | true |
 | `-nw`, `--num_workers` | number of write threads | half the cores, at most 8, fewer if memory requires it |
-| `-mf`, `--memory_fraction` | share of the free memory (within a Slurm job's `--mem`) the writes in flight may use, from 0 to 1 | 0.5, or `ZARRSMITH_MEMORY_FRACTION` |
+| `-mf`, `--memory_fraction` | share of the free memory (within a Slurm job's `--mem`, or `ZARRSMITH_MEMORY_LIMIT`) the writes in flight may use, from 0 to 1 | 0.5, or `ZARRSMITH_MEMORY_FRACTION` |
 | `-ow`, `--overwrite` | replace an existing output | off |
 
 `--fast` reads much less data when shrinking, but the input's pyramid levels may have been built by skipping pixels, so the result keeps their aliasing. Leave it out for data you will measure. Labels always read the coarsest suitable level, because they have no intensities to average.
@@ -222,7 +222,7 @@ zarrsmith chromatic-shift --batch images.csv
 | `-ig`, `-il` | also write image subgroups / labels (`true` or `false`) | true |
 | `-ow`, `--overwrite` | replace an existing output and report | off |
 | `-nw`, `--num_workers` | write threads | half the cores, at most 8 |
-| `-mf`, `--memory_fraction` | share of the free memory (within a Slurm job's `--mem`) the writes in flight may use, from 0 to 1 | 0.5, or `ZARRSMITH_MEMORY_FRACTION` |
+| `-mf`, `--memory_fraction` | share of the free memory (within a Slurm job's `--mem`, or `ZARRSMITH_MEMORY_LIMIT`) the writes in flight may use, from 0 to 1 | 0.5, or `ZARRSMITH_MEMORY_FRACTION` |
 
 In a pipeline (e.g. a Nextflow process), use `-r` to keep the report next to the output and `--fail_on_warning` so that a doubtful estimate (search limit reached, no usable crop) fails the step instead of producing a wrongly corrected image.
 
@@ -314,7 +314,7 @@ Zarr v2 has no shards: an explicit `--shards` shape is refused, `--shards auto` 
 | `-me`, `--method` | `mean` (average), `nearest` (one pixel per block) or `mode` (most frequent value, smoother label pyramids) | `mean` for intensity data, `nearest` for labels |
 | `-sl`, `--start_level` | level to build from, by index or path; it and the levels above it are kept | 0 |
 | `-nw`, `--num_workers` | number of threads | half the cores, at most 8 |
-| `-mf`, `--memory_fraction` | share of the free memory (within a Slurm job's `--mem`) the writes in flight may use, from 0 to 1 | 0.5, or `ZARRSMITH_MEMORY_FRACTION` |
+| `-mf`, `--memory_fraction` | share of the free memory (within a Slurm job's `--mem`, or `ZARRSMITH_MEMORY_LIMIT`) the writes in flight may use, from 0 to 1 | 0.5, or `ZARRSMITH_MEMORY_FRACTION` |
 
 Translations follow the NGFF 0.6 convention, where a pixel's position is its centre: with `mean` and `mode` a coarse pixel sits at the centre of the block it summarizes, so level `k` is at `t_s + (s_k - s_s) / 2` (`s_k` its pixel size, `s` the start level); with `nearest` it keeps the origin of the start level.
 
@@ -339,7 +339,7 @@ out["0"][t0:t1, :, y0:y1, x0:x1] = probabilities
 record_region("prob.ome.zarr", {"t": (t0, t1), "y": (y0, y1), "x": (x0, x1)})  # axes left out: all of them
 ```
 
-`--track_writes 0 1 2` expects only those timepoints (indices along `t`), e.g. when the jobs process part of a time-lapse. A region counts for the write blocks it covers whole, so jobs must write whole blocks, as they must anyway to never share a file. Writing a region again replaces its record, so a retried job leaves no duplicate. `zarrsmith.utils.write_records.write_status` lists what is missing without building anything.
+`--track_writes 0 1 2` expects only those timepoints (indices along `t`), e.g. when the jobs process part of a time-lapse. A region counts for the write blocks it covers whole, so jobs must write whole write blocks, as they must anyway to never share a file. Writing a region again replaces its record, so a retried job leaves no duplicate. `zarrsmith.utils.write_records.write_status` lists what is missing without building anything.
 
 ## Stitch label tiles
 

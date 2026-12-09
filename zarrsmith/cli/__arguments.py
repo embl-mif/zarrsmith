@@ -8,7 +8,7 @@ import textwrap
 
 from zarrsmith import __version__
 from zarrsmith.utils.colors import parse_color as _parse_color
-from zarrsmith.utils.ngff import DEFAULT_SHARD_TARGET_MB
+from zarrsmith.utils.ngff import DEFAULT_SHARD_TARGET_MB, check_memory_fraction
 from zarrsmith.utils.remote import is_remote, remote_output_refusal
 
 
@@ -174,15 +174,13 @@ def parse_bool(value) -> bool:
 def parse_memory_fraction(value) -> float:
     """Parse a --memory_fraction value: a share of the free memory, in (0, 1]."""
     try:
-        fraction = float(value)
-    except ValueError:
-        raise argparse.ArgumentTypeError(f"Invalid memory fraction {value!r}: use a number in (0, 1].") from None
-    if not 0 < fraction <= 1:
-        raise argparse.ArgumentTypeError(f"--memory_fraction must be in (0, 1], got {fraction}.")
-    return fraction
+        return check_memory_fraction(value, "--memory_fraction")
+    except ValueError as e:
+        raise argparse.ArgumentTypeError(str(e)) from None
 
 
-MEMORY_FRACTION_HELP = ('Share of the free memory (within the memory limit of a Slurm job) the writes in flight may use, '
+MEMORY_FRACTION_HELP = ('Share of the free memory (within the memory limit of a Slurm job, or the '
+                        'ZARRSMITH_MEMORY_LIMIT environment variable, e.g. 16GB) the writes in flight may use, '
                         'from 0 to 1. Default: 0.5, or the ZARRSMITH_MEMORY_FRACTION environment variable.')
 
 

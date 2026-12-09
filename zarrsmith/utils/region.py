@@ -24,6 +24,21 @@ PixelBounds = Mapping[str, tuple[int, int]]
 PhysicalBounds = Mapping[str, tuple[float | None, float | None]]
 
 
+def selection_bounds(sel, n: int) -> tuple[int, int, int]:
+    """``(start, stop, step)`` of the selection ``sel`` along an axis of ``n`` pixels: an integer is
+    one index (negative ones count from the end), a slice is clipped to the axis as NumPy and zarr
+    clip it. ``TypeError`` for anything else (lists, arrays): callers that accept them handle them
+    first. The callers check what they need beyond that (steps, empty or out-of-range selections).
+    """
+    n = int(n)
+    if isinstance(sel, (int, np.integer)):
+        index = int(sel) + (n if sel < 0 else 0)
+        return index, index + 1, 1
+    if isinstance(sel, slice):
+        return sel.indices(n)
+    raise TypeError(f"A selection along an axis is an integer or a slice, got {sel!r}.")
+
+
 def _value_for_every_axis(value: float | Mapping[str, float] | None, axes: Sequence[str], default: float) -> dict[str, float]:
     if value is None:
         return {ax: default for ax in axes}

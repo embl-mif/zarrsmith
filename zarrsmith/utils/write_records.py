@@ -2,16 +2,18 @@
 once level 0 is complete.
 
 An image allocated for parallel writers is *tracked* (:func:`track_writes`, ``zarrsmith allocate
---track_writes``): it records which timepoints are expected and the write blocks of level 0 (shards,
-or chunks without shards). Every writer then records each region of level 0 it wrote
+--track_writes``): it records which timepoints are expected and the shape of the write blocks of
+level 0 (a write block is the part of an array stored as one file: a shard, or a chunk when the array
+has no shards). Every writer then records each region of level 0 it wrote
 (:func:`record_region`; ZarrSmith's own region writers do it themselves), one small JSON file per
 region in a folder next to the image (``img.ome.zarr`` -> ``img.write_regions/``, the folder the
 records of ``zarrsmith fuse-labels --write_regions`` also use). :func:`write_status` lists what is
-still missing, and ``zarrsmith pyramid`` refuses to build a tracked image until nothing is.
+still missing; ``zarrsmith pyramid`` builds a tracked image anyway, but warns about what is missing
+and keeps the records until level 0 is complete.
 
-A region counts for the write blocks it covers whole (a block cut at the image's edge counts whole when
-the region reaches the edge), so jobs must write whole blocks, as they must anyway so that they never
-share a file. Writing a region again replaces its record: a retried job leaves the same record.
+A region counts for the write blocks it covers whole (a write block cut at the image's edge counts
+whole when the region reaches the edge), so jobs must write whole write blocks, as they must anyway so
+that they never share a file. Writing a region again replaces its record: a retried job leaves the same record.
 """
 from __future__ import annotations
 
@@ -24,6 +26,8 @@ from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple, Union
 
 import numpy as np
 import zarr
+
+from .region import selection_bounds
 
 #: Group attribute of a tracked image: the expected timepoints and the write blocks of level 0.
 TRACK_KEY = "zarrsmith_write_records"
@@ -61,6 +65,7 @@ def _level0(root: zarr.Group, group: Optional[str]) -> Tuple[zarr.Group, zarr.Ar
 
 
 def _write_block(array: zarr.Array) -> List[int]:
+    """The shape of a write block of ``array``: its shard, or its chunk without shards."""
     shards = getattr(array, "shards", None)
     return [int(b) for b in (shards or array.chunks)]
 
@@ -102,12 +107,10 @@ def _bounds(region: Region, axes: Sequence[str], shape: Sequence[int]) -> Dict[s
     out = {}
     for ax, n in zip(axes, shape):
         sel = region.get(ax, slice(None))
-        if isinstance(sel, slice):
-            if sel.step not in (None, 1):
-                raise ValueError(f"A region is contiguous: step {sel.step} along {ax}.")
-            start, stop, _ = sel.indices(int(n))
-        elif isinstance(sel, (int, np.integer)):
-            start, stop = int(sel), int(sel) + 1
+        if isinstance(sel, (int, np.integer, slice)):
+            start, stop, step = selection_bounds(sel, n)
+            if step != 1:
+                raise ValueError(f"A region is contiguous: step {step} along {ax}.")
         else:
             start, stop = (int(v) for v in sel)
         if not 0 <= start < stop <= n:
@@ -139,7 +142,7 @@ def record_region(image: Union[str, Path], region: Region, group: Optional[str] 
 
 
 def _covered_blocks(start: int, stop: int, block: int, size: int) -> range:
-    """Indices of the blocks along one axis that ``[start, stop)`` covers whole (the last block, cut by
+    """Indices of the write blocks along one axis that ``[start, stop)`` covers whole (the last one, cut by
     the edge, is whole when the region reaches the edge)."""
     first = -(-start // block)
     last = (size - 1) // block + 1 if stop >= size else stop // block

@@ -832,6 +832,8 @@ class ZarrManager(MicroscopeManager):
         downscale_factor: int | Sequence[int] | None = None,
         aligned: bool = False,
         update_pyramid: bool = True,
+        num_workers: Optional[int] = None,
+        progress: bool = False,
     ):
         """Write an image patch into a root or subgroup pyramid and refresh lower levels.
 
@@ -845,6 +847,10 @@ class ZarrManager(MicroscopeManager):
         :meth:`populate_pyramid`. ``aligned=True`` then checks ``level`` alone, so
         regions aligned on level 0 can be written in parallel into a store that
         already has all its levels.
+
+        ``num_workers`` write threads (default: half of the cores, at most 8) and
+        ``progress`` (a bar per level) are those of
+        :func:`zarrsmith.utils.write_image_region.write_image_region`.
         """
         from ..utils.write_image_region import write_image_region as _write_image_region
         return _write_image_region(
@@ -861,6 +867,8 @@ class ZarrManager(MicroscopeManager):
             downscale_factor=downscale_factor,
             aligned=aligned,
             update_pyramid=update_pyramid,
+            num_workers=num_workers,
+            progress=progress,
         )
 
     def write_label_region(
@@ -876,12 +884,15 @@ class ZarrManager(MicroscopeManager):
         aligned: bool = False,
         update_pyramid: bool = True,
         c: int | slice = slice(None),
+        num_workers: Optional[int] = None,
+        progress: bool = False,
     ):
         """Write a label patch into a label pyramid and regenerate coarser levels.
 
         ``aligned=True`` checks the region against the shard/chunk grid, and
         ``update_pyramid=False`` writes ``level`` only, as in :meth:`write_image_region`.
-        ``c`` selects channels of a label image that has a channel axis.
+        ``c`` selects channels of a label image that has a channel axis;
+        ``num_workers`` and ``progress`` are as in :meth:`write_image_region`.
         """
         from ..utils.write_label_region import write_label_region as _write_label_region
         return _write_label_region(
@@ -898,6 +909,8 @@ class ZarrManager(MicroscopeManager):
             aligned=aligned,
             update_pyramid=update_pyramid,
             c=c,
+            num_workers=num_workers,
+            progress=progress,
         )
 
     def subset_dataset(

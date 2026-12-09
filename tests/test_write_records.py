@@ -137,3 +137,14 @@ def test_cli_allocate_track_writes_and_pyramid_refusal(tmp_path, capsys):
     level1 = zarr.open_group(str(out), mode="r")["1"]
     assert level1.shape == (2, 2, 16, 16)  # z is halved too
     assert int(np.asarray(level1[1]).min()) == 3
+
+
+def test_selections_share_one_reading():
+    """Integers (negative ones from the end) and slices mean the same along an axis everywhere."""
+    from zarrsmith.utils.region import selection_bounds
+
+    assert selection_bounds(-1, 10) == (9, 10, 1)
+    assert selection_bounds(3, 10) == (3, 4, 1)
+    assert selection_bounds(slice(2, 50), 10) == (2, 10, 1)
+    with pytest.raises(TypeError):
+        selection_bounds([1, 2], 10)

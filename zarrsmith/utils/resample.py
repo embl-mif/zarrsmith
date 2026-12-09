@@ -253,18 +253,18 @@ def resample_levels(
 
 
 def _write_level(source, dst, factors, *, nearest, cfg, desc) -> None:
-    """Resample ``source`` into the array ``dst``, slab by slab of whole blocks (shards, or
-    chunks), each slab as large as the free memory allows.
+    """Resample ``source`` into the array ``dst``, slab by slab of whole task blocks (shards,
+    or groups of whole chunks without shards), each slab as large as the free memory allows.
 
     See :func:`zarrsmith.utils.ngff._store_by_slabs`: a slab is resampled in one dask pass,
     reading only the input under it (plus the kernel's overlap), so input chunks are read
     once except at the slab borders, and memory follows the free RAM, not the size of the
     image.
     """
-    from .block_writer import default_block
+    from .block_writer import task_block
     from .ngff import _store_by_slabs
 
-    block = default_block(dst, cfg=cfg)
+    block = task_block(dst, cfg=cfg)
     # What an output pixel holds while it is computed: its input, as floats, about twice.
     float_size = np.dtype(np.result_type(source.dtype, np.float32)).itemsize
     pixel_bytes = 2 * float_size * max(1.0, math.prod(factors.values()))

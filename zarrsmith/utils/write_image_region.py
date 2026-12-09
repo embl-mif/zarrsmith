@@ -19,6 +19,7 @@ from .downsampling import (
     resolve_downsampling_method,
 )
 from .ngff import _get_group_multiscales, _infer_data_type_from_group
+from .region import selection_bounds
 from .zoom import _zoom_dask, _zoom_numpy
 
 
@@ -51,13 +52,13 @@ def write_image_region(
     neither computed nor touched, and ``aligned=True`` checks that level alone. Use
     it when many regions are written (e.g. in parallel, one job per tile) and the
     other levels are built once at the end with
-    :func:`~zarrsmith.utils.populate_pyramid.populate_pyramid`: blocks of the
+    :func:`~zarrsmith.utils.populate_pyramid.populate_pyramid`: write blocks (files) of the
     coarser levels span several regions, so refreshing them per region would make
     jobs write the same files, and edges of regions that are not multiples of the
     downscale factors would be downsampled without their neighbours.
 
     Every level is written by the write engine (:func:`zarrsmith.utils.block_writer.write_slabs`):
-    whole write blocks (shards, or groups of chunks) on ``num_workers`` threads (default: half of
+    whole task blocks (shards, or groups of whole chunks without shards) on ``num_workers`` threads (default: half of
     the cores, at most 8), slab by slab within the memory budget, so a dask array larger than the
     memory is written without computing it whole. ``progress`` shows a bar per level.
     """
@@ -96,7 +97,7 @@ def _write_region(
 ):
     """Write ``data`` into the levels of the image ``group_name`` of ``root``, see
     :func:`write_image_region`. ``config`` (a :class:`~zarrsmith.utils.ngff.ZarrWriteConfig`) sets
-    the write blocks of unsharded levels (``shard_target_mb``, ``shard_exclude_axes``), and the
+    the task blocks of unsharded levels (``shard_target_mb``, ``shard_exclude_axes``), and the
     threads and progress bar in place of ``num_workers`` and ``progress``; ``desc`` labels the bar
     of the first level written (``"<desc> level <i>"`` the others)."""
     if config is not None:
@@ -137,7 +138,22 @@ def _write_region(
     if not 0 <= level < n_levels:
         raise ValueError(f"level must be in [0, {n_levels}), got {level}.")
 
-    axes = normalize_axes(axis_names_from_multiscales(multiscales), ndim=group[datasets[level]["path"]].ndim)
+    opened: dict = {}
+
+    def level_array(path):
+        """The array of a level, opened once per call (``None`` if missing): each open reads its
+        metadata, which a fusion writing thousands of regions would otherwise read several times each."""
+        if path not in opened:
+            try:
+                opened[path] = group[path]
+            except KeyError:
+                opened[path] = None
+        return opened[path]
+
+    level_arr = level_array(datasets[level]["path"])
+    if level_arr is None:
+        raise KeyError(f"Dataset path {datasets[level]['path']!r} not found in group {group_name or '/'!r}.")
+    axes = normalize_axes(axis_names_from_multiscales(multiscales), ndim=level_arr.ndim)
 
     if downscale_factor is None:
         level_scale_ratios = level_scale_ratios_from_multiscales(multiscales, datasets, level)
@@ -184,9 +200,9 @@ def _write_region(
             if subdata is None:  # not written (update_pyramid=False)
                 continue
             arr_path = datasets[i]["path"]
-            if arr_path in group and subdata.ndim == len(axes):
+            if level_array(arr_path) is not None and subdata.ndim == len(axes):
                 index = _scale_index(selector_tuple, subdata.shape, level_scale_ratios[i], axes=axes)
-                check_region_aligned(group[arr_path], index, axes=axes, level=i)
+                check_region_aligned(level_array(arr_path), index, axes=axes, level=i)
 
     # The level of the data given first: if it does not fit, nothing is written.
     order = [level] + [i for i in range(min(len(data_list), n_levels)) if i != level]
@@ -197,11 +213,11 @@ def _write_region(
         if subdata is None:  # not written (update_pyramid=False)
             continue
         arr_path = datasets[i]["path"]
-        if arr_path not in group:
+        zarr_array = level_array(arr_path)
+        if zarr_array is None:
             warnings.warn(f"Dataset path {arr_path!r} not found in group {group_name or '/'!r}.", UserWarning)
             continue
 
-        zarr_array = group[arr_path]
         if subdata.ndim != len(axes):
             message = (f"Region write for axes {''.join(axes)!r} expects {len(axes)}D data, "
                        f"got shape {subdata.shape}")
@@ -228,10 +244,10 @@ def _write_region(
                 subdata = subdata.compute()
             zarr_array[index] = subdata
             continue
-        from .block_writer import default_block, write_slabs
+        from .block_writer import task_block, write_slabs
 
         label = desc or (group_name or "image")
-        write_slabs(zarr_array, subdata, region, block=default_block(zarr_array, axes, config),
+        write_slabs(zarr_array, subdata, region, block=task_block(zarr_array, axes, config),
                     num_workers=num_workers, progress=progress,
                     desc=label if i == order[0] else f"{label} level {i}")
 
@@ -257,7 +273,7 @@ def _as_region(index: tuple, shape: Sequence[int]) -> tuple[slice, ...] | None:
     for sel, n in zip(index, shape):
         if not isinstance(sel, slice) or sel.step not in (None, 1):
             return None
-        start, stop, _ = sel.indices(int(n))
+        start, stop, _ = selection_bounds(sel, n)
         region.append(slice(start, max(start, stop)))
     return tuple(region) if len(region) == len(shape) else None
 
@@ -274,7 +290,7 @@ def _selection_shape(index: tuple, shape: Sequence[int]) -> tuple[int, ...]:
         if isinstance(sel, (int, np.integer)):
             continue
         if isinstance(sel, slice):
-            out.append(len(range(*sel.indices(int(n)))))
+            out.append(len(range(*selection_bounds(sel, n))))
         elif isinstance(sel, Sequence) and not isinstance(sel, (str, bytes)):
             out.append(len(sel))
         elif isinstance(sel, np.ndarray):
@@ -291,9 +307,9 @@ def check_region_aligned(
     axes: Sequence[str] | None = None,
     level: int | None = None,
 ) -> None:
-    """Raise ``ValueError`` unless ``index`` covers whole blocks of ``array``.
+    """Raise ``ValueError`` unless ``index`` covers whole write blocks of ``array``.
 
-    A block is a shard, or a chunk when the array has no shards (always on
+    A write block is a shard, or a chunk when the array has no shards (always on
     zarr v2). Every selected range must start on a block boundary and end on
     one or at the array's end; that is what makes concurrent writes of
     different regions safe, since no two of them touch the same file.
@@ -303,11 +319,8 @@ def check_region_aligned(
     kind = "shard" if array.shards else "chunk"
     where = "" if level is None else f" at level {level}"
     for ax, sel, n, b in zip(names, index, array.shape, block):
-        if isinstance(sel, (int, np.integer)):
-            sel = int(sel) + (n if sel < 0 else 0)
-            start, stop = sel, sel + 1
-        elif isinstance(sel, slice):
-            start, stop, step = sel.indices(n)
+        if isinstance(sel, (int, np.integer, slice)):
+            start, stop, step = selection_bounds(sel, n)
             if step != 1 and b != 1:
                 raise ValueError(f"Axis {ax!r}{where}: a strided selection ({sel}) cannot be aligned.")
         elif isinstance(sel, Sequence) and not isinstance(sel, (str, bytes)):

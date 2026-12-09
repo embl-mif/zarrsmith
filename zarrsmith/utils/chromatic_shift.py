@@ -805,7 +805,7 @@ def write_chromatic_shift_corrected(
         src0 = dataset.zarr_data[0]
         dst = group.create_array(**_mirrored_array_kwargs(src0, level0.shape))
         dst.attrs.update(src0.attrs.asdict())
-        # Through the region writer: slab by slab of whole shards (or groups of whole chunks), each
+        # Through the region writer: slab by slab of whole task blocks (shards, or groups of whole chunks), each
         # slab as large as the free memory allows (zarrsmith.utils.block_writer.write_slabs).
         _write_region(root=group, mode="r+", data=level0, selectors={}, level=0, group_name=None,
                       downscale_factor=None, aligned=True, update_pyramid=False, config=cfg, desc=name)

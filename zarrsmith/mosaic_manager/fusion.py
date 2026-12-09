@@ -40,7 +40,6 @@ import math
 import os
 import shutil
 import warnings
-from concurrent.futures.process import BrokenProcessPool
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable, Dict, Iterator, List, Optional, Sequence, Tuple, Union
@@ -56,6 +55,8 @@ from ..utils.downsampling import resolve_downsampling_method
 from ..utils.ngff import ZarrWriteConfig, _resolve_format
 from ..utils.output_path import has_content, has_zarr_name, output_refusal
 from ..utils.populate_pyramid import populate_pyramid
+from ..utils.block_writer import WorkersUnavailable
+from ..utils.region import selection_bounds
 from ..utils.remote import refuse_remote_output
 from ..utils.to_zarr import _drop_axes_from_config_shapes
 from ..utils.write_image_region import write_image_region
@@ -157,11 +158,9 @@ def _crop_bounds(crop, grid: Tuple[int, int, int]) -> List[Tuple[int, int]]:
     bounds = []
     for axis, n in zip("zyx", grid):
         sel = (crop or {}).get(axis, (crop or {}).get(axis.upper(), slice(None)))
-        if isinstance(sel, (int, np.integer)):
-            sel = slice(int(sel), int(sel) + 1)
-        if not isinstance(sel, slice):
+        if not isinstance(sel, (int, np.integer, slice)):
             raise ValueError(f"crop[{axis!r}] must be a slice or an integer, got {sel!r}.")
-        start, stop, step = sel.indices(n)
+        start, stop, step = selection_bounds(sel, n)
         if step != 1:
             raise ValueError(f"crop[{axis!r}] cannot have a step; use the downsampling factor instead.")
         if stop <= start:
@@ -687,6 +686,22 @@ def _fuse_region(r: _Region, out, ds, projection, blend, dtype,
     return values[values != 0]
 
 
+#: The output groups the fusion of this process has opened, by path (see :func:`_output_group`).
+_OPEN_OUTPUTS: Dict[str, zarr.Group] = {}
+
+
+def _output_group(out) -> zarr.Group:
+    """The output image ``out``, opened once per process for the regions of one fusion, instead of
+    once per region: opening reads its metadata, and a fusion writes thousands of regions, from
+    worker processes on a network drive. Worker processes end with their fusion; in this process,
+    :func:`_fuse_level0` forgets the groups once its regions are written."""
+    key = str(out)
+    root = _OPEN_OUTPUTS.get(key)
+    if root is None:
+        root = _OPEN_OUTPUTS[key] = zarr.open_group(key, mode="r+")
+    return root
+
+
 def _write_fused_region(out, block: np.ndarray, r: _Region, flat: bool, axes: str, data_type: str) -> None:
     """Write the fused ``block`` of region ``r`` into level 0 of ``out``, nothing else.
 
@@ -704,7 +719,7 @@ def _write_fused_region(out, block: np.ndarray, r: _Region, flat: bool, axes: st
         selectors["z"] = slice(z0, z1)
     sizes = {"t": 1, "c": 1, "z": z1 - z0, "y": y1 - y0, "x": x1 - x0}
     data = block.reshape(tuple(sizes[ax] for ax in axes))
-    root = zarr.open_group(str(out), mode="r+")
+    root = _output_group(out)
     writer = write_label_region if data_type == "label" else write_image_region
     # one thread: the region is one worker's task, and the workers already use the cores
     writer(root, "r+", data, level=0, group_name=None, aligned=True, update_pyramid=False, num_workers=1,
@@ -780,17 +795,19 @@ def _workers_that_fit(workers: int, region, piece, dtype, flat: bool, free_mb: O
                       warn: bool = True) -> int:
     """``workers``, lowered (with a warning) to as many as fit in the memory budget.
 
-    Each worker holds one whole region, a shard of level 0 (about ``shard_target_mb``
-    with ``shards="auto"``), so ``workers`` x the shard size must fit: the same budget as
-    the OME-Zarr writer (half of the free memory ``free_mb``, measured when ``None``, see
-    :func:`zarrsmith.utils.ngff._resolve_num_workers`).
+    The number of worker processes to start, and what ``--dry_run`` reports: each worker
+    holds one whole region, a shard of level 0 (about ``shard_target_mb`` with
+    ``shards="auto"``), so ``workers`` x the region size must fit in the budget of every
+    writer (:func:`zarrsmith.utils.block_writer.memory_budget`, or the share of ``free_mb``
+    when given). While the regions are fused, :func:`~zarrsmith.utils.block_writer.run_tasks`
+    keeps to the same budget as the free memory changes.
     """
-    from ..utils.ngff import _available_memory_mb, memory_fraction
+    from ..utils.block_writer import memory_budget
+    from ..utils.ngff import memory_fraction
 
     workers = max(1, int(workers))
     per_worker = _worker_bytes(region, piece, dtype, flat)
-    free_mb = _available_memory_mb() if free_mb is None else float(free_mb)
-    budget = free_mb * memory_fraction() * 1024 * 1024
+    budget = memory_budget() if free_mb is None else float(free_mb) * memory_fraction() * 1024 * 1024
     fit = max(1, int(budget // per_worker))
     if fit < workers:
         if warn:
@@ -909,10 +926,13 @@ def _fuse_level0(regions, out, *, ds, projection, blend, dtype, steepness: float
         samples.setdefault(r.channel_index, []).append(values)
 
     process = executor == "process" and workers > 1
-    run_tasks(regions, functools.partial(_fuse_region_task, args), task_bytes=task_bytes,
-              workers=workers, executor="process" if process else "thread",
-              mp_context=_process_context() if process else None, progress=progress,
-              desc="fusing regions", unit="region", total=len(regions), on_result=collect)
+    try:
+        run_tasks(regions, functools.partial(_fuse_region_task, args), task_bytes=task_bytes,
+                  workers=workers, executor="process" if process else "thread",
+                  mp_context=_process_context() if process else None, progress=progress,
+                  desc="fusing regions", unit="region", total=len(regions), on_result=collect)
+    finally:
+        _OPEN_OUTPUTS.pop(str(out), None)  # the output may be moved or replaced next
     return {c: np.concatenate(v) for c, v in samples.items()}
 
 
@@ -1002,12 +1022,14 @@ def _write_level0(plan: "FusionPlan", out, block: Sequence[int], axes: str, *, d
                    task_bytes=_worker_bytes(region, piece, dtype, flat))
     try:
         return _fuse_level0(regions, out, executor=executor, **options)
-    except (BrokenProcessPool, RuntimeError) as e:
+    except WorkersUnavailable as e:
         if not (auto and executor == "process"):
             raise
-        # e.g. worker processes cannot be spawned from this interpreter (some GUI
-        # launchers); every region is rewritten as a whole, so redoing them is safe.
-        logger.warning("Worker processes failed (%s); retrying with threads.", e)
+        # Worker processes cannot be started from this interpreter (some GUI launchers): nothing
+        # was fused yet, so threads take over. A worker that dies while fusing (most often out of
+        # memory) raises WorkerProcessDied instead: threads would redo every region, slower (h5py
+        # serialises reads) and likely out of memory again, so the run stops with what to change.
+        logger.warning("Worker processes could not be started (%s); fusing with threads.", e)
         return _fuse_level0(regions, out, executor="thread", **options)
 
 

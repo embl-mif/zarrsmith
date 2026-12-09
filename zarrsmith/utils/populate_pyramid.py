@@ -10,7 +10,6 @@ file and as many run at once as fit in the memory budget.
 from __future__ import annotations
 
 import copy
-import itertools
 import math
 from typing import Any, Iterator, Sequence
 
@@ -32,6 +31,8 @@ from .downsampling import (
 )
 from .display_window import recorded_windows, update_display_windows
 from .translation import pyramid_translations
+from . import block_writer
+from .block_writer import blocks_of, run_tasks
 from .ngff import (
     ZarrWriteConfig,
     _get_group_multiscales,
@@ -39,17 +40,6 @@ from .ngff import (
     _infer_ngff_version,
     _set_multiscales,
 )
-
-
-def _blocks(region: Sequence[slice], block: Sequence[int]) -> Iterator[tuple[slice, ...]]:
-    """Every block of the grid ``block`` inside ``region`` (edge blocks clipped).
-
-    The grid starts at 0, so blocks of a region that starts on the grid are
-    whole blocks of the array.
-    """
-    ranges = [range(r.start, r.stop, int(b)) for r, b in zip(region, block)]
-    for starts in itertools.product(*ranges):
-        yield tuple(slice(s, min(s + int(b), r.stop)) for s, b, r in zip(starts, block, region))
 
 
 def _downsample_region(src, region, per_axis, spatial_axes, factors, method) -> np.ndarray:
@@ -68,16 +58,15 @@ def _downsample_block(src: zarr.Array, dst: zarr.Array, region: tuple[slice, ...
     shard plus the source window of a single chunk, not the source of the whole
     shard (``f**3`` times larger in 3D).
     """
-    from .block_writer import write_block
-
+    write_task_block = block_writer.write_task_block  # looked up now: every write of the engine goes through it
     if dst.shards is None:
-        write_block(dst, region, _downsample_region(src, region, per_axis, spatial_axes, factors, method))
+        write_task_block(dst, region, _downsample_region(src, region, per_axis, spatial_axes, factors, method))
         return
     out = np.empty(tuple(r.stop - r.start for r in region), dtype=dst.dtype)
-    for piece in _blocks(region, dst.chunks):
+    for piece in blocks_of(region, dst.chunks):
         local = tuple(slice(p.start - r.start, p.stop - r.start) for p, r in zip(piece, region))
         out[local] = _downsample_region(src, piece, per_axis, spatial_axes, factors, method)
-    write_block(dst, region, out)
+    write_task_block(dst, region, out)
 
 
 def _task_bytes(dst: zarr.Array, src_dtype, per_axis, method) -> int:
@@ -97,14 +86,12 @@ def _task_bytes(dst: zarr.Array, src_dtype, per_axis, method) -> int:
 def _write_level(src: zarr.Array, dst: zarr.Array, factors, spatial_axes, method, *, cfg: ZarrWriteConfig, desc: str):
     """Fill ``dst`` from ``src``, one task of the write engine per shard (or chunk) of ``dst``: as
     many at once as fit in the memory budget (see :func:`zarrsmith.utils.block_writer.run_tasks`)."""
-    from .block_writer import run_tasks
-
     per_axis = [1] * src.ndim
     for axis, f in zip(spatial_axes, factors):
         per_axis[axis] = int(f)
 
     block = tuple(dst.shards or dst.chunks)
-    regions = list(_blocks(tuple(slice(0, int(n)) for n in dst.shape), block))
+    regions = list(blocks_of(tuple(slice(0, int(n)) for n in dst.shape), block))
     run_tasks(regions, lambda region: _downsample_block(src, dst, region, per_axis, spatial_axes, factors, method),
               task_bytes=_task_bytes(dst, src.dtype, per_axis, method), num_workers=cfg.num_workers,
               progress=cfg.progress, desc=desc, unit="block")

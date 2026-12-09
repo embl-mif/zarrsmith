@@ -45,11 +45,24 @@ def test_explicit_workers_and_validation():
         _resolve_num_workers(ZarrWriteConfig(num_workers=0))
 
 
-def test_workers_limited_by_shard_memory(monkeypatch):
-    monkeypatch.setattr(ngff, "_available_memory_mb", lambda: 1000.0)
-    # budget = 500 MB; each worker needs 2 * 100 MB -> 2 workers fit.
-    with pytest.warns(UserWarning, match="limit write parallelism"):
-        assert _resolve_num_workers(ZarrWriteConfig(num_workers=8), 100 * 1024**2) == 2
+def test_threads_limited_by_task_block_memory(tmp_path, monkeypatch):
+    """The engine, not the thread count, fits the work to memory: with room for two task blocks
+    (each held twice, assembled and encoded) only two threads write, whatever num_workers asks."""
+    monkeypatch.setattr(ngff, "_available_memory_mb", lambda: 8.0)  # budget 4 MB: 2 MB for threads
+    target = zarr.create_array(str(tmp_path / "a.zarr"), shape=(8, 256, 256), chunks=(1, 256, 256),
+                               dtype="uint16")  # task block: 1 x 256 x 256 x 2 bytes = 128 kB ...
+    seen = []
+    real_store = da.store
+
+    def store_spy(source, where, **kwargs):
+        seen.append(kwargs.get("num_workers"))
+        return real_store(source, where, **kwargs)
+
+    monkeypatch.setattr(block_writer.da, "store", store_spy)
+    block_writer.write_slabs(target, da.ones((8, 256, 256), dtype="uint16", chunks=(1, 256, 256)),
+                             block=(4, 256, 256), num_workers=8)  # ... grouped by 4: 512 kB
+    assert seen and max(seen) <= 2
+    assert (target[:] == 1).all()
 
 
 # --- correctness ---
@@ -106,13 +119,13 @@ def test_writes_are_whole_blocks(tmp_path, monkeypatch, zarr_format, ngff_versio
         monkeypatch.setattr(ngff, "_available_memory_mb", lambda: budget_mb)
     mgr, data = _manager(shape=(1, 2, 8, 200, 136))  # sizes that are not multiples of the blocks
     writes = []
-    real = block_writer.write_block
+    real = block_writer.write_task_block
 
     def spy(target, region, values):
         writes.append((target.path, region, tuple(target.shards or target.chunks), target.shape))
         return real(target, region, values)
 
-    monkeypatch.setattr(block_writer, "write_block", spy)
+    monkeypatch.setattr(block_writer, "write_task_block", spy)
     out = tmp_path / "w.zarr"
     with warnings.catch_warnings():
         warnings.simplefilter("ignore", UserWarning)  # a block over the tiny budget
