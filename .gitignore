@@ -15,3 +15,6 @@ documentation/Thumbs.db
 zarrsmith/_version.py
 documentation/autoapi/
 environment.yml
+
+# per-person agent settings (permissions, paths)
+.claude/settings.local.json
