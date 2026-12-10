@@ -1530,6 +1530,12 @@ PLATE_HELP = """\
     by older versions are placed from their names (..._A1_field0.ome.zarr). The fields must come
     from one plate and share one OME-Zarr version.
 
+    Labels: those inside a field (<field>/labels/) are copied with it. Label stores named after a
+    field (expt_A1_field0_labels.ome.zarr, expt_A1_field0_mask.ome.zarr, ...) go with it: by
+    default into parallel stores of the same layout, one per suffix (expt_labels.ome.zarr/A/01/0,
+    or wells/expt_A01_labels.ome.zarr/0); with --labels nested, inside the field
+    (expt.ome.zarr/A/01/0/labels/labels), where other tools look for them.
+
     Viewers: napari-ome-zarr shows a plate (the first field of each well) but not a well store;
     vizarr shows both; Fiji opens each field image (well.ome.zarr/0), not plates or wells.
 """
@@ -1549,6 +1555,10 @@ def _add_plate_arguments(parser):
          help='Plate name, in the metadata and the well store names. Default: in the metadata, the plate the '
               'fields record (Opera: the Harmony export folder); for well stores, the name the fields were '
               'fused under (expt_A1_field0.ome.zarr -> expt_A01.ome.zarr).')
+    _add(layout, '--labels', choices=['separate', 'nested'], default='separate',
+         help='Where label stores named after a field (<field>_<suffix>.ome.zarr) go: separate: parallel stores '
+              'of the same layout, one per suffix (expt_labels.ome.zarr); nested: inside the field '
+              '(<field>/labels/<suffix>). Labels already inside a field are copied with it either way.')
     _add(layout, '--move', action='store_true',
          help='Move the field images instead of copying them: instant on one filesystem, no extra disk space, '
               'but the fields are no longer where they were.')

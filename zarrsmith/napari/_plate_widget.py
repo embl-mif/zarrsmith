@@ -49,11 +49,29 @@ def _contrast(window, values):
 
 
 def open_well_fields(screen, well):
-    """The field images of ``well`` (runs in a background thread): ``(field, ZarrManager)`` pairs, read
-    lazily (only what napari shows is read)."""
+    """The field images of ``well`` and their label images (runs in a background thread):
+    ``(field, ZarrManager, [(label name, ZarrManager), ...])``, read lazily (only what napari shows
+    is read)."""
     import zarrsmith.microscope_manager as mm
 
-    return [(f, mm.ZarrManager(f.path, mode="r")) for f in screen.wells[well]]
+    return [(f, mm.ZarrManager(f.path, mode="r"),
+             [(name, mm.ZarrManager(path, mode="r")) for name, path in sorted(f.labels.items())])
+            for f in screen.wells[well]]
+
+
+def _shift_to(layers, metadata, shift):
+    """Move ``layers`` (one dataset) by ``shift`` ``(dy, dx)`` from where the dataset's own position puts them."""
+    from zarrsmith.utils.visualize import layer_geometry
+
+    axes = tuple(metadata["axes"])
+    drop = "c" in axes and str(metadata.get("data_type", "intensity")).lower() != "label"
+    shown = [ax for ax in axes if not (drop and ax == "c")]
+    translate = list(layer_geometry(metadata, axes, 0, drop_channel=drop, translate=True).get("translate")
+                     or [0.0] * len(shown))
+    translate[shown.index("y")] += shift[0]
+    translate[shown.index("x")] += shift[1]
+    for layer in layers:
+        layer.translate = tuple(translate)
 
 
 class PlatePanel(QWidget):
@@ -200,31 +218,35 @@ class PlatePanel(QWidget):
         self._update_buttons()
 
     def _well_opened(self, well, fields):
+        """Add the fields of ``well``, and their labels, where the plate shows them: each field's own
+        position moved to its place on the plate, its labels moved with it."""
         from zarrsmith.utils.display_window import widen_contrast_ranges
-        from zarrsmith.utils.visualize import add_layers, layer_geometry
+        from zarrsmith.utils.visualize import add_layers
 
         self._remove(self._well_layers)
         self._well_layers = []
-        for f, image in fields:
+        n_labels = 0
+        for f, image, labels in fields:
             md = image.metadata
-            axes = tuple(md["axes"])
-            drop = "c" in axes and str(md.get("data_type", "intensity")).lower() != "label"
-            shown = [ax for ax in axes if not (drop and ax == "c")]
-            translate = list(layer_geometry(md, axes, 0, drop_channel=drop, translate=True).get(
-                "translate") or [0.0] * len(shown))
-            translate[shown.index("y")], translate[shown.index("x")] = f.origin  # where the plate shows it
+            own = f._yx(f.translation) if f.translation is not None else (0.0, 0.0)
+            shift = (f.origin[0] - own[0], f.origin[1] - own[1])
             names = md.get("channel_names") or []
-            limits = [self._limits.get(n) for n in names] if names and "c" in axes else \
+            limits = [self._limits.get(n) for n in names] if names and "c" in md["axes"] else \
                 [self._limits.get(f.channels[0])]
-            extra = {"contrast_limits": limits if "c" in axes else limits[0]} if all(limits) else {}
+            extra = {"contrast_limits": limits if "c" in md["axes"] else limits[0]} if all(limits) else {}
             layers = add_layers(self.viewer, image.data, md, name=f"{f.name}", blending="additive", **extra)
-            for layer in layers:
-                layer.translate = tuple(translate)
+            _shift_to(layers, md, shift)
             if extra:
                 widen_contrast_ranges(layers)
             self._well_layers += list(layers)
+            for name, label in labels:
+                label_layers = add_layers(self.viewer, label.data, label.metadata, name=f"{f.name}: {name}")
+                _shift_to(label_layers, label.metadata, shift)
+                self._well_layers += list(label_layers)
+                n_labels += 1
         self._zoom_to(self._well_layers)
-        self.info.setText(f"Opened {well}: {len(fields)} field(s) at full resolution.")
+        with_labels = f" and {n_labels} label image(s)" if n_labels else ""
+        self.info.setText(f"Opened {well}: {len(fields)} field(s){with_labels} at full resolution.")
         show_info(f"Opened well {well}")
 
     def _zoom_to(self, layers):

@@ -332,4 +332,14 @@ from zarrsmith.utils.hcs import arrange_fields, read_field_store
 read_field_store("results/expt_A1_field0.ome.zarr")              # plate, row, column, field index, shape, ...
 arrange_fields(["results/"], "expt.ome.zarr")                     # expt.ome.zarr/A/01/0, ...
 arrange_fields(["results/"], "wells/", layout="well", move=True)  # wells/expt_A01.ome.zarr/0, ...
+arrange_fields(["results/"], "expt.ome.zarr", labels="nested")    # label stores inside their fields
+```
+
+Label stores named after a field (`expt_A1_field0_labels.ome.zarr`) go with it: in parallel stores by default (`expt_labels.ome.zarr`), or inside the field with `labels="nested"`. `open_screen` reads any of these layouts, with each field's labels:
+
+```python
+from zarrsmith.utils.screen import open_screen
+
+screen = open_screen("expt.ome.zarr")
+screen.fields[0].labels   # {'labels': '.../expt_labels.ome.zarr/A/01/0', 'mask': ...}
 ```

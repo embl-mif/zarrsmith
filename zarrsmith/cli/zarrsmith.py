@@ -1270,10 +1270,10 @@ def plate_single(args):
     """``zarrsmith plate``: arrange fused fields into an OME-Zarr plate, or one OME-Zarr well per store."""
     from zarrsmith.utils.hcs import arrange_fields
 
-    written = arrange_fields(args.input_path, args.zarr_path, args.layout, move=args.move,
+    written = arrange_fields(args.input_path, args.zarr_path, args.layout, labels=args.labels, move=args.move,
                              overwrite=args.overwrite, name=args.name)
-    what = "plate" if args.layout == "plate" else f"{len(written)} well store(s)"
-    print(f"Wrote {what}: " + ", ".join(str(p) for p in written[:5]) + (" ..." if len(written) > 5 else ""))
+    print(f"Wrote {len(written)} store(s): " + ", ".join(str(p) for p in written[:5])
+          + (" ..." if len(written) > 5 else ""))
 
 
 def bioimage_archive_zip_single(args):

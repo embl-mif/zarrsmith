@@ -456,10 +456,27 @@ zarrsmith plate -i results/ -z wells/ --layout well
 | `-z`, `--zarr_path` | the plate store (`--layout plate`), or the folder of the well stores (`--layout well`) | required |
 | `--layout` | `plate`: one OME-Zarr plate; `well`: one OME-Zarr well per store | `plate` |
 | `--name` | plate name, in the metadata and the well store names | metadata: the plate the fields record (the Harmony export folder); well stores: the name the fields were fused under |
-| `--move` | move the field images instead of copying them: instant on one filesystem, no extra space, but the fields are no longer where they were | copy |
+| `--labels` | where label stores named after a field go: `separate`, parallel stores of the same layout; `nested`, inside the field (see below) | `separate` |
+| `--move` | move the field images (and label stores) instead of copying them: instant on one filesystem, no extra space, but they are no longer where they were | copy |
 | `-ow`, `--overwrite` | replace existing outputs | off |
 
 Each field image is placed unchanged (its pyramid, labels and translation) at `<row>/<column>/<k>` of the plate, or `<k>` of its well store, where `k` is the field's number within its well. Rows are named `A`, `B`, ...; columns `01`, `02`, ..., zero-padded so wells sort in order. The plate lists every row and column of its format (8 × 12 for a 96-well plate) and the wells that have fields. No pixel data is rewritten: only the well and plate metadata are written. Fields fused by older versions, without `zarrsmith_hcs`, are placed from their names (`..._A1_field0.ome.zarr`); the plate format is then unknown, and the plate lists only the rows and columns used. The fields must come from one plate and share one OME-Zarr version (NGFF 0.4 or 0.5).
+
+### Labels
+
+Label images are kept in two ways, and `plate` handles both:
+
+- **In their own store**, named after the image: `expt_A1_field0_labels.ome.zarr`, `expt_A1_field0_mask.ome.zarr`, ... (`<image>_<suffix>.ome.zarr`, holding label data). This is how ZarrSmith pipelines write them, so an image is never edited in place. A label store goes with the field it is named after, whether it is in the input folder or next to a field given on its own; label stores named after no field are left out, with a warning.
+- **Inside the image**, as `<image>/labels/<name>`, as many tools write them. These are copied with their field.
+
+`--labels separate` (the default) keeps label stores apart: one parallel store per suffix, with the same layout and the same paths, holding the fields that have that label:
+
+```
+expt.ome.zarr/A/01/0          expt_labels.ome.zarr/A/01/0          expt_mask.ome.zarr/A/01/0
+wells/expt_A01.ome.zarr/0     wells/expt_A01_labels.ome.zarr/0     wells/expt_A01_mask.ome.zarr/0
+```
+
+`--labels nested` puts them inside their field instead (`expt.ome.zarr/A/01/0/labels/labels`, `.../labels/mask`), listed in the field's `labels` metadata, each pointing back to its image (`image-label.source.image: ../../`): the layout napari-ome-zarr, vizarr and OMERO look for. A field that already holds labels with the same name is refused. In both modes the label stores are copied (or moved with `--move`), never edited, and the field images in the output are new copies.
 
 What viewers show:
 

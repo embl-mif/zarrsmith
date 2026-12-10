@@ -6,7 +6,8 @@
 - an OME-Zarr well (``expt_A01.ome.zarr``), or a folder of them;
 - a folder of field images fused by ZarrSmith (``expt_A1_field0.ome.zarr``, ...), or one of them,
 
-and returns a :class:`Screen`: every field image with its well and where it is shown. Fields are
+and returns a :class:`Screen`: every field image with its well, its label images (inside it, or
+in a label store named after its store, see :mod:`zarrsmith.utils.hcs`) and where it is shown. Fields are
 shown at their own position (NGFF ``translation``) when they have one and the wells do not
 overlap (fields fused by ZarrSmith are placed on their plate by the reader); else wells are laid
 out in a grid by row and column, and the fields of a well side by side.
@@ -27,7 +28,8 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 import numpy as np
 import zarr
 
-from .hcs import HCS_KEY, parse_well, read_field_store, refuse_duplicate_fields, well_name
+from .hcs import (HCS_KEY, collect_stores, nested_label_names, parse_well, read_field_store,
+                  refuse_duplicate_fields, well_name)
 from .ngff import _get_group_ome_attrs as _ome
 from .output_path import store_stem
 from .remote import is_remote, remote_join, remote_store
@@ -59,6 +61,7 @@ class ScreenField:
     dtype: str
     units: Optional[str] = None
     origin: Tuple[float, float] = (0.0, 0.0)  # (y, x) where pixel [0, 0] of level 0 is shown
+    labels: Dict[str, str] = field(default_factory=dict)  # its label images: name -> path
     _group: Any = field(default=None, repr=False)
 
     @property
@@ -178,7 +181,8 @@ def read_field(path: str, row: int, column: int, index: int, group: Optional[zar
         windows.append((float(w["start"]), float(w["end"])) if "start" in w and "end" in w else None)
     return ScreenField(path=str(path), row=int(row), column=int(column), index=int(index), axes=axes, levels=levels,
                        scales=scales, shapes=shapes, translation=translation, channels=channels, colors=colors,
-                       windows=windows, dtype=str(group[levels[0]].dtype), units=units, _group=group)
+                       windows=windows, dtype=str(group[levels[0]].dtype), units=units, _group=group,
+                       labels={n: _join(str(path), "labels", n) for n in nested_label_names(group)})
 
 
 def _plate_fields(path: str, group: zarr.Group) -> List[ScreenField]:
@@ -219,15 +223,24 @@ def _well_of_store(path: str, group: zarr.Group) -> Tuple[int, int]:
     return well
 
 
-def _entry_fields(path: str) -> List[ScreenField]:
-    """The fields of one store: a plate, a well, or a field image."""
+def _entry_fields(path: str, label_stores: Optional[Dict[str, str]] = None) -> List[ScreenField]:
+    """The fields of one store (a plate, a well, or a field image), with their labels: those inside each
+    field, and those of the ``label_stores`` of the same layout (``{suffix: store}``), at the same place."""
     group = _open_group(path)
     ome = _ome(group)
     if "plate" in ome:
-        return _plate_fields(path, group)
-    if "well" in ome:
-        return _well_fields(path, group)
-    return [read_field_store(path).image]
+        fields = _plate_fields(path, group)
+    elif "well" in ome:
+        fields = _well_fields(path, group)
+    else:
+        fields = [read_field_store(path).image]
+    for suffix, store in (label_stores or {}).items():
+        for f in fields:
+            inner = f.path[len(path):].strip("/\\")
+            label = _join(store, *inner.replace("\\", "/").split("/")) if inner else store
+            if is_remote(label) or Path(label).is_dir():
+                f.labels[suffix if suffix not in f.labels else f"{suffix} ({store_stem(store)})"] = label
+    return fields
 
 
 def open_screen(path: str | Path, *, placement: str = "auto") -> Screen:
@@ -239,19 +252,14 @@ def open_screen(path: str | Path, *, placement: str = "auto") -> Screen:
     from .output_path import is_zarr_store
 
     text = str(path)
-    if is_remote(text) or is_zarr_store(Path(text)):
+    if is_remote(text):  # one store; its label stores cannot be listed
         fields = _entry_fields(text)
-        name = store_stem(text.rstrip("/"))
-    elif Path(text).is_dir():
-        entries = sorted(str(c) for c in Path(text).iterdir() if c.is_dir() and is_zarr_store(c))
-        if not entries:
-            raise FileNotFoundError(f"No OME-Zarr store in {text}.")
-        fields = []
-        for e in entries:
-            fields += _entry_fields(e)
-        name = Path(text).name
     else:
-        raise FileNotFoundError(f"{text} is neither an OME-Zarr store nor a folder of them.")
+        images, label_stores = collect_stores([text])
+        fields = []
+        for image in images:
+            fields += _entry_fields(str(image), {s: str(p) for s, p in label_stores[image].items()})
+    name = store_stem(text.rstrip("/")) if is_remote(text) or is_zarr_store(Path(text)) else Path(text).name
     if not fields:
         raise ValueError(f"{text} holds no field image.")
     refuse_duplicate_fields(fields)

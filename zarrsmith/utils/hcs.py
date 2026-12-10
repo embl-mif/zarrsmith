@@ -16,6 +16,12 @@ images, unchanged, into the layouts other tools read:
 A field image is the same group in every layout, so arranging copies (or moves) folders and
 writes the well and plate metadata; no pixel data is rewritten. Column names are zero-padded
 (``01`` ... ``12``, so wells sort in order), rows are letters (``A`` ... ``Z``, ``AA`` ...).
+
+Label images are found in both places they are kept: inside an image (``<image>/labels/<name>``,
+as many tools write them) and in their own store named after the image
+(``expt_A1_field0_labels.ome.zarr``: suffix ``labels``), as ZarrSmith pipelines write them so an
+image is never edited in place. The same naming holds for wells and plates
+(``expt_A01_labels.ome.zarr``, ``expt_labels.ome.zarr``), whose fields match the image's.
 """
 
 from __future__ import annotations
@@ -23,7 +29,7 @@ from __future__ import annotations
 import logging
 import re
 import shutil
-from dataclasses import dataclass
+from dataclasses import dataclass, field as dataclass_field
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
 
@@ -38,6 +44,9 @@ HCS_KEY = "zarrsmith_hcs"
 
 #: Layouts :func:`arrange_fields` writes.
 LAYOUTS = ("plate", "well")
+#: Where :func:`arrange_fields` puts label images kept in their own stores: in parallel stores
+#: (``expt_labels.ome.zarr``) or inside the field images (``expt.ome.zarr/A/01/0/labels/labels``).
+LABEL_MODES = ("separate", "nested")
 
 #: A well name: row letters and column number (``A1``, ``A01``, ``AF48``).
 _WELL = r"(?P<row>[A-Za-z]+)(?P<col>\d+)"
@@ -158,6 +167,7 @@ class FieldStore:
     ngff_version: str
     identity: Dict[str, Any]
     image: Any  # its geometry and channels (:class:`~zarrsmith.utils.screen.ScreenField`)
+    labels: Dict[str, Path] = dataclass_field(default_factory=dict)  # its label stores, by suffix
 
     @property
     def well(self) -> Tuple[int, int]:
@@ -212,24 +222,104 @@ def read_field_store(path: str | Path) -> FieldStore:
                       identity=identity, image=read_field(str(path), row, column, index, group))
 
 
-def find_field_stores(paths: Iterable[str | Path]) -> List[Path]:
-    """The field images among ``paths``: each path is an image, or a folder whose
-    ``*.zarr`` / ``*.ome.zarr`` entries are taken (not recursively)."""
-    from .output_path import is_zarr_store
+# ---------------------------------------------------------------------------
+# label images: inside the image (``<image>/labels/<name>``) or in their own store
+# ---------------------------------------------------------------------------
 
-    found: List[Path] = []
-    for p in paths:
-        p = Path(p)
-        if is_zarr_store(p):
-            found.append(p)
-        elif p.is_dir():
-            found += sorted(c for c in p.iterdir() if c.is_dir() and c.name.lower().endswith(".zarr")
-                            and is_zarr_store(c))
+def _ome_of(group: zarr.Group) -> Dict[str, Any]:
+    from .ngff import _get_group_ome_attrs
+
+    return _get_group_ome_attrs(group)
+
+
+def first_image(group: zarr.Group) -> Optional[zarr.Group]:
+    """The first image of a plate (its first well's first field), of a well, or the image itself."""
+    ome = _ome_of(group)
+    try:
+        if "plate" in ome:
+            group = group[str(ome["plate"]["wells"][0]["path"])]
+            ome = _ome_of(group)
+        if "well" in ome:
+            return group[str(ome["well"]["images"][0]["path"])]
+    except (KeyError, IndexError):
+        return None
+    return group if "multiscales" in ome else None
+
+
+def is_label_store(path: str | Path) -> bool:
+    """Whether the store at ``path`` holds label images (an image, or the fields of a well or plate)."""
+    from .ngff import _infer_data_type_from_group
+
+    try:
+        image = first_image(zarr.open_group(str(path), mode="r"))
+    except Exception:  # not a Zarr group: not labels (and refused later as an image)
+        return False
+    return image is not None and _infer_data_type_from_group(image) == "label"
+
+
+def nested_label_names(image: zarr.Group) -> List[str]:
+    """Names of the label images inside an image (``<image>/labels/<name>``, as its ``labels`` lists them)."""
+    if "labels" not in image:
+        return []
+    names = _ome_of(image["labels"]).get("labels") or []
+    return [str(n) for n in names if isinstance(n, str) and n in image["labels"]]
+
+
+def match_label_stores(images: Sequence[Path], labels: Sequence[Path]) -> Tuple[Dict[Path, Dict[str, Path]], List[Path]]:
+    """Each label store matched to its image, by name: ``<image>_<suffix>.ome.zarr`` holds labels of
+    ``<image>.ome.zarr`` (the longest image name that fits); ``({image: {suffix: label store}}, unmatched)``."""
+    by_stem = {store_stem(p): p for p in images}
+    matched: Dict[Path, Dict[str, Path]] = {p: {} for p in images}
+    unmatched: List[Path] = []
+    for label in labels:
+        stem, cut = store_stem(label), None
+        i = len(stem)
+        while cut is None and (i := stem.rfind("_", 0, i)) > 0:
+            if stem[:i] in by_stem and stem[i + 1:]:
+                cut = i
+        if cut is None:
+            unmatched.append(label)
         else:
-            raise FileNotFoundError(f"{p} is neither an OME-Zarr image nor a folder of them.")
-    if not found:
-        raise FileNotFoundError(f"No OME-Zarr image in {', '.join(str(p) for p in paths)}.")
-    return found
+            matched[by_stem[stem[:cut]]][stem[cut + 1:]] = label
+    return matched, unmatched
+
+
+def collect_stores(paths: Iterable[str | Path]) -> Tuple[List[Path], Dict[Path, Dict[str, Path]]]:
+    """The image stores among ``paths``, and the label stores of each by suffix.
+
+    Each path is a store, or a folder whose ``*.zarr`` / ``*.ome.zarr`` entries are taken (not
+    recursively). Label stores are those whose (first) image is label data; each belongs to the image
+    it is named after (see :func:`match_label_stores`). A store given on its own also brings the
+    label stores next to it. Label stores that match no image are left out, with a warning.
+    """
+    from .output_path import has_zarr_name, is_zarr_store
+
+    paths = [Path(p) for p in paths]
+    given: List[Path] = []
+    alone: List[Path] = []
+    for p in paths:
+        if is_zarr_store(p):
+            given.append(p)
+            alone.append(p)
+        elif p.is_dir():
+            given += sorted(c for c in p.iterdir() if c.is_dir() and has_zarr_name(c) and is_zarr_store(c))
+        else:
+            raise FileNotFoundError(f"{p} is neither an OME-Zarr store nor a folder of them.")
+    if not given:
+        raise FileNotFoundError(f"No OME-Zarr store in {', '.join(str(p) for p in paths)}.")
+    images = [p for p in given if not is_label_store(p)]
+    labels = [p for p in given if p not in images]
+    prefixes = tuple(f"{store_stem(p)}_" for p in alone if p in images)
+    for parent in sorted({p.parent for p in alone}) if prefixes else ():
+        for c in sorted(parent.iterdir()):
+            if (c not in given and store_stem(c).startswith(prefixes) and has_zarr_name(c) and is_zarr_store(c)
+                    and is_label_store(c)):
+                labels.append(c)
+    matched, unmatched = match_label_stores(images, labels)
+    if unmatched:
+        logger.warning("Label store(s) %s match no image (<image>_<suffix>.ome.zarr): left out.",
+                       ", ".join(p.name for p in unmatched))
+    return images, matched
 
 
 # ---------------------------------------------------------------------------
@@ -291,6 +381,12 @@ def _check_fields(fields: Sequence[FieldStore]) -> None:
                          f"({', '.join(f'NGFF {v} (Zarr v{z})' for z, v in sorted(formats))}): one plate holds one "
                          "version. Convert them to one first (zarrsmith convert -zf).")
     refuse_duplicate_fields(fields)
+    zarr_format = fields[0].zarr_format
+    other = [p.name for f in fields for p in f.labels.values()
+             if zarr.open_group(str(p), mode="r").metadata.zarr_format != zarr_format]
+    if other:
+        raise ValueError(f"Label store(s) {', '.join(other)} are not Zarr v{zarr_format} like the fields: one plate "
+                         "holds one version. Convert them first (zarrsmith convert -zf).")
     if len({f.channels for f in fields}) > 1:
         logger.warning("The fields do not all have the same channels: viewers show a plate with the channels of "
                        "its first field.")
@@ -324,37 +420,64 @@ def _place(src: Path, dst: Path, move: bool) -> None:
         shutil.copytree(src, dst)
 
 
-def _record(path: Path, layout: str, fields: Sequence[FieldStore], move: bool) -> None:
+def _nest_label(image: zarr.Group, name: str, ngff_version: str) -> None:
+    """Register ``<image>/labels/<name>`` (copied there from its own store) in the image's ``labels``, with
+    its ``image-label`` pointing back to the image (``source: ../../``)."""
+    from .ngff import _register_label_on_labels_group
+
+    _register_label_on_labels_group(image, name, ngff_version)
+    label = image["labels"][name]
+    attrs = label.attrs.asdict()
+    holder = dict(attrs["ome"]) if isinstance(attrs.get("ome"), dict) else attrs
+    entry = dict(holder.get("image-label") or {"version": ngff_version})
+    entry["source"] = {"image": "../../"}
+    if isinstance(attrs.get("ome"), dict):
+        holder["image-label"] = entry
+        label.attrs["ome"] = holder
+    else:
+        label.attrs["image-label"] = entry
+
+
+def _record(path: Path, layout: str, sources: Sequence[Path], move: bool, labels: Optional[str]) -> None:
     from .provenance import append_step, data_reference, now, software
 
+    what = "plate" if layout == "plate" else "well"
     append_step(path, {
-        "name": "Arrange fields into an OME-Zarr plate" if layout == "plate" else "Arrange fields into an OME-Zarr well",
+        "name": f"Arrange {'labels' if labels else 'fields'} into an OME-Zarr {what}",
         "category": "Layout",
         "software": software("zarrsmith.utils.hcs.arrange_fields"),
-        "parameters": {"layout": layout, "move": bool(move), "fields": len(fields)},
-        "inputs": [data_reference(f.path, "field") for f in fields],
+        "parameters": {"layout": layout, "move": bool(move), "fields": len(sources),
+                       **({"labels": labels} if labels else {})},
+        "inputs": [data_reference(p, "labels" if labels else "field") for p in sources],
         "ended": now(),
     })
 
 
-def arrange_fields(inputs: Iterable[str | Path], output: str | Path, layout: str = "plate", *, move: bool = False,
-                   overwrite: bool = False, name: Optional[str] = None) -> List[Path]:
+def arrange_fields(inputs: Iterable[str | Path], output: str | Path, layout: str = "plate", *,
+                   labels: str = "separate", move: bool = False, overwrite: bool = False,
+                   name: Optional[str] = None) -> List[Path]:
     """Arrange field images fused by ZarrSmith into an OME-Zarr plate, or one OME-Zarr well per store.
 
     Parameters
     ----------
     inputs
-        Field images, or folders of them (see :func:`find_field_stores`). Each says where it sits
-        on its plate (see :func:`read_field_store`). They must come from one plate and share one
-        OME-Zarr version.
+        Field images, or folders of them (see :func:`collect_stores`). Each says where it sits on
+        its plate (see :func:`read_field_store`). They must come from one plate and share one
+        OME-Zarr version. Label stores named after a field (``expt_A1_field0_labels.ome.zarr``)
+        go with it; labels inside a field (``<field>/labels/``) are copied with it.
     output
         ``layout="plate"``: the plate store (``expt.ome.zarr``). ``layout="well"``: the folder the
         well stores are written to, as ``<name>_<row><column>.ome.zarr`` (``expt_A01.ome.zarr``).
     layout
         ``"plate"`` or ``"well"`` (see the module docstring).
+    labels
+        Where label stores go. ``"separate"``: into parallel stores of the same layout, one per
+        suffix (``expt_labels.ome.zarr/A/01/0``, or ``expt_A01_labels.ome.zarr/0``).
+        ``"nested"``: inside their field (``expt.ome.zarr/A/01/0/labels/labels``), as other tools
+        expect. Either way the label stores themselves are left as they are (unless ``move``).
     move
-        Move the field images instead of copying them: instant on one filesystem, but the field
-        stores are then gone from where they were. Their ``.transforms.json`` files stay there.
+        Move the field images (and label stores) instead of copying them: instant on one
+        filesystem, but they are then gone from where they were. ``.transforms.json`` files stay.
     overwrite
         Replace outputs that exist.
     name
@@ -362,14 +485,19 @@ def arrange_fields(inputs: Iterable[str | Path], output: str | Path, layout: str
         plate the fields record (Opera: the Harmony export folder); for the well stores, the name
         the fields were fused under (``expt_A1_field0.ome.zarr`` -> ``expt_A01.ome.zarr``).
 
-    Returns the stores written: the plate, or one per well.
+    Returns the stores written: the plate (then its label plates), or the well stores (then their
+    label stores).
     """
     from .output_path import output_refusal
 
     if layout not in LAYOUTS:
         raise ValueError(f"layout must be one of {', '.join(LAYOUTS)}, not {layout!r}.")
-    inputs = [Path(p) for p in inputs]
-    fields = [read_field_store(p) for p in find_field_stores(inputs)]
+    if labels not in LABEL_MODES:
+        raise ValueError(f"labels must be one of {', '.join(LABEL_MODES)}, not {labels!r}.")
+    images, separate = collect_stores(inputs)
+    fields = [read_field_store(p) for p in images]
+    for f in fields:
+        f.labels = separate.get(f.path, {})
     _check_fields(fields)
     plate = name or fields[0].plate
     stems = {f.stem for f in fields}
@@ -381,53 +509,89 @@ def arrange_fields(inputs: Iterable[str | Path], output: str | Path, layout: str
     for f in sorted(fields, key=lambda f: (f.row, f.column, f.index)):
         by_well.setdefault(f.well, []).append(f)
     _warn_uneven_shapes(by_well, layout)
+    if labels == "nested":
+        for f in fields:
+            clash = sorted(set(f.labels) & set(nested_label_names(f.image._group)))
+            if clash:
+                raise ValueError(f"{f.path.name} already holds labels named {', '.join(clash)}: they cannot be nested "
+                                 "next to them. Use --labels separate.")
 
     def well_folder(row: int, column: int) -> str:
         return f"{row_name(row)}/{column_name(column, shape[1])}"
 
     output = Path(output)
-    sources = [f.path for f in fields]
-    if layout == "plate":
-        targets = {output: list(by_well)}
-    else:
-        targets = {output / f"{stem}_{well_folder(*w).replace('/', '')}.ome.zarr": [w] for w in by_well}
-    for target in targets:
+    out_stem = store_stem(output)
+    out_suffix = output.name[len(out_stem):] or ".ome.zarr"
+
+    def members(w, suffix):
+        return [f for f in by_well[w] if suffix is None or suffix in f.labels]
+
+    def targets(suffix):
+        wells = [w for w in by_well if members(w, suffix)]
+        tail = "" if suffix is None else f"_{suffix}"
+        if layout == "plate":
+            return [(output.with_name(f"{out_stem}{tail}{out_suffix}"), suffix, wells)] if wells else []
+        return [(output / f"{stem}_{well_folder(*w).replace('/', '')}{tail}.ome.zarr", suffix, [w]) for w in wells]
+
+    plan = targets(None)
+    if labels == "separate":
+        for suffix in sorted({s for f in fields for s in f.labels}):
+            plan += targets(suffix)
+    sources = [f.path for f in fields] + [p for f in fields for p in f.labels.values()]
+    for target, _, _ in plan:
         refusal = output_refusal(target, overwrite=overwrite, sources=sources, hint="pass --overwrite")
         if refusal is not None:
             raise FileExistsError(refusal)
 
     written: List[Path] = []
     moved: List[Tuple[Path, Path]] = []
+
+    def place(src: Path, dst: Path) -> None:
+        _place(src, dst, move)
+        if move:
+            moved.append((src, dst))
+
     try:
-        for target, wells in targets.items():
+        for target, suffix, wells in plan:
             if target.exists():
                 shutil.rmtree(target)
             root = zarr.open_group(str(target), mode="w", zarr_format=zarr_format)
             written.append(target)
+            record = {"plate": plate, **({"labels": suffix} if suffix else {})}
+            placed: List[Path] = []
             for w in wells:
                 folder = well_folder(*w) if layout == "plate" else ""
-                group = root.require_group(folder) if folder else root
                 if folder:
                     root.require_group(folder.split("/")[0])
-                for f in by_well[w]:
+                group = root.require_group(folder) if folder else root
+                for f in members(w, suffix):
                     dst = target / folder / str(f.index)
-                    _place(f.path, dst, move)
-                    if move:
-                        moved.append((f.path, dst))
-                write_well_metadata(group, [str(f.index) for f in by_well[w]], version)
-                group.attrs[HCS_KEY] = {"plate": plate, "well": well_name(*w), "row": w[0], "column": w[1],
+                    src = f.path if suffix is None else f.labels[suffix]
+                    place(src, dst)
+                    placed.append(src)
+                    if suffix is None and labels == "nested" and f.labels:
+                        image = zarr.open_group(str(dst), mode="r+")
+                        for label_name, label_src in sorted(f.labels.items()):
+                            place(label_src, dst / "labels" / label_name)
+                            placed.append(label_src)
+                            _nest_label(image, label_name, version)
+                write_well_metadata(group, [str(f.index) for f in members(w, suffix)], version)
+                group.attrs[HCS_KEY] = {**record, "well": well_name(*w), "row": w[0], "column": w[1],
                                         "plate_format": list(shape)}
             if layout == "plate":
-                write_plate_metadata(root, shape, wells, max(len(by_well[w]) for w in wells), plate, version)
-                root.attrs[HCS_KEY] = {"plate": plate, "plate_format": list(shape)}
-            _record(target, layout, [f for w in wells for f in by_well[w]], move)
+                write_plate_metadata(root, shape, wells, max(len(members(w, suffix)) for w in wells),
+                                     plate if suffix is None else f"{plate} {suffix}", version)
+                root.attrs[HCS_KEY] = {**record, "plate_format": list(shape)}
+            _record(target, layout, placed, move, suffix)
     except BaseException:
-        for src, dst in reversed(moved):  # put moved fields back before removing the partial outputs
+        for src, dst in reversed(moved):  # put moved stores back before removing the partial outputs
             if dst.exists() and not src.exists():
                 shutil.move(str(dst), str(src))
         for target in written:
             shutil.rmtree(target, ignore_errors=True)
         raise
-    logger.info("%s %d field(s) of %d well(s) into %s.", "Moved" if move else "Copied", len(fields), len(by_well),
+    n_labels = sum(len(f.labels) for f in fields)
+    logger.info("%s %d field(s) of %d well(s)%s into %s.", "Moved" if move else "Copied", len(fields), len(by_well),
+                f" and {n_labels} label store(s) ({labels})" if n_labels else "",
                 written[0] if layout == "plate" else f"{len(written)} well stores in {output}")
     return written

@@ -184,4 +184,4 @@ def test_cli_plate(tmp_path, capsys):
     results = _fuse_fields(tmp_path)
     cli.main(["plate", "-i", str(results), "-z", str(tmp_path / "wells"), "--layout", "well", "--name", "screen1"])
     assert sorted(p.name for p in (tmp_path / "wells").iterdir()) == ["screen1_A01.ome.zarr", "screen1_B01.ome.zarr"]
-    assert "2 well store(s)" in capsys.readouterr().out
+    assert "Wrote 2 store(s)" in capsys.readouterr().out

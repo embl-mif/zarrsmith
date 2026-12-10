@@ -185,10 +185,12 @@ def add_layers(viewer, data_levels: List[Any], metadata: Dict[str, Any], *, leve
     axes = normalize_axes(metadata.get("axes"), ndim=data_levels[0].ndim)
     data = list(data_levels)
     if str(metadata.get("data_type", "intensity")).lower() == "label":
+        # one level as a plain array: napari (0.10) gets the dimensions of a one-level multiscale labels wrong
+        multiscale = len(data) > 1
         settings = dict(layer_geometry(metadata, axes, level, drop_channel=False, translate=translate),
                         metadata=metadata,
-                        multiscale=True, name=name or metadata.get("name", "labels"))
-        layers = [viewer.add_labels(data, **{**settings, **kwargs})]
+                        multiscale=multiscale, name=name or metadata.get("name", "labels"))
+        layers = [viewer.add_labels(data if multiscale else data[0], **{**settings, **kwargs})]
         _set_axis_labels(viewer, axes, drop_channel=False)
         return layers
 
