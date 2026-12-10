@@ -247,11 +247,13 @@ def first_image(group: zarr.Group) -> Optional[zarr.Group]:
 
 
 def is_label_store(path: str | Path) -> bool:
-    """Whether the store at ``path`` holds label images (an image, or the fields of a well or plate)."""
+    """Whether the store at ``path`` (local or remote) holds label images (an image, or the fields of a
+    well or plate)."""
     from .ngff import _infer_data_type_from_group
+    from .remote import is_remote, remote_store
 
     try:
-        image = first_image(zarr.open_group(str(path), mode="r"))
+        image = first_image(zarr.open_group(remote_store(str(path)) if is_remote(path) else str(path), mode="r"))
     except Exception:  # not a Zarr group: not labels (and refused later as an image)
         return False
     return image is not None and _infer_data_type_from_group(image) == "label"

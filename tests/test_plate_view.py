@@ -74,7 +74,7 @@ def test_overview_places_every_field(tmp_path):
     ov = sc.screen_overview(s, max_size=10_000)  # 1 overview pixel per field pixel
     assert ov.pixel == 1.0 and ov.origin == (0.0, 0.0)
     for f, value in zip(s.fields, (1, 2, 11)):
-        r, c = round(f.origin[0]), round(f.origin[1])
+        r, c = sc._cell(f.origin[0], 0.0, 1.0), sc._cell(f.origin[1], 0.0, 1.0)
         assert np.all(ov.data[0, r:r + SIDE, c:c + SIDE] == value)
         assert np.all(ov.data[1, r:r + SIDE, c:c + SIDE] == value + 100)
     assert ov.data[0, SIDE + 1, 0] == 0  # between the wells
@@ -88,6 +88,14 @@ def test_overview_reads_coarse_levels(tmp_path, monkeypatch):
     ov = sc.screen_overview(s, max_size=40)
     assert min(read) > 0  # no field read at full resolution
     assert max(ov.data.shape[1:]) <= 41
+
+
+def test_a_plane_is_the_maximum_along_z(tmp_path):
+    from .test_remote_stores import _image
+
+    data = _image(tmp_path)  # t c z y x: (2, 3, 8, 32, 48)
+    f = sc.read_field(str(tmp_path / "img.ome.zarr"), 1, 1, 0)
+    np.testing.assert_array_equal(sc.read_field_plane(f, 0, 2), data[0].max(axis=1)[:, ::2, ::2])
 
 
 def test_duplicate_fields_refused(tmp_path):

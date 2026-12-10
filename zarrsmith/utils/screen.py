@@ -28,11 +28,12 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 import numpy as np
 import zarr
 
-from .hcs import (HCS_KEY, collect_stores, nested_label_names, parse_well, read_field_store,
-                  refuse_duplicate_fields, well_name)
+from .hcs import (HCS_KEY, collect_stores, is_label_store, match_label_stores, nested_label_names, parse_well,
+                  read_field_store, refuse_duplicate_fields, well_name)
 from .ngff import _get_group_ome_attrs as _ome
 from .output_path import store_stem
-from .remote import is_remote, remote_join, remote_store
+from .remote import (is_remote, is_remote_store, remote_join, remote_name, remote_parent, remote_store,
+                     remote_stores)
 
 logger = logging.getLogger(__name__)
 
@@ -241,12 +242,41 @@ def _entry_fields(path: str, label_stores: Optional[Dict[str, str]] = None) -> L
     else:
         fields = [read_field_store(path).image]
     for suffix, store in (label_stores or {}).items():
+        candidates = []
         for f in fields:
             inner = f.path[len(path):].strip("/\\")
-            label = _join(store, *inner.replace("\\", "/").split("/")) if inner else store
-            if is_remote(label) or Path(label).is_dir():
+            candidates.append((f, _join(store, *inner.replace("\\", "/").split("/")) if inner else store))
+        for (f, label), found in zip(candidates, _exist([label for _, label in candidates])):
+            if found:  # not every field has labels
                 f.labels[suffix if suffix not in f.labels else f"{suffix} ({store_stem(store)})"] = label
     return fields
+
+
+def _exist(paths: Sequence[str]) -> List[bool]:
+    """Whether each of ``paths`` (local or remote) is a Zarr group; remote ones are checked in parallel,
+    one small request each."""
+    if not any(is_remote(p) for p in paths):
+        return [Path(p).is_dir() for p in paths]
+    from concurrent.futures import ThreadPoolExecutor
+
+    with ThreadPoolExecutor(max_workers=min(16, len(paths))) as pool:
+        return list(pool.map(lambda p: is_remote_store(p) if is_remote(p) else Path(p).is_dir(), paths))
+
+
+def _remote_label_stores(url: str) -> Dict[str, str]:
+    """The label stores next to the remote store ``url`` (``<name>_<suffix>.ome.zarr``), by suffix. They
+    are found by listing the folder, which object storage over plain https does not allow: then none
+    are found (use the ``s3://`` or ``gs://`` address)."""
+    url = url.rstrip("/")
+    try:
+        siblings = remote_stores(remote_parent(url))
+    except ValueError as error:
+        logger.info("Label stores next to %s not looked for: %s", url, error)
+        return {}
+    prefix = f"{store_stem(remote_name(url))}_"
+    labels = [s for s in siblings if store_stem(remote_name(s)).startswith(prefix) and is_label_store(s)]
+    matched, _ = match_label_stores([url], labels)
+    return {suffix: str(store) for suffix, store in matched[url].items()}
 
 
 def open_screen(path: str | Path, *, placement: str = "auto") -> Screen:
@@ -258,8 +288,8 @@ def open_screen(path: str | Path, *, placement: str = "auto") -> Screen:
     from .output_path import is_zarr_store
 
     text = str(path)
-    if is_remote(text):  # one store; its label stores cannot be listed
-        fields = _entry_fields(text)
+    if is_remote(text):  # one store, and the label stores next to it when the folder can be listed
+        fields = _entry_fields(text, _remote_label_stores(text))
     else:
         images, label_stores = collect_stores([text])
         fields = []
@@ -343,47 +373,76 @@ def _level_for(f: ScreenField, pixel: float) -> int:
 
 
 def read_field_plane(f: ScreenField, level: int, step: int = 1) -> np.ndarray:
-    """``(channel, y, x)`` of one level of ``f``: the first timepoint, the maximum along z, every
-    ``step``-th pixel along y and x."""
+    """``(channel, y, x)`` of one level of ``f``: the first timepoint, the maximum along z (read one
+    plane at a time, so a stack is never held whole), every ``step``-th pixel along y and x."""
     arr = f.array(level)
     sel = []
     for ax in f.axes:
-        if ax == "t":
+        if ax in ("t", "z"):
             sel.append(0)
         elif ax in ("y", "x"):
             sel.append(slice(None, None, step))
         else:
             sel.append(slice(None))
     data = np.asarray(arr[tuple(sel)])
-    kept = [ax for ax in f.axes if ax != "t"]
-    if "z" in kept:
-        data = data.max(axis=kept.index("z"))
-        kept.remove("z")
+    if "z" in f.axes:
+        z = f.axes.index("z")
+        for i in range(1, arr.shape[z]):
+            sel[z] = i
+            np.maximum(data, np.asarray(arr[tuple(sel)]), out=data)
+    kept = [ax for ax in f.axes if ax not in ("t", "z")]
     if "c" not in kept:
         data = data[np.newaxis]
         kept.insert(0, "c")
     return np.moveaxis(data, [kept.index("c"), kept.index("y"), kept.index("x")], [0, 1, 2])
 
 
-def _sample(f: ScreenField, pixel: float, origin: Tuple[float, float], shape: Tuple[int, int]):
+def _cell(value: float, start: float, pixel: float) -> int:
+    """The overview pixel (row or column) holding position ``value``: the one it falls in, so a field
+    never starts past the last pixel."""
+    return math.floor((value - start) / pixel + 1e-9)
+
+
+#: Labels on the overview are read at most this many times finer than the overview (per axis), then pooled.
+LABEL_POOL = 4
+
+
+def _sample(f: ScreenField, pixel: float, origin: Tuple[float, float], shape: Tuple[int, int],
+            pool: bool = False):
     """``f`` read from its coarsest level fine enough for the overview grid (``pixel``, ``origin``,
-    ``shape``) and sampled onto it (nearest neighbour): ``(rows, cols, sampled)``, with ``rows`` and
-    ``cols`` the slices it covers and ``sampled`` ``(channel, y, x)``, or ``None`` if it falls outside."""
+    ``shape``) and sampled onto it: ``(rows, cols, sampled)``, with ``rows`` and ``cols`` the slices it
+    covers and ``sampled`` ``(channel, y, x)``, or ``None`` if it falls outside.
+
+    Each overview pixel takes the nearest pixel of ``f``; with ``pool`` (labels), the largest value of
+    the pixels it covers, read at most :data:`LABEL_POOL` times finer than the overview, so objects
+    smaller than an overview pixel still show."""
     level = _level_for(f, pixel)
     ly, lx = f._yx(f.scales[level])
-    step = max(1, int(pixel // max(ly, lx)))
-    r0 = int(round((f.origin[0] - origin[0]) / pixel))
-    c0 = int(round((f.origin[1] - origin[1]) / pixel))
+    r0, c0 = _cell(f.origin[0], origin[0], pixel), _cell(f.origin[1], origin[1], pixel)
     nh = max(1, int(round(f.size[0] / pixel)))
     nw = max(1, int(round(f.size[1] / pixel)))
+    if pool:  # at most LABEL_POOL x LABEL_POOL pixels of the field per overview pixel it covers
+        (sy, sx) = f._yx(f.shapes[level])
+        step = max(1, math.ceil(max(sy / (nh * LABEL_POOL), sx / (nw * LABEL_POOL))))
+    else:
+        step = max(1, int(pixel // max(ly, lx)))
     r_lo, r_hi = max(r0, 0), min(r0 + nh, shape[0])
     c_lo, c_hi = max(c0, 0), min(c0 + nw, shape[1])
     if r_lo >= r_hi or c_lo >= c_hi:
         return None
-    plane = read_field_plane(f, level, step)
-    rows = np.minimum((np.arange(r_lo - r0, r_hi - r0) * pixel / (ly * step)).astype(int), plane.shape[1] - 1)
-    cols = np.minimum((np.arange(c_lo - c0, c_hi - c0) * pixel / (lx * step)).astype(int), plane.shape[2] - 1)
-    return slice(r_lo, r_hi), slice(c_lo, c_hi), plane[:, rows][:, :, cols]
+    sampled = read_field_plane(f, level, step)
+    for axis, (lo, hi), size in ((1, (r_lo - r0, r_hi - r0), pixel / (ly * step)),
+                                 (2, (c_lo - c0, c_hi - c0), pixel / (lx * step))):
+        n = sampled.shape[axis]
+        starts = np.minimum((np.arange(lo, hi) * size).astype(int), n - 1)
+        if pool:  # each overview pixel: the maximum of the pixels from its start up to the next one's
+            end = max(int(starts[-1]) + 1, min(n, int(hi * size)))
+            block = [slice(None)] * 3
+            block[axis] = slice(0, end)
+            sampled = np.maximum.reduceat(sampled[tuple(block)], starts, axis=axis)
+        else:
+            sampled = np.take(sampled, starts, axis=axis)
+    return slice(r_lo, r_hi), slice(c_lo, c_hi), sampled
 
 
 def _field_labels(f: ScreenField) -> Dict[str, ScreenField]:
@@ -435,7 +494,7 @@ def screen_overview(screen: Screen, max_size: int = DEFAULT_OVERVIEW_SIZE, progr
                 target = canvas[channels.index(c), rows, cols]
                 np.maximum(target, sampled[i], out=target)
         for name, lab in (_field_labels(f).items() if labels else ()):
-            pasted = _sample(lab, pixel, origin, shape)
+            pasted = _sample(lab, pixel, origin, shape, pool=True)
             if pasted is None:
                 continue
             rows, cols, sampled = pasted

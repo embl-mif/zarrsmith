@@ -15,6 +15,7 @@ import numpy as np
 from napari import current_viewer
 from napari.qt.threading import create_worker
 from napari.utils.notifications import show_info, show_warning
+from qtpy.QtCore import Signal
 from qtpy.QtWidgets import QCheckBox, QComboBox, QLabel, QPushButton, QSpinBox, QVBoxLayout, QWidget
 
 from zarrsmith.utils.screen import DEFAULT_OVERVIEW_SIZE, open_screen, screen_overview
@@ -79,6 +80,10 @@ class PlatePanel(QWidget):
     """Path of a screen, its overview and wells in the viewer, and a well picker that opens fields at full
     resolution."""
 
+    #: ``(path, fields read, fields, with labels)`` while the plate image is built; emitted from the reading thread,
+    #: delivered on the main thread.
+    _progress = Signal(str, int, int, bool)
+
     def __init__(self, viewer, opener=open_screen, overview=screen_overview):
         super().__init__()
         self.viewer = viewer
@@ -109,6 +114,7 @@ class PlatePanel(QWidget):
         self.show_button.clicked.connect(lambda: self.show_plate())
         self.status = QLabel("")
         self.status.setWordWrap(True)
+        self._progress.connect(self._show_progress)
 
         self.wells = QComboBox()
         self.wells.setToolTip("The wells of the plate: open one at full resolution (or double-click it in the viewer).")
@@ -141,16 +147,23 @@ class PlatePanel(QWidget):
             return
         size = int(self.size.value())
         labels = self.show_labels.isChecked()
-        opener, overview = self._opener, self._overview
-        self.status.setText(f"Reading {path} ...")
+        opener, overview, progress = self._opener, self._overview, self._progress
+        self.status.setText(f"Reading {path}: metadata of every field ...")
 
         def load():
             screen = opener(path)
-            return screen, overview(screen, size, labels=labels)
+            progress.emit(path, 0, len(screen.fields), labels)
+            return screen, overview(screen, size, labels=labels,
+                                    progress=lambda done, total: progress.emit(path, done, total, labels))
 
         self._loading = create_worker(load, _connect={
             "returned": self._shown, "errored": self._show_failed, "finished": self._show_finished})
         self._update_buttons()
+
+    def _show_progress(self, path, done, total, labels):
+        if self._loading is not None:  # not after the plate is shown
+            what = "fields and their labels" if labels else "fields"
+            self.status.setText(f"Reading {path}: {done} / {total} {what} on the plate image ...")
 
     def _shown(self, result):
         screen, ov = result

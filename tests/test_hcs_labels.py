@@ -19,6 +19,7 @@ from zarrsmith.utils import hcs, screen as sc
 
 from .test_hcs_plate import _fuse_fields, _level0, small_regions  # noqa: F401 (fixture)
 from .test_ngff_validation import _MODELS, _ngff_attrs, assert_valid_ome_zarr
+from .test_remote_stores import _listing, served  # noqa: F401 (fixture)
 
 
 def _threshold(image, out):
@@ -123,7 +124,7 @@ def test_overview_shows_labels_of_every_field(results, arrange):
     assert ov.labels["labels"].shape == ov.data.shape[1:]
     ids = {}
     for f in s.fields:
-        r, c = round((f.origin[0] - ov.origin[0]) / ov.pixel), round((f.origin[1] - ov.origin[1]) / ov.pixel)
+        r, c = (sc._cell(v, o, ov.pixel) for v, o in zip(f.origin, ov.origin))
         h, w = (round(v / ov.pixel) for v in f.size)
         for name, path in f.labels.items():
             expected = sc.read_field_plane(sc.read_field(path, f.row, f.column, f.index), 0)[0] > 0
@@ -135,8 +136,32 @@ def test_overview_shows_labels_of_every_field(results, arrange):
     assert not ids[("A1/0", "labels")] & ids[("B1/0", "labels")]  # each field's ids apart
 
 
+def test_overview_keeps_labels_smaller_than_its_pixels(results):
+    s = sc.open_screen(results)
+    ov = sc.screen_overview(s, max_size=64)  # a whole field is smaller than one overview pixel
+    assert sorted(ov.labels) == ["labels", "mask"]
+    for f in s.fields:
+        r, c = (sc._cell(v, o, ov.pixel) for v, o in zip(f.origin, ov.origin))
+        assert bool(ov.labels["labels"][r, c]) == ("labels" in f.labels)  # each field's objects still show
+
+
 def test_overview_without_labels(results):
     assert sc.screen_overview(sc.open_screen(results), max_size=64, labels=False).labels == {}
+
+
+def test_remote_plate_finds_its_label_stores(results, served, request, caplog):
+    folder, url = served
+    hcs.arrange_fields([results], folder / "expt.ome.zarr")  # expt, expt_labels and expt_mask
+    with caplog.at_level(logging.INFO, logger="zarrsmith.utils.screen"):
+        s = sc.open_screen(f"{url}/expt.ome.zarr")
+    assert [f.name for f in s.fields] == ["A1/0", "A1/1", "B1/0"]
+    if not _listing(request):  # object storage over https: the folder cannot be listed
+        assert all(not f.labels for f in s.fields)
+        assert "Label stores next to" in caplog.text
+        return
+    assert [sorted(f.labels) for f in s.fields] == [["labels", "mask"], [], ["labels"]]  # A1/1 has none
+    assert s.fields[0].labels["mask"] == f"{url}/expt_mask.ome.zarr/A/01/0"
+    assert sorted(sc.screen_overview(s, max_size=100_000).labels) == ["labels", "mask"]  # fields not sub-pixel
 
 
 @pytest.fixture(scope="module")
@@ -156,6 +181,8 @@ def test_plate_view_opens_labels(app, results):
 
     viewer = ViewerModel()
     panel = PlatePanel(viewer)
+    steps = []
+    panel._progress.connect(lambda path, done, total, labels: steps.append((done, total, labels)))
     panel.show_plate(results)
     for _ in range(3000):
         if panel._loading is None:
@@ -166,6 +193,7 @@ def test_plate_view_opens_labels(app, results):
     assert [layer.name for layer in plate_labels] == [f"{panel.screen.name}: labels", f"{panel.screen.name}: mask"]
     assert tuple(plate_labels[0].scale) == pytest.approx((panel.overview.pixel,) * 2)
     assert "Labels: labels, mask." in panel.status.text()
+    assert steps == [(0, 3, True), (1, 3, True), (2, 3, True), (3, 3, True)]  # every field, as it is read
     panel.open_well("A1")
     for _ in range(3000):
         if panel._opening is None:
