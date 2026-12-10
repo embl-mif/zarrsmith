@@ -112,6 +112,33 @@ def test_screen_finds_labels_in_every_layout(results, arrange):
     assert [sorted(f.labels) for f in s.fields] == [["labels", "mask"], [], ["labels"]]
 
 
+@pytest.mark.parametrize("arrange", [None, "plate-nested"])
+def test_overview_shows_labels_of_every_field(results, arrange):
+    where = results if arrange is None else hcs.arrange_fields(
+        [results], results.parent / "expt.ome.zarr", labels="nested")[0]
+    s = sc.open_screen(where)
+    ov = sc.screen_overview(s, max_size=100_000)  # 1 overview pixel per field pixel
+    assert ov.pixel == pytest.approx(min(s.fields[0].pixel))
+    assert sorted(ov.labels) == ["labels", "mask"]
+    assert ov.labels["labels"].shape == ov.data.shape[1:]
+    ids = {}
+    for f in s.fields:
+        r, c = round((f.origin[0] - ov.origin[0]) / ov.pixel), round((f.origin[1] - ov.origin[1]) / ov.pixel)
+        h, w = (round(v / ov.pixel) for v in f.size)
+        for name, path in f.labels.items():
+            expected = sc.read_field_plane(sc.read_field(path, f.row, f.column, f.index), 0)[0] > 0
+            shown = ov.labels[name][r:r + h, c:c + w]
+            assert expected.any() and np.array_equal(shown > 0, expected[:h, :w])
+            ids[(f.name, name)] = set(np.unique(shown[shown > 0]).tolist())
+        if not f.labels:
+            assert not ov.labels["labels"][r:r + h, c:c + w].any()
+    assert not ids[("A1/0", "labels")] & ids[("B1/0", "labels")]  # each field's ids apart
+
+
+def test_overview_without_labels(results):
+    assert sc.screen_overview(sc.open_screen(results), max_size=64, labels=False).labels == {}
+
+
 @pytest.fixture(scope="module")
 def app():
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
@@ -135,13 +162,18 @@ def test_plate_view_opens_labels(app, results):
             break
         app.processEvents()
         time.sleep(0.01)
+    plate_labels = [layer for layer in viewer.layers if isinstance(layer, Labels)]
+    assert [layer.name for layer in plate_labels] == [f"{panel.screen.name}: labels", f"{panel.screen.name}: mask"]
+    assert tuple(plate_labels[0].scale) == pytest.approx((panel.overview.pixel,) * 2)
+    assert "Labels: labels, mask." in panel.status.text()
     panel.open_well("A1")
     for _ in range(3000):
         if panel._opening is None:
             break
         app.processEvents()
         time.sleep(0.01)
-    labels = {layer.name: layer for layer in viewer.layers if isinstance(layer, Labels)}
+    labels = {layer.name: layer for layer in viewer.layers if isinstance(layer, Labels)
+              and layer not in plate_labels}
     assert sorted(labels) == ["A1/0: labels", "A1/0: mask"]
     image = next(layer for layer in viewer.layers if layer.name == "A1/0")
     assert tuple(labels["A1/0: labels"].translate[-2:]) == pytest.approx(tuple(image.translate[-2:]))

@@ -258,11 +258,16 @@ def is_label_store(path: str | Path) -> bool:
 
 
 def nested_label_names(image: zarr.Group) -> List[str]:
-    """Names of the label images inside an image (``<image>/labels/<name>``, as its ``labels`` lists them)."""
+    """Names of the label images inside an image (``<image>/labels/<name>``): the groups its store
+    lists, then those its ``labels`` metadata names (all a store that cannot list shows)."""
+    from .remote import group_names
+
     if "labels" not in image:
         return []
-    names = _ome_of(image["labels"]).get("labels") or []
-    return [str(n) for n in names if isinstance(n, str) and n in image["labels"]]
+    group = image["labels"]
+    names = group_names(group)
+    return names + [str(n) for n in (_ome_of(group).get("labels") or [])
+                    if isinstance(n, str) and n not in names and n in group]
 
 
 def match_label_stores(images: Sequence[Path], labels: Sequence[Path]) -> Tuple[Dict[Path, Dict[str, Path]], List[Path]]:

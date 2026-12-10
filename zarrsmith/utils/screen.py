@@ -13,8 +13,8 @@ overlap (fields fused by ZarrSmith are placed on their plate by the reader); els
 out in a grid by row and column, and the fields of a well side by side.
 
 :func:`screen_overview` reads the coarse pyramid levels of every field into one image per channel
-(``max_size`` pixels along its longer side), so a whole plate is shown without reading full
-resolution. Only metadata is read by :func:`open_screen`.
+(``max_size`` pixels along its longer side), and their label images into one per label name, so
+a whole plate is shown without reading full resolution. Only metadata is read by :func:`open_screen`.
 """
 
 from __future__ import annotations
@@ -85,6 +85,12 @@ class ScreenField:
         """``(y, x)`` extent of the field, in its units."""
         (py, px), (ny, nx) = self.pixel, self._yx(self.shapes[0])
         return py * ny, px * nx
+
+    @property
+    def shift(self) -> Tuple[float, float]:
+        """``(dy, dx)`` from the field's own position (its translation, else 0) to where it is shown."""
+        own = self._yx(self.translation) if self.translation is not None else (0.0, 0.0)
+        return self.origin[0] - own[0], self.origin[1] - own[1]
 
     @property
     def box(self) -> Tuple[float, float, float, float]:
@@ -314,7 +320,7 @@ def _place_grid(screen: Screen) -> None:
 
 @dataclass
 class Overview:
-    """One low-resolution image per channel of a whole screen."""
+    """One low-resolution image per channel of a whole screen, and one per label name."""
 
     data: np.ndarray  # (channel, y, x)
     pixel: float  # pixel size, in the fields' units
@@ -322,6 +328,9 @@ class Overview:
     channels: List[str]
     colors: List[Optional[str]]
     windows: List[Optional[Tuple[float, float]]]
+    #: label name -> (y, x) label image of the whole screen. Ids are offset per field so that the
+    #: labels of different fields stay apart; the label images themselves keep their own ids.
+    labels: Dict[str, np.ndarray] = field(default_factory=dict)
 
 
 def _level_for(f: ScreenField, pixel: float) -> int:
@@ -356,17 +365,59 @@ def read_field_plane(f: ScreenField, level: int, step: int = 1) -> np.ndarray:
     return np.moveaxis(data, [kept.index("c"), kept.index("y"), kept.index("x")], [0, 1, 2])
 
 
-def screen_overview(screen: Screen, max_size: int = DEFAULT_OVERVIEW_SIZE, progress=None) -> Overview:
+def _sample(f: ScreenField, pixel: float, origin: Tuple[float, float], shape: Tuple[int, int]):
+    """``f`` read from its coarsest level fine enough for the overview grid (``pixel``, ``origin``,
+    ``shape``) and sampled onto it (nearest neighbour): ``(rows, cols, sampled)``, with ``rows`` and
+    ``cols`` the slices it covers and ``sampled`` ``(channel, y, x)``, or ``None`` if it falls outside."""
+    level = _level_for(f, pixel)
+    ly, lx = f._yx(f.scales[level])
+    step = max(1, int(pixel // max(ly, lx)))
+    r0 = int(round((f.origin[0] - origin[0]) / pixel))
+    c0 = int(round((f.origin[1] - origin[1]) / pixel))
+    nh = max(1, int(round(f.size[0] / pixel)))
+    nw = max(1, int(round(f.size[1] / pixel)))
+    r_lo, r_hi = max(r0, 0), min(r0 + nh, shape[0])
+    c_lo, c_hi = max(c0, 0), min(c0 + nw, shape[1])
+    if r_lo >= r_hi or c_lo >= c_hi:
+        return None
+    plane = read_field_plane(f, level, step)
+    rows = np.minimum((np.arange(r_lo - r0, r_hi - r0) * pixel / (ly * step)).astype(int), plane.shape[1] - 1)
+    cols = np.minimum((np.arange(c_lo - c0, c_hi - c0) * pixel / (lx * step)).astype(int), plane.shape[2] - 1)
+    return slice(r_lo, r_hi), slice(c_lo, c_hi), plane[:, rows][:, :, cols]
+
+
+def _field_labels(f: ScreenField) -> Dict[str, ScreenField]:
+    """The label images of ``f``, placed where ``f`` is shown: each at its own position (else that of
+    ``f``'s pixel [0, 0]) moved as ``f`` was moved."""
+    out = {}
+    for name, path in sorted(f.labels.items()):
+        try:
+            lab = read_field(path, f.row, f.column, f.index)
+        except Exception as error:  # a broken label image should not hide the plate
+            logger.warning("Skipping label image %s: %s", path, error)
+            continue
+        if lab.translation is None:  # at the field's pixel [0, 0]
+            lab.origin = f.origin
+        else:
+            (y, x), (dy, dx) = lab._yx(lab.translation), f.shift
+            lab.origin = (y + dy, x + dx)
+        out[name] = lab
+    return out
+
+
+def screen_overview(screen: Screen, max_size: int = DEFAULT_OVERVIEW_SIZE, progress=None,
+                    labels: bool = True) -> Overview:
     """The whole screen at about ``max_size`` pixels along its longer side, one image per channel
-    (fields matched by channel name). Each field is read from its coarsest level that is still at
-    least as fine as the overview, so a plate is shown without reading full resolution.
-    ``progress(done, total)`` is called after each field."""
+    (fields matched by channel name) and, with ``labels``, one label image per label name. Each image
+    is read from its coarsest level that is still at least as fine as the overview, so a plate is
+    shown without reading full resolution. ``progress(done, total)`` is called after each field."""
     boxes = np.array([f.box for f in screen.fields])
     y0, x0 = float(boxes[:, 0].min()), float(boxes[:, 1].min())
     height, width = float(boxes[:, 2].max()) - y0, float(boxes[:, 3].max()) - x0
     finest = min(min(f.pixel) for f in screen.fields)
     pixel = max(max(height, width) / max(int(max_size), 1), finest)
     shape = (max(1, math.ceil(height / pixel)), max(1, math.ceil(width / pixel)))
+    origin = (y0, x0)
     channels = screen.channels
     first = {}
     for f in screen.fields:
@@ -374,22 +425,34 @@ def screen_overview(screen: Screen, max_size: int = DEFAULT_OVERVIEW_SIZE, progr
             first.setdefault(c, (f.colors[i], f.windows[i]))
     dtype = np.result_type(*[np.dtype(f.dtype) for f in screen.fields])
     canvas = np.zeros((len(channels), *shape), dtype=dtype)
+    label_canvas: Dict[str, np.ndarray] = {}
+    next_id: Dict[str, int] = {}
     for n, f in enumerate(screen.fields, start=1):
-        level = _level_for(f, pixel)
-        ly, lx = f._yx(f.scales[level])
-        step = max(1, int(pixel // max(ly, lx)))
-        plane = read_field_plane(f, level, step)
-        fy, fx = f.box[0], f.box[1]
-        r0, c0 = int(round((fy - y0) / pixel)), int(round((fx - x0) / pixel))
-        nh = min(shape[0] - r0, max(1, int(round(f.size[0] / pixel))))
-        nw = min(shape[1] - c0, max(1, int(round(f.size[1] / pixel))))
-        rows = np.minimum((np.arange(nh) * pixel / (ly * step)).astype(int), plane.shape[1] - 1)
-        cols = np.minimum((np.arange(nw) * pixel / (lx * step)).astype(int), plane.shape[2] - 1)
-        sampled = plane[:, rows][:, :, cols]
-        for i, c in enumerate(f.channels):
-            target = canvas[channels.index(c), r0:r0 + nh, c0:c0 + nw]
-            np.maximum(target, sampled[i], out=target)
+        pasted = _sample(f, pixel, origin, shape)
+        if pasted is not None:
+            rows, cols, sampled = pasted
+            for i, c in enumerate(f.channels):
+                target = canvas[channels.index(c), rows, cols]
+                np.maximum(target, sampled[i], out=target)
+        for name, lab in (_field_labels(f).items() if labels else ()):
+            pasted = _sample(lab, pixel, origin, shape)
+            if pasted is None:
+                continue
+            rows, cols, sampled = pasted
+            ids = sampled[0].astype(np.int64)
+            found = ids > 0
+            if not found.any():
+                continue
+            offset = next_id.get(name, 0)
+            top = offset + int(ids.max())
+            board = label_canvas.setdefault(name, np.zeros(shape, dtype=np.uint32))
+            if top > np.iinfo(board.dtype).max:
+                board = label_canvas[name] = board.astype(np.uint64)
+            target = board[rows, cols]
+            target[found] = ids[found] + offset
+            next_id[name] = top
         if progress is not None:
             progress(n, len(screen.fields))
-    return Overview(data=canvas, pixel=float(pixel), origin=(y0, x0), channels=channels,
-                    colors=[first[c][0] for c in channels], windows=[first[c][1] for c in channels])
+    return Overview(data=canvas, pixel=float(pixel), origin=origin, channels=channels,
+                    colors=[first[c][0] for c in channels], windows=[first[c][1] for c in channels],
+                    labels={k: label_canvas[k] for k in sorted(label_canvas)})

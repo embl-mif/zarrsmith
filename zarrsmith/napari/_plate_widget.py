@@ -2,7 +2,8 @@
 
 It opens an OME-Zarr plate, OME-Zarr well stores, or the fields fused by ZarrSmith (one store per
 field), see :mod:`zarrsmith.utils.screen`. The plate is one image per channel, built from the coarse
-pyramid levels of every field, with the wells outlined and named; picking a well (or
+pyramid levels of every field, with the wells outlined and named, and one label image per
+label name (the labels of every field, also from coarse levels); picking a well (or
 double-clicking it) adds its fields at full resolution, at the same place.
 """
 
@@ -14,7 +15,7 @@ import numpy as np
 from napari import current_viewer
 from napari.qt.threading import create_worker
 from napari.utils.notifications import show_info, show_warning
-from qtpy.QtWidgets import QComboBox, QLabel, QPushButton, QSpinBox, QVBoxLayout, QWidget
+from qtpy.QtWidgets import QCheckBox, QComboBox, QLabel, QPushButton, QSpinBox, QVBoxLayout, QWidget
 
 from zarrsmith.utils.screen import DEFAULT_OVERVIEW_SIZE, open_screen, screen_overview
 
@@ -99,6 +100,10 @@ class PlatePanel(QWidget):
         self.size.setValue(DEFAULT_OVERVIEW_SIZE)
         self.size.setToolTip("Longer side of the plate image, in pixels: larger is sharper, slower and uses more "
                              "memory (channels x size x size values).")
+        self.show_labels = QCheckBox("Show labels on the plate image")
+        self.show_labels.setChecked(True)
+        self.show_labels.setToolTip("Also read the coarse levels of every field's label images (inside the field, "
+                                    "or in a label store named after it) and show them over the plate.")
         self.show_button = QPushButton("Show plate")
         self.show_button.setToolTip("Read the coarse levels of every field and show the whole plate.")
         self.show_button.clicked.connect(lambda: self.show_plate())
@@ -115,7 +120,8 @@ class PlatePanel(QWidget):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(4, 4, 4, 4)
         layout.addWidget(make_section(make_title("Screen:"), self.path_field.native,
-                                      compact_row(self.size, "Plate image"), make_button_holder(self.show_button),
+                                      compact_row(self.size, "Plate image"), self.show_labels,
+                                      make_button_holder(self.show_button),
                                       self.status))
         layout.addWidget(make_section(make_title("Well:"), self.wells, make_button_holder(self.open_button),
                                       self.info))
@@ -134,12 +140,13 @@ class PlatePanel(QWidget):
         if not path or self._loading is not None:
             return
         size = int(self.size.value())
+        labels = self.show_labels.isChecked()
         opener, overview = self._opener, self._overview
         self.status.setText(f"Reading {path} ...")
 
         def load():
             screen = opener(path)
-            return screen, overview(screen, size)
+            return screen, overview(screen, size, labels=labels)
 
         self._loading = create_worker(load, _connect={
             "returned": self._shown, "errored": self._show_failed, "finished": self._show_finished})
@@ -162,6 +169,8 @@ class PlatePanel(QWidget):
                 colormap=_colormap(ov.colors[i], i, len(ov.channels)),
                 **geometry)
             self._plate_layers.append(layer)
+        for name, data in ov.labels.items():
+            self._plate_layers.append(self.viewer.add_labels(data, name=f"{screen.name}: {name}", **geometry))
         boxes, names = [], []
         for well in screen.wells:
             y0, x0, y1, x1 = screen.well_box(well)
@@ -180,8 +189,10 @@ class PlatePanel(QWidget):
         n_fields = len(screen.fields)
         where = ("at their positions" if screen.placement == "position" else
                  "in a grid by row and column (the fields have no positions that keep the wells apart)")
+        with_labels = f" Labels: {', '.join(ov.labels)}." if ov.labels else ""
         self.status.setText(f"{screen.name}: {len(names)} well(s), {n_fields} field(s), shown {where}. Plate image "
-                            f"{ov.data.shape[2]} x {ov.data.shape[1]} pixels of {ov.pixel:.3g} {units or ''}.")
+                            f"{ov.data.shape[2]} x {ov.data.shape[1]} pixels of {ov.pixel:.3g} {units or ''}."
+                            f"{with_labels}")
 
     def _show_failed(self, error):
         traceback.print_exception(error)
@@ -228,8 +239,7 @@ class PlatePanel(QWidget):
         n_labels = 0
         for f, image, labels in fields:
             md = image.metadata
-            own = f._yx(f.translation) if f.translation is not None else (0.0, 0.0)
-            shift = (f.origin[0] - own[0], f.origin[1] - own[1])
+            shift = f.shift
             names = md.get("channel_names") or []
             limits = [self._limits.get(n) for n in names] if names and "c" in md["axes"] else \
                 [self._limits.get(f.channels[0])]

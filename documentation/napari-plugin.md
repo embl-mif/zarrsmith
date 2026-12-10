@@ -44,7 +44,7 @@ Before writing, or appending a row to a batch CSV, the Converter and Mosaic Fusi
 
 **Open well at full resolution**, or a double-click on a well in the viewer, adds its fields as multiscale layers (only what is shown is read), at the place the plate shows them and with the plate's contrast; the well opened before is removed. Layer names are `<well>/<field>`, e.g. `A1/0`.
 
-The labels of each field are added with it, as labels layers named `<well>/<field>: <name>` (e.g. `A1/0: labels`), at the field's place. They are found wherever they are kept: inside the field (`<field>/labels/<name>`), or in their own store named after the field, well or plate (`expt_A1_field0_labels.ome.zarr`, `expt_A01_labels.ome.zarr`, `expt_labels.ome.zarr`), next to it. The plate image shows intensities only.
+The labels of each field are added with it, as labels layers named `<well>/<field>: <name>` (e.g. `A1/0: labels`), at the field's place. They are found wherever they are kept: inside the field (`<field>/labels/<name>`), or in their own store named after the field, well or plate (`expt_A1_field0_labels.ome.zarr`, `expt_A01_labels.ome.zarr`, `expt_labels.ome.zarr`), next to it. With **Show labels on the plate image** (on by default), the plate image also gets one labels layer per label name (`<plate>: labels`), built the same way from the coarse levels of every field's labels. Its ids are renumbered per field so neighbouring fields don't share colours; the labels of an opened well keep their own ids.
 
 Unlike napari-ome-zarr, which shows only the first field of each well and needs every well's first field to be the same size, the Plate View shows every field, of any size.
 

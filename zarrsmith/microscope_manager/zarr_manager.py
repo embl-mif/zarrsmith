@@ -9,7 +9,8 @@ import dask.array as da
 import zarr
 
 from .microscope_manager import MicroscopeManager
-from ..utils.remote import is_remote, local_path, remote_store
+from ..utils.hcs import nested_label_names
+from ..utils.remote import group_names, is_remote, local_path, remote_store
 from ..utils.axes import UNRECORDED_SCALE_KEY, normalize_axes, normalize_data_type
 from ..utils.downsampling import iter_dataset_transforms, multiscales_axes, recorded_downsampling_method
 from ..utils.ngff import (
@@ -113,15 +114,6 @@ class AttrDict(dict):
             return self[name]
         except KeyError as e:
             raise AttributeError(name) from e
-
-def _group_names(group) -> list[str]:
-    """The names of the subgroups of ``group`` its store lists. A remote store served over plain https
-    (an object store) lists nothing: callers add the groups the NGFF metadata names."""
-    try:
-        return list(group.group_keys())
-    except Exception:  # noqa: BLE001 - listing is an optional capability of remote stores
-        return []
-
 
 class ZarrManager(MicroscopeManager):
     """
@@ -444,7 +436,7 @@ class ZarrManager(MicroscopeManager):
         self.groups = AttrDict()
         self.labels = AttrDict()
 
-        names = _group_names(self.root)
+        names = group_names(self.root)
         if "labels" not in names and "labels" in self.root:  # a store that cannot list (e.g. https)
             names.append("labels")
         for name in names:
@@ -566,13 +558,7 @@ class ZarrManager(MicroscopeManager):
             return labels
 
         labels_grp = self.root["labels"]
-        # the label images listed, and those the NGFF metadata names (all a store that cannot list shows)
-        names = _group_names(labels_grp)
-        attrs = labels_grp.attrs.asdict()
-        names += [str(n) for n in ((attrs.get("ome") or attrs).get("labels") or [])
-                  if str(n) not in names and str(n) in labels_grp]
-
-        for label_name in names:
+        for label_name in nested_label_names(self.root):
             label_grp = labels_grp[label_name]
             if not isinstance(label_grp, zarr.Group):
                 continue
