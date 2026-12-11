@@ -149,14 +149,14 @@ def matching(names, patterns):
 def choose_features(table, features=None, exclude=(), log=(), no_log=(), skip=()):
     """``(features, log features)`` of ``table`` from the options of ``zarrsmith embed``: ``features`` (default:
     :func:`is_default_feature`) without ``exclude``, log by :func:`is_log_feature`, plus ``log``, without
-    ``no_log`` (all names or glob patterns)."""
+    ``no_log`` (all names or glob patterns of features of the table, chosen or not)."""
     candidates = candidate_features(table, skip)
     chosen = matching(candidates, features) if features else [c for c in candidates if is_default_feature(c)]
     if exclude:
         dropped = set(matching(candidates, exclude))
         chosen = [c for c in chosen if c not in dropped]
-    logged = {c for c in chosen if is_log_feature(c)} | set(matching(chosen, log) if log else ())
-    logged -= set(matching(chosen, no_log) if no_log else ())
+    logged = {c for c in chosen if is_log_feature(c)} | set(matching(candidates, log) if log else ())
+    logged -= set(matching(candidates, no_log) if no_log else ())
     return chosen, [c for c in chosen if c in logged]
 
 
