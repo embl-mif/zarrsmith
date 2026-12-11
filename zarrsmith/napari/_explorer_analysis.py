@@ -18,6 +18,7 @@ from pathlib import Path
 import numpy as np
 from napari.qt.threading import create_worker
 from napari.utils.notifications import show_error, show_info, show_warning
+from qtpy.QtCore import QTimer
 from qtpy.QtGui import QGuiApplication
 from qtpy.QtWidgets import (
     QCheckBox, QComboBox, QHBoxLayout, QHeaderView, QLabel, QLineEdit, QPushButton, QSpinBox, QTableWidget,
@@ -37,6 +38,8 @@ from ._output_check import ask_yes_no, output_allowed
 
 #: Feature added by the filter: 1 for a kept object, 0 for one left out.
 KEPT = "kept"
+#: While a bound is typed, the colours by kept follow once it stops changing for this long (ms).
+COLOUR_DELAY_MS = 300
 
 
 # ---------------------------------------------------------------------------
@@ -194,6 +197,10 @@ class FilterSection(QWidget):
         self.explorer = explorer
         self._worker = None
         self._columns = []
+        self._colour_timer = QTimer(self)
+        self._colour_timer.setSingleShot(True)
+        self._colour_timer.setInterval(COLOUR_DELAY_MS)
+        self._colour_timer.timeout.connect(lambda: self.colour_by_kept())
         self.limits_table = QTableWidget(0, 3)
         self.limits_table.setHorizontalHeaderLabels(["Feature", "Min", "Max"])
         self.limits_table.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
@@ -271,7 +278,7 @@ class FilterSection(QWidget):
         for k, value in ((1, low), (2, high)):
             edit = QLineEdit("" if value is None else f"{value:g}")
             edit.setPlaceholderText("none")
-            edit.textChanged.connect(lambda _: self.update())
+            edit.textChanged.connect(lambda _: self.update(now=False))  # coloured once typed
             self.limits_table.setCellWidget(r, k, edit)
         self.update()
 
@@ -303,8 +310,9 @@ class FilterSection(QWidget):
                 limits[column] = (lo, hi)
         return limits
 
-    def update(self):
-        """Count the kept objects, give the limits as text and colour by kept (when asked)."""
+    def update(self, now=True):
+        """Count the kept objects and give the limits as text, then colour by kept (when asked): at once, or
+        (``now`` False: a bound being typed, another feature chosen) once nothing changed for COLOUR_DELAY_MS."""
         s = self.explorer.session
         limits = self.limits()
         self.text.setText(format_limits(limits))
@@ -315,21 +323,42 @@ class FilterSection(QWidget):
         n = len(s.table)
         self.count.setText(f"{int(keep.sum())} of {n} objects kept." if limits else
                            f"No limits: the {n} objects are kept. Add a limit on a feature.")
-        coloured = KEPT in s.extra
+        if now:
+            self._colour_timer.stop()
+            self.colour_by_kept(limits, keep)
+        else:
+            self._colour_timer.start()
+
+    def colour_by_kept(self, limits=None, keep=None):
+        """Colour the plot and the labels by kept / left out (when asked and there are limits), else not."""
+        s = self.explorer.session
+        if s is None:
+            return
+        if limits is None:
+            limits = self.limits()
+            keep = limits_mask(s.table, limits)
+        coloured, explorer = KEPT in s.extra, self.explorer
         if limits and self.colour.isChecked():
-            s.keep_plotter_columns()
-            s.extra[KEPT] = (keep.astype(int).astype(object), True)
-            if s.layer is not None:
-                self.explorer._set_features()
-                if not coloured:
-                    self.explorer._set_plot_features(self.explorer.plotter.x_axis, self.explorer.plotter.y_axis, KEPT)
+            values = keep.astype(int).astype(object)
+            if (coloured and np.array_equal(s.extra[KEPT][0], values) and s.layer is not None
+                    and KEPT in s.layer.features.columns):
+                return  # the same objects kept: coloured already
+            if s.set_own_column(KEPT, values, categorical=True):
+                if KEPT in explorer._plot_axes():  # only kept changed: no new features, the plot redrawn
+                    explorer.plotter.plot_needs_update.emit()
+            elif s.layer is not None:
+                with explorer.one_replot():  # kept added to the features, then coloured by it
+                    explorer._set_features()
+                    if not coloured:
+                        explorer._set_plot_features(*explorer._plot_axes()[:2], KEPT)
         elif coloured:
             s.keep_plotter_columns()  # the plotter's own columns (clusters, ...) before kept goes
-            del s.extra[KEPT]
+            s.drop_own_column(KEPT)
             if s.layer is not None:
-                if KEPT in s.layer.features.columns:  # else it is kept as a column of the plotter
-                    s.layer.features = s.layer.features.drop(columns=[KEPT])
-                self.explorer._set_features()
+                with explorer.one_replot():
+                    if KEPT in s.layer.features.columns:  # else it is kept as a column of the plotter
+                        s.layer.features = s.layer.features.drop(columns=[KEPT])
+                    explorer._set_features()
 
     def copy(self):
         QGuiApplication.clipboard().setText(self.text.text())

@@ -40,6 +40,7 @@ import traceback
 import warnings
 import weakref
 from collections import OrderedDict
+from contextlib import contextmanager
 from pathlib import Path
 
 import numpy as np
@@ -733,6 +734,7 @@ class Session:
         self.feature_rows = np.zeros(0, int)  # table row of every row of the layer features
         self._histograms = {}  # feature -> histogram of the plotted objects (None: not a number)
         self.extra = {}  # columns added to the features by the plotter (clusters, ...): name -> (values, categorical)
+        self.own_columns = set()  # those of ``extra`` set by the explorer (kept, ...): not read back from the layer
 
     def data(self, index):
         """What was read from an image (read now if needed: from a background thread)."""
@@ -801,7 +803,7 @@ class Session:
         """Columns that the plotter added to the layer features (clusters, ...), kept by table row."""
         if self.layer is None or len(self.layer.features) != len(self.feature_rows):
             return
-        ours = set(self.features(self.feature_rows[:0])[0].columns) - set(self.extra)
+        ours = (set(self.features(self.feature_rows[:0])[0].columns) - set(self.extra)) | self.own_columns
         for column, values in self.layer.features.items():
             categorical = isinstance(values.dtype, pd.CategoricalDtype)
             if column in ours or not (categorical or pd.api.types.is_numeric_dtype(values)):
@@ -810,6 +812,24 @@ class Session:
                 default = np.zeros(len(self.table), object) if categorical else np.full(len(self.table), np.nan)
                 self.extra[column] = (default, categorical)
             self.extra[column][0][self.feature_rows] = values.to_numpy() if categorical else values.to_numpy(float)
+
+    def set_own_column(self, column, values, categorical=False):
+        """Set a feature computed by the explorer (``values``: one per table row). Changed in place in the layer
+        features when they have it (True: only the plot is to redraw), else False: the features are to set again
+        (:meth:`ObjectsExplorer._set_features`)."""
+        self.extra[column] = (values, categorical)
+        self.own_columns.add(column)
+        features = None if self.layer is None else self.layer.features
+        if features is None or column not in features.columns or len(features) != len(self.feature_rows):
+            return False
+        features[column] = pd.Categorical(values[self.feature_rows]) if categorical else values[self.feature_rows]
+        self._histograms.pop(column, None)
+        return True
+
+    def drop_own_column(self, column):
+        """Remove a feature computed by the explorer from the session (not from the layer features)."""
+        self.extra.pop(column, None)
+        self.own_columns.discard(column)
 
     def thumbnail(self, row, channel, field_of_view_um=0):
         """RGB views of the object of a table row (runs in a background thread)."""
@@ -1008,6 +1028,7 @@ class ObjectsExplorer(QWidget):
         self._plot_press = None  # where the mouse was pressed in the plot
         self._kept_axes = None  # x, y and hue features of the plot while the plotter has no layer
         self._replotting = False  # True while the plotter redraws the plot
+        self._replot_held = self._replot_wanted = False  # see one_replot
         self.popup = ThumbnailPopup(self)
         self.features_window = FeaturesWindow(self)
         self._hover_timer = QTimer(self)
@@ -1308,20 +1329,20 @@ class ObjectsExplorer(QWidget):
             for name, value in geometry.items():
                 setattr(s.layer, name, value)
             self.viewer.layers.move(self.viewer.layers.index(s.layer), len(self.viewer.layers))
-        self._set_features()
-        self.viewer.layers.selection.select_only(s.layer)  # -> the plotter takes its features
-
-        channel = self.channel.currentIndex()
-        self.channel.blockSignals(True)
-        self.channel.clear()
-        self.channel.addItems(image_channel_names(data["image"]))
-        self.channel.setCurrentIndex(min(max(channel, 0), self.channel.count() - 1))
-        self.channel.blockSignals(False)
-        if first:
-            bbox = {c for c in s.table.columns if c.lower().startswith("bbox")}
-            self._choose_plot_features({s.label_column, "index", IMAGE_INDEX, *data["centroid_columns"], *bbox})
-        else:
-            self._set_plot_features(*axes)
+        with self.one_replot():  # new features, the layer selected, the features to plot: drawn once
+            self._set_features()
+            self.viewer.layers.selection.select_only(s.layer)  # -> the plotter takes its features
+            channel = self.channel.currentIndex()
+            self.channel.blockSignals(True)
+            self.channel.clear()
+            self.channel.addItems(image_channel_names(data["image"]))
+            self.channel.setCurrentIndex(min(max(channel, 0), self.channel.count() - 1))
+            self.channel.blockSignals(False)
+            if first:
+                bbox = {c for c in s.table.columns if c.lower().startswith("bbox")}
+                self._choose_plot_features({s.label_column, "index", IMAGE_INDEX, *data["centroid_columns"], *bbox})
+            else:
+                self._set_plot_features(*axes)
         self._mark_shown_image()
         if s.multi:
             usable = [source for source in s.sources if source.problem is None]
@@ -1452,11 +1473,28 @@ class ObjectsExplorer(QWidget):
         canvas.canvas.mpl_connect("draw_event", self._on_plot_drawn)
 
     def _replot(self):
+        if self._replot_held:  # drawn once at the end of one_replot
+            self._replot_wanted = True
+            return
         self._replotting = True
         try:
             self.plotter._replot()
         finally:
             self._replotting = False
+
+    @contextmanager
+    def one_replot(self):
+        """Several changes of the features or of the plotted ones (each redrawing the plot): drawn once, at the end."""
+        if self._replot_held:  # inside another one
+            yield
+            return
+        self._replot_held, self._replot_wanted = True, False
+        try:
+            yield
+        finally:
+            self._replot_held = False
+            if self._replot_wanted:
+                self.plotter.plot_needs_update.emit()
 
     def _on_color_overlay(self, shown):
         """The colour overlay of the plot shown or hidden: the layer coloured by the plot, or not (a redraw

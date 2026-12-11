@@ -713,6 +713,21 @@ def test_filter_counts_colours_copies_and_writes(app, dataset, monkeypatch, tmp_
     kept = dict(zip(s.layer.features["label"], s.layer.features[ea_kept()].astype(int)))
     assert kept == {3: 1, 5: 0}  # label 3 has area 256, label 5 224
     assert plotter.hue_axis == ea_kept()
+
+    # typing another bound: counted at once, coloured (the plot and the labels) once it stops changing
+    def colour_of(label):
+        return tuple(np.asarray(s.layer.colormap.color_dict[label]))
+
+    low = f.limits_table.cellWidget(0, 1)
+    for bound, expected in (("200", {3: 1, 5: 1}), ("230", {3: 1, 5: 0})):
+        low.setText(bound)
+        assert f.count.text() == f"{sum(expected.values())} of 2 objects kept."
+        _wait(app, lambda: not f._colour_timer.isActive())
+        kept = dict(zip(s.layer.features["label"], s.layer.features[ea_kept()].astype(int)))
+        assert kept == expected
+        indices = np.asarray(plotter.plotting_widget.active_artist.color_indices).astype(int).tolist()
+        assert indices == [expected[label] for label in s.layer.features["label"]]
+        assert (colour_of(3) == colour_of(5)) == (expected[5] == 1)
     f.copy()
     assert QApplication.clipboard().text() == "area:230:"
 
