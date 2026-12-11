@@ -6,10 +6,14 @@ Three things are loaded (dropped on their field, all at once anywhere on the pan
 * the labels OME-Zarr (optional: else the first group in ``<intensity>.ome.zarr/labels/``),
 * a CSV with one row per object: a label column and any features.
 
+A CSV alone finds its intensity (and labels) OME-Zarr beside it, when the intensity field is empty.
+
 A table from several images has two more columns, ``image_path`` and ``labels_path``: the intensity and
-labels OME-Zarr of the image of every row, relative to the folder of the table. The intensity and labels
-fields are then not used: the panel lists the images of the table, the plot shows the objects of the
-ticked ones, and the viewer shows one image at a time (the one of the last clicked object).
+labels OME-Zarr of the image of every row, relative to the folder of the table (an empty labels_path: the
+labels inside the image). Several CSVs given together are put together into such a table, each with the
+image found beside it. The intensity and labels fields are then not used: the panel lists the images of
+the table, the plot shows the objects of the ticked ones, and the viewer shows one image at a time (the
+one of the last clicked object).
 
 The features are plotted by napari-clusters-plotter, under the panel, with everything it can do
 (x / y features, colour of the plot and the labels by any feature, selections to make clusters,
@@ -38,7 +42,9 @@ from __future__ import annotations
 import threading
 import traceback
 import warnings
+import weakref
 from collections import OrderedDict
+from contextlib import contextmanager
 from pathlib import Path
 
 import numpy as np
@@ -60,6 +66,10 @@ from skimage.segmentation import find_boundaries
 import zarrsmith.microscope_manager as mm
 from zarrsmith.microscope_manager.zarr_manager import ZarrDataset
 from zarrsmith.utils.output_path import store_stem
+from zarrsmith.utils.feature_tables import (
+    IMAGE_PATH, LABEL_COLUMNS, LABELS_PATH, PATH_COLUMNS, SOURCE_TABLE, TABLE_SUFFIXES, TIME_COLUMNS,
+    assemble_tables, has_path_columns, is_number_column, match_images, path_text, read_table, resolve_path,
+)
 from zarrsmith.utils.visualize import add_layers, channel_names, layer_geometry
 from ._dataset_helpers import dataset_axes, spatial_axes
 from ._layout import compose_dock, enable_drag_and_drop, make_button_holder, make_section, make_title
@@ -75,18 +85,10 @@ except ImportError as error:  # the widget then says how to install it
 else:
     _PLOTTER_IMPORT_ERROR = None
 
-#: Guessed label column of the table.
-LABEL_COLUMNS = ("label", "label_id", "labels", "id", "object_id", "cell_id")
 #: Columns with the size of an object (voxels).
 SIZE_COLUMNS = ("area", "volume", "num_pixels", "n_voxels", "voxels", "size")
-#: Columns with the time point of an object.
-TIME_COLUMNS = ("frame", "t", "timepoint", "time")
-#: Suffixes of a features table.
-TABLE_SUFFIXES = (".csv", ".tsv", ".txt")
-#: Columns of a table from several images: the intensity and labels OME-Zarr of every row,
-#: relative to the folder of the table (or absolute).
-IMAGE_PATH, LABELS_PATH = "image_path", "labels_path"
-PATH_COLUMNS = (IMAGE_PATH, LABELS_PATH)
+#: Text columns of a table kept as they are (not made categories): the paths of its images, its source.
+TEXT_COLUMNS = (*PATH_COLUMNS, SOURCE_TABLE)
 #: Feature added for a table from several images: the image of every object (1, 2, ... as in the panel).
 IMAGE_INDEX = "image_index"
 #: Name of the labels layer for a table from several images.
@@ -144,25 +146,61 @@ def _patch_plotter():
       the table), nor that a categorical colour (an image, a cluster) uses a categorical colormap.
     * biaplotter shows a highlighted (clicked) point bigger, with a magenta edge: every point is drawn
       again, slow with many points. A scatter plot with ``zarrsmith_marked`` keeps the highlight (which
-      point is clicked) without drawing it: the explorer marks the point itself, drawn alone.
+      point is clicked) without drawing it: the explorer marks the point itself, drawn alone. An alpha that is
+      the same for every point is given to matplotlib once: biaplotter gives one per point, and every
+      change of colour of the plot then converts the edge colour once per point.
+    * Colouring the labels by the plot: napari checks the colour of every label one by one, and the plotter
+      then draws the layer a second time (seconds for tens of thousands of objects). The labels layer of
+      the explorer takes the colours as they are, drawn once.
+    * The plotter makes a copy of the features of its layers every time it asks which columns are
+      categories: once per column when the layer is selected (minutes for a big table), several times
+      per redraw. A plotter with ``zarrsmith_one_layer`` reads them from the column types of its layer.
     """
     if getattr(ncp_utilities, "_zarrsmith_patched", False):
         return
     unique_values = ncp_utilities._get_unique_values
     default_size = Scatter.default_size.fget
     highlight_data = Scatter._highlight_data
+    set_scatter_alpha = Scatter.alpha.fset
     set_layer_color = PlotterWidget._set_layer_color
     overlay_colormap = Artist.overlay_colormap
+    get_features = PlotterWidget._get_features
+    categorical_columns = PlotterWidget.categorical_columns.fget
+    colormap_class = _unchecked_colormap_class()
 
     def labels_of_features(layer):
         ids = layer.metadata.get(LABEL_IDS_KEY)
         return ids if ids is not None else unique_values(layer)
 
     def set_layer_color_quietly(self, layer, colors):
+        if LABEL_IDS_KEY in layer.metadata and _set_label_colors(layer, colors, colormap_class):
+            return
         with warnings.catch_warnings():
             if LABEL_IDS_KEY in layer.metadata:
                 warnings.filterwarnings("ignore", "color_dict did not provide a default color")
             set_layer_color(self, layer, colors)
+
+    def only_layer(self):
+        return self.layers[0] if getattr(self, "zarrsmith_one_layer", False) and len(self.layers) == 1 else None
+
+    def features_of_one_layer(self):  # the plotter's, without its copies of the table
+        layer = only_layer(self)
+        if layer is None:
+            return get_features(self)
+        features = layer.features[self.common_columns]
+        features["layer"] = layer.name
+        features["layer"] = features["layer"].astype("category")
+        if "MANUAL_CLUSTER_ID" in features.columns:
+            features["MANUAL_CLUSTER_ID"] = features["MANUAL_CLUSTER_ID"].astype("category")
+        return features.reset_index(drop=True)
+
+    def categorical_columns_of_one_layer(self):  # the categories of _get_features, from the column types
+        layer = only_layer(self)
+        if layer is None:
+            return categorical_columns(self)
+        types = layer.features.dtypes
+        return pd.Index([c for c in self.common_columns if c != "layer" and (
+            c == "MANUAL_CLUSTER_ID" or isinstance(types[c], pd.CategoricalDtype))] + ["layer"])
 
     def set_overlay_colormap_quietly(self, value):
         with warnings.catch_warnings():
@@ -173,12 +211,74 @@ def _patch_plotter():
         if not getattr(self, "zarrsmith_marked", False):
             highlight_data(self, mask)
 
+    def set_alpha(self, value):  # one alpha for every point: given to matplotlib once, not per point
+        values = np.asarray(value, float)
+        if not (getattr(self, "zarrsmith_marked", False) and values.size and (values == values.flat[0]).all()):
+            set_scatter_alpha(self, value)
+            return
+        self._alpha = value
+        if "scatter" in self._mpl_artists:
+            self._mpl_artists["scatter"].set_alpha(float(values.flat[0]))
+        self.draw()
+
     ncp_utilities._get_unique_values = labels_of_features
     Scatter._highlight_data = highlight_unless_marked
+    Scatter.alpha = Scatter.alpha.setter(set_alpha)
     Scatter.default_size = property(lambda self: max(getattr(self, "zarrsmith_min_size", 0), default_size(self)))
     PlotterWidget._set_layer_color = set_layer_color_quietly
+    PlotterWidget._get_features = features_of_one_layer
+    PlotterWidget.categorical_columns = property(categorical_columns_of_one_layer)
     Artist.overlay_colormap = overlay_colormap.setter(set_overlay_colormap_quietly)
     ncp_utilities._zarrsmith_patched = True
+
+
+def _unchecked_colormap_class():
+    """A napari DirectLabelColormap that takes its colours as given (RGBA float32 arrays in 0-1) instead of checking
+    them one by one; napari's own if that can't be made (another napari)."""
+    from napari.utils import DirectLabelColormap
+
+    try:
+        from pydantic import field_validator
+
+        class UncheckedColormap(DirectLabelColormap):
+            @field_validator("color_dict", mode="before")
+            @classmethod
+            def _validate_color_dict(cls, value, info):
+                return value
+    except Exception:
+        return DirectLabelColormap
+    return UncheckedColormap
+
+
+#: Labels layer -> (its colormap, ids, colours) as last coloured by _set_label_colors.
+_LABEL_COLORS = weakref.WeakKeyDictionary()
+
+
+def _set_label_colors(layer, colors, colormap_class):
+    """Colour the explorer's labels layer as the plotter does: the label of row i of the features
+    (``LABEL_IDS_KEY``, 0 first) gets colour i - 1, 0 is transparent. Drawn once (by the new colormap), and
+    not again when the layer already has these colours.
+    False, with nothing done, for colours that aren't RGBA in 0-1 (the plotter then colours the layer)."""
+    colors = np.asarray(colors)
+    if (colors.ndim != 2 or colors.shape[1] != 4 or colors.dtype.kind != "f"
+            or (colors.size and not (np.nanmin(colors) >= 0 and np.nanmax(colors) <= 1))):
+        return False
+    ids = np.asarray(layer.metadata[LABEL_IDS_KEY])
+    last = _LABEL_COLORS.get(layer)
+    if (last is not None and last[0] is layer.colormap and np.array_equal(last[1], ids)
+            and np.array_equal(last[2], colors, equal_nan=True)):
+        return True  # already coloured so (another x or y feature)
+    transparent = np.zeros(4, np.float32)
+    color_dict = dict(zip(ids.tolist(), np.concatenate([transparent[None], colors.astype(np.float32)])))
+    color_dict.setdefault(0, transparent)
+    color_dict[None] = transparent  # labels without a row: not shown
+    layer.events.selected_label.block()
+    try:
+        layer.colormap = colormap_class(color_dict=color_dict)
+    finally:
+        layer.events.selected_label.unblock()
+    _LABEL_COLORS[layer] = (layer.colormap, ids.copy(), colors.copy())
+    return True
 
 
 # ---------------------------------------------------------------------------
@@ -284,32 +384,6 @@ def thumbnail_views(image, labels, label):
     return out
 
 
-def read_table(path, **kwargs):
-    """CSV / TSV, the separator guessed from the header."""
-    with open(path, newline="") as f:
-        header = f.readline()
-    return pd.read_csv(path, sep=max([",", ";", "\t"], key=header.count), **kwargs)
-
-
-def has_path_columns(columns):
-    """True for a table from several images (it has the image_path and labels_path columns)."""
-    return all(c in columns for c in PATH_COLUMNS)
-
-
-def path_text(value):
-    """A path of the table as text: '' when empty, '\\' read as '/' (a table written on Windows)."""
-    return "" if pd.isna(value) else str(value).strip().strip('"').replace("\\", "/")
-
-
-def resolve_path(value, folder):
-    """A path of the table, relative to ``folder`` (the folder of the table) unless absolute; None if empty."""
-    text = path_text(value)
-    if not text:
-        return None
-    path = Path(text).expanduser()
-    return path if path.is_absolute() else Path(folder) / path
-
-
 def repeated_labels_message(rows, label_column, image_column=None):
     """What to tell the user about the repeated objects in ``rows`` (the repeated rows of the table)."""
     key = label_column if image_column is None else [image_column, label_column]
@@ -358,7 +432,7 @@ def clean_table(table, label_column, notes=None, image_column=None):
         notes.append("inf -> NaN: " + ", ".join(f"{c} ({n} rows)" for c, n in zip(numbers, infinite) if n))
         table[numbers] = table[numbers].replace([np.inf, -np.inf], np.nan)
     for column in table.columns:
-        if column in PATH_COLUMNS or pd.api.types.is_numeric_dtype(table[column]):
+        if column in TEXT_COLUMNS or pd.api.types.is_numeric_dtype(table[column]):
             continue
         categories = pd.Categorical(table[column])
         table[column] = pd.Categorical(categories.codes.astype(int) + 1)  # int: biaplotter's categories
@@ -477,14 +551,13 @@ def short_name(path):
 
 
 def sort_dropped(paths):
-    """Files dropped together, by kind: {"table" | "labels" | "image": path}.
-    A table by its suffix, labels by their name, anything else is the intensity image."""
+    """Files dropped together, by kind: {"table": [paths], "labels" | "image": path}.
+    Tables by their suffix (all of them), labels by their name, anything else is the intensity image."""
     out = {}
     for path in paths:
-        name = Path(path).name.lower()
         if Path(path).suffix.lower() in TABLE_SUFFIXES:
-            out["table"] = str(path)
-        elif "label" in name:
+            out.setdefault("table", []).append(str(path))
+        elif "label" in Path(path).name.lower():
             out["labels"] = str(path)
         else:
             out["image"] = str(path)
@@ -567,7 +640,7 @@ class ImageSource:
 
 def image_sources(table, table_path):
     """The images of a table from several images, in the order of the table, with what is wrong with
-    their files (``problem``) when they can't be used."""
+    their files (``problem``) when they can't be used. An empty ``labels_path``: the labels inside the image."""
     folder = Path(table_path).parent
     sources = []
     for key, rows in table.groupby(IMAGE_PATH, sort=False).indices.items():
@@ -576,11 +649,11 @@ def image_sources(table, table_path):
         labels_path = resolve_path(next(iter(labels)), folder) if len(labels) == 1 else None
         if len(labels) > 1:
             problem = f"its rows have {len(labels)} different {LABELS_PATH}"
-        elif labels_path is None:
-            problem = f"no {LABELS_PATH}"
+        elif labels_path is None and not (image / "labels").is_dir():
+            problem = f"no {LABELS_PATH}, and no labels inside the image"
         elif not image.exists():
             problem = f"not found: {image}"
-        elif not labels_path.exists():
+        elif labels_path is not None and not labels_path.exists():
             problem = f"labels not found: {labels_path}"
         else:
             problem = None
@@ -588,20 +661,33 @@ def image_sources(table, table_path):
     return sources
 
 
+def table_list(table_paths):
+    """The tables given as one path or several, as a list of texts."""
+    return [str(table_paths)] if isinstance(table_paths, (str, Path)) else [str(p) for p in table_paths]
+
+
+def original_table(table_paths, notes=None):
+    """The table as its file(s) give it: one table as it is, several assembled (:func:`assemble_tables`)."""
+    paths = table_list(table_paths)
+    return assemble_tables(paths, notes) if len(paths) > 1 else read_table(paths[0])
+
+
 def read_dataset(image_path, labels_path, table_path, label_column, centroids_um=False, table_level=0):
     """
     Read the table and its first usable image (runs in a background thread): a generator that yields
     progress messages and returns a dict with the cleaned table and its images (ImageSource).
     A table with image_path and labels_path columns is from several images: ``image_path`` and
-    ``labels_path`` are then not used.
+    ``labels_path`` are then not used. So are several tables (``table_path`` a list): they are assembled
+    into one such table, the images of those without these columns found beside them.
     """
     notes = []
-    yield f"Reading {Path(table_path).name} ..."
-    table = read_table(table_path)
+    paths = table_list(table_path)
+    yield f"Reading {Path(paths[0]).name}" + (f" and {len(paths) - 1} more tables" if len(paths) > 1 else "") + " ..."
+    table = original_table(paths, notes)
     multi = has_path_columns(table.columns)
     table = clean_table(table, label_column, notes, IMAGE_PATH if multi else None)
     if multi:
-        sources = image_sources(table, table_path)
+        sources = image_sources(table, paths[0])
         if all(s.problem is not None for s in sources):
             raise ValueError("none of the images of the table can be read: "
                              + "; ".join(f"{s.key}: {s.problem}" for s in sources[:3]))
@@ -614,7 +700,7 @@ def read_dataset(image_path, labels_path, table_path, label_column, centroids_um
     sources[active].read(table, label_column, centroids_um, table_level)
     return {"table": table, "label_column": label_column, "sources": sources, "active": active,
             "multi": multi, "centroids_um": centroids_um, "table_level": table_level, "notes": notes,
-            "table_path": str(table_path)}
+            "table_path": paths}
 
 
 class Session:
@@ -624,7 +710,7 @@ class Session:
                  table_path=None):
         self.table, self.label_column, self.sources = table, label_column, sources
         self.multi, self.centroids_um, self.table_level = multi, centroids_um, table_level
-        self.table_path = table_path
+        self.table_paths = [] if table_path is None else table_list(table_path)  # its file(s): several assembled
         self.labels = table[label_column].to_numpy()
         self.source_of_row = np.full(len(table), -1)
         for i, source in enumerate(sources):
@@ -635,6 +721,7 @@ class Session:
         self.feature_rows = np.zeros(0, int)  # table row of every row of the layer features
         self._histograms = {}  # feature -> histogram of the plotted objects (None: not a number)
         self.extra = {}  # columns added to the features by the plotter (clusters, ...): name -> (values, categorical)
+        self.own_columns = set()  # those of ``extra`` set by the explorer (kept, ...): not read back from the layer
 
     def data(self, index):
         """What was read from an image (read now if needed: from a background thread)."""
@@ -650,7 +737,7 @@ class Session:
     def features(self, rows):
         """Features of the labels layer for these table rows, and the label of every row (0 first) for
         the plotter: the label in the shown image, else an id that isn't in its label image."""
-        features = self.table.iloc[rows].drop(columns=list(PATH_COLUMNS) if self.multi else [])
+        features = self.table.iloc[rows].drop(columns=[c for c in TEXT_COLUMNS if c in self.table.columns])
         features = features.rename(columns={"index": "index (table)"}).reset_index(drop=True)
         if self.multi:
             features[IMAGE_INDEX] = pd.Categorical(self.source_of_row[rows] + 1)
@@ -679,10 +766,7 @@ class Session:
                 or len(features) != len(self.feature_rows)):
             return None
         values = features[column]
-        if (isinstance(values.dtype, pd.CategoricalDtype) or pd.api.types.is_bool_dtype(values)
-                or not pd.api.types.is_numeric_dtype(values)):
-            return None
-        return values.to_numpy(float)
+        return values.to_numpy(float) if is_number_column(values) else None
 
     def histogram(self, column):
         """Histogram (:func:`histogram_counts`) of a numeric feature over the plotted objects, else None.
@@ -703,7 +787,7 @@ class Session:
         """Columns that the plotter added to the layer features (clusters, ...), kept by table row."""
         if self.layer is None or len(self.layer.features) != len(self.feature_rows):
             return
-        ours = set(self.features(self.feature_rows[:0])[0].columns) - set(self.extra)
+        ours = (set(self.features(self.feature_rows[:0])[0].columns) - set(self.extra)) | self.own_columns
         for column, values in self.layer.features.items():
             categorical = isinstance(values.dtype, pd.CategoricalDtype)
             if column in ours or not (categorical or pd.api.types.is_numeric_dtype(values)):
@@ -712,6 +796,59 @@ class Session:
                 default = np.zeros(len(self.table), object) if categorical else np.full(len(self.table), np.nan)
                 self.extra[column] = (default, categorical)
             self.extra[column][0][self.feature_rows] = values.to_numpy() if categorical else values.to_numpy(float)
+
+    def set_own_column(self, column, values, categorical=False):
+        """Set a feature computed by the explorer (``values``: one per table row). Changed in place in the layer
+        features when they have it (True: only the plot is to redraw), else False: the features are to set again
+        (:meth:`ObjectsExplorer._set_features`)."""
+        self.extra[column] = (values, categorical)
+        self.own_columns.add(column)
+        features = None if self.layer is None else self.layer.features
+        if features is None or column not in features.columns or len(features) != len(self.feature_rows):
+            return False
+        features[column] = pd.Categorical(values[self.feature_rows]) if categorical else values[self.feature_rows]
+        self._histograms.pop(column, None)
+        return True
+
+    def drop_own_column(self, column):
+        """Remove a feature computed by the explorer from the session (not from the layer features)."""
+        self.extra.pop(column, None)
+        self.own_columns.discard(column)
+
+    def own_numbers(self):
+        """``{column: values}`` of the numeric features computed by the explorer (an embedding, ...)."""
+        return {c: values for c, (values, categorical) in self.extra.items() if c in self.own_columns
+                and not categorical}
+
+    def table_with_own_numbers(self):
+        """The table with :meth:`own_numbers` as columns: what limits apply to."""
+        own = self.own_numbers()
+        return self.table.assign(**own) if own else self.table
+
+    def original_table(self):
+        """The table as its file(s) give it (every row and column, in their order): see :func:`original_table`."""
+        return original_table(self.table_paths)
+
+    def in_original(self, original, columns):
+        """``columns`` (one value per row of the table) for the rows of ``original`` (:meth:`original_table`),
+        matched by label (and image, with several images): empty (NaN, False) for the rows the table left out
+        (label 0, no image, ...)."""
+        keys = [self.label_column] + ([IMAGE_PATH] if self.multi else [])
+        ours = pd.DataFrame({self.label_column: self.table[self.label_column].to_numpy(float),
+                             "_row": np.arange(len(self.table))})
+        theirs = pd.DataFrame({self.label_column: pd.to_numeric(original[self.label_column], errors="coerce")})
+        if self.multi:
+            ours[IMAGE_PATH] = self.table[IMAGE_PATH].to_numpy()
+            theirs[IMAGE_PATH] = original[IMAGE_PATH].map(path_text)
+        rows = theirs.merge(ours, how="left", on=keys)["_row"].fillna(-1).to_numpy(int)
+        found = rows >= 0
+        out = {}
+        for name, values in columns.items():
+            values = np.asarray(values)
+            column = np.zeros(len(original), bool) if values.dtype == bool else np.full(len(original), np.nan)
+            column[found] = values[rows[found]]
+            out[name] = column
+        return out
 
     def thumbnail(self, row, channel, field_of_view_um=0):
         """RGB views of the object of a table row (runs in a background thread)."""
@@ -742,9 +879,17 @@ def path_field(mode, placeholder, filter=None):
     return field
 
 
+def field_paths(field):
+    """The paths in a path field as texts (several in a field of files, mode ``"rm"``)."""
+    value = field.value
+    values = value if isinstance(value, tuple) else () if value is None else (value,)
+    return [text for text in (str(v).strip().strip('"') for v in values) if text]
+
+
 def field_path(field):
-    """The path in a path field as text ('' when empty)."""
-    return "" if field.value is None else str(field.value).strip().strip('"')
+    """The path in a path field as text ('' when empty; the first of several)."""
+    paths = field_paths(field)
+    return paths[0] if paths else ""
 
 
 class ThumbnailPopup(QFrame):
@@ -908,6 +1053,9 @@ class ObjectsExplorer(QWidget):
         self._marker, self._marked_row = [], None  # marker in the plot (matplotlib artists): hovered, else selected
         self._background = None  # the plot drawn without the marker, for redrawing the marker alone
         self._plot_press = None  # where the mouse was pressed in the plot
+        self._kept_axes = None  # x, y and hue features of the plot while the plotter has no layer
+        self._replotting = False  # True while the plotter redraws the plot
+        self._replot_held = self._replot_wanted = False  # see one_replot
         self.popup = ThumbnailPopup(self)
         self.features_window = FeaturesWindow(self)
         self._hover_timer = QTimer(self)
@@ -923,7 +1071,8 @@ class ObjectsExplorer(QWidget):
     def _build_ui(self):
         self.image_field = path_field("d", "intensity .ome.zarr")
         self.labels_field = path_field("d", "labels .ome.zarr (empty: <intensity>/labels/)")
-        self.table_field = path_field("r", "features .csv", filter="*.csv *.tsv *.txt")
+        self.table_field = path_field("rm", "features .csv (or several: one table of their images)",
+                                      filter="*.csv *.tsv *.txt")
         self.label_column = QComboBox()
         self.label_column.setEditable(True)
         self.centroids_um = QCheckBox("Centroids of the table are in µm (not voxels)")
@@ -980,10 +1129,11 @@ class ObjectsExplorer(QWidget):
         data = _form(("Intensity", self.image_field.native), ("Labels", self.labels_field.native),
                      ("Features", self.table_field.native), ("Label column", self.label_column), self.centroids_um,
                      ("Table voxels of level", self.table_level))
-        from ._explorer_analysis import FilterSection, MeasureSection  # they use the helpers of this module
+        from ._explorer_analysis import EmbedSection, FilterSection, MeasureSection  # use helpers of this module
 
         self.measure = MeasureSection(self)
         self.filter = FilterSection(self)
+        self.embed = EmbedSection(self)
         links = _form(self.zoom, self.isolate, self.show_features, self.histograms, self.hover,
                       ("Thumbnail channel", self.channel),
                       ("Thumbnail width", self.field_of_view))
@@ -996,6 +1146,7 @@ class ObjectsExplorer(QWidget):
         layout.addWidget(self.images_section)
         layout.addWidget(make_section(make_title("Plot and viewer:"), links))
         layout.addWidget(make_section(make_title("Filter objects:"), self.filter))
+        layout.addWidget(make_section(make_title("Embed (PCA + UMAP):"), self.embed))
         layout.addStretch(1)
         self.setAcceptDrops(True)
 
@@ -1004,32 +1155,51 @@ class ObjectsExplorer(QWidget):
             event.acceptProposedAction()
 
     def dropEvent(self, event):
-        """Several files dropped on the panel: sorted by kind (table, labels, intensity)."""
+        """Several files dropped on the panel: sorted by kind (tables, labels, intensity)."""
         fields = {"table": self.table_field, "labels": self.labels_field, "image": self.image_field}
         for kind, path in sort_dropped(url.toLocalFile() for url in event.mimeData().urls()).items():
             fields[kind].value = path
         event.acceptProposedAction()
 
     def _table_changed(self, *_):
-        path = Path(field_path(self.table_field))
+        paths = field_paths(self.table_field)
         try:
-            columns = list(read_table(path, nrows=0).columns) if path.is_file() else None
+            columns = list(read_table(paths[0], nrows=0).columns) if paths and Path(paths[0]).is_file() else None
         except Exception:
             columns = None
-        self._multi_table = columns is not None and has_path_columns(columns)
-        tip = f"Not used: the table has {IMAGE_PATH} and {LABELS_PATH} columns" if self._multi_table else ""
+        several = len(paths) > 1
+        self._multi_table = several or (columns is not None and has_path_columns(columns))
+        tip = ("Not used: the images of the tables are found beside them (or in their image_path and labels_path "
+               "columns)" if several else
+               f"Not used: the table has {IMAGE_PATH} and {LABELS_PATH} columns" if self._multi_table else "")
         for field in (self.image_field, self.labels_field):
             field.enabled = not self._multi_table
             field.tooltip = tip
         if not columns:
             return
         if self._multi_table and self.session is None:
-            self.info.setText(f"A table from several images: they are read from its {IMAGE_PATH} and "
+            self.info.setText(f"{len(paths)} tables: put together as one, the image of each found beside it, or "
+                              f"read from its {IMAGE_PATH} and {LABELS_PATH} columns." if several else
+                              f"A table from several images: they are read from its {IMAGE_PATH} and "
                               f"{LABELS_PATH} columns.")
+        elif not self._multi_table and not field_path(self.image_field):
+            self._fill_image_fields(paths[0])
         current = self.label_column.currentText()
         self.label_column.clear()
         self.label_column.addItems(columns)
         self.label_column.setCurrentText(current if current in columns else guess_label_column(columns))
+
+    def _fill_image_fields(self, table_path):
+        """The intensity (and labels) OME-Zarr found beside a table of one image, in their fields."""
+        image, labels = match_images([table_path])[Path(table_path)]
+        if image is None:
+            return
+        self.image_field.value = image
+        if labels is not None and not field_path(self.labels_field):
+            self.labels_field.value = labels
+        if self.session is None:
+            self.info.setText(f"Found beside the table: {image.name}"
+                              + (f" and {labels.name}." if labels is not None else "."))
 
     def _isolate_toggled(self, on):
         if self.session is not None and self.session.layer is not None and not on:
@@ -1042,14 +1212,15 @@ class ObjectsExplorer(QWidget):
             show_warning("Give the features table")
             return
         if not self._multi_table and not field_path(self.image_field):
-            show_warning(f"Give the intensity OME-Zarr (or {IMAGE_PATH} and {LABELS_PATH} columns in the table)")
+            show_warning(f"Give the intensity OME-Zarr: none is named after the table beside it (or give "
+                         f"{IMAGE_PATH} and {LABELS_PATH} columns in the table)")
             return
         if self._loader is not None:
             return
         self.load_holder.setEnabled(False)
         self.info.setText("Loading ...")
         self._loader = create_worker(
-            read_dataset, field_path(self.image_field), field_path(self.labels_field), field_path(self.table_field),
+            read_dataset, field_path(self.image_field), field_path(self.labels_field), field_paths(self.table_field),
             self.label_column.currentText(), self.centroids_um.isChecked(), self.table_level.value(),
             _connect={"yielded": self.info.setText, "returned": self._show, "errored": self._load_failed,
                       "finished": self._load_done})
@@ -1085,6 +1256,7 @@ class ObjectsExplorer(QWidget):
         self.images_section.setVisible(s.multi)
         self._show_image(data["active"])
         self.filter.session_changed()  # the limits choose among the features of the new table
+        self.embed.session_changed()  # and so do the features to embed
 
     def _fill_image_list(self):
         s = self.session
@@ -1189,7 +1361,7 @@ class ObjectsExplorer(QWidget):
         s = self.session
         data = s.data(index)
         first = s.layer is None
-        axes = None if first else (self.plotter.x_axis, self.plotter.y_axis, self.plotter.hue_axis)
+        axes = None if first else self._plot_axes()
         for layer in s.image_layers:
             if layer in self.viewer.layers:
                 self.viewer.layers.remove(layer)
@@ -1208,20 +1380,20 @@ class ObjectsExplorer(QWidget):
             for name, value in geometry.items():
                 setattr(s.layer, name, value)
             self.viewer.layers.move(self.viewer.layers.index(s.layer), len(self.viewer.layers))
-        self._set_features()
-        self.viewer.layers.selection.select_only(s.layer)  # -> the plotter takes its features
-
-        channel = self.channel.currentIndex()
-        self.channel.blockSignals(True)
-        self.channel.clear()
-        self.channel.addItems(image_channel_names(data["image"]))
-        self.channel.setCurrentIndex(min(max(channel, 0), self.channel.count() - 1))
-        self.channel.blockSignals(False)
-        if first:
-            bbox = {c for c in s.table.columns if c.lower().startswith("bbox")}
-            self._choose_plot_features({s.label_column, "index", IMAGE_INDEX, *data["centroid_columns"], *bbox})
-        else:
-            self._set_plot_features(*axes)
+        with self.one_replot():  # new features, the layer selected, the features to plot: drawn once
+            self._set_features()
+            self.viewer.layers.selection.select_only(s.layer)  # -> the plotter takes its features
+            channel = self.channel.currentIndex()
+            self.channel.blockSignals(True)
+            self.channel.clear()
+            self.channel.addItems(image_channel_names(data["image"]))
+            self.channel.setCurrentIndex(min(max(channel, 0), self.channel.count() - 1))
+            self.channel.blockSignals(False)
+            if first:
+                bbox = {c for c in s.table.columns if c.lower().startswith("bbox")}
+                self._choose_plot_features({s.label_column, "index", IMAGE_INDEX, *data["centroid_columns"], *bbox})
+            else:
+                self._set_plot_features(*axes)
         self._mark_shown_image()
         if s.multi:
             usable = [source for source in s.sources if source.problem is None]
@@ -1253,16 +1425,25 @@ class ObjectsExplorer(QWidget):
             self._set_plot_features(numeric[0], numeric[min(1, len(numeric) - 1)], hue)
 
     def _set_plot_features(self, x, y, hue):
+        """Plot these features (those the plot has), redrawn once; not redrawn when it already shows them."""
         boxes = self.plotter.control_widget
+        changed = False
         for box, column in ((boxes.x_axis_box, x), (boxes.y_axis_box, y)):
-            if box.findText(column) >= 0:
+            if box.findText(column) >= 0 and box.currentText() != column:
                 box.blockSignals(True)
                 box.setCurrentText(column)
                 box.blockSignals(False)
-        if boxes.hue_box.currentText() == hue or boxes.hue_box.findText(hue) < 0:
+                changed = True
+        if boxes.hue_box.currentText() != hue and boxes.hue_box.findText(hue) >= 0:
+            boxes.hue_box.setCurrentText(hue)  # redraws the plot
+        elif changed:
             self.plotter.plot_needs_update.emit()
-        else:
-            boxes.hue_box.setCurrentText(hue)
+
+    def _plot_axes(self):
+        """(x, y, hue) features of the plot; while the plotter has no layer (another layer is selected), those
+        it will show again."""
+        axes = (self.plotter.x_axis, self.plotter.y_axis, self.plotter.hue_axis)
+        return axes if any(axes) or self._kept_axes is None else self._kept_axes
 
     def _clear(self):
         self._hide_popup()
@@ -1277,13 +1458,44 @@ class ObjectsExplorer(QWidget):
                 if layer is not None and layer in self.viewer.layers:
                     self.viewer.layers.remove(layer)
         self.session = None
+        self._kept_axes = None  # a new table: its first features
         self.filter.session_changed()
+        self.embed.session_changed()
 
     # ----------------------------------------------------------------- plot <-> viewer
     def _connect_plotter(self):
-        canvas = self.plotter.plotting_widget
+        canvas, plotter = self.plotter.plotting_widget, self.plotter
         canvas.artists["SCATTER"].zarrsmith_min_size = MIN_POINT_SIZE
         canvas.artists["SCATTER"].zarrsmith_marked = True  # a click only redraws our marker
+        plotter.zarrsmith_one_layer = True  # categorical columns from the column types (see _patch_plotter)
+        # another layer selected (an image): the plotter empties its x, y and hue boxes, then fills them with
+        # its first features when the labels are selected again. They are kept, and shown again.
+        clean_up, update_features = plotter._clean_up, plotter._update_feature_selection
+
+        def clean_up_keeping_axes():
+            axes = (plotter.x_axis, plotter.y_axis, plotter.hue_axis)
+            if any(axes):
+                self._kept_axes = axes
+            clean_up()
+
+        def update_features_keeping_axes(event=None):
+            boxes = [plotter._selectors[axis] for axis in ("x", "y", "hue")]
+            if self._kept_axes is not None and not any(box.count() for box in boxes):
+                for box, column in zip(boxes, self._kept_axes):  # the plotter keeps the current ones it has
+                    box.blockSignals(True)
+                    box.addItem(column)
+                    box.setCurrentText(column)
+                    box.blockSignals(False)
+            self._kept_axes = None
+            update_features(event)
+
+        plotter._clean_up = clean_up_keeping_axes
+        plotter._update_feature_selection = update_features_keeping_axes
+        # every redraw shows the colour overlay, which colours the layer, then colours it again: once is enough
+        plotter.plot_needs_update.disconnect(plotter._replot)
+        plotter.plot_needs_update.connect(self._replot)
+        canvas.show_color_overlay_signal.disconnect(plotter._on_show_plot_overlay)
+        canvas.show_color_overlay_signal.connect(self._on_color_overlay)
         # click on a point: our jump (the plotter's own takes the row number as label and reads the whole image)
         canvas.artists["SCATTER"].highlighted_changed_signal.disconnect(self.plotter._on_highlighted_changed)
         for artist in canvas.artists.values():
@@ -1311,6 +1523,36 @@ class ObjectsExplorer(QWidget):
         canvas.canvas.mpl_connect("button_press_event", self._on_plot_press)
         canvas.canvas.mpl_connect("button_release_event", self._on_plot_release)
         canvas.canvas.mpl_connect("draw_event", self._on_plot_drawn)
+
+    def _replot(self):
+        if self._replot_held:  # drawn once at the end of one_replot
+            self._replot_wanted = True
+            return
+        self._replotting = True
+        try:
+            self.plotter._replot()
+        finally:
+            self._replotting = False
+
+    @contextmanager
+    def one_replot(self):
+        """Several changes of the features or of the plotted ones (each redrawing the plot): drawn once, at the end."""
+        if self._replot_held:  # inside another one
+            yield
+            return
+        self._replot_held, self._replot_wanted = True, False
+        try:
+            yield
+        finally:
+            self._replot_held = False
+            if self._replot_wanted:
+                self.plotter.plot_needs_update.emit()
+
+    def _on_color_overlay(self, shown):
+        """The colour overlay of the plot shown or hidden: the layer coloured by the plot, or not (a redraw
+        colours it itself)."""
+        if not self._replotting:
+            self.plotter._on_show_plot_overlay(shown)
 
     def _plot_points(self):
         """Table row of every point of the plot (-1: another layer), updated when the plot data change."""

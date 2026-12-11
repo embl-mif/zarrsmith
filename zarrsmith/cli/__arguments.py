@@ -1340,6 +1340,34 @@ FILTER_LABELS_HELP = """\
           --filters "solidity:0.8:;mean_intensity_ch1_GFP:100:"
 """
 
+EMBED_HELP = """\
+    PCA + UMAP of the objects of features tables (one row per object, e.g. from `zarrsmith
+    measure`): each table on its own, or with --joint all of them in one PCA and UMAP space.
+    The objects with a non-finite feature, too small, too large (merges) or too thin in z are
+    left out; the skewed features (sizes, intensities) are taken as log, every feature is
+    robust-scaled (median / IQR) and clipped, then PCA keeps the components explaining
+    --pca_variance and UMAP embeds their scores.
+
+    Default features: area, solidity, extent, bg_area (2D also perimeter, eccentricity, axis
+    lengths, form factor) and per channel the mean, std, cv, p25, p75, sbr and snr intensity,
+    plus bgsub_mean_intensity_<channel> (mean - bg_median). Positions, ids and paths are never
+    features. --features, --exclude, --log and --no_log take names or patterns (e.g. "*_ch1_*").
+
+    Every output is its table with every column unchanged, plus umap_included (the object was
+    embedded), PC1..PCk and UMAP1..UMAPn (empty for the objects left out), named
+    <table><suffix>.csv, with what was done in <table><suffix>.json beside it. With --joint,
+    -oc writes one table of all the objects instead, with the image_path and labels_path of
+    their images (found beside the tables) and source_table: the Objects Explorer loads it.
+    An input table is never replaced, and an existing output only with --overwrite.
+
+    Examples:
+      zarrsmith embed -i B3_F1_features.csv
+      zarrsmith embed -i "results/*_features.csv"                     (one UMAP per table)
+      zarrsmith embed -i "results/*_features.csv" --joint             (one UMAP space for all)
+      zarrsmith embed -i "results/**/*_features.csv" --joint -oc all_umap.csv \\
+          --exclude "*_ch2_*" --n_neighbors 50 --min_dist 0.05 --random_state 0
+"""
+
 
 def _derived_io(parser, *, input_help, labels=False, labels_help='Label OME-Zarr image.', output=True,
                 output_help='Path to the output .ome.zarr.'):
@@ -1440,6 +1468,71 @@ def _add_filter_labels_arguments(parser):
     _add(lim, '--keep_ids', action='store_true', help='Keep the original ids instead of renumbering 1..N.')
     _derived_storage(parser)
     _run_section(parser, dry_run=False)
+
+
+def _add_embed_arguments(parser):
+    from zarrsmith.utils.embed import EmbedSettings
+
+    default = EmbedSettings()
+    io = _section(parser, 'Input and output')
+    _add(io, '-i', '--input_path', nargs='+', required=True, metavar='TABLE',
+         help='Features tables (CSV), or glob patterns (quoted; ** is any depth). Tables named <...><suffix>.csv '
+              '(outputs) are skipped.')
+    _add(io, '--joint', action='store_true',
+         help='One PCA and UMAP of the objects of all the tables, in one space; without it, one per table.')
+    _add(io, '-oc', '--output_csv', type=local_output_path,
+         help='Output CSV: for one table, or with --joint one table of all the objects (with their image_path, '
+              'labels_path and source_table). Default: <table><suffix>.csv per table.')
+    _add(io, '--output_dir', type=local_output_path,
+         help='Folder of the outputs. Default: beside each table.')
+    _add(io, '--suffix', default='_umap', help='Added to the name of a table to name its output.')
+    feats = _section(parser, 'Features')
+    _add(feats, '--features', nargs='+', metavar='NAME',
+         help='Features to embed (names or patterns). Default: shape and per channel intensity statistics '
+              '(see above).')
+    _add(feats, '--exclude', nargs='+', metavar='NAME', help='Features not to embed (names or patterns).')
+    _add(feats, '--log', nargs='+', metavar='NAME', dest='log_features',
+         help='More features taken as log (signed log1p). Default: sizes, intensities, bgsub.')
+    _add(feats, '--no_log', nargs='+', metavar='NAME', dest='no_log_features',
+         help='Features not taken as log.')
+    objects = _section(parser, 'Objects left out')
+    _add(objects, '--min_area', type=float, default=default.min_area, help='Objects with a smaller area (voxels).')
+    _add(objects, '--max_area_quantile', type=float, default=default.max_area_quantile,
+         help='Objects with an area above this quantile (likely merges). 1: none.')
+    _add(objects, '--min_z_slices', type=int, default=default.min_z_slices,
+         help='3D objects spanning fewer z-slices (from the bbox columns). 0: none.')
+    pca = _section(parser, 'Scaling and PCA')
+    _add(pca, '--clip', type=float, default=default.clip,
+         help='Robust-scaled features are clipped to +/- this value. 0: not clipped.')
+    _add(pca, '--pca_variance', type=float, default=default.pca_variance,
+         help='PCA keeps the components explaining this fraction of the variance.')
+    _add(pca, '--pca_components', type=int, help='PCA keeps this many components (instead of --pca_variance).')
+    _add(pca, '--no_pca', dest='pca', action='store_false', help='UMAP of the scaled features, without PCA.')
+    umap = _section(parser, 'UMAP')
+    _add(umap, '--n_neighbors', type=int, default=default.n_neighbors,
+         help='Neighbourhood size: larger keeps more of the global structure.')
+    _add(umap, '--min_dist', type=float, default=default.min_dist,
+         help='Smallest distance between embedded points: smaller makes tighter clusters.')
+    _add(umap, '--n_components', type=int, default=default.n_components, help='Dimensions of the embedding.')
+    _add(umap, '--metric', default=default.metric, help='Distance (euclidean, manhattan, cosine, correlation, ...).')
+    _add(umap, '--random_state', type=int,
+         help='Seed for reproducible results (UMAP then runs on one thread: slower).')
+    _add(umap, '--spread', type=float, default=default.spread, advanced=True,
+         help='Scale of the embedded points (with --min_dist, how clumped they are).')
+    _add(umap, '--n_epochs', type=int, advanced=True, help='Optimisation epochs. Default: chosen by UMAP.')
+    _add(umap, '--learning_rate', type=float, default=default.learning_rate, advanced=True,
+         help='Initial learning rate of the optimisation.')
+    _add(umap, '--init', default=default.init, choices=['spectral', 'random', 'pca'], advanced=True,
+         help='Initialisation of the embedding.')
+    _add(umap, '--densmap', action='store_true', advanced=True, help='densMAP: keeps the local density (slower).')
+    _add(umap, '--n_jobs', type=int, default=default.n_jobs, advanced=True,
+         help='Threads of UMAP (-1: all). Not used with --random_state.')
+    _add(umap, '--no_low_memory', dest='low_memory', action='store_false', advanced=True,
+         help='Faster neighbour search, using more memory.')
+    run = _run_section(parser, dry_run=False, overwrite=False)
+    _add(run, '-ow', '--overwrite', action='store_true',
+         help='Replace existing outputs (without it, a table whose output exists is skipped; with --joint, '
+              'nothing is written). An input table is never replaced.')
 
 
 # ---- command line -----------------------------------------------------------------------
@@ -1566,7 +1659,7 @@ def _add_plate_arguments(parser):
 
 
 #: Commands that read local stores only (no --storage_options).
-_LOCAL_ONLY_COMMANDS = {'zip', 'bioimage-archive-zip', 'allocate', 'plate'}
+_LOCAL_ONLY_COMMANDS = {'zip', 'bioimage-archive-zip', 'allocate', 'plate', 'embed'}
 
 
 def _remote_section(parser):
@@ -1612,6 +1705,8 @@ STAGES = [
          MEASURE_HELP, _add_measure_arguments),
         ('filter-labels', 'filter_labels', 'keep the labels whose measurements are within limits, renumbered',
          FILTER_LABELS_HELP, _add_filter_labels_arguments),
+        ('embed', 'embed', 'PCA + UMAP of features tables, each on its own or all in one space',
+         EMBED_HELP, _add_embed_arguments),
     ]),
     ('Share an OME-Zarr', [
         ('plate', 'plate', 'arrange fused fields into an OME-Zarr plate, or one OME-Zarr well per store',

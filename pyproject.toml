@@ -79,6 +79,8 @@ napari = [
     "pyconify>=0.2.1",
     "PyQt6",
     "QtPy>=2.4.3",
+    "scikit-learn>=1.0",        # PCA of the Objects Explorer's Embed (also zarrsmith embed)
+    "umap-learn>=0.5",          # UMAP of the Objects Explorer's Embed (also zarrsmith embed)
 ]
 notebooks = [
     "notebook>=7.5.5",
@@ -90,6 +92,7 @@ dev = [
     # ome-zarr-models (up to 1.9.0) calls GroupSpec.from_zarr(group, depth=0): pydantic-zarr 0.11
     # dropped ``depth`` and 0.12 removed the method, which breaks every NGFF validation test
     "pydantic-zarr>=0.8.2,<0.11",
+    "scikit-learn>=1.0",   # zarrsmith embed (its tests replace UMAP, which needs umap-learn and numba)
     "build>=1.4.1",
     "wheel>=0.46.3",
 ]

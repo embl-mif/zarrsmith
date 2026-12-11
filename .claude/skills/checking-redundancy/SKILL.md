@@ -41,7 +41,10 @@ them instead of writing new ones:
 | Contrast limits | `window_from_values`, `widen_contrast_ranges` | `utils/display_window.py` |
 | napari layers from OME-Zarr metadata | `add_layers`, `layer_geometry` | `utils/visualize.py` |
 | Widget layout | `make_section`, `make_title`, `compact_row`, `make_button_holder` | `napari/_layout.py` |
-| Path fields in widgets | `path_field`, `field_path` | `napari/_explorer_widget.py` |
+| Path fields in widgets | `path_field`, `field_path`, `field_paths` | `napari/_explorer_widget.py` |
+| Features tables: read, path columns, label/time column names, numeric columns, assemble several, find their images | `read_table`, `resolve_path`, `LABEL_COLUMNS`, `TIME_COLUMNS`, `is_number_column`, `assemble_tables`, `match_images` | `utils/feature_tables.py` |
+| Image stores of a folder and their label stores | `collect_stores`, `match_label_stores` | `utils/hcs.py` |
+| PCA + UMAP of a table, its features and output columns | `choose_features`, `embed`, `with_columns`, `write_table` | `utils/embed.py` |
 
 This table goes stale. When it misses something you found, or names something
 that moved, update it in the same change.

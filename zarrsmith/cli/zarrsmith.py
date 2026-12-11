@@ -1305,6 +1305,85 @@ def filter_labels_single(args):
     print(f"Kept {len(kept)}/{len(table)} label(s); kept rows in {args.output_csv}")
 
 
+def _embed_refusal(outputs, inputs, overwrite) -> Optional[str]:
+    """Why ``zarrsmith embed`` must not write ``outputs``: one is an input table, or exists (without overwrite)."""
+    tables = {Path(t).resolve() for t in inputs}
+    replaced = [o for o in outputs if Path(o).resolve() in tables]
+    if replaced:
+        return f"the output {replaced[0]} is an input table: choose another --suffix, --output_dir or -oc"
+    existing = [str(o) for o in outputs if Path(o).exists()]
+    if existing and not overwrite:
+        return f"{', '.join(existing[:3])}{' ...' if len(existing) > 3 else ''} exist(s): give --overwrite"
+    return None
+
+
+def embed_single(args):
+    """``zarrsmith embed``: PCA + UMAP of features tables, each on its own or (``--joint``) all in one space."""
+    from zarrsmith.utils import embed as em
+    from zarrsmith.utils.feature_tables import SOURCE_TABLE, assemble_tables, expand_tables, read_table
+
+    settings = em.EmbedSettings.from_options(args)
+    tables = expand_tables(args.input_path, args.suffix)
+    missing = [str(t) for t in tables if not t.is_file()]
+    if not tables or missing:
+        sys.exit(f"zarrsmith embed: {'not found: ' + ', '.join(missing) if missing else 'no input tables'}")
+    if args.output_csv and len(tables) > 1 and not args.joint:
+        sys.exit("zarrsmith embed: -oc/--output_csv is for one table, or with --joint: use --output_dir")
+    choice = {"features": args.features, "exclude": args.exclude or (), "log": args.log_features or (),
+              "no_log": args.no_log_features or ()}
+
+    def say(message):
+        print(f"  {message}")
+
+    if args.joint:
+        notes = []
+        table = assemble_tables(tables, notes)
+        outputs = ([Path(args.output_csv)] if args.output_csv
+                   else [em.output_path(t, args.suffix, args.output_dir) for t in tables])
+        refusal = _embed_refusal(outputs, tables, args.overwrite)
+        if refusal:
+            sys.exit(f"zarrsmith embed: {refusal}")
+        features, log = em.choose_features(table, **choice)
+        print(f"{len(tables)} tables, {len(table)} objects: one embedding of {len(features)} features")
+        embedding = em.embed(table, features, log, settings, progress=say)
+        say(embedding.summary())
+        record = embedding.record(settings, tables)
+        if args.output_csv:
+            for note in notes:
+                say(note)
+            em.write_table(em.with_columns(table, embedding.columns), args.output_csv, record)
+            print(f"Wrote {args.output_csv}")
+            return
+        source = table[SOURCE_TABLE].to_numpy()
+        for path, output in zip(tables, outputs):
+            rows = source == path.as_posix()
+            columns = {name: values[rows] for name, values in embedding.columns.items()}
+            em.write_table(em.with_columns(read_table(path), columns), output, record)
+            print(f"Wrote {output} ({int(columns[em.INCLUDED].sum())} of {int(rows.sum())} objects embedded)")
+        return
+
+    failed = []
+    for i, path in enumerate(tables, 1):
+        output = Path(args.output_csv) if args.output_csv else em.output_path(path, args.suffix, args.output_dir)
+        print(f"[{i}/{len(tables)}] {path}")
+        refusal = _embed_refusal([output], tables, args.overwrite)
+        if refusal:
+            say(f"skipped: {refusal}")
+            continue
+        try:
+            table = read_table(path)
+            features, log = em.choose_features(table, **choice)
+            embedding = em.embed(table, features, log, settings, progress=say)
+            say(embedding.summary())
+            em.write_table(em.with_columns(table, embedding.columns), output, embedding.record(settings, [path]))
+            say(f"wrote {output}")
+        except Exception as error:  # the other tables go on
+            say(f"ERROR: {error}")
+            failed.append(str(path))
+    if failed:
+        sys.exit(f"zarrsmith embed: {len(failed)} table(s) failed: {', '.join(failed)}")
+
+
 def _whole_voxels(value, name: str):
     """Voxel lengths for plan_tiles must be whole: 512.0 is fine, 512.5 is refused."""
     if value is None:
@@ -1796,6 +1875,7 @@ def main(argv=None):
         "mask": mask_single,
         "measure": measure_single,
         "filter_labels": filter_labels_single,
+        "embed": embed_single,
         "zip": zip_single,
         "plate": plate_single,
         "bioimage_archive_zip": bioimage_archive_zip_single,

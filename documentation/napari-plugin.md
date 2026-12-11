@@ -60,6 +60,10 @@ Unlike napari-ome-zarr, which shows only the first field of each well and needs 
 - the labels OME-Zarr (optional: else the first group in `<intensity>.ome.zarr/labels/`),
 - a CSV with one row per object: a label column and any features.
 
+A CSV alone (the **Intensity** field empty) finds its image beside it: the OME-Zarr it is named after (`B3_F1.ome.zarr` for `B3_F1_features.csv`, as **Measure** names its tables), or the only one of a folder holding only this table. The **Intensity** field is filled with it, and the **Labels** field with the label OME-Zarr (a label image by its metadata) named after the image, `B3_F1_<anything>.ome.zarr` (of several, the one the table is named after), else it stays empty: the labels inside the image.
+
+Several CSVs, dropped or browsed together, are put together as one [table from several images](#a-table-from-several-images): their rows one after the other, each table with the image found beside it as above (or the `image_path` and `labels_path` columns it has).
+
 **Load** reads them in the background, then adds one layer per channel and the labels layer, and plots the first features of the table. The plot sits under the panel, behind a drag handle, with everything napari-clusters-plotter can do: x / y features, colour of the plot and of the labels by any feature, selections (lasso, ellipse, rectangle) to make clusters, 2D histogram. The plot is linked with the viewer:
 
 - **Click a point**: the viewer goes to that object (its plane, centred and zoomed in) and selects its label. Turn off the zoom and pan tools of the plot first: while one of them is on, clicks don't select points.
@@ -87,7 +91,7 @@ label,image_path,labels_path,area,solidity
 12,images/sample_02.ome.zarr,labels/sample_02_labels.ome.zarr,388,0.87
 ```
 
-The labels are always separate files in this mode. The **Intensity** and **Labels** fields are then not used, and greyed out.
+An empty `labels_path` stands for the labels inside the image (`<image>.ome.zarr/labels/`). The **Intensity** and **Labels** fields are then not used, and greyed out.
 
 After **Load**, the panel lists the images of the table with their number of objects. Images whose files can't be found are greyed out, with the reason.
 
@@ -102,11 +106,24 @@ No table yet? **Measure** makes one from the intensity and labels in the panel, 
 
 ### Filter objects
 
-Limits on the features keep some objects, as `zarrsmith filter-labels` does. **Add limit** adds a row: a feature (any numeric column of the table) with a minimum and/or a maximum, both inclusive; an empty bound is no bound, and two rows of the same feature both apply.
+Limits on the features keep some objects, as `zarrsmith filter-labels` does. **Add limit** adds a row: a feature (any numeric column of the table, or a PC or UMAP coordinate of an [embedding](#embed-pca--umap)) with a minimum and/or a maximum, both inclusive; an empty bound is no bound, and two rows of the same feature both apply.
 
 - The panel counts the kept objects, and colours the plot and the labels by the feature `kept` (1 kept, 0 left out; untick *Colour ... by kept* to keep your own colours).
 - **Filters** gives the limits as text, e.g. `area:100:;solidity:0.8:`: what `zarrsmith filter-labels --filters` and the pipelines' `filter_properties` column take (area limits included). **Copy** puts it on the clipboard.
-- **Write filtered labels** writes the labels of the kept objects, renumbered 1..N on every pyramid level, to **Output** (a new `.ome.zarr`, or tick *Overwrite output*), and the kept rows of the table, with their new `label` and their `original_label`, to `<output name>.csv` next to it. This is for a table of one image.
+- **Write filtered labels** writes the labels of the kept objects, renumbered 1..N on every pyramid level, to **Output** (a new `.ome.zarr`, or tick *Overwrite output*), and the kept rows of the table (with the columns of an embedding), with their new `label` and their `original_label`, to `<output name>.csv` next to it. This is for a table of one image.
+
+### Embed (PCA + UMAP)
+
+**Compute PCA + UMAP** places the objects in a PCA and a UMAP space, as [`zarrsmith embed`](cli.md#embed-the-objects-pca--umap) does, so that objects that look alike sit together: the PCA scores and the UMAP coordinates become the features `PC1`, `PC2`, ... and `UMAP1`, `UMAP2`, ..., and the plot shows `UMAP1` against `UMAP2`. Click, hover, colour and filter in that plot as in any other.
+
+- **The features** to embed are listed with two ticks: *Use*, and *Log* (taken as signed `log1p`: sizes and intensities are skewed). Ids, positions, paths and earlier outputs are not listed. Typing in the box above the list shows only the features with that text (`DAPI`), or that match a pattern (`*_ch1_*`); **Default** (shape, and per channel the mean, std, cv, p25, p75, sbr and snr intensity, plus the background-subtracted mean), **All** and **None** then tick the features shown. The ticks stay when another table is loaded.
+- **The objects** embedded are those of the ticked images (with a table from several images, all of them in one space), and with *Only the objects kept by the filter* those within the limits of **Filter objects** (limits on `PC` and `UMAP` features excepted). Of these, objects with a feature that is not a number, an area under *Min area* or above its *max area quantile* (likely merges), or fewer than *Min z-slices* (3D, from the `bbox-*` columns) are left out: their `PC` and `UMAP` features are empty, so they are missing from the UMAP plot, and `umap_included` (1 embedded, 0 left out) can colour them in any other plot.
+- **PCA** keeps the components explaining a fraction of the variance (default 0.99), a number of components, or none. **UMAP**: *Neighbours* (larger keeps more of the global structure), *min dist* (smaller makes tighter clusters), *Dimensions*, *metric*; *Reproducible, seed* gives the same embedding every time, on one thread (slower). *More settings*: clip, spread, epochs, learning rate, init, threads, densMAP, low memory.
+
+It runs in the background; the panel then says how many objects were embedded, why the others were left out, and the variance the PCA kept. The first run compiles UMAP: up to a minute more. Computing again replaces the `PC` and `UMAP` features.
+
+- **Command** is the same embedding with `zarrsmith embed`, of every object of the table(s) (the ticked images and the limits of the filter are not part of it); **Copy** puts it on the clipboard.
+- **Save table with embedding** writes the loaded table(s), every row and column as in the file(s), plus `umap_included`, `PC*` and `UMAP*` (empty for the rows not embedded), to **Output**, with what was done (features, settings, objects left out, versions) in a `.json` file beside it. **Output** is `<table>_umap.csv` beside the table, or `combined_umap.csv` for several tables (one table of all their objects, with `image_path`, `labels_path` and `source_table`, which loads as a table from several images). Before replacing a file the panel asks, and it warns when that file is a loaded table.
 
 The same widget opens from a script, with the files given on the command line: `python examples/label_features_explorer.py image.ome.zarr labels.ome.zarr features.csv`.
 

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import os
 import time
 
@@ -66,14 +67,19 @@ def _image(seed=0):
     return np.random.default_rng(seed).integers(0, 1000, (1, 2, 8, 32, 32), dtype=np.uint16)
 
 
+def _image_with_labels(path, objects=OBJECTS, seed=0):
+    """An OME-Zarr with two channels and its labels inside, in labels/cells."""
+    _write(path, _image(seed))
+    zarr = mm.ZarrManager(str(path), mode="a")
+    zarr.create_empty_group("cells", _metadata(), is_label=True)
+    zarr.write_label_region(_labels(objects), level=0, group="labels/cells")
+    return path
+
+
 @pytest.fixture
 def dataset(tmp_path):
     """An OME-Zarr with two channels and the labels in labels/cells, and a table without centroids."""
-    path = tmp_path / "cells.ome.zarr"
-    _write(path, _image())
-    zarr = mm.ZarrManager(str(path), mode="a")
-    zarr.create_empty_group("cells", _metadata(), is_label=True)
-    zarr.write_label_region(_labels(), level=0, group="labels/cells")
+    path = _image_with_labels(tmp_path / "cells.ome.zarr")
     table = tmp_path / "features.csv"
     pd.DataFrame({"label": [5, 3, 0], "area": [224, 256, 1], "solidity": [np.inf, 0.9, 1.0],
                   "kind": ["b", "a", "a"]}).to_csv(table, index=False)
@@ -97,6 +103,18 @@ def multi_dataset(tmp_path):
         "area": [224, 256, 320, 48, 10], "solidity": [0.8, 0.9, 0.7, 0.6, 0.5],
     }).to_csv(table, index=False)
     return table
+
+
+@pytest.fixture
+def two_tables(tmp_path):
+    """Two images with their labels inside, each with its features table (no path columns) beside it."""
+    _image_with_labels(tmp_path / "a.ome.zarr", OBJECTS, 0)
+    _image_with_labels(tmp_path / "b.ome.zarr", OTHER_OBJECTS, 1)
+    pd.DataFrame({"label": [5, 3, 0], "area": [224, 256, 1], "solidity": [0.8, 0.9, 1.0]}).to_csv(
+        tmp_path / "a_features.csv", index=False)
+    pd.DataFrame({"label": [3, 8], "area": [320, 148], "solidity": [0.7, 0.6]}).to_csv(
+        tmp_path / "b_features.csv", index=False)
+    return tmp_path / "a_features.csv", tmp_path / "b_features.csv"
 
 
 def _read(*args, **kwargs):
@@ -188,7 +206,7 @@ def test_image_sources_report_problems(tmp_path):
     assert sources[0].labels_path == tmp_path / "a_labels.zarr"
     assert sources[1].problem == f"not found: {tmp_path / 'b.zarr'}"
     assert sources[2].problem == "its rows have 2 different labels_path"
-    assert sources[3].problem == "no labels_path"
+    assert sources[3].problem == "no labels_path, and no labels inside the image"
 
 
 def test_columns_found_by_name():
@@ -202,7 +220,8 @@ def test_columns_found_by_name():
 
 def test_sort_dropped_and_zarr_path(tmp_path):
     assert ew.sort_dropped(["/d/img.ome.zarr", "/d/seg_labels.zarr", "/d/feat.CSV"]) == {
-        "image": "/d/img.ome.zarr", "labels": "/d/seg_labels.zarr", "table": "/d/feat.CSV"}
+        "image": "/d/img.ome.zarr", "labels": "/d/seg_labels.zarr", "table": ["/d/feat.CSV"]}
+    assert ew.sort_dropped(["/d/a.csv", "/d/b.tsv"]) == {"table": ["/d/a.csv", "/d/b.tsv"]}
     (tmp_path / "img.zarr" / "labels" / "nuclei").mkdir(parents=True)
     (tmp_path / "img.zarr" / "zarr.json").write_text("{}")
     assert ew.zarr_path(tmp_path / "img.zarr" / "zarr.json") == tmp_path / "img.zarr"
@@ -261,6 +280,27 @@ def test_read_dataset_of_several_images(multi_dataset):
     assert data["sources"][2].problem.startswith("not found")
     assert data["sources"][0].is_read and not data["sources"][1].is_read  # the others: when needed
     assert data["table"]["image_path"].tolist()[2:4] == ["images/b.ome.zarr"] * 2
+
+
+def test_read_dataset_of_several_tables(two_tables):
+    messages, data = _read("", "", [str(p) for p in two_tables], "label")
+    assert messages[0] == "Reading a_features.csv and 1 more tables ..."
+    assert data["multi"] and [s.name for s in data["sources"]] == ["a", "b"]
+    assert all(s.problem is None and s.labels_path is None for s in data["sources"])  # the labels inside
+    assert data["table"]["label"].tolist() == [3, 5, 3, 8]  # the row of label 0 left out
+    assert data["sources"][0].read(data["table"], "label")["labels_name"] == "cells"
+    assert "a_features.csv: a.ome.zarr, the labels inside it" in data["notes"]
+    assert data["table_path"] == [str(p) for p in two_tables]
+
+
+def test_a_table_finds_its_image_beside_it(app, dataset, monkeypatch):
+    _, explorer, _ = _explorer(monkeypatch)
+    image_path, table = dataset
+    explorer.table_field.value = table  # the only image beside the only table: its image
+    assert ew.field_path(explorer.image_field) == str(image_path) and not ew.field_path(explorer.labels_field)
+    assert explorer.info.text() == "Found beside the table: cells.ome.zarr."
+    explorer.table_field.value = [table, table.with_name("other.csv")]  # several: not used
+    assert not explorer.image_field.enabled and explorer.info.text().startswith("2 tables: put together")
 
 
 @pytest.mark.slow
@@ -322,7 +362,7 @@ def test_drops_on_a_field_and_on_the_panel(app, monkeypatch, tmp_path):
     explorer.dropEvent(QDropEvent(QPointF(1, 1), Qt.DropAction.CopyAction, several, Qt.MouseButton.NoButton,
                                   Qt.KeyboardModifier.NoModifier))
     assert (explorer.image_field.value, explorer.labels_field.value, explorer.table_field.value) == (
-        image, labels, table)
+        image, labels, (table,))
     assert ew.field_path(ew.path_field("d", "empty")) == ""
 
 
@@ -435,6 +475,23 @@ def test_redrawing_the_plot_is_not_a_click(app, dataset, monkeypatch):
     plotter.plot_needs_update.emit()
     app.processEvents()
     assert jumps == [1]
+
+
+def test_plot_features_kept_when_another_layer_is_selected(app, dataset, monkeypatch):
+    viewer, explorer, plotter = _explorer(monkeypatch)
+    image_path, table = dataset
+    explorer._show(_read(str(image_path), "", str(table), "label")[1])
+    s = explorer.session
+    explorer._set_plot_features("solidity", "area", "area")
+    viewer.layers.selection.select_only(s.image_layers[0])  # the plotter can't plot an image: its boxes are emptied
+    assert plotter.x_axis == "" and explorer._plot_axes() == ("solidity", "area", "area")
+    viewer.layers.selection.select_only(s.layer)
+    assert (plotter.x_axis, plotter.y_axis, plotter.hue_axis) == ("solidity", "area", "area")
+    # the labels have the colours of their points
+    artist = plotter.plotting_widget.active_artist
+    colours = artist.color_indices_to_rgba(artist.color_indices)
+    for k, label in enumerate(s.layer.metadata[ew.LABEL_IDS_KEY][1:]):
+        assert np.allclose(s.layer.colormap.color_dict[label], colours[k])
 
 
 class _MouseEvent:
@@ -696,6 +753,21 @@ def test_filter_counts_colours_copies_and_writes(app, dataset, monkeypatch, tmp_
     kept = dict(zip(s.layer.features["label"], s.layer.features[ea_kept()].astype(int)))
     assert kept == {3: 1, 5: 0}  # label 3 has area 256, label 5 224
     assert plotter.hue_axis == ea_kept()
+
+    # typing another bound: counted at once, coloured (the plot and the labels) once it stops changing
+    def colour_of(label):
+        return tuple(np.asarray(s.layer.colormap.color_dict[label]))
+
+    low = f.limits_table.cellWidget(0, 1)
+    for bound, expected in (("200", {3: 1, 5: 1}), ("230", {3: 1, 5: 0})):
+        low.setText(bound)
+        assert f.count.text() == f"{sum(expected.values())} of 2 objects kept."
+        _wait(app, lambda: not f._colour_timer.isActive())
+        kept = dict(zip(s.layer.features["label"], s.layer.features[ea_kept()].astype(int)))
+        assert kept == expected
+        indices = np.asarray(plotter.plotting_widget.active_artist.color_indices).astype(int).tolist()
+        assert indices == [expected[label] for label in s.layer.features["label"]]
+        assert (colour_of(3) == colour_of(5)) == (expected[5] == 1)
     f.copy()
     assert QApplication.clipboard().text() == "area:230:"
 
@@ -722,3 +794,78 @@ def ea_kept():
 
 def field_text(field):
     return ew.field_path(field)
+
+
+@pytest.mark.slow
+def test_embed_the_ticked_images_plot_filter_and_save(app, two_tables, monkeypatch, tmp_path):
+    from zarrsmith.napari import _explorer_analysis as ea
+    from zarrsmith.utils import embed as em
+
+    monkeypatch.setattr(em, "umap_coordinates", lambda array, settings: array[:, :settings.n_components] + 1)
+    viewer, explorer, plotter = _explorer(monkeypatch)
+    explorer.table_field.value = list(two_tables)
+    explorer.load()
+    _wait_loaded(app, explorer)
+    e, s = explorer.embed, explorer.session
+    assert e._candidates == ["area", "solidity"] and e.chosen() == (["area", "solidity"], ["area"])
+    assert ew.field_path(e.output) == str(tmp_path / "combined_umap.csv")
+    assert "--joint -oc" in e.command.text() and "--n_neighbors" not in e.command.text()
+    e.search.setText("sol")
+    e.tick("none")  # the features shown only
+    assert e.chosen() == (["area"], ["area"])
+    e.search.setText("")
+    e.tick("default")
+    for box, value in ((e.n_neighbors, 2), (e.min_area, 0), (e.max_area_quantile, 1), (e.min_z_slices, 0)):
+        box.setValue(value)
+    assert e.command.text().endswith("--min_area 0 --max_area_quantile 1 --min_z_slices 0 --n_neighbors 2")
+
+    # the objects of the ticked images, kept by the filter
+    explorer.images.item(1).setCheckState(Qt.CheckState.Unchecked)
+    assert e.objects().tolist() == [True, True, False, False]
+    explorer.images.item(1).setCheckState(Qt.CheckState.Checked)
+    explorer.filter.add_limit("area", 200)
+    assert e.objects().tolist() == [True, True, True, False]  # label 8 of b: area 148
+    explorer.filter.limits_table.selectRow(0)
+    explorer.filter.remove_limit()
+
+    e.compute()
+    _wait(app, lambda: e._worker is None, seconds=30)
+    assert e.status.text().startswith("Embedded 4 of 4 objects")
+    features = s.layer.features
+    assert {"PC1", "PC2", "UMAP1", "UMAP2", em.INCLUDED} <= set(features.columns)
+    assert features[em.INCLUDED].astype(int).tolist() == [1, 1, 1, 1]
+    assert (plotter.x_axis, plotter.y_axis) == ("UMAP1", "UMAP2")
+    assert "UMAP1" in explorer.filter._columns  # limits on the embedding
+    explorer.filter.add_limit("UMAP1", float(np.median(features["UMAP1"])))
+    assert explorer.filter.count.text() == "2 of 4 objects kept."
+    assert e.objects().all()  # limits on the embedding itself: not used to choose what is embedded
+
+    # again with one component: PC2 goes
+    e.pca_mode.setCurrentIndex(1)
+    e.pca_components.setValue(1)
+    e.compute()
+    _wait(app, lambda: e._worker is None, seconds=30)
+    assert "PC2" not in s.layer.features.columns and "PC2" not in s.extra and "PC1" in s.layer.features.columns
+
+    # saving onto a loaded table is asked first; else the tables with the embedding, every row of them
+    asked = []
+    monkeypatch.setattr(ea, "ask_yes_no", lambda title, text: asked.append(text) or False)
+    e.output.value = two_tables[0]
+    e.save()
+    assert "is a table you loaded" in asked[0] and e._worker is None
+    assert len(pd.read_csv(two_tables[0]).columns) == 3  # untouched
+    e.output.value = tmp_path / "saved.csv"
+    e.save()
+    _wait(app, lambda: e._worker is None, seconds=30)
+    saved = pd.read_csv(tmp_path / "saved.csv")
+    assert saved["label"].tolist() == [5, 3, 0, 3, 8]  # the rows of the tables, in their order
+    assert saved[em.INCLUDED].tolist() == [True, True, False, True, True]
+    assert np.isnan(saved["UMAP1"][2]) and saved["UMAP1"].notna().sum() == 4
+    row = s.table.index[(s.table["label"] == 5)][0]  # label 5 of a: the same coordinates as in the plot
+    assert saved["UMAP1"][0] == pytest.approx(s.extra["UMAP1"][0][row])
+    assert {"image_path", "labels_path", "source_table", "PC1"} <= set(saved.columns) and "PC2" not in saved.columns
+    record = json.loads((tmp_path / "saved.json").read_text())
+    assert record["features"] == ["area", "solidity"] and record["settings"]["pca_components"] == 1
+    e.output.value = tmp_path / "saved.csv"
+    e.save()  # it exists now: asked
+    assert "exists" in asked[-1]
