@@ -121,6 +121,15 @@ def refuse_remote_output(path: Any) -> None:
 _STORE_MARKERS = ("zarr.json", ".zattrs", ".zgroup")
 
 
+def group_names(group) -> List[str]:
+    """The names of the subgroups of ``group`` its store lists. A remote store served over plain https
+    (an object store) lists nothing: callers add the groups the NGFF metadata names."""
+    try:
+        return list(group.group_keys())
+    except Exception:  # noqa: BLE001 - listing is an optional capability of remote stores
+        return []
+
+
 def remote_join(url: str, *names: str) -> str:
     """``url`` with ``names`` appended as path parts (``s3://b/f`` + ``x`` -> ``s3://b/f/x``)."""
     return "/".join([str(url).rstrip("/")] + [str(n).strip("/") for n in names])

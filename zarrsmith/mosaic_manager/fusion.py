@@ -52,8 +52,9 @@ from ..utils.axes import spatial_axes_in_order
 from ..utils.chunks import auto_chunk_shape
 from ..utils.create_empty_dataset import create_empty_dataset
 from ..utils.downsampling import resolve_downsampling_method
+from ..utils.hcs import field_identity, write_field_identity
 from ..utils.ngff import ZarrWriteConfig, _resolve_format
-from ..utils.output_path import has_content, has_zarr_name, output_refusal
+from ..utils.output_path import has_content, has_zarr_name, output_refusal, store_stem
 from ..utils.populate_pyramid import populate_pyramid
 from ..utils.block_writer import WorkersUnavailable
 from ..utils.region import selection_bounds
@@ -1676,12 +1677,7 @@ def _check_write_options(options: dict) -> None:
 def default_transforms_path(out: str | Path) -> Path:
     """Transforms file of a fused output: ``fused.ome.zarr`` -> ``fused.transforms.json`` next to it."""
     out = Path(out)
-    name = out.name
-    for suffix in (".ome.zarr", ".zarr"):
-        if name.lower().endswith(suffix):
-            name = name[: -len(suffix)]
-            break
-    return out.with_name(f"{name}.transforms.json")
+    return out.with_name(f"{store_stem(out)}.transforms.json")
 
 
 def _default_tile_id(t: Tile) -> str:
@@ -2085,7 +2081,9 @@ def fuse_tiles(
     attribute ``zarrsmith_sources`` lists the files or folders of the fused tiles
     (:class:`~zarrsmith.mosaic_manager.ZarrMosaicManager` uses it to leave out a fusion of
     its own stores). The NGFF ``translation`` is the position of the fused field (see
-    :func:`fused_position`).
+    :func:`fused_position`). Tiles from a plate (e.g. Opera) also give the root attribute
+    ``zarrsmith_hcs``: the plate, well and field (see :mod:`zarrsmith.utils.hcs`), used by
+    ``zarrsmith plate`` to arrange fields into an OME-Zarr plate or wells.
 
     Use :func:`plan_fusion` with the same arguments to get the output shape and
     size without reading or writing anything.
@@ -2233,6 +2231,7 @@ def fuse_tiles(
                 _write_display_windows(target, windows)
                 logger.info("Display window per channel: %s", windows)
         _write_sources(target, plan)
+        write_field_identity(target, field_identity(plan.tiles))  # where the field sits on its plate, if any
         if allocation is not None:  # working state, for the parallel jobs and the pyramid
             _write_provenance(target, plan, allocation)
         _record_fusion_step(target, plan, call, provenance, allocate_only)

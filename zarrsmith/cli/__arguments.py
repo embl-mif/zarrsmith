@@ -1511,8 +1511,62 @@ def _add_bia_zip_arguments(parser):
                                    'image.ome.zarr -> image.ome.zarr.zip.')
 
 
+PLATE_HELP = """\
+    Arrange the fields ZarrSmith fused from a plate (e.g. Opera: expt_A1_field0.ome.zarr, ...)
+    into the layouts other tools read as a screen: one OME-Zarr plate, or one OME-Zarr well per
+    store. The fused fields are the default output and stay as they are unless --move is given.
+
+    Examples:
+      zarrsmith plate -i results/ -z expt.ome.zarr                      (plate: expt.ome.zarr/A/01/0, ...)
+      zarrsmith plate -i results/ -z wells/ --layout well               (wells: wells/expt_A01.ome.zarr/0, ...)
+      zarrsmith plate -i results/expt_A1_field0.ome.zarr results/expt_A1_field1.ome.zarr -z a1.ome.zarr
+
+    Each field image is copied unchanged (pyramid, labels, translation) to <row>/<column>/<k> of
+    the plate, or <k> of its well store; k is the field's number within its well. Rows are named
+    A, B, ...; columns 01, 02, ... (zero-padded, so wells sort in order). The plate lists every
+    row and column of its format (e.g. 8 x 12), and the wells that have fields.
+
+    Fused fields record their plate, well and field (root attribute zarrsmith_hcs); fields fused
+    by older versions are placed from their names (..._A1_field0.ome.zarr). The fields must come
+    from one plate and share one OME-Zarr version.
+
+    Labels: those inside a field (<field>/labels/) are copied with it. Label stores named after a
+    field (expt_A1_field0_labels.ome.zarr, expt_A1_field0_mask.ome.zarr, ...) go with it: by
+    default into parallel stores of the same layout, one per suffix (expt_labels.ome.zarr/A/01/0,
+    or wells/expt_A01_labels.ome.zarr/0); with --labels nested, inside the field
+    (expt.ome.zarr/A/01/0/labels/labels), where other tools look for them.
+
+    Viewers: napari-ome-zarr shows a plate (the first field of each well) but not a well store;
+    vizarr shows both; Fiji opens each field image (well.ome.zarr/0), not plates or wells.
+"""
+
+
+def _add_plate_arguments(parser):
+    io = _section(parser, 'Input and output')
+    _add(io, '-i', '--input_path', required=True, nargs='+', type=local_input_path,
+         help='Fused field images, or folders of them (their *.zarr entries).')
+    _add(io, '-z', '--zarr_path', required=True, type=local_output_path,
+         help='--layout plate: the plate store (expt.ome.zarr). --layout well: the folder the well stores '
+              '(expt_A01.ome.zarr, ...; see --name) are written to.')
+    layout = _section(parser, 'Layout')
+    _add(layout, '--layout', choices=['plate', 'well'], default='plate',
+         help='plate: one OME-Zarr plate; well: one OME-Zarr well per store.')
+    _add(layout, '--name', default=None,
+         help='Plate name, in the metadata and the well store names. Default: in the metadata, the plate the '
+              'fields record (Opera: the Harmony export folder); for well stores, the name the fields were '
+              'fused under (expt_A1_field0.ome.zarr -> expt_A01.ome.zarr).')
+    _add(layout, '--labels', choices=['separate', 'nested'], default='separate',
+         help='Where label stores named after a field (<field>_<suffix>.ome.zarr) go: separate: parallel stores '
+              'of the same layout, one per suffix (expt_labels.ome.zarr); nested: inside the field '
+              '(<field>/labels/<suffix>). Labels already inside a field are copied with it either way.')
+    _add(layout, '--move', action='store_true',
+         help='Move the field images instead of copying them: instant on one filesystem, no extra disk space, '
+              'but the fields are no longer where they were.')
+    _run_section(parser, dry_run=False)
+
+
 #: Commands that read local stores only (no --storage_options).
-_LOCAL_ONLY_COMMANDS = {'zip', 'bioimage-archive-zip', 'allocate'}
+_LOCAL_ONLY_COMMANDS = {'zip', 'bioimage-archive-zip', 'allocate', 'plate'}
 
 
 def _remote_section(parser):
@@ -1560,6 +1614,8 @@ STAGES = [
          FILTER_LABELS_HELP, _add_filter_labels_arguments),
     ]),
     ('Share an OME-Zarr', [
+        ('plate', 'plate', 'arrange fused fields into an OME-Zarr plate, or one OME-Zarr well per store',
+         PLATE_HELP, _add_plate_arguments),
         ('zip', 'zip', 'pack an OME-Zarr into one zipped .ozx file (RFC-9)', ZIP_HELP, _add_zip_arguments),
         ('bioimage-archive-zip', 'bioimage_archive_zip', 'pack an OME-Zarr into the .ome.zarr.zip the BioImage '
          'Archive asks for', BIA_ZIP_HELP, _add_bia_zip_arguments),
