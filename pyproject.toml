@@ -24,6 +24,9 @@ classifiers = [
 # The microscope readers are extras: see [project.optional-dependencies].
 dependencies = [
     "dask>=2026.3.0",
+    # gs:// stores (https:// and s3:// come with ome-zarr). Not pinned: pip picks the gcsfs release
+    # of the fsspec and s3fs versions that ome-zarr brings (they are released together).
+    "gcsfs",
     "matplotlib>=3.10.8",  # channel colour names (parse_color)
     "numcodecs>=0.16.5",
     "numpy>=2.4.3",
@@ -52,7 +55,7 @@ zarrsmith = "zarrsmith.napari:napari.yaml"
 # pip install zarrsmith          the core (same as zarrsmith[core])
 # pip install zarrsmith[readers] + every microscope reader (convert, and fuse of raw tiles)
 # pip install zarrsmith[napari]  + the napari widgets, with every reader
-# pip install zarrsmith[remote]  + reading gs:// stores (https:// and s3:// work with the core)
+# zarrsmith[remote] is kept so older install commands work: gs:// is in the core now
 core = []
 readers = [
     "aicspylibczi>=4.0.1",      # Zeiss CZI tiles
@@ -63,11 +66,7 @@ readers = [
     "slideio>=2.10.0",          # Evident/Olympus VSI
     "tifffile>=2026.3.3",       # Opera, Viventis, Scape
 ]
-remote = [
-    # gs:// stores. Not pinned: pip picks the gcsfs release of the fsspec and s3fs versions that
-    # ome-zarr brings (they are released together with matching versions).
-    "gcsfs",
-]
+remote = []
 napari = [
     "zarrsmith[readers]",
     "magicgui>=0.10.1",

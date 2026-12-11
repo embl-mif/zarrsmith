@@ -1,9 +1,8 @@
 """Reading OME-Zarr stores at remote addresses (``https://``, ``s3://``, ``gs://``...) through fsspec.
 
 Remote stores are read only: every output of ZarrSmith is written to a local path (copy it to
-remote storage afterwards). ``https://`` and ``s3://`` work with the core install (``fsspec``,
-``aiohttp`` and ``s3fs`` come with ``ome-zarr``); ``gs://`` needs ``gcsfs``
-(``pip install zarrsmith[remote]``).
+remote storage afterwards). The core install reads ``https://``, ``s3://`` and ``gs://``
+(``fsspec``, ``aiohttp`` and ``s3fs`` come with ``ome-zarr``; ``gcsfs`` is a core dependency).
 """
 from __future__ import annotations
 
@@ -95,7 +94,7 @@ def remote_store(url: str, *, storage_options: Optional[Dict[str, Any]] = None):
         return zarr.storage.FsspecStore.from_url(str(url).rstrip("/"), read_only=True, storage_options=options)
     except ImportError as e:
         package = _PROTOCOL_PACKAGES.get(scheme)
-        hint = f" (pip install {package}{', or zarrsmith[remote]' if package == 'gcsfs' else ''})" if package else ""
+        hint = f" (pip install {package})" if package else ""
         raise ImportError(f"Reading {scheme}:// stores needs an fsspec backend for {scheme}{hint}: {e}") from e
 
 

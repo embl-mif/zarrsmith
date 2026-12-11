@@ -36,7 +36,7 @@ The rendered documentation is at **[embl-mif.github.io/zarrsmith](https://embl-m
 - **Napari widgets**: conversion with ROI selection, mosaic fusion, exploration of segmented objects (features plot linked with the viewer, measuring and filtering them), and a threshold preview. → [Napari plugin](https://embl-mif.github.io/zarrsmith/napari-plugin.html)
 - **Output tuning**: sharding, singleton axes, parallel writing, progress bars. → [Advanced writing options](https://embl-mif.github.io/zarrsmith/advanced.html)
 
-**Remote OME-Zarr:** inputs can be read at remote addresses (`https://…`, `s3://…`, `gs://…` with `zarrsmith[remote]`): an image for every command that reads OME-Zarr, and a folder of tile stores for `fuse` and `fuse-labels`. Public S3 buckets are read anonymously when no AWS credentials are configured. Outputs are always local: write them locally, then copy them up. Raw microscope acquisitions are read from local or mounted folders only. `zarrsmith zip` packs an OME-Zarr into one zipped `.ozx` file (RFC-9) to share or upload.
+**Remote OME-Zarr:** inputs can be read at remote addresses (`https://…`, `s3://…`, `gs://…`): an image for every command that reads OME-Zarr, and a folder of tile stores for `fuse` and `fuse-labels`. Public S3 buckets are read anonymously when no AWS credentials are configured. Outputs are always local: write them locally, then copy them up. Raw microscope acquisitions are read from local or mounted folders only. `zarrsmith zip` packs an OME-Zarr into one zipped `.ozx` file (RFC-9) to share or upload.
 
 <!-- demo-start: GitHub-hosted videos, which GitHub plays inline. documentation/index.md skips this block,
 since they play only on github.com. -->

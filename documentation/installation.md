@@ -17,10 +17,9 @@ pip install "zarrsmith[napari]"          # + the napari widgets (with every read
 
 | Install | Adds | For |
 |---|---|---|
-| `pip install zarrsmith` (or `zarrsmith[core]`) | the core | every command on OME-Zarr data, including `fuse` of OME-Zarr tiles |
+| `pip install zarrsmith` (or `zarrsmith[core]`) | the core | every command on OME-Zarr data, including `fuse` of OME-Zarr tiles, local or at `https://`, `s3://` and `gs://` addresses |
 | `pip install "zarrsmith[readers]"` | every microscope reader: Zeiss, Evident, Opera, Viventis, Scape, Luxendo | `convert`, and `fuse` of raw microscope tiles |
 | `pip install "zarrsmith[napari]"` | napari, Qt, and every reader | the napari widgets |
-| `pip install "zarrsmith[remote]"` | `gcsfs` | reading OME-Zarr stores at `gs://` addresses (`https://` and `s3://` work with the core) |
 | `pip install "zarrsmith[notebooks]"` | Jupyter | running the example notebooks |
 
 Extras combine, e.g. `pip install "zarrsmith[napari,notebooks]"`. Without the readers, `convert` says which extra to install when it opens a microscope file.
@@ -32,6 +31,8 @@ The released Docker image (`ghcr.io/embl-mif/zarrsmith:<version>`) holds the cor
 ```console
 docker build --build-arg ZARRSMITH_EXTRAS=readers -t zarrsmith:readers .
 ```
+
+To try a commit that is not released yet, run the `Build and Publish Docker Image` action by hand (`Actions` → `Run workflow`) on its branch. The image is tagged with the branch name, which moves with the branch, and with `sha-<commit>` (e.g. `ghcr.io/embl-mif/zarrsmith:sha-9d837b0`), which never moves: pin that one in pipelines.
 
 ### For developers
 

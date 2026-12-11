@@ -443,7 +443,7 @@ Each table is embedded on its own, unless `--joint` embeds the objects of all of
 
 ## Remote inputs
 
-Every command that reads OME-Zarr also reads it at a remote address: `https://…`, `s3://…` and, with `pip install "zarrsmith[remote]"`, `gs://…`. Public S3 buckets are read anonymously when no AWS credentials are configured (environment or `~/.aws`); the endpoint of another S3 service is set with `AWS_ENDPOINT_URL`. Outputs are always local paths: a remote `-z` is refused when the arguments are read, so write locally and copy the result up.
+Every command that reads OME-Zarr also reads it at a remote address: `https://…`, `s3://…` and `gs://…`. Public S3 buckets are read anonymously when no AWS credentials are configured (environment or `~/.aws`); the endpoint of another S3 service is set with `AWS_ENDPOINT_URL`. Outputs are always local paths: a remote `-z` is refused when the arguments are read, so write locally and copy the result up.
 
 `--storage_options JSON` (in `--help-all`) gives the options of every remote read of a command, e.g. `'{"endpoint_url": "https://s3.example.org"}'` for an S3 service other than AWS, `'{"profile": "lab"}'` for an AWS profile or `'{"requester_pays": true}'`. Credentials are refused there (keys such as `key`, `secret` or `token`): the command line is kept in the shell history and shown in the process list, so set them in the environment (`AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`) or in a profile.
 
