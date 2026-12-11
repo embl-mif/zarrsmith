@@ -1266,6 +1266,16 @@ def _checked(args) -> str:
     return "every byte checked against its CRC" if args.verify else "entries checked"
 
 
+def plate_single(args):
+    """``zarrsmith plate``: arrange fused fields into an OME-Zarr plate, or one OME-Zarr well per store."""
+    from zarrsmith.utils.hcs import arrange_fields
+
+    written = arrange_fields(args.input_path, args.zarr_path, args.layout, labels=args.labels, move=args.move,
+                             overwrite=args.overwrite, name=args.name)
+    print(f"Wrote {len(written)} store(s): " + ", ".join(str(p) for p in written[:5])
+          + (" ..." if len(written) > 5 else ""))
+
+
 def bioimage_archive_zip_single(args):
     """``zarrsmith bioimage-archive-zip``: pack an OME-Zarr into a BioImage Archive ``.ome.zarr.zip``."""
     from zarrsmith.utils.ozx import write_bia_zip
@@ -1787,6 +1797,7 @@ def main(argv=None):
         "measure": measure_single,
         "filter_labels": filter_labels_single,
         "zip": zip_single,
+        "plate": plate_single,
         "bioimage_archive_zip": bioimage_archive_zip_single,
     }
     # every step this run writes names the command that ran, e.g. "zarrsmith fuse-labels"

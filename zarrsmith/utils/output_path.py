@@ -15,6 +15,15 @@ def has_zarr_name(path: str | Path) -> bool:
     return Path(path).name.lower().endswith(".zarr")
 
 
+def store_stem(path: str | Path) -> str:
+    """Name of a store without ``.ome.zarr`` / ``.zarr`` (any case): ``a/b.ome.zarr/`` -> ``b``."""
+    name = Path(str(path).rstrip("/\\")).name
+    for suffix in (".ome.zarr", ".zarr"):
+        if name.lower().endswith(suffix):
+            return name[: -len(suffix)]
+    return name
+
+
 def is_zarr_store(path: str | Path) -> bool:
     """Whether ``path`` is a Zarr store: a folder with Zarr metadata (a group or an array, v2 or v3) at its root."""
     path = Path(path)

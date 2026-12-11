@@ -11,6 +11,9 @@ contributions:
     - id: zarrsmith.mosaic
       python_name: zarrsmith.napari._mosaic_widget:mosaic_widget
       title: Mosaic Fusion
+    - id: zarrsmith.plate
+      python_name: zarrsmith.napari._plate_widget:plate_widget
+      title: Plate View
     - id: zarrsmith.explorer
       python_name: zarrsmith.napari._explorer_widget:explorer_widget
       title: Objects Explorer
@@ -26,6 +29,8 @@ contributions:
       display_name: Converter Plugin
     - command: zarrsmith.mosaic
       display_name: Mosaic Fusion
+    - command: zarrsmith.plate
+      display_name: Plate View
     - command: zarrsmith.explorer
       display_name: Objects Explorer
     - command: zarrsmith.threshold
@@ -40,6 +45,7 @@ contributions:
         items:
           - command: zarrsmith.convert
           - command: zarrsmith.mosaic
+          - command: zarrsmith.plate
           - command: zarrsmith.explorer
           - command: zarrsmith.threshold
           - command: zarrsmith.export_widget

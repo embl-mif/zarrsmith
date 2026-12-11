@@ -59,6 +59,7 @@ from skimage.segmentation import find_boundaries
 
 import zarrsmith.microscope_manager as mm
 from zarrsmith.microscope_manager.zarr_manager import ZarrDataset
+from zarrsmith.utils.output_path import store_stem
 from zarrsmith.utils.visualize import add_layers, channel_names, layer_geometry
 from ._dataset_helpers import dataset_axes, spatial_axes
 from ._layout import compose_dock, enable_drag_and_drop, make_button_holder, make_section, make_title
@@ -472,7 +473,7 @@ def zarr_path(text):
 
 
 def short_name(path):
-    return Path(path).name.replace(".ome.zarr", "").replace(".zarr", "")
+    return store_stem(path)
 
 
 def sort_dropped(paths):

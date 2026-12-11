@@ -321,3 +321,25 @@ out = z.correct_chromatic_shift("corrected.zarr", reference_channel=0, timepoint
 ```
 
 See [Chromatic shift correction](chromatic-shift.md) for how the shift is measured, the options and how to check the result.
+
+## Arrange fused fields into a plate
+
+The fields fused from a plate (Opera) record their plate, well and field (root attribute `zarrsmith_hcs`). `arrange_fields` copies (or moves) them, unchanged, into one OME-Zarr plate or one OME-Zarr well per store, as [`zarrsmith plate`](cli.md#arrange-fields-into-a-plate) does:
+
+```python
+from zarrsmith.utils.hcs import arrange_fields, read_field_store
+
+read_field_store("results/expt_A1_field0.ome.zarr")              # plate, row, column, field index, shape, ...
+arrange_fields(["results/"], "expt.ome.zarr")                     # expt.ome.zarr/A/01/0, ...
+arrange_fields(["results/"], "wells/", layout="well", move=True)  # wells/expt_A01.ome.zarr/0, ...
+arrange_fields(["results/"], "expt.ome.zarr", labels="nested")    # label stores inside their fields
+```
+
+Label stores named after a field (`expt_A1_field0_labels.ome.zarr`) go with it: in parallel stores by default (`expt_labels.ome.zarr`), or inside the field with `labels="nested"`. `open_screen` reads any of these layouts, with each field's labels:
+
+```python
+from zarrsmith.utils.screen import open_screen
+
+screen = open_screen("expt.ome.zarr")
+screen.fields[0].labels   # {'labels': '.../expt_labels.ome.zarr/A/01/0', 'mask': ...}
+```

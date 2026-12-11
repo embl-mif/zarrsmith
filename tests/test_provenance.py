@@ -232,6 +232,7 @@ def test_one_fusion_records_a_step_and_no_state(tmp_path):
 
 def test_napari_writers_name_their_widget(tmp_path):
     """Images written from the napari widgets record the widget as what ran."""
+    pytest.importorskip("napari")  # not installed by the dev extra (CI)
     from zarrsmith.napari._explorer_analysis import write_filtered_labels
     from zarrsmith.utils.provenance import run_as
     from zarrsmith.utils.labels import threshold_to_zarr

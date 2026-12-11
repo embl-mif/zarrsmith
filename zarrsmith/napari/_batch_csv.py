@@ -47,12 +47,11 @@ def same_path(a, b) -> bool:
 
 def split_zarr_name(path) -> tuple[Path, str, str]:
     """``(parent, stem, suffix)`` of a store path, the suffix being ``.ome.zarr`` or ``.zarr``."""
+    from zarrsmith.utils.output_path import store_stem
+
     path = Path(path)
-    name = path.name
-    for suffix in (".ome.zarr", ".zarr"):
-        if name.lower().endswith(suffix):
-            return path.parent, name[: -len(suffix)], name[-len(suffix):]
-    return path.parent, name, ""
+    stem = store_stem(path)
+    return path.parent, stem, path.name[len(stem):]
 
 
 def numbered_output(output, taken: Sequence = ()) -> Path:

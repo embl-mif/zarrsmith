@@ -71,11 +71,9 @@ class PublicDataset:
 
 def dataset_name(store: str) -> str:
     """The display name of a store (``LCS_Coll_mouse.ome.zarr/`` -> ``LCS_Coll_mouse``)."""
-    name = store.rstrip("/").rsplit("/", 1)[-1]
-    for suffix in (".ome.zarr", ".zarr"):
-        if name.lower().endswith(suffix):
-            return name[: -len(suffix)]
-    return name
+    from zarrsmith.utils.output_path import store_stem
+
+    return store_stem(store.rstrip("/").rsplit("/", 1)[-1])
 
 
 def parse_listing(xml_text: str | bytes) -> tuple[list[str], str | None]:

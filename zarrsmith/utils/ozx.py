@@ -245,13 +245,10 @@ def write_ozx(zarr_path: str | Path, ozx_path: str | Path, *, overwrite: bool = 
 def default_bia_zip_path(zarr_path: str | Path) -> Path:
     """The BioImage Archive zip of ``zarr_path``, next to it: ``image.ome.zarr`` -> ``image.ome.zarr.zip``
     (``image.zarr`` or ``image`` -> ``image.ome.zarr.zip``)."""
+    from .output_path import store_stem
+
     root = Path(zarr_path)
-    name = root.name
-    for suffix in (".ome.zarr", ".zarr"):
-        if name.lower().endswith(suffix):
-            name = name[:-len(suffix)]
-            break
-    return root.parent / f"{name}{BIA_SUFFIX}"
+    return root.parent / f"{store_stem(root)}{BIA_SUFFIX}"
 
 
 def write_bia_zip(zarr_path: str | Path, zip_path: Optional[str | Path] = None, *, overwrite: bool = False,

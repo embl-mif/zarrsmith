@@ -11,6 +11,7 @@ from xml.sax.saxutils import unescape
 import numpy as np
 from tqdm.auto import tqdm
 
+from ..utils.hcs import parse_well, well_name
 from .fields import FIELD_PREFIX, connected_components
 from .mosaic import MosaicManager
 from .tiff_array import TiffStackArray
@@ -198,15 +199,6 @@ class OperaFlatfield:
 # index
 # ---------------------------------------------------------------------------
 
-def _well_name(row: int, col: int) -> str:
-    """``(1, 3)`` -> ``"A3"``, ``(27, 1)`` -> ``"AA1"``."""
-    letters = ""
-    while row > 0:
-        row, rest = divmod(row - 1, 26)
-        letters = chr(ord("A") + rest) + letters
-    return f"{letters}{col}"
-
-
 def _tags(block: bytes) -> Dict[str, Tuple[str, Optional[str]]]:
     """``{tag: (text, unit)}`` of the simple child elements of an index block."""
     out = {}
@@ -295,17 +287,6 @@ def _orientation(settings) -> Optional[List[List[float]]]:
     return json.loads(text) if text else None
 
 
-def _well_index(name: str) -> Optional[Tuple[int, int]]:
-    """``"C9"`` -> ``(3, 9)``, ``"AA1"`` -> ``(27, 1)`` (``None`` if not a well name)."""
-    m = re.fullmatch(r"([A-Za-z]+)(\d+)", name)
-    if not m:
-        return None
-    row = 0
-    for letter in m.group(1).upper():
-        row = row * 26 + ord(letter) - ord("A") + 1
-    return row, int(m.group(2))
-
-
 def stitched_position(tiff_path: str | Path) -> Optional[Dict[str, float]]:
     """Position (µm) of voxel ``[0, 0, 0]`` of an image stitched by Harmony, or ``None``.
 
@@ -334,7 +315,7 @@ def stitched_position(tiff_path: str | Path) -> Optional[Dict[str, float]]:
         logger.warning("Cannot read %s (%s): position not used.", index, e)
         return None
     wells = sorted({key[:2] for key in stacks})
-    well = _well_index(name.group(1)) if name else (wells[0] if len(wells) == 1 else None)
+    well = parse_well(name.group(1)) if name else (wells[0] if len(wells) == 1 else None)
     if well is None or well not in wells:
         logger.info("Well of %s not found in %s: position not used.", tiff_path.name, index)
         return None
@@ -519,7 +500,10 @@ class OperaMosaicManager(MosaicManager):
         dtype, first_shape = self._header(folder, sample)
         py, px = voxel_yx
         sizes = [shape_yx[c] or first_shape for c in names]
-        pitch = self._well_pitch(read_plate(index), stacks, max(max(ny * py, nx * px) for ny, nx in sizes))
+        plate_format = read_plate(index)
+        pitch = self._well_pitch(plate_format, stacks, max(max(ny * py, nx * px) for ny, nx in sizes))
+        # the plate's name: the Harmony export folder (``<export>/Images/Index.idx.xml``)
+        plate = (folder.parent if folder.name.lower() == "images" else folder).name
 
         tiles = []
         missing = 0
@@ -531,7 +515,7 @@ class OperaMosaicManager(MosaicManager):
             # stage positions are relative to the well centre: place the well on the plate,
             # A1 at the top left, as in Harmony's plate view
             wy, wx = (row - 1) * pitch, (col - 1) * pitch
-            well = _well_name(row, col)
+            well = well_name(row, col)
             stack = f"r{row:02d}c{col:02d}f{field:02d}"
             data = TiffStackArray([p[2] for p in members], (len(members), ny, nx),
                                   dtype, folder=folder, transform=corrections[c])
@@ -541,7 +525,8 @@ class OperaMosaicManager(MosaicManager):
                 voxel_size=(dz, py, px),
                 channel=names[c],
                 timepoint=timepoint - 1,
-                attrs={"stack": stack, "well": well, "row": row, "col": col, "opera_field": field,
+                attrs={"stack": stack, "well": well, "row": row, "col": col, "opera_field": field, "plate": plate,
+                       **({"plate_format": list(plate_format)} if plate_format else {}),
                        "channel_id": c, "flatfield": corrections[c] is not None, "folder": str(folder)},
             ))
         if missing:
@@ -551,13 +536,15 @@ class OperaMosaicManager(MosaicManager):
 
     @staticmethod
     def _label_wells(tiles: List[Tile]) -> None:
-        """Fields of touching tiles within each well: ``A3_field0``, ``A3_field1``, ..."""
+        """Fields of touching tiles within each well: ``A3_field0``, ``A3_field1``, ...
+        (``attrs["well_field"]``: the field's number within its well)."""
         wells: Dict[str, List[Tile]] = {}
         for t in tiles:
             wells.setdefault(t.attrs["well"], []).append(t)
         for well, members in wells.items():
             for t, k in zip(members, connected_components(members)):
                 t.field = f"{well}_{FIELD_PREFIX}{k}"
+                t.attrs["well_field"] = int(k)
 
     @staticmethod
     def _well_pitch(plate: Optional[Tuple[int, int]], stacks, tile_um: float) -> float:
