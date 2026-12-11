@@ -62,6 +62,10 @@ from skimage.segmentation import find_boundaries
 import zarrsmith.microscope_manager as mm
 from zarrsmith.microscope_manager.zarr_manager import ZarrDataset
 from zarrsmith.utils.output_path import store_stem
+from zarrsmith.utils.feature_tables import (
+    IMAGE_PATH, LABELS_PATH, PATH_COLUMNS, SOURCE_TABLE, TABLE_SUFFIXES, assemble_tables, has_path_columns,
+    is_labels_name, match_images, path_text, read_table, resolve_path,
+)
 from zarrsmith.utils.visualize import add_layers, channel_names, layer_geometry
 from ._dataset_helpers import dataset_axes, spatial_axes
 from ._layout import compose_dock, enable_drag_and_drop, make_button_holder, make_section, make_title
@@ -83,12 +87,8 @@ LABEL_COLUMNS = ("label", "label_id", "labels", "id", "object_id", "cell_id")
 SIZE_COLUMNS = ("area", "volume", "num_pixels", "n_voxels", "voxels", "size")
 #: Columns with the time point of an object.
 TIME_COLUMNS = ("frame", "t", "timepoint", "time")
-#: Suffixes of a features table.
-TABLE_SUFFIXES = (".csv", ".tsv", ".txt")
-#: Columns of a table from several images: the intensity and labels OME-Zarr of every row,
-#: relative to the folder of the table (or absolute).
-IMAGE_PATH, LABELS_PATH = "image_path", "labels_path"
-PATH_COLUMNS = (IMAGE_PATH, LABELS_PATH)
+#: Text columns of a table kept as they are (not made categories): the paths of its images, its source.
+TEXT_COLUMNS = (*PATH_COLUMNS, SOURCE_TABLE)
 #: Feature added for a table from several images: the image of every object (1, 2, ... as in the panel).
 IMAGE_INDEX = "image_index"
 #: Name of the labels layer for a table from several images.
@@ -384,32 +384,6 @@ def thumbnail_views(image, labels, label):
     return out
 
 
-def read_table(path, **kwargs):
-    """CSV / TSV, the separator guessed from the header."""
-    with open(path, newline="") as f:
-        header = f.readline()
-    return pd.read_csv(path, sep=max([",", ";", "\t"], key=header.count), **kwargs)
-
-
-def has_path_columns(columns):
-    """True for a table from several images (it has the image_path and labels_path columns)."""
-    return all(c in columns for c in PATH_COLUMNS)
-
-
-def path_text(value):
-    """A path of the table as text: '' when empty, '\\' read as '/' (a table written on Windows)."""
-    return "" if pd.isna(value) else str(value).strip().strip('"').replace("\\", "/")
-
-
-def resolve_path(value, folder):
-    """A path of the table, relative to ``folder`` (the folder of the table) unless absolute; None if empty."""
-    text = path_text(value)
-    if not text:
-        return None
-    path = Path(text).expanduser()
-    return path if path.is_absolute() else Path(folder) / path
-
-
 def repeated_labels_message(rows, label_column, image_column=None):
     """What to tell the user about the repeated objects in ``rows`` (the repeated rows of the table)."""
     key = label_column if image_column is None else [image_column, label_column]
@@ -458,7 +432,7 @@ def clean_table(table, label_column, notes=None, image_column=None):
         notes.append("inf -> NaN: " + ", ".join(f"{c} ({n} rows)" for c, n in zip(numbers, infinite) if n))
         table[numbers] = table[numbers].replace([np.inf, -np.inf], np.nan)
     for column in table.columns:
-        if column in PATH_COLUMNS or pd.api.types.is_numeric_dtype(table[column]):
+        if column in TEXT_COLUMNS or pd.api.types.is_numeric_dtype(table[column]):
             continue
         categories = pd.Categorical(table[column])
         table[column] = pd.Categorical(categories.codes.astype(int) + 1)  # int: biaplotter's categories
@@ -577,14 +551,13 @@ def short_name(path):
 
 
 def sort_dropped(paths):
-    """Files dropped together, by kind: {"table" | "labels" | "image": path}.
-    A table by its suffix, labels by their name, anything else is the intensity image."""
+    """Files dropped together, by kind: {"table": [paths], "labels" | "image": path}.
+    Tables by their suffix (all of them), labels by their name, anything else is the intensity image."""
     out = {}
     for path in paths:
-        name = Path(path).name.lower()
         if Path(path).suffix.lower() in TABLE_SUFFIXES:
-            out["table"] = str(path)
-        elif "label" in name:
+            out.setdefault("table", []).append(str(path))
+        elif is_labels_name(path):
             out["labels"] = str(path)
         else:
             out["image"] = str(path)
@@ -667,7 +640,7 @@ class ImageSource:
 
 def image_sources(table, table_path):
     """The images of a table from several images, in the order of the table, with what is wrong with
-    their files (``problem``) when they can't be used."""
+    their files (``problem``) when they can't be used. An empty ``labels_path``: the labels inside the image."""
     folder = Path(table_path).parent
     sources = []
     for key, rows in table.groupby(IMAGE_PATH, sort=False).indices.items():
@@ -676,11 +649,11 @@ def image_sources(table, table_path):
         labels_path = resolve_path(next(iter(labels)), folder) if len(labels) == 1 else None
         if len(labels) > 1:
             problem = f"its rows have {len(labels)} different {LABELS_PATH}"
-        elif labels_path is None:
-            problem = f"no {LABELS_PATH}"
+        elif labels_path is None and not (image / "labels").is_dir():
+            problem = f"no {LABELS_PATH}, and no labels inside the image"
         elif not image.exists():
             problem = f"not found: {image}"
-        elif not labels_path.exists():
+        elif labels_path is not None and not labels_path.exists():
             problem = f"labels not found: {labels_path}"
         else:
             problem = None
@@ -688,20 +661,33 @@ def image_sources(table, table_path):
     return sources
 
 
+def table_list(table_paths):
+    """The tables given as one path or several, as a list of texts."""
+    return [str(table_paths)] if isinstance(table_paths, (str, Path)) else [str(p) for p in table_paths]
+
+
+def original_table(table_paths, notes=None):
+    """The table as its file(s) give it: one table as it is, several assembled (:func:`assemble_tables`)."""
+    paths = table_list(table_paths)
+    return assemble_tables(paths, notes) if len(paths) > 1 else read_table(paths[0])
+
+
 def read_dataset(image_path, labels_path, table_path, label_column, centroids_um=False, table_level=0):
     """
     Read the table and its first usable image (runs in a background thread): a generator that yields
     progress messages and returns a dict with the cleaned table and its images (ImageSource).
     A table with image_path and labels_path columns is from several images: ``image_path`` and
-    ``labels_path`` are then not used.
+    ``labels_path`` are then not used. So are several tables (``table_path`` a list): they are assembled
+    into one such table, the images of those without these columns found beside them.
     """
     notes = []
-    yield f"Reading {Path(table_path).name} ..."
-    table = read_table(table_path)
+    paths = table_list(table_path)
+    yield f"Reading {Path(paths[0]).name}" + (f" and {len(paths) - 1} more tables" if len(paths) > 1 else "") + " ..."
+    table = original_table(paths, notes)
     multi = has_path_columns(table.columns)
     table = clean_table(table, label_column, notes, IMAGE_PATH if multi else None)
     if multi:
-        sources = image_sources(table, table_path)
+        sources = image_sources(table, paths[0])
         if all(s.problem is not None for s in sources):
             raise ValueError("none of the images of the table can be read: "
                              + "; ".join(f"{s.key}: {s.problem}" for s in sources[:3]))
@@ -714,7 +700,7 @@ def read_dataset(image_path, labels_path, table_path, label_column, centroids_um
     sources[active].read(table, label_column, centroids_um, table_level)
     return {"table": table, "label_column": label_column, "sources": sources, "active": active,
             "multi": multi, "centroids_um": centroids_um, "table_level": table_level, "notes": notes,
-            "table_path": str(table_path)}
+            "table_path": paths}
 
 
 class Session:
@@ -724,7 +710,7 @@ class Session:
                  table_path=None):
         self.table, self.label_column, self.sources = table, label_column, sources
         self.multi, self.centroids_um, self.table_level = multi, centroids_um, table_level
-        self.table_path = table_path
+        self.table_paths = [] if table_path is None else table_list(table_path)  # its file(s): several assembled
         self.labels = table[label_column].to_numpy()
         self.source_of_row = np.full(len(table), -1)
         for i, source in enumerate(sources):
@@ -751,7 +737,7 @@ class Session:
     def features(self, rows):
         """Features of the labels layer for these table rows, and the label of every row (0 first) for
         the plotter: the label in the shown image, else an id that isn't in its label image."""
-        features = self.table.iloc[rows].drop(columns=list(PATH_COLUMNS) if self.multi else [])
+        features = self.table.iloc[rows].drop(columns=[c for c in TEXT_COLUMNS if c in self.table.columns])
         features = features.rename(columns={"index": "index (table)"}).reset_index(drop=True)
         if self.multi:
             features[IMAGE_INDEX] = pd.Categorical(self.source_of_row[rows] + 1)
@@ -832,6 +818,45 @@ class Session:
         self.extra.pop(column, None)
         self.own_columns.discard(column)
 
+    def own_numbers(self):
+        """``{column: values}`` of the numeric features computed by the explorer (an embedding, ...)."""
+        return {c: values for c, (values, categorical) in self.extra.items() if c in self.own_columns
+                and not categorical}
+
+    def table_with_own_numbers(self):
+        """The table with :meth:`own_numbers` as columns: what limits apply to."""
+        own = self.own_numbers()
+        return self.table.assign(**own) if own else self.table
+
+    def original_table(self):
+        """The table as its file(s) give it (every row and column, in their order): see :func:`original_table`."""
+        return original_table(self.table_paths)
+
+    def rows_in(self, original):
+        """The row of the table of every row of ``original`` (:meth:`original_table`), -1 for those it left
+        out (label 0, no image, ...): matched by label, and image with several images."""
+        keys = [self.label_column] + ([IMAGE_PATH] if self.multi else [])
+        ours = pd.DataFrame({self.label_column: self.table[self.label_column].to_numpy(float),
+                             "_row": np.arange(len(self.table))})
+        theirs = pd.DataFrame({self.label_column: pd.to_numeric(original[self.label_column], errors="coerce")})
+        if self.multi:
+            ours[IMAGE_PATH] = self.table[IMAGE_PATH].to_numpy()
+            theirs[IMAGE_PATH] = original[IMAGE_PATH].map(path_text)
+        return theirs.merge(ours, how="left", on=keys)["_row"].fillna(-1).to_numpy(int)
+
+    def in_original(self, original, columns):
+        """``columns`` (one value per row of the table) for the rows of ``original`` (:meth:`original_table`):
+        empty (NaN, False) for the rows the table left out."""
+        rows = self.rows_in(original)
+        found = rows >= 0
+        out = {}
+        for name, values in columns.items():
+            values = np.asarray(values)
+            column = np.zeros(len(original), bool) if values.dtype == bool else np.full(len(original), np.nan)
+            column[found] = values[rows[found]]
+            out[name] = column
+        return out
+
     def thumbnail(self, row, channel, field_of_view_um=0):
         """RGB views of the object of a table row (runs in a background thread)."""
         data = self.data(self.source_of_row[row])
@@ -861,9 +886,17 @@ def path_field(mode, placeholder, filter=None):
     return field
 
 
+def field_paths(field):
+    """The paths in a path field as texts (several in a field of files, mode ``"rm"``)."""
+    value = field.value
+    values = value if isinstance(value, tuple) else () if value is None else (value,)
+    return [text for text in (str(v).strip().strip('"') for v in values) if text]
+
+
 def field_path(field):
-    """The path in a path field as text ('' when empty)."""
-    return "" if field.value is None else str(field.value).strip().strip('"')
+    """The path in a path field as text ('' when empty; the first of several)."""
+    paths = field_paths(field)
+    return paths[0] if paths else ""
 
 
 class ThumbnailPopup(QFrame):
@@ -1045,7 +1078,8 @@ class ObjectsExplorer(QWidget):
     def _build_ui(self):
         self.image_field = path_field("d", "intensity .ome.zarr")
         self.labels_field = path_field("d", "labels .ome.zarr (empty: <intensity>/labels/)")
-        self.table_field = path_field("r", "features .csv", filter="*.csv *.tsv *.txt")
+        self.table_field = path_field("rm", "features .csv (or several: one table of their images)",
+                                      filter="*.csv *.tsv *.txt")
         self.label_column = QComboBox()
         self.label_column.setEditable(True)
         self.centroids_um = QCheckBox("Centroids of the table are in µm (not voxels)")
@@ -1102,10 +1136,11 @@ class ObjectsExplorer(QWidget):
         data = _form(("Intensity", self.image_field.native), ("Labels", self.labels_field.native),
                      ("Features", self.table_field.native), ("Label column", self.label_column), self.centroids_um,
                      ("Table voxels of level", self.table_level))
-        from ._explorer_analysis import FilterSection, MeasureSection  # they use the helpers of this module
+        from ._explorer_analysis import EmbedSection, FilterSection, MeasureSection  # use helpers of this module
 
         self.measure = MeasureSection(self)
         self.filter = FilterSection(self)
+        self.embed = EmbedSection(self)
         links = _form(self.zoom, self.isolate, self.show_features, self.histograms, self.hover,
                       ("Thumbnail channel", self.channel),
                       ("Thumbnail width", self.field_of_view))
@@ -1118,6 +1153,7 @@ class ObjectsExplorer(QWidget):
         layout.addWidget(self.images_section)
         layout.addWidget(make_section(make_title("Plot and viewer:"), links))
         layout.addWidget(make_section(make_title("Filter objects:"), self.filter))
+        layout.addWidget(make_section(make_title("Embed (PCA + UMAP):"), self.embed))
         layout.addStretch(1)
         self.setAcceptDrops(True)
 
@@ -1126,32 +1162,51 @@ class ObjectsExplorer(QWidget):
             event.acceptProposedAction()
 
     def dropEvent(self, event):
-        """Several files dropped on the panel: sorted by kind (table, labels, intensity)."""
+        """Several files dropped on the panel: sorted by kind (tables, labels, intensity)."""
         fields = {"table": self.table_field, "labels": self.labels_field, "image": self.image_field}
         for kind, path in sort_dropped(url.toLocalFile() for url in event.mimeData().urls()).items():
             fields[kind].value = path
         event.acceptProposedAction()
 
     def _table_changed(self, *_):
-        path = Path(field_path(self.table_field))
+        paths = field_paths(self.table_field)
         try:
-            columns = list(read_table(path, nrows=0).columns) if path.is_file() else None
+            columns = list(read_table(paths[0], nrows=0).columns) if paths and Path(paths[0]).is_file() else None
         except Exception:
             columns = None
-        self._multi_table = columns is not None and has_path_columns(columns)
-        tip = f"Not used: the table has {IMAGE_PATH} and {LABELS_PATH} columns" if self._multi_table else ""
+        several = len(paths) > 1
+        self._multi_table = several or (columns is not None and has_path_columns(columns))
+        tip = ("Not used: the images of the tables are found beside them (or in their image_path and labels_path "
+               "columns)" if several else
+               f"Not used: the table has {IMAGE_PATH} and {LABELS_PATH} columns" if self._multi_table else "")
         for field in (self.image_field, self.labels_field):
             field.enabled = not self._multi_table
             field.tooltip = tip
         if not columns:
             return
         if self._multi_table and self.session is None:
-            self.info.setText(f"A table from several images: they are read from its {IMAGE_PATH} and "
+            self.info.setText(f"{len(paths)} tables: put together as one, the image of each found beside it, or "
+                              f"read from its {IMAGE_PATH} and {LABELS_PATH} columns." if several else
+                              f"A table from several images: they are read from its {IMAGE_PATH} and "
                               f"{LABELS_PATH} columns.")
+        elif not self._multi_table and not field_path(self.image_field):
+            self._fill_image_fields(paths[0])
         current = self.label_column.currentText()
         self.label_column.clear()
         self.label_column.addItems(columns)
         self.label_column.setCurrentText(current if current in columns else guess_label_column(columns))
+
+    def _fill_image_fields(self, table_path):
+        """The intensity (and labels) OME-Zarr found beside a table of one image, in their fields."""
+        image, labels = match_images([table_path])[Path(table_path)]
+        if image is None:
+            return
+        self.image_field.value = image
+        if labels is not None and not field_path(self.labels_field):
+            self.labels_field.value = labels
+        if self.session is None:
+            self.info.setText(f"Found beside the table: {image.name}"
+                              + (f" and {labels.name}." if labels is not None else "."))
 
     def _isolate_toggled(self, on):
         if self.session is not None and self.session.layer is not None and not on:
@@ -1164,14 +1219,15 @@ class ObjectsExplorer(QWidget):
             show_warning("Give the features table")
             return
         if not self._multi_table and not field_path(self.image_field):
-            show_warning(f"Give the intensity OME-Zarr (or {IMAGE_PATH} and {LABELS_PATH} columns in the table)")
+            show_warning(f"Give the intensity OME-Zarr: none is named after the table beside it (or give "
+                         f"{IMAGE_PATH} and {LABELS_PATH} columns in the table)")
             return
         if self._loader is not None:
             return
         self.load_holder.setEnabled(False)
         self.info.setText("Loading ...")
         self._loader = create_worker(
-            read_dataset, field_path(self.image_field), field_path(self.labels_field), field_path(self.table_field),
+            read_dataset, field_path(self.image_field), field_path(self.labels_field), field_paths(self.table_field),
             self.label_column.currentText(), self.centroids_um.isChecked(), self.table_level.value(),
             _connect={"yielded": self.info.setText, "returned": self._show, "errored": self._load_failed,
                       "finished": self._load_done})
@@ -1207,6 +1263,7 @@ class ObjectsExplorer(QWidget):
         self.images_section.setVisible(s.multi)
         self._show_image(data["active"])
         self.filter.session_changed()  # the limits choose among the features of the new table
+        self.embed.session_changed()  # and so do the features to embed
 
     def _fill_image_list(self):
         s = self.session
@@ -1410,6 +1467,7 @@ class ObjectsExplorer(QWidget):
         self.session = None
         self._kept_axes = None  # a new table: its first features
         self.filter.session_changed()
+        self.embed.session_changed()
 
     # ----------------------------------------------------------------- plot <-> viewer
     def _connect_plotter(self):
