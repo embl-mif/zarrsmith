@@ -12,8 +12,12 @@ from pathlib import Path
 
 import pandas as pd
 
-from .output_path import is_zarr_store, store_stem
+from .output_path import store_stem
 
+#: Guessed label column of a table.
+LABEL_COLUMNS = ("label", "label_id", "labels", "id", "object_id", "cell_id")
+#: Columns with the time point of an object.
+TIME_COLUMNS = ("frame", "t", "timepoint", "time")
 #: Suffixes of a features table.
 TABLE_SUFFIXES = (".csv", ".tsv", ".txt")
 #: Columns of a table from several images: the intensity and labels OME-Zarr of every row,
@@ -52,9 +56,11 @@ def resolve_path(value, folder):
     return path if path.is_absolute() else Path(folder) / path
 
 
-def is_labels_name(name) -> bool:
-    """Whether a store is a label image, by its name (it has "label" in it)."""
-    return "label" in Path(str(name).rstrip("/\\")).name.lower()
+def is_number_column(values) -> bool:
+    """Whether a column of a table holds numbers (not categories or booleans)."""
+    types = pd.api.types
+    return (types.is_numeric_dtype(values) and not types.is_bool_dtype(values)
+            and not isinstance(values.dtype, pd.CategoricalDtype))
 
 
 def expand_tables(patterns, skip_suffix=None):
@@ -81,53 +87,34 @@ def _starts_with(name, prefix):
     return name == prefix or (name.startswith(prefix) and not name[len(prefix)].isalnum())
 
 
-def stores_beside(folder):
-    """The OME-Zarr stores of ``folder``: (intensity images, label images), the labels by their name."""
-    stores = sorted(p for p in Path(folder).iterdir() if p.name.lower().endswith(".zarr") and is_zarr_store(p))
-    return [p for p in stores if not is_labels_name(p)], [p for p in stores if is_labels_name(p)]
-
-
-def _named_after(name, stores):
-    """The store whose name ``name`` starts with (the longest such name), else None."""
-    found = [s for s in stores if _starts_with(name, store_stem(s))]
-    return max(found, key=lambda s: len(store_stem(s)), default=None)
-
-
-def _labels_of(image, table_name, images, labels):
-    """The label image of ``image`` among ``labels``: named after the image (``<image>_labels``, ...; with
-    several, the one the table is named after), or the only one beside the only image. None: the labels are
-    inside the image (``<image>/labels/``), or can't be told."""
-    own = [s for s in labels if _starts_with(store_stem(s), store_stem(image))]
-    if len(own) > 1:
-        own = [s for s in own if _starts_with(table_name, store_stem(s))]
-    if len(own) == 1:
-        return own[0]
-    if not own and len(labels) == 1 and len(images) == 1 and not (image / "labels").is_dir():
-        return labels[0]
-    return None
-
-
 def match_images(table_paths):
     """``{table: (intensity OME-Zarr or None, labels OME-Zarr or None)}`` for tables of one image each, found
-    beside them: the image the table is named after (``B3_F1.ome.zarr`` for ``B3_F1_features.csv``), or the
-    only image of a folder holding only this table; its labels by :func:`_labels_of` (None: inside it)."""
+    beside them (:func:`zarrsmith.utils.hcs.collect_stores`: label stores by their metadata, each belonging to
+    the image it is named after). A table's image is the one it is named after (``B3_F1.ome.zarr`` for
+    ``B3_F1_features.csv``: the longest such name), or the only image of a folder holding only this table.
+    Its labels: the only label store of the image, or of several the one the table is named after; None:
+    the labels inside the image."""
+    from .hcs import collect_stores
+
     folders = {}
     for path in map(Path, table_paths):
         folders.setdefault(path.parent, []).append(path)
     matches = {}
     for folder, tables in folders.items():
-        images, labels = stores_beside(folder) if folder.is_dir() else ([], [])
+        try:
+            images, labels = collect_stores([folder])
+        except FileNotFoundError:  # no folder, or no store in it
+            images, labels = [], {}
         for table in tables:
-            image = _named_after(table.stem, images)
+            named = [s for s in images if _starts_with(table.stem, store_stem(s))]
+            image = max(named, key=lambda s: len(store_stem(s)), default=None)
             if image is None and len(images) == 1 and len(tables) == 1:
                 image = images[0]
-            matches[table] = (image, None if image is None else _labels_of(image, table.stem, images, labels))
+            own = list(labels.get(image, {}).values())
+            if len(own) > 1:
+                own = [s for s in own if _starts_with(table.stem, store_stem(s))]
+            matches[table] = (image, own[0] if len(own) == 1 else None)
     return matches
-
-
-def _absolute(value, folder):
-    path = resolve_path(value, folder)
-    return "" if path is None else path.as_posix()
 
 
 def assemble_tables(table_paths, notes=None):
@@ -142,8 +129,9 @@ def assemble_tables(table_paths, notes=None):
     for path, table in tables.items():
         table = table.copy()
         if has_path_columns(table.columns):
-            for column in PATH_COLUMNS:
-                table[column] = [_absolute(v, path.parent) for v in table[column]]
+            for column in PATH_COLUMNS:  # absolute, as those found
+                table[column] = ["" if (p := resolve_path(v, path.parent)) is None else p.as_posix()
+                                 for v in table[column]]
         else:
             image, labels = matches[path]
             if image is None:  # listed with the image it would be, not found

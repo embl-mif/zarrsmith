@@ -17,6 +17,7 @@ The `zarrsmith` commands, grouped by the stage of a pipeline they belong to (`za
 | | `zarrsmith mask` | zero one channel outside the objects of a label image, and add it as a new channel |
 | | `zarrsmith measure` | regionprops of every label against the channels of an image, to a CSV |
 | | `zarrsmith filter-labels` | keep the labels whose measurements are within limits, renumbered 1..N |
+| | `zarrsmith embed` | PCA + UMAP of features tables, each on its own or all of them in one space |
 | Share an OME-Zarr | `zarrsmith plate` | arrange the fields fused from a plate (Opera) into one OME-Zarr plate, or one OME-Zarr well per store |
 | | `zarrsmith zip` | pack an OME-Zarr into one zipped OME-Zarr file (`.ozx`, RFC-9) |
 | | `zarrsmith bioimage-archive-zip` | pack an OME-Zarr into the `.ome.zarr.zip` the BioImage Archive asks submitters for |
@@ -389,7 +390,7 @@ The storage, performance and run options of `fuse` apply too (`--help-all`). Lab
 
 ## Segment and measure
 
-These commands derive images and tables from an OME-Zarr image, keeping its pyramid level for level, so their outputs line up with it and with each other. An output is written in the format of its input (`-zf` changes it) and is not replaced without `--overwrite`.
+These commands derive images and tables from an OME-Zarr image, keeping its pyramid level for level, so their outputs line up with it and with each other, and embed the objects of the tables. An output is written in the format of its input (`-zf` changes it) and is not replaced without `--overwrite`.
 
 ```console
 zarrsmith project -i stack.ome.zarr -z mip.ome.zarr                              # max over z, every level
@@ -398,6 +399,7 @@ zarrsmith measure -i mip.ome.zarr -l nuclei.ome.zarr -oc features.csv
 zarrsmith filter-labels -l nuclei.ome.zarr -tb features.csv -z kept.ome.zarr -oc kept.csv --min_area 50 \
     --filters "solidity:0.8:"
 zarrsmith mask -i mip.ome.zarr -l kept.ome.zarr -c DAPI -z mip_clean.ome.zarr    # adds DAPI_clean
+zarrsmith embed -i features.csv                                                  # -> features_umap.csv
 ```
 
 | Command | Options | Default |
@@ -407,6 +409,7 @@ zarrsmith mask -i mip.ome.zarr -l kept.ome.zarr -c DAPI -z mip_clean.ome.zarr   
 | `mask` | `-l`, `--labels` (same pyramid as the image; a level rounded differently is cropped or padded); `-c`, `--channel` (not needed for one channel; an image without a channel axis gets one, holding the image and the masked copy); `--suffix` of the new channel's name; `--masked_only` writes only the masked channel | `_clean`, every channel plus the masked one |
 | `measure` | `-l`, `--labels`; `-oc`, `--output_csv`; `-ch`, `--channels` (indices or names); `-lv`/`-llv` the levels of the image and of the labels; `--properties` / `--intensity_properties` extra regionprops properties; `--dataset_id` a first column | every channel, level 0 |
 | `filter-labels` | `-l`, `--labels`; `-tb`, `--table` (a CSV with a `label` column, and `timepoint` for labels with a `t` axis); `-z` and `-oc` the filtered labels and the kept rows (with `original_label`); `--min_area`/`--max_area`; `--filters "property:min:max;..."` on any column; `--keep_ids` keeps the ids instead of renumbering | renumbered 1..N per timepoint |
+| `embed` | `-i`, `--input_path` tables or glob patterns; `--joint` one embedding of all of them; `-oc`, `--output_csv` (one table, or with `--joint` one table of all the objects); `--output_dir`, `--suffix`; `--features`, `--exclude`, `--log`, `--no_log` (names or patterns); `--min_area`, `--max_area_quantile`, `--min_z_slices`; `--clip`; `--pca_variance` or `--pca_components` or `--no_pca`; `--n_neighbors`, `--min_dist`, `--n_components`, `--metric`, `--random_state` (and with `--help-all` `--spread`, `--n_epochs`, `--learning_rate`, `--init`, `--densmap`, `--n_jobs`, `--no_low_memory`) | one embedding per table, `<table>_umap.csv` beside it; objects with an area under 100 or above its 0.995 quantile, or under 3 z-slices, left out; clip 10; PCA to 99% of the variance; 15 neighbours, min dist 0.01, spread 2, 2 dimensions, euclidean, not reproducible |
 
 `threshold` computes the Otsu value over the whole level, chunk by chunk, so the image is never in memory at once (the value is the one `skimage.filters.threshold_otsu` gives for the whole level); only the labelling holds `--level` in memory. A coarser `--otsu_level` gives nearly the same value faster. With `--roi`, only the region is read and labelled, with the threshold of the whole image, so it is segmented as the whole image would be (objects are cut at its border); the output is the region, placed at its position, with the pyramid of the image from `--level` on. Every output records what was done in its [provenance](#provenance), as the `result` of its threshold step: the method, channel, levels, factor, the threshold per timepoint, the region and the number of objects.
 
@@ -416,6 +419,27 @@ zarrsmith threshold -i big.ome.zarr -z test.ome.zarr -c DAPI --otsu_level 3 -roi
 ```
 
 `measure` writes one row per label (and timepoint): `label`, `area`, `bbox-*`, `centroid-*`, `solidity`, `extent` (2D also `perimeter`, `orientation`, `eccentricity`, axis lengths and `form_factor`), and per channel `mean_intensity`, `min_intensity`, `max_intensity` as `<property>_ch<i>_<name>`. A `t` of 1 on the image alone is dropped.
+
+### Embed the objects (PCA + UMAP)
+
+`embed` places the objects of features tables (one row per object, e.g. from `measure`) in a PCA and a UMAP space, so that objects that look alike sit together. It does what the Embed section of the [Objects Explorer](napari-plugin.md#embed-pca--umap) does, with the same settings (the section gives its command, to copy).
+
+```console
+zarrsmith embed -i B3_F1_features.csv                                    # -> B3_F1_features_umap.csv
+zarrsmith embed -i "results/*_features.csv"                              # one UMAP per table
+zarrsmith embed -i "results/*_features.csv" --joint                      # one UMAP space for all the tables
+zarrsmith embed -i "results/**/*_features.csv" --joint -oc all_umap.csv \
+    --exclude "*_ch2_*" --n_neighbors 50 --min_dist 0.05 --random_state 0
+```
+
+1. **Features.** By default the shape (`area`, `solidity`, `extent`, `bg_area`, and for 2D tables `perimeter`, `eccentricity`, the axis lengths and `form_factor`) and, per channel, the `mean`, `std`, `cv`, `p25`, `p75`, `sbr` and `snr` intensity (`<statistic>_intensity_<channel>`), plus `bgsub_mean_intensity_<channel>` (the mean minus `bg_median_intensity_<channel>`) where the table has a background. The channels are found from the `mean_intensity_<channel>` columns, so tables with any number of channels work. Ids, positions (`centroid*`, `bbox-*`), time, paths and the outputs of an earlier run are never features. `--features` chooses others, `--exclude` leaves some out: names or patterns such as `"*_ch1_*"`.
+2. **Objects left out**: those with a feature that is not a number, an `area` under `--min_area` or above its `--max_area_quantile` (likely merges), or fewer than `--min_z_slices` z-slices (3D tables, from the `bbox-*` columns).
+3. **Scaling.** The skewed features (sizes, and the mean, std, p25, p75, median, min and max intensities) are taken as signed `log1p` (`--log`, `--no_log` change which), then every feature is robust-scaled (median and interquartile range) and clipped to ±`--clip`.
+4. **PCA** keeps the components explaining `--pca_variance` of the variance (or `--pca_components`, or none with `--no_pca`), and **UMAP** embeds their scores in `--n_components` dimensions.
+
+Each table is embedded on its own, unless `--joint` embeds the objects of all of them together, in one space, to compare them. The output is the table with all its columns unchanged, plus `umap_included` (True for the objects embedded), `PC1`..`PCk` and `UMAP1`..`UMAPn` (empty for the objects left out), written to `<table>_umap.csv` beside it (`--output_dir`, `--suffix` change where), with what was done in `<table>_umap.json`: the features, the settings, the objects left out, the variance kept and the versions. With `--joint`, `-oc` writes instead one table of all the objects, with `source_table` and the `image_path` and `labels_path` of their images, found beside the tables as the Objects Explorer finds them: the Explorer loads it as a [table from several images](napari-plugin.md#a-table-from-several-images). Tables named like an output (`*_umap.csv`) are not inputs, an input is never replaced, and an existing output only with `--overwrite` (without it, that table is skipped; with `--joint`, nothing is written).
+
+`--random_state` makes the embedding reproducible, at the cost of running UMAP on one thread. `embed` needs scikit-learn and umap-learn, which come with `pip install zarrsmith[napari]`; the first run compiles UMAP (up to a minute).
 
 ## Remote inputs
 

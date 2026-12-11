@@ -6,10 +6,14 @@ Three things are loaded (dropped on their field, all at once anywhere on the pan
 * the labels OME-Zarr (optional: else the first group in ``<intensity>.ome.zarr/labels/``),
 * a CSV with one row per object: a label column and any features.
 
+A CSV alone finds its intensity (and labels) OME-Zarr beside it, when the intensity field is empty.
+
 A table from several images has two more columns, ``image_path`` and ``labels_path``: the intensity and
-labels OME-Zarr of the image of every row, relative to the folder of the table. The intensity and labels
-fields are then not used: the panel lists the images of the table, the plot shows the objects of the
-ticked ones, and the viewer shows one image at a time (the one of the last clicked object).
+labels OME-Zarr of the image of every row, relative to the folder of the table (an empty labels_path: the
+labels inside the image). Several CSVs given together are put together into such a table, each with the
+image found beside it. The intensity and labels fields are then not used: the panel lists the images of
+the table, the plot shows the objects of the ticked ones, and the viewer shows one image at a time (the
+one of the last clicked object).
 
 The features are plotted by napari-clusters-plotter, under the panel, with everything it can do
 (x / y features, colour of the plot and the labels by any feature, selections to make clusters,
@@ -63,8 +67,8 @@ import zarrsmith.microscope_manager as mm
 from zarrsmith.microscope_manager.zarr_manager import ZarrDataset
 from zarrsmith.utils.output_path import store_stem
 from zarrsmith.utils.feature_tables import (
-    IMAGE_PATH, LABELS_PATH, PATH_COLUMNS, SOURCE_TABLE, TABLE_SUFFIXES, assemble_tables, has_path_columns,
-    is_labels_name, match_images, path_text, read_table, resolve_path,
+    IMAGE_PATH, LABEL_COLUMNS, LABELS_PATH, PATH_COLUMNS, SOURCE_TABLE, TABLE_SUFFIXES, TIME_COLUMNS,
+    assemble_tables, has_path_columns, is_number_column, match_images, path_text, read_table, resolve_path,
 )
 from zarrsmith.utils.visualize import add_layers, channel_names, layer_geometry
 from ._dataset_helpers import dataset_axes, spatial_axes
@@ -81,12 +85,8 @@ except ImportError as error:  # the widget then says how to install it
 else:
     _PLOTTER_IMPORT_ERROR = None
 
-#: Guessed label column of the table.
-LABEL_COLUMNS = ("label", "label_id", "labels", "id", "object_id", "cell_id")
 #: Columns with the size of an object (voxels).
 SIZE_COLUMNS = ("area", "volume", "num_pixels", "n_voxels", "voxels", "size")
-#: Columns with the time point of an object.
-TIME_COLUMNS = ("frame", "t", "timepoint", "time")
 #: Text columns of a table kept as they are (not made categories): the paths of its images, its source.
 TEXT_COLUMNS = (*PATH_COLUMNS, SOURCE_TABLE)
 #: Feature added for a table from several images: the image of every object (1, 2, ... as in the panel).
@@ -557,7 +557,7 @@ def sort_dropped(paths):
     for path in paths:
         if Path(path).suffix.lower() in TABLE_SUFFIXES:
             out.setdefault("table", []).append(str(path))
-        elif is_labels_name(path):
+        elif "label" in Path(path).name.lower():
             out["labels"] = str(path)
         else:
             out["image"] = str(path)
@@ -766,10 +766,7 @@ class Session:
                 or len(features) != len(self.feature_rows)):
             return None
         values = features[column]
-        if (isinstance(values.dtype, pd.CategoricalDtype) or pd.api.types.is_bool_dtype(values)
-                or not pd.api.types.is_numeric_dtype(values)):
-            return None
-        return values.to_numpy(float)
+        return values.to_numpy(float) if is_number_column(values) else None
 
     def histogram(self, column):
         """Histogram (:func:`histogram_counts`) of a numeric feature over the plotted objects, else None.
@@ -832,9 +829,10 @@ class Session:
         """The table as its file(s) give it (every row and column, in their order): see :func:`original_table`."""
         return original_table(self.table_paths)
 
-    def rows_in(self, original):
-        """The row of the table of every row of ``original`` (:meth:`original_table`), -1 for those it left
-        out (label 0, no image, ...): matched by label, and image with several images."""
+    def in_original(self, original, columns):
+        """``columns`` (one value per row of the table) for the rows of ``original`` (:meth:`original_table`),
+        matched by label (and image, with several images): empty (NaN, False) for the rows the table left out
+        (label 0, no image, ...)."""
         keys = [self.label_column] + ([IMAGE_PATH] if self.multi else [])
         ours = pd.DataFrame({self.label_column: self.table[self.label_column].to_numpy(float),
                              "_row": np.arange(len(self.table))})
@@ -842,12 +840,7 @@ class Session:
         if self.multi:
             ours[IMAGE_PATH] = self.table[IMAGE_PATH].to_numpy()
             theirs[IMAGE_PATH] = original[IMAGE_PATH].map(path_text)
-        return theirs.merge(ours, how="left", on=keys)["_row"].fillna(-1).to_numpy(int)
-
-    def in_original(self, original, columns):
-        """``columns`` (one value per row of the table) for the rows of ``original`` (:meth:`original_table`):
-        empty (NaN, False) for the rows the table left out."""
-        rows = self.rows_in(original)
+        rows = theirs.merge(ours, how="left", on=keys)["_row"].fillna(-1).to_numpy(int)
         found = rows >= 0
         out = {}
         for name, values in columns.items():

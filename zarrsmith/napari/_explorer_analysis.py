@@ -17,6 +17,7 @@ They run the same code as the command line (``zarrsmith measure``, ``zarrsmith f
 from __future__ import annotations
 
 import fnmatch
+import shlex
 import traceback
 from functools import partial
 from pathlib import Path
@@ -34,8 +35,9 @@ from qtpy.QtWidgets import (
 import zarrsmith.microscope_manager as mm
 from zarrsmith.utils.embed import (
     INCLUDED, OUTPUT_COLUMN, UMAP, EmbedSettings, candidate_features, combined_output_path, embed, feature_options,
-    is_default_feature, is_log_feature, is_number_column, output_path, settings_path, with_columns, write_table,
+    is_default_feature, is_log_feature, output_path, settings_path, with_columns, write_table,
 )
+from zarrsmith.utils.feature_tables import is_number_column
 from zarrsmith.utils.labels import filter_labels, format_limits, limits_mask
 from zarrsmith.utils.measure import measure_labels
 from zarrsmith.utils.output_path import store_stem
@@ -107,12 +109,6 @@ def save_embedding(session, embedding, settings, output):
     write_table(with_columns(original, session.in_original(original, embedding.columns)), output,
                 embedding.record(settings, session.table_paths))
     return str(output), len(original)
-
-
-def _quoted(text):
-    """A word of a command, quoted when the shell would split or expand it."""
-    text = str(text)
-    return f'"{text}"' if not text or any(c in text for c in " ;&()*?[]$") else text
 
 
 def _line(*items):
@@ -708,7 +704,7 @@ class EmbedSection(QWidget):
             words += ["-oc", output]
         words += feature_options(self._candidates, *self.chosen())
         words += self.settings().command_options()
-        return " ".join(map(_quoted, words))
+        return shlex.join(words)
 
     def update_command(self):
         self.command.setText(self.command_text())

@@ -51,8 +51,8 @@ def test_features_offered_chosen_and_taken_as_log():
         em.choose_features(table, features=["nope"])
     derived = em.feature_matrix(table, ["bgsub_mean_intensity_ch0_A"])
     assert derived.iloc[3, 0] == pytest.approx(table["mean_intensity_ch0_A"][3] - 50)
-    # earlier outputs and the explorer's own columns are never features
-    assert em.candidate_features(table.assign(PC1=1.0, UMAP2=1.0, umap_included=True, kept=1), {"label"})[-1] == \
+    # earlier outputs and the time are never features
+    assert em.candidate_features(table.assign(PC1=1.0, UMAP2=1.0, umap_included=True, frame=0), {"label"})[-1] == \
         "max_intensity_ch0_A"
 
 
@@ -102,9 +102,12 @@ def test_embedding_leaves_objects_out_and_fills_their_rows_with_nan(fake_umap):
     assert list(second.columns[:len(table.columns)]) == list(table.columns)
 
 
-def _store(path):
-    path.mkdir(parents=True)
-    (path / "zarr.json").write_text("{}")
+def _store(path, labels=False):
+    """A minimal OME-Zarr image (or label image) group."""
+    import zarr
+
+    group = zarr.open_group(str(path), mode="w", zarr_format=3)
+    group.attrs["ome"] = {"multiscales": [{}], **({"image-label": {}} if labels else {})}
     return path
 
 
@@ -112,21 +115,22 @@ def test_images_found_beside_the_tables(tmp_path):
     a = tmp_path / "plate"
     _store(a / "B3_F1.ome.zarr")
     _store(a / "B3_F10.ome.zarr")
-    _store(a / "B3_F1_labels.ome.zarr")
-    _store(a / "B3_F10_nuclei_labels.zarr")
-    _store(a / "B3_F10_cells_labels.zarr")
-    (a / "B3_F1.ome.zarr" / "labels").mkdir()
+    _store(a / "B3_F1_labels.ome.zarr", labels=True)
+    _store(a / "B3_F10_nuclei.zarr", labels=True)  # labels by their metadata, not their name
+    _store(a / "B3_F10_cells.zarr", labels=True)
     b = tmp_path / "single"
     _store(b / "cells.ome.zarr")
-    _store(b / "seg_labels.ome.zarr")
-    matches = ft.match_images([a / "B3_F1_features.csv", a / "B3_F10_cells_labels_features.csv",
+    _store(b / "seg_labels.ome.zarr", labels=True)
+    matches = ft.match_images([a / "B3_F1_features.csv", a / "B3_F10_cells_features.csv",
                                a / "B3_F2_features.csv", b / "features.csv"])
     assert matches[a / "B3_F1_features.csv"] == (a / "B3_F1.ome.zarr", a / "B3_F1_labels.ome.zarr")
-    assert matches[a / "B3_F10_cells_labels_features.csv"] == (a / "B3_F10.ome.zarr", a / "B3_F10_cells_labels.zarr")
+    assert matches[a / "B3_F10_cells_features.csv"] == (a / "B3_F10.ome.zarr", a / "B3_F10_cells.zarr")
     assert matches[a / "B3_F2_features.csv"] == (None, None)  # B3_F1 is not B3_F2's image
-    assert matches[b / "features.csv"] == (b / "cells.ome.zarr", b / "seg_labels.ome.zarr")  # the only ones
+    # the only image beside the only table; labels not named after it: those inside the image
+    assert matches[b / "features.csv"] == (b / "cells.ome.zarr", None)
     # two tables beside one image: not the image of both
     assert ft.match_images([b / "x.csv", b / "y.csv"])[b / "x.csv"] == (None, None)
+    assert ft.match_images([tmp_path / "nowhere" / "t.csv"])[tmp_path / "nowhere" / "t.csv"] == (None, None)
 
 
 def test_tables_assembled_with_their_images(tmp_path):

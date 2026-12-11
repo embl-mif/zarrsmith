@@ -27,6 +27,8 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+from .feature_tables import LABEL_COLUMNS, PATH_COLUMNS, SOURCE_TABLE, TIME_COLUMNS, is_number_column
+
 #: Shape features embedded by default, and those of them (and other sizes) taken as log.
 SHAPE_FEATURES = ("area", "solidity", "extent", "bg_area", "perimeter", "eccentricity", "major_axis_length",
                   "minor_axis_length", "form_factor")
@@ -39,11 +41,11 @@ BGSUB = "bgsub_"
 #: Columns added: the objects embedded, the PCA scores and the UMAP coordinates.
 INCLUDED, PC, UMAP = "umap_included", "PC", "UMAP"
 OUTPUT_COLUMN = re.compile(rf"^({INCLUDED}|{PC}\d+|{UMAP}\d+)$")
-#: Columns that are never features: ids, positions, time, paths, the filter's kept and earlier outputs.
+#: Columns that are never features: ids, positions, time, paths and earlier outputs.
 NOT_FEATURES = re.compile(
-    r"^(index|index \(table\)|label|label_id|labels|id|object_id|cell_id|original_label|dataset_id|frame|t|"
-    r"timepoint|time|image_index|image_path|labels_path|source_table|kept)$|centroid|^bbox|"
-    rf"^({INCLUDED}|{PC}\d+|{UMAP}\d+)$", re.IGNORECASE)
+    "^({})$".format("|".join(map(re.escape, ("index", "original_label", "dataset_id", *LABEL_COLUMNS, *TIME_COLUMNS,
+                                             *PATH_COLUMNS, SOURCE_TABLE))))
+    + rf"|centroid|^bbox|^({INCLUDED}|{PC}\d+|{UMAP}\d+)$", re.IGNORECASE)
 
 
 @dataclass
@@ -92,13 +94,6 @@ class EmbedSettings:
 # ---------------------------------------------------------------------------
 # features
 # ---------------------------------------------------------------------------
-
-def is_number_column(values) -> bool:
-    """Whether a column of a table holds numbers (not categories or booleans)."""
-    types = pd.api.types
-    return (types.is_numeric_dtype(values) and not types.is_bool_dtype(values)
-            and not isinstance(values.dtype, pd.CategoricalDtype))
-
 
 def derived_features(columns):
     """``{bgsub_mean_intensity_<channel>: (mean column, bg_median column)}`` of the channels that have both."""
