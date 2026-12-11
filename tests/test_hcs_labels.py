@@ -90,6 +90,17 @@ def test_nested_labels(results):
     assert "/A/01/0/labels/mask" in checked and "/B/01/0/labels/labels" in checked
 
 
+def test_nested_labels_keep_their_metadata_order(results, monkeypatch):
+    """The order of labels/ in the metadata, whatever order the filesystem lists the groups in."""
+    from zarrsmith.utils import remote
+
+    [plate] = hcs.arrange_fields([results], results.parent / "expt.ome.zarr", labels="nested")
+    field = zarr.open_group(str(plate / "A" / "01" / "0"), mode="r")
+    listed = remote.group_names
+    monkeypatch.setattr(remote, "group_names", lambda group: list(reversed(sorted(listed(group)))))
+    assert hcs.nested_label_names(field) == ["labels", "mask"]
+
+
 def test_nested_name_clash_refused(results, tmp_path):
     [plate] = hcs.arrange_fields([results], tmp_path / "first.ome.zarr", labels="nested")
     # a field that already holds labels named "labels", next to a label store with that suffix
