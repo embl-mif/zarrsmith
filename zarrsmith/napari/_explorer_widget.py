@@ -38,6 +38,7 @@ from __future__ import annotations
 import threading
 import traceback
 import warnings
+import weakref
 from collections import OrderedDict
 from pathlib import Path
 
@@ -143,25 +144,61 @@ def _patch_plotter():
       the table), nor that a categorical colour (an image, a cluster) uses a categorical colormap.
     * biaplotter shows a highlighted (clicked) point bigger, with a magenta edge: every point is drawn
       again, slow with many points. A scatter plot with ``zarrsmith_marked`` keeps the highlight (which
-      point is clicked) without drawing it: the explorer marks the point itself, drawn alone.
+      point is clicked) without drawing it: the explorer marks the point itself, drawn alone. An alpha that is
+      the same for every point is given to matplotlib once: biaplotter gives one per point, and every
+      change of colour of the plot then converts the edge colour once per point.
+    * Colouring the labels by the plot: napari checks the colour of every label one by one, and the plotter
+      then draws the layer a second time (seconds for tens of thousands of objects). The labels layer of
+      the explorer takes the colours as they are, drawn once.
+    * The plotter makes a copy of the features of its layers every time it asks which columns are
+      categories: once per column when the layer is selected (minutes for a big table), several times
+      per redraw. A plotter with ``zarrsmith_one_layer`` reads them from the column types of its layer.
     """
     if getattr(ncp_utilities, "_zarrsmith_patched", False):
         return
     unique_values = ncp_utilities._get_unique_values
     default_size = Scatter.default_size.fget
     highlight_data = Scatter._highlight_data
+    set_scatter_alpha = Scatter.alpha.fset
     set_layer_color = PlotterWidget._set_layer_color
     overlay_colormap = Artist.overlay_colormap
+    get_features = PlotterWidget._get_features
+    categorical_columns = PlotterWidget.categorical_columns.fget
+    colormap_class = _unchecked_colormap_class()
 
     def labels_of_features(layer):
         ids = layer.metadata.get(LABEL_IDS_KEY)
         return ids if ids is not None else unique_values(layer)
 
     def set_layer_color_quietly(self, layer, colors):
+        if LABEL_IDS_KEY in layer.metadata and _set_label_colors(layer, colors, colormap_class):
+            return
         with warnings.catch_warnings():
             if LABEL_IDS_KEY in layer.metadata:
                 warnings.filterwarnings("ignore", "color_dict did not provide a default color")
             set_layer_color(self, layer, colors)
+
+    def only_layer(self):
+        return self.layers[0] if getattr(self, "zarrsmith_one_layer", False) and len(self.layers) == 1 else None
+
+    def features_of_one_layer(self):  # the plotter's, without its copies of the table
+        layer = only_layer(self)
+        if layer is None:
+            return get_features(self)
+        features = layer.features[self.common_columns]
+        features["layer"] = layer.name
+        features["layer"] = features["layer"].astype("category")
+        if "MANUAL_CLUSTER_ID" in features.columns:
+            features["MANUAL_CLUSTER_ID"] = features["MANUAL_CLUSTER_ID"].astype("category")
+        return features.reset_index(drop=True)
+
+    def categorical_columns_of_one_layer(self):  # the categories of _get_features, from the column types
+        layer = only_layer(self)
+        if layer is None:
+            return categorical_columns(self)
+        types = layer.features.dtypes
+        return pd.Index([c for c in self.common_columns if c != "layer" and (
+            c == "MANUAL_CLUSTER_ID" or isinstance(types[c], pd.CategoricalDtype))] + ["layer"])
 
     def set_overlay_colormap_quietly(self, value):
         with warnings.catch_warnings():
@@ -172,12 +209,74 @@ def _patch_plotter():
         if not getattr(self, "zarrsmith_marked", False):
             highlight_data(self, mask)
 
+    def set_alpha(self, value):  # one alpha for every point: given to matplotlib once, not per point
+        values = np.asarray(value, float)
+        if not (getattr(self, "zarrsmith_marked", False) and values.size and (values == values.flat[0]).all()):
+            set_scatter_alpha(self, value)
+            return
+        self._alpha = value
+        if "scatter" in self._mpl_artists:
+            self._mpl_artists["scatter"].set_alpha(float(values.flat[0]))
+        self.draw()
+
     ncp_utilities._get_unique_values = labels_of_features
     Scatter._highlight_data = highlight_unless_marked
+    Scatter.alpha = Scatter.alpha.setter(set_alpha)
     Scatter.default_size = property(lambda self: max(getattr(self, "zarrsmith_min_size", 0), default_size(self)))
     PlotterWidget._set_layer_color = set_layer_color_quietly
+    PlotterWidget._get_features = features_of_one_layer
+    PlotterWidget.categorical_columns = property(categorical_columns_of_one_layer)
     Artist.overlay_colormap = overlay_colormap.setter(set_overlay_colormap_quietly)
     ncp_utilities._zarrsmith_patched = True
+
+
+def _unchecked_colormap_class():
+    """A napari DirectLabelColormap that takes its colours as given (RGBA float32 arrays in 0-1) instead of checking
+    them one by one; napari's own if that can't be made (another napari)."""
+    from napari.utils import DirectLabelColormap
+
+    try:
+        from pydantic import field_validator
+
+        class UncheckedColormap(DirectLabelColormap):
+            @field_validator("color_dict", mode="before")
+            @classmethod
+            def _validate_color_dict(cls, value, info):
+                return value
+    except Exception:
+        return DirectLabelColormap
+    return UncheckedColormap
+
+
+#: Labels layer -> (its colormap, ids, colours) as last coloured by _set_label_colors.
+_LABEL_COLORS = weakref.WeakKeyDictionary()
+
+
+def _set_label_colors(layer, colors, colormap_class):
+    """Colour the explorer's labels layer as the plotter does: the label of row i of the features
+    (``LABEL_IDS_KEY``, 0 first) gets colour i - 1, 0 is transparent. Drawn once (by the new colormap), and
+    not again when the layer already has these colours.
+    False, with nothing done, for colours that aren't RGBA in 0-1 (the plotter then colours the layer)."""
+    colors = np.asarray(colors)
+    if (colors.ndim != 2 or colors.shape[1] != 4 or colors.dtype.kind != "f"
+            or (colors.size and not (np.nanmin(colors) >= 0 and np.nanmax(colors) <= 1))):
+        return False
+    ids = np.asarray(layer.metadata[LABEL_IDS_KEY])
+    last = _LABEL_COLORS.get(layer)
+    if (last is not None and last[0] is layer.colormap and np.array_equal(last[1], ids)
+            and np.array_equal(last[2], colors, equal_nan=True)):
+        return True  # already coloured so (another x or y feature)
+    transparent = np.zeros(4, np.float32)
+    color_dict = dict(zip(ids.tolist(), np.concatenate([transparent[None], colors.astype(np.float32)])))
+    color_dict.setdefault(0, transparent)
+    color_dict[None] = transparent  # labels without a row: not shown
+    layer.events.selected_label.block()
+    try:
+        layer.colormap = colormap_class(color_dict=color_dict)
+    finally:
+        layer.events.selected_label.unblock()
+    _LABEL_COLORS[layer] = (layer.colormap, ids.copy(), colors.copy())
+    return True
 
 
 # ---------------------------------------------------------------------------
@@ -907,6 +1006,8 @@ class ObjectsExplorer(QWidget):
         self._marker, self._marked_row = [], None  # marker in the plot (matplotlib artists): hovered, else selected
         self._background = None  # the plot drawn without the marker, for redrawing the marker alone
         self._plot_press = None  # where the mouse was pressed in the plot
+        self._kept_axes = None  # x, y and hue features of the plot while the plotter has no layer
+        self._replotting = False  # True while the plotter redraws the plot
         self.popup = ThumbnailPopup(self)
         self.features_window = FeaturesWindow(self)
         self._hover_timer = QTimer(self)
@@ -1188,7 +1289,7 @@ class ObjectsExplorer(QWidget):
         s = self.session
         data = s.data(index)
         first = s.layer is None
-        axes = None if first else (self.plotter.x_axis, self.plotter.y_axis, self.plotter.hue_axis)
+        axes = None if first else self._plot_axes()
         for layer in s.image_layers:
             if layer in self.viewer.layers:
                 self.viewer.layers.remove(layer)
@@ -1252,16 +1353,25 @@ class ObjectsExplorer(QWidget):
             self._set_plot_features(numeric[0], numeric[min(1, len(numeric) - 1)], hue)
 
     def _set_plot_features(self, x, y, hue):
+        """Plot these features (those the plot has), redrawn once; not redrawn when it already shows them."""
         boxes = self.plotter.control_widget
+        changed = False
         for box, column in ((boxes.x_axis_box, x), (boxes.y_axis_box, y)):
-            if box.findText(column) >= 0:
+            if box.findText(column) >= 0 and box.currentText() != column:
                 box.blockSignals(True)
                 box.setCurrentText(column)
                 box.blockSignals(False)
-        if boxes.hue_box.currentText() == hue or boxes.hue_box.findText(hue) < 0:
+                changed = True
+        if boxes.hue_box.currentText() != hue and boxes.hue_box.findText(hue) >= 0:
+            boxes.hue_box.setCurrentText(hue)  # redraws the plot
+        elif changed:
             self.plotter.plot_needs_update.emit()
-        else:
-            boxes.hue_box.setCurrentText(hue)
+
+    def _plot_axes(self):
+        """(x, y, hue) features of the plot; while the plotter has no layer (another layer is selected), those
+        it will show again."""
+        axes = (self.plotter.x_axis, self.plotter.y_axis, self.plotter.hue_axis)
+        return axes if any(axes) or self._kept_axes is None else self._kept_axes
 
     def _clear(self):
         self._hide_popup()
@@ -1276,13 +1386,43 @@ class ObjectsExplorer(QWidget):
                 if layer is not None and layer in self.viewer.layers:
                     self.viewer.layers.remove(layer)
         self.session = None
+        self._kept_axes = None  # a new table: its first features
         self.filter.session_changed()
 
     # ----------------------------------------------------------------- plot <-> viewer
     def _connect_plotter(self):
-        canvas = self.plotter.plotting_widget
+        canvas, plotter = self.plotter.plotting_widget, self.plotter
         canvas.artists["SCATTER"].zarrsmith_min_size = MIN_POINT_SIZE
         canvas.artists["SCATTER"].zarrsmith_marked = True  # a click only redraws our marker
+        plotter.zarrsmith_one_layer = True  # categorical columns from the column types (see _patch_plotter)
+        # another layer selected (an image): the plotter empties its x, y and hue boxes, then fills them with
+        # its first features when the labels are selected again. They are kept, and shown again.
+        clean_up, update_features = plotter._clean_up, plotter._update_feature_selection
+
+        def clean_up_keeping_axes():
+            axes = (plotter.x_axis, plotter.y_axis, plotter.hue_axis)
+            if any(axes):
+                self._kept_axes = axes
+            clean_up()
+
+        def update_features_keeping_axes(event=None):
+            boxes = [plotter._selectors[axis] for axis in ("x", "y", "hue")]
+            if self._kept_axes is not None and not any(box.count() for box in boxes):
+                for box, column in zip(boxes, self._kept_axes):  # the plotter keeps the current ones it has
+                    box.blockSignals(True)
+                    box.addItem(column)
+                    box.setCurrentText(column)
+                    box.blockSignals(False)
+            self._kept_axes = None
+            update_features(event)
+
+        plotter._clean_up = clean_up_keeping_axes
+        plotter._update_feature_selection = update_features_keeping_axes
+        # every redraw shows the colour overlay, which colours the layer, then colours it again: once is enough
+        plotter.plot_needs_update.disconnect(plotter._replot)
+        plotter.plot_needs_update.connect(self._replot)
+        canvas.show_color_overlay_signal.disconnect(plotter._on_show_plot_overlay)
+        canvas.show_color_overlay_signal.connect(self._on_color_overlay)
         # click on a point: our jump (the plotter's own takes the row number as label and reads the whole image)
         canvas.artists["SCATTER"].highlighted_changed_signal.disconnect(self.plotter._on_highlighted_changed)
         for artist in canvas.artists.values():
@@ -1310,6 +1450,19 @@ class ObjectsExplorer(QWidget):
         canvas.canvas.mpl_connect("button_press_event", self._on_plot_press)
         canvas.canvas.mpl_connect("button_release_event", self._on_plot_release)
         canvas.canvas.mpl_connect("draw_event", self._on_plot_drawn)
+
+    def _replot(self):
+        self._replotting = True
+        try:
+            self.plotter._replot()
+        finally:
+            self._replotting = False
+
+    def _on_color_overlay(self, shown):
+        """The colour overlay of the plot shown or hidden: the layer coloured by the plot, or not (a redraw
+        colours it itself)."""
+        if not self._replotting:
+            self.plotter._on_show_plot_overlay(shown)
 
     def _plot_points(self):
         """Table row of every point of the plot (-1: another layer), updated when the plot data change."""

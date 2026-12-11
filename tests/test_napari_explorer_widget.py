@@ -437,6 +437,23 @@ def test_redrawing_the_plot_is_not_a_click(app, dataset, monkeypatch):
     assert jumps == [1]
 
 
+def test_plot_features_kept_when_another_layer_is_selected(app, dataset, monkeypatch):
+    viewer, explorer, plotter = _explorer(monkeypatch)
+    image_path, table = dataset
+    explorer._show(_read(str(image_path), "", str(table), "label")[1])
+    s = explorer.session
+    explorer._set_plot_features("solidity", "area", "area")
+    viewer.layers.selection.select_only(s.image_layers[0])  # the plotter can't plot an image: its boxes are emptied
+    assert plotter.x_axis == "" and explorer._plot_axes() == ("solidity", "area", "area")
+    viewer.layers.selection.select_only(s.layer)
+    assert (plotter.x_axis, plotter.y_axis, plotter.hue_axis) == ("solidity", "area", "area")
+    # the labels have the colours of their points
+    artist = plotter.plotting_widget.active_artist
+    colours = artist.color_indices_to_rgba(artist.color_indices)
+    for k, label in enumerate(s.layer.metadata[ew.LABEL_IDS_KEY][1:]):
+        assert np.allclose(s.layer.colormap.color_dict[label], colours[k])
+
+
 class _MouseEvent:
     """A napari mouse event, pressed at ``position`` (world) and ``pos`` (screen), in the 2D view."""
 
