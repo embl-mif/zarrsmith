@@ -1,0 +1,382 @@
+zarrsmith.utils.embed
+=====================
+
+.. py:module:: zarrsmith.utils.embed
+
+.. autoapi-nested-parse::
+
+   PCA + UMAP of the objects of a features table: ``zarrsmith embed`` and the Embed section of the Objects Explorer.
+
+   1. **Features**, chosen by name; by default (:func:`is_default_feature`) the shape (area, solidity, extent,
+      bg_area, and for 2D tables perimeter, eccentricity, axis lengths, form factor) and per channel the mean,
+      std, cv, p25, p75, sbr and snr intensity, plus the derived ``bgsub_mean_intensity_<channel>`` (mean -
+      bg_median). Positions, ids, paths and the outputs of an earlier run are never features.
+   2. **Objects left out**: a non-finite feature, area below ``min_area``, area above its ``max_area_quantile``,
+      fewer than ``min_z_slices`` (3D tables with ``bbox-*`` columns).
+   3. **Scaling**: signed log1p of the skewed features (:func:`is_log_feature`), robust scaling (median / IQR),
+      clipped to +/- ``clip``.
+   4. **PCA** (the components explaining ``pca_variance``, or ``pca_components``, or none), then **UMAP** on
+      its scores.
+   5. **The columns added**: ``umap_included`` (True for the objects embedded), ``PC1..PCk`` and
+      ``UMAP1..UMAPn`` (NaN for the objects left out).
+
+   Needs scikit-learn and umap-learn, imported when an embedding is made (they come with ``zarrsmith[napari]``).
+
+
+
+Attributes
+----------
+
+.. autoapisummary::
+
+   zarrsmith.utils.embed.SHAPE_FEATURES
+   zarrsmith.utils.embed.LOG_SHAPE
+   zarrsmith.utils.embed.DEFAULT_INTENSITY
+   zarrsmith.utils.embed.LOG_INTENSITY
+   zarrsmith.utils.embed.BGSUB
+   zarrsmith.utils.embed.OUTPUT_COLUMN
+   zarrsmith.utils.embed.NOT_FEATURES
+
+
+Classes
+-------
+
+.. autoapisummary::
+
+   zarrsmith.utils.embed.EmbedSettings
+   zarrsmith.utils.embed.Embedding
+
+
+Functions
+---------
+
+.. autoapisummary::
+
+   zarrsmith.utils.embed.derived_features
+   zarrsmith.utils.embed.candidate_features
+   zarrsmith.utils.embed.is_default_feature
+   zarrsmith.utils.embed.is_log_feature
+   zarrsmith.utils.embed.matching
+   zarrsmith.utils.embed.choose_features
+   zarrsmith.utils.embed.feature_options
+   zarrsmith.utils.embed.feature_matrix
+   zarrsmith.utils.embed.left_out
+   zarrsmith.utils.embed.scaled
+   zarrsmith.utils.embed.principal_components
+   zarrsmith.utils.embed.umap_coordinates
+   zarrsmith.utils.embed.embed
+   zarrsmith.utils.embed.with_columns
+   zarrsmith.utils.embed.output_path
+   zarrsmith.utils.embed.combined_output_path
+   zarrsmith.utils.embed.settings_path
+   zarrsmith.utils.embed.write_table
+
+
+Module Contents
+---------------
+
+.. py:data:: SHAPE_FEATURES
+   :value: ('area', 'solidity', 'extent', 'bg_area', 'perimeter', 'eccentricity', 'major_axis_length',...
+
+
+.. py:data:: LOG_SHAPE
+
+.. py:data:: DEFAULT_INTENSITY
+
+.. py:data:: LOG_INTENSITY
+
+.. py:data:: BGSUB
+   :value: 'bgsub_'
+
+
+.. py:data:: OUTPUT_COLUMN
+
+.. py:data:: NOT_FEATURES
+
+.. py:class:: EmbedSettings
+
+   What leaves objects out and how they are embedded: the options of ``zarrsmith embed``, same names.
+
+
+   .. py:attribute:: min_area
+      :type:  float
+      :value: 100.0
+
+
+
+   .. py:attribute:: max_area_quantile
+      :type:  float
+      :value: 0.995
+
+
+
+   .. py:attribute:: min_z_slices
+      :type:  int
+      :value: 3
+
+
+
+   .. py:attribute:: clip
+      :type:  float
+      :value: 10.0
+
+
+
+   .. py:attribute:: pca
+      :type:  bool
+      :value: True
+
+
+
+   .. py:attribute:: pca_variance
+      :type:  float
+      :value: 0.99
+
+
+
+   .. py:attribute:: pca_components
+      :type:  int | None
+      :value: None
+
+
+
+   .. py:attribute:: n_neighbors
+      :type:  int
+      :value: 15
+
+
+
+   .. py:attribute:: min_dist
+      :type:  float
+      :value: 0.01
+
+
+
+   .. py:attribute:: spread
+      :type:  float
+      :value: 2.0
+
+
+
+   .. py:attribute:: n_components
+      :type:  int
+      :value: 2
+
+
+
+   .. py:attribute:: metric
+      :type:  str
+      :value: 'euclidean'
+
+
+
+   .. py:attribute:: n_epochs
+      :type:  int | None
+      :value: None
+
+
+
+   .. py:attribute:: learning_rate
+      :type:  float
+      :value: 1.0
+
+
+
+   .. py:attribute:: init
+      :type:  str
+      :value: 'spectral'
+
+
+
+   .. py:attribute:: densmap
+      :type:  bool
+      :value: False
+
+
+
+   .. py:attribute:: random_state
+      :type:  int | None
+      :value: None
+
+
+
+   .. py:attribute:: n_jobs
+      :type:  int
+      :value: -1
+
+
+
+   .. py:attribute:: low_memory
+      :type:  bool
+      :value: True
+
+
+
+   .. py:method:: from_options(options)
+      :classmethod:
+
+
+      The settings from an object with them as attributes (the parsed command line).
+
+
+
+   .. py:method:: command_options()
+
+      The options of ``zarrsmith embed`` that differ from the defaults, as a list of words.
+
+
+
+.. py:function:: derived_features(columns)
+
+   ``{bgsub_mean_intensity_<channel>: (mean column, bg_median column)}`` of the channels that have both.
+
+
+.. py:function:: candidate_features(table, skip=())
+
+   The features that can be embedded, in the order of the table: its numeric columns that are not ids,
+   positions, paths or outputs (:data:`NOT_FEATURES`) or in ``skip``, each derived one after its mean.
+
+
+.. py:function:: is_default_feature(name) -> bool
+
+.. py:function:: is_log_feature(name) -> bool
+
+   Whether a feature is taken as log by default: sizes and intensities (skewed), and the derived ones.
+
+
+.. py:function:: matching(names, patterns)
+
+   The ``names`` that match any of ``patterns`` (names or glob patterns, e.g. ``*_ch1_*``), in order.
+   A ValueError names the patterns that match none.
+
+
+.. py:function:: choose_features(table, features=None, exclude=(), log=(), no_log=(), skip=())
+
+   ``(features, log features)`` of ``table`` from the options of ``zarrsmith embed``: ``features`` (default:
+   :func:`is_default_feature`) without ``exclude``, log by :func:`is_log_feature`, plus ``log``, without
+   ``no_log`` (all names or glob patterns of features of the table, chosen or not).
+
+
+.. py:function:: feature_options(candidates, features, log)
+
+   The ``--features`` / ``--log`` / ``--no_log`` options of ``zarrsmith embed`` choosing ``features`` (and
+   taking ``log`` of them) among ``candidates``: none for the defaults.
+
+
+.. py:function:: feature_matrix(table, features)
+
+   The ``features`` of every row of ``table`` as floats (the derived ones computed).
+
+
+.. py:function:: left_out(table, values, settings)
+
+   ``(kept, {reason: number of objects})``: the rows of ``table`` to embed (``values``: their features),
+   and how many each reason leaves out (an object can have several).
+
+
+.. py:function:: scaled(values, log, clip)
+
+   The features (a DataFrame) for PCA: signed log1p of those in ``log``, robust scaling (median / IQR),
+   clipped to +/- ``clip`` (0: not clipped).
+
+
+.. py:function:: principal_components(array, settings)
+
+   ``(scores, explained variance)`` of the PCA of ``array``.
+
+
+.. py:function:: umap_coordinates(array, settings)
+
+   The UMAP embedding of ``array``. A ``random_state`` makes it reproducible, on one thread.
+
+
+.. py:class:: Embedding
+
+   An embedding of the rows of a table: the columns to add (one value per row) and what was done.
+
+
+   .. py:attribute:: columns
+      :type:  dict
+
+
+   .. py:attribute:: features
+      :type:  list
+
+
+   .. py:attribute:: log
+      :type:  list
+
+
+   .. py:attribute:: objects
+      :type:  int
+
+
+   .. py:attribute:: embedded
+      :type:  int
+
+
+   .. py:attribute:: left_out
+      :type:  dict
+
+
+   .. py:attribute:: pca_components
+      :type:  int
+      :value: 0
+
+
+
+   .. py:attribute:: pca_variance
+      :type:  float | None
+      :value: None
+
+
+
+   .. py:attribute:: seconds
+      :type:  dict
+
+
+   .. py:method:: summary()
+
+      What was done, in a few lines.
+
+
+
+   .. py:method:: record(settings, tables=())
+
+      What was done, with the settings and the versions, for the JSON file written beside the table.
+
+
+
+.. py:function:: embed(table, features, log=None, settings=None, among=None, progress=None)
+
+   PCA + UMAP of the rows of ``table`` (those of the mask ``among``, default all) with these ``features``
+   (``log``: those taken as log, default :func:`is_log_feature`), see the module. ``progress``: called with
+   a message at every step. Returns an :class:`Embedding`.
+
+
+.. py:function:: with_columns(table, columns)
+
+   ``table`` with the ``columns`` of an embedding, after its own (those of an earlier one replaced).
+
+
+.. py:function:: output_path(table_path, suffix='_umap', folder=None)
+
+   ``<table name><suffix>.csv``, beside the table or in ``folder``.
+
+
+.. py:function:: combined_output_path(table_paths, suffix='_umap')
+
+   ``combined<suffix>.csv`` in the folder that holds all the tables (else the folder of the first one).
+
+
+.. py:function:: settings_path(csv_path)
+
+   The JSON file of what was done, beside the CSV: ``<name>.json``.
+
+
+.. py:function:: write_table(table, path, record=None)
+
+   Write ``table`` to ``path`` (through a temporary file, so a failed write leaves no half table), and
+   ``record`` (:meth:`Embedding.record`) to :func:`settings_path`.
+
+

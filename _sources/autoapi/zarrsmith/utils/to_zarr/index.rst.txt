@@ -1,0 +1,136 @@
+zarrsmith.utils.to_zarr
+=======================
+
+.. py:module:: zarrsmith.utils.to_zarr
+
+
+Attributes
+----------
+
+.. autoapisummary::
+
+   zarrsmith.utils.to_zarr.logger
+   zarrsmith.utils.to_zarr._DROPPABLE_AXES
+
+
+Functions
+---------
+
+.. autoapisummary::
+
+   zarrsmith.utils.to_zarr._drop_axes_from_config_shapes
+   zarrsmith.utils.to_zarr._drop_singleton_axes
+   zarrsmith.utils.to_zarr._metadata_for_write
+   zarrsmith.utils.to_zarr._set_display_windows
+   zarrsmith.utils.to_zarr._prepare_write
+   zarrsmith.utils.to_zarr._per_level
+   zarrsmith.utils.to_zarr._pyramid_from_level0
+   zarrsmith.utils.to_zarr._write_levels
+   zarrsmith.utils.to_zarr.to_zarr
+   zarrsmith.utils.to_zarr.write_multiscale_to_group
+
+
+Module Contents
+---------------
+
+.. py:data:: logger
+
+.. py:data:: _DROPPABLE_AXES
+   :value: ('t', 'c', 'z')
+
+
+.. py:function:: _drop_axes_from_config_shapes(value, keep: list[int], ndim: int)
+
+   Drop entries of a chunks/shards spec that refer to removed axes.
+
+   Handles a single shape or one shape per level; anything that does not look
+   like a full-``ndim`` shape (``None``, ``"auto"``) is returned unchanged.
+
+
+.. py:function:: _drop_singleton_axes(data_levels: Sequence[dask.array.Array], metadata: dict, config: zarrsmith.utils.ngff.ZarrWriteConfig) -> tuple[list[dask.array.Array], dict, zarrsmith.utils.ngff.ZarrWriteConfig]
+
+   Remove singleton ``t``/``c``/``z`` axes from the data and metadata.
+
+   ``y`` and ``x`` are never dropped. Returns the inputs unchanged when
+   ``config.drop_singleton`` is false or no axis qualifies.
+
+
+.. py:function:: _metadata_for_write(metadata: dict, axes: tuple[str, ...], *, config: zarrsmith.utils.ngff.ZarrWriteConfig, is_label: bool | None = None) -> dict
+
+.. py:function:: _set_display_windows(group: zarr.Group, metadata: dict, axes, cfg: zarrsmith.utils.ngff.ZarrWriteConfig) -> None
+
+   The display window of every channel: ``metadata["channel_windows"]`` where given, else
+   estimated from the written data (``cfg.display_window``), so viewers do not open the image
+   over the whole range of its data type. Intensity data only; with ``compute=False`` nothing
+   is written yet, so only the given windows are stored.
+
+
+.. py:function:: _prepare_write(data_levels, metadata, cfg, *, is_label=None)
+
+   The levels, axes, metadata and configuration to write: singleton axes dropped (if asked),
+   the metadata completed for the output and checked against the levels.
+
+
+.. py:function:: _per_level(spec, ndim: int) -> bool
+
+   Whether a ``chunks``/``shards`` setting gives one shape per level (not one for all).
+
+
+.. py:function:: _pyramid_from_level0(data_levels, metadata: dict, axes, cfg: zarrsmith.utils.ngff.ZarrWriteConfig) -> tuple[int, ...] | None
+
+   The factor per spatial axis to build the coarser levels from level 0 on disk, or ``None``
+   to write every level as given.
+
+   Levels made by :func:`~zarrsmith.utils.pyramid.build_pyramid` are lazy downsamplings of
+   level 0. Computing them all in one dask pass keeps level-0 blocks in memory until every
+   level that needs them is written, which outgrows the RAM on large images. Instead, as the
+   fusion does, level 0 is written alone and :func:`~zarrsmith.utils.populate_pyramid.populate_pyramid`
+   builds each coarser level from the one above it on disk, one output block per task.
+
+   That needs the factors ``build_pyramid`` recorded, the level shapes it gives (the levels were
+   not changed since), ``cfg.compute`` (it writes at once) and no per-level ``chunks``/``shards``
+   (it fits the coarser levels' layout to level 0's).
+
+
+.. py:function:: _write_levels(group, data_levels, metadata, axes, cfg, *, zarr_format, ngff_version, desc, name, label_source=None)
+
+   Write the pyramid levels into ``group`` (as zarr v2 or v3), then its NGFF metadata and the
+   channels' display windows. Returns the delayed writes (computed already unless ``cfg.compute``
+   is off).
+
+   The levels are written as the fusion writes them: the arrays and metadata first, then level 0
+   through the region writer (:func:`~zarrsmith.utils.write_image_region._write_region`, slab by
+   slab within the memory budget, see :mod:`zarrsmith.utils.block_writer`), then each coarser
+   level from the one above it on disk (:func:`~zarrsmith.utils.populate_pyramid.populate_pyramid`).
+   Levels that are not a plain downsampling of level 0 (see :func:`_pyramid_from_level0`) are
+   all written as given, by the region writer too.
+
+
+.. py:function:: to_zarr(path: str | pathlib.Path, data_levels: Sequence[dask.array.Array], metadata: dict, *, config: zarrsmith.utils.ngff.ZarrWriteConfig | None = None, sources: Iterable[Any] = ())
+
+   Write a pyramid of dask arrays to an OME-Zarr root group.
+
+   Parameters
+   ----------
+   path : str | Path
+       Destination zarr store.
+   data_levels : sequence of dask.array.Array
+       Pyramid levels ordered from finest to coarsest resolution.
+   metadata : dict
+       Normalized ZarrSmith metadata dictionary describing axes, scales, channel
+       metadata and units.
+   config : ZarrWriteConfig | None
+       Output configuration controlling NGFF version, zarr format, overwrite
+       behaviour and compression.
+   sources : iterable of paths
+       Paths ``data_levels`` is read from: the output must not replace them.
+
+
+.. py:function:: write_multiscale_to_group(group: zarr.Group, data_levels: Sequence[dask.array.Array], metadata: dict, *, config: zarrsmith.utils.ngff.ZarrWriteConfig | None = None, name: str | None = None, is_label: bool = False)
+
+   Write a pyramid of Dask arrays into an existing zarr group.
+
+   Used by :class:`zarrsmith.microscope_manager.ZarrManager` for raw data, image
+   subgroups and label groups.  The axes may be any subset of ``tczyx``.
+
+

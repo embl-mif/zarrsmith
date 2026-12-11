@@ -1,0 +1,286 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" data-content_root="../../../../">
+<head>
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>zarrsmith.napari._zarr_options &mdash; ZarrSmith 0.7.2.dev18+gc1f43c1da documentation</title>
+      <link rel="stylesheet" type="text/css" href="../../../../_static/pygments.css?v=b86133f3" />
+      <link rel="stylesheet" type="text/css" href="../../../../_static/css/theme.css?v=9edc463e" />
+      <link rel="stylesheet" type="text/css" href="../../../../_static/graphviz.css?v=4ae1632d" />
+
+  
+      <script src="../../../../_static/jquery.js?v=5d32c60e"></script>
+      <script src="../../../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="../../../../_static/documentation_options.js?v=d993b84a"></script>
+      <script src="../../../../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="../../../../_static/js/theme.js"></script>
+    <link rel="index" title="Index" href="../../../../genindex.html" />
+    <link rel="search" title="Search" href="../../../../search.html" />
+    <link rel="next" title="zarrsmith.utils" href="../../utils/index.html" />
+    <link rel="prev" title="zarrsmith.napari._threshold_widget" href="../_threshold_widget/index.html" /> 
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="../../../../index.html" class="icon icon-home">
+            ZarrSmith
+              <img src="../../../../_static/zarrsmith-icon.svg" class="logo" alt="Logo"/>
+          </a>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../../../../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <p class="caption" role="heading"><span class="caption-text">Getting started</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../../installation.html">Installation and versioning</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../readers.html">Readers and conventions</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Working with data</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../../python-api.html">Python API</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../mosaic.html">Mosaics: raw tiles and fusion</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../chromatic-shift.html">Chromatic shift correction</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../advanced.html">Advanced writing options</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Interfaces</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../../cli.html">Command line</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../napari-plugin.html">Napari plugin</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Reference</span></p>
+<ul class="current">
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_reference.html">API reference</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../contributing.html">Contributing and extending ZarrSmith</a></li>
+<li class="toctree-l1 current"><a class="reference internal" href="../../../index.html">API Reference</a><ul class="current">
+<li class="toctree-l2 current"><a class="reference internal" href="../../index.html">zarrsmith</a><ul class="current">
+<li class="toctree-l3 current"><a class="reference internal" href="../../index.html#submodules">Submodules</a><ul class="current">
+<li class="toctree-l4"><a class="reference internal" href="../../_version/index.html">zarrsmith._version</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../cli/index.html">zarrsmith.cli</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../microscope_manager/index.html">zarrsmith.microscope_manager</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../mosaic_manager/index.html">zarrsmith.mosaic_manager</a></li>
+<li class="toctree-l4 current"><a class="reference internal" href="../index.html">zarrsmith.napari</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../utils/index.html">zarrsmith.utils</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../index.html#attributes">Attributes</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../index.html#package-contents">Package Contents</a></li>
+</ul>
+</li>
+</ul>
+</li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../../../../index.html">ZarrSmith</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="../../../../index.html" class="icon icon-home" aria-label="Home"></a></li>
+          <li class="breadcrumb-item"><a href="../../../../api_reference.html">API reference</a></li>
+          <li class="breadcrumb-item"><a href="../../index.html">zarrsmith</a></li>
+          <li class="breadcrumb-item"><a href="../index.html">zarrsmith.napari</a></li>
+      <li class="breadcrumb-item active">zarrsmith.napari._zarr_options</li>
+      <li class="wy-breadcrumbs-aside">
+            <a href="../../../../_sources/autoapi/zarrsmith/napari/_zarr_options/index.rst.txt" rel="nofollow"> View page source</a>
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+             
+  <section id="module-zarrsmith.napari._zarr_options">
+<span id="zarrsmith-napari-zarr-options"></span><h1>zarrsmith.napari._zarr_options<a class="headerlink" href="#module-zarrsmith.napari._zarr_options" title="Link to this heading"></a></h1>
+<p>OME-Zarr output options shared by the napari widgets: chunks, shards, channel names and colours.</p>
+<p>No Qt here, so everything is unit-testable; the widgets only read their controls and show
+the results.</p>
+<section id="attributes">
+<h2>Attributes<a class="headerlink" href="#attributes" title="Link to this heading"></a></h2>
+<table class="autosummary longtable docutils align-default">
+<tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.napari._zarr_options.NGFF_FORMATS" title="zarrsmith.napari._zarr_options.NGFF_FORMATS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">NGFF_FORMATS</span></code></a></p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#zarrsmith.napari._zarr_options.PYRAMID_METHODS" title="zarrsmith.napari._zarr_options.PYRAMID_METHODS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">PYRAMID_METHODS</span></code></a></p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.napari._zarr_options.DEFAULT_SHARD_MB" title="zarrsmith.napari._zarr_options.DEFAULT_SHARD_MB"><code class="xref py py-obj docutils literal notranslate"><span class="pre">DEFAULT_SHARD_MB</span></code></a></p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#zarrsmith.napari._zarr_options.FUSION_SHARD_MB" title="zarrsmith.napari._zarr_options.FUSION_SHARD_MB"><code class="xref py py-obj docutils literal notranslate"><span class="pre">FUSION_SHARD_MB</span></code></a></p></td>
+<td><p></p></td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="functions">
+<h2>Functions<a class="headerlink" href="#functions" title="Link to this heading"></a></h2>
+<table class="autosummary longtable docutils align-default">
+<tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.napari._zarr_options.auto_chunks" title="zarrsmith.napari._zarr_options.auto_chunks"><code class="xref py py-obj docutils literal notranslate"><span class="pre">auto_chunks</span></code></a>(axes, shape, dtype[, target_mb, voxel_size]) → tuple</p></td>
+<td><p>Output chunk shape of about <code class="docutils literal notranslate"><span class="pre">target_mb</span></code> (uncompressed), in <code class="docutils literal notranslate"><span class="pre">axes</span></code> order: the same</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#zarrsmith.napari._zarr_options.auto_channel_names" title="zarrsmith.napari._zarr_options.auto_channel_names"><code class="xref py py-obj docutils literal notranslate"><span class="pre">auto_channel_names</span></code></a>(channels) → str</p></td>
+<td><p>The channel names field filled in from the detected <code class="docutils literal notranslate"><span class="pre">channels</span></code>: spaces (which separate</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.napari._zarr_options.follow_auto_value" title="zarrsmith.napari._zarr_options.follow_auto_value"><code class="xref py py-obj docutils literal notranslate"><span class="pre">follow_auto_value</span></code></a>(field, new, state, key) → None</p></td>
+<td><p>Set the text <code class="docutils literal notranslate"><span class="pre">field</span></code> (a magicgui widget) to <code class="docutils literal notranslate"><span class="pre">new</span></code> unless the user typed a value of</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#zarrsmith.napari._zarr_options.parse_channel_names" title="zarrsmith.napari._zarr_options.parse_channel_names"><code class="xref py py-obj docutils literal notranslate"><span class="pre">parse_channel_names</span></code></a>(text) → list[str]</p></td>
+<td><p>Output channel names typed in the widget, separated by spaces (empty: the defaults).</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.napari._zarr_options.parse_channel_colors" title="zarrsmith.napari._zarr_options.parse_channel_colors"><code class="xref py py-obj docutils literal notranslate"><span class="pre">parse_channel_colors</span></code></a>(text) → list[str]</p></td>
+<td><p>Output channel colours typed in the widget (6-digit hex codes or matplotlib names, separated</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#zarrsmith.napari._zarr_options.channel_option_problems" title="zarrsmith.napari._zarr_options.channel_option_problems"><code class="xref py py-obj docutils literal notranslate"><span class="pre">channel_option_problems</span></code></a>(names_text, colors_text, channels) → dict</p></td>
+<td><p>What is wrong with the channel names and colours typed in a widget for the output <code class="docutils literal notranslate"><span class="pre">channels</span></code>.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.napari._zarr_options.channel_warning_text" title="zarrsmith.napari._zarr_options.channel_warning_text"><code class="xref py py-obj docutils literal notranslate"><span class="pre">channel_warning_text</span></code></a>(problems) → str</p></td>
+<td><p>The warning shown under the output estimate for <a class="reference internal" href="#zarrsmith.napari._zarr_options.channel_option_problems" title="zarrsmith.napari._zarr_options.channel_option_problems"><code class="xref py py-func docutils literal notranslate"><span class="pre">channel_option_problems()</span></code></a> (empty: none).</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#zarrsmith.napari._zarr_options.channel_error" title="zarrsmith.napari._zarr_options.channel_error"><code class="xref py py-obj docutils literal notranslate"><span class="pre">channel_error</span></code></a>(problems) → Optional[str]</p></td>
+<td><p><a class="reference internal" href="#zarrsmith.napari._zarr_options.channel_option_problems" title="zarrsmith.napari._zarr_options.channel_option_problems"><code class="xref py py-func docutils literal notranslate"><span class="pre">channel_option_problems()</span></code></a> as one line for the log, or <code class="docutils literal notranslate"><span class="pre">None</span></code> when there are none.</p></td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="module-contents">
+<h2>Module Contents<a class="headerlink" href="#module-contents" title="Link to this heading"></a></h2>
+<dl class="py data">
+<dt class="sig sig-object py" id="zarrsmith.napari._zarr_options.NGFF_FORMATS">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.napari._zarr_options.</span></span><span class="sig-name descname"><span class="pre">NGFF_FORMATS</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/napari/_zarr_options.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.napari._zarr_options.NGFF_FORMATS" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="zarrsmith.napari._zarr_options.PYRAMID_METHODS">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.napari._zarr_options.</span></span><span class="sig-name descname"><span class="pre">PYRAMID_METHODS</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">('auto',</span> <span class="pre">'mean',</span> <span class="pre">'nearest',</span> <span class="pre">'mode')</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/napari/_zarr_options.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.napari._zarr_options.PYRAMID_METHODS" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="zarrsmith.napari._zarr_options.DEFAULT_SHARD_MB">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.napari._zarr_options.</span></span><span class="sig-name descname"><span class="pre">DEFAULT_SHARD_MB</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">512.0</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/napari/_zarr_options.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.napari._zarr_options.DEFAULT_SHARD_MB" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="zarrsmith.napari._zarr_options.FUSION_SHARD_MB">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.napari._zarr_options.</span></span><span class="sig-name descname"><span class="pre">FUSION_SHARD_MB</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">256.0</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/napari/_zarr_options.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.napari._zarr_options.FUSION_SHARD_MB" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.napari._zarr_options.auto_chunks">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.napari._zarr_options.</span></span><span class="sig-name descname"><span class="pre">auto_chunks</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">axes</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">shape</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Sequence</span><span class="p"><span class="pre">[</span></span><span class="pre">int</span><span class="p"><span class="pre">]</span></span></span></em>, <em class="sig-param"><span class="n"><span class="pre">dtype</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">target_mb</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">float</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">DEFAULT_CHUNK_MB</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">voxel_size</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Sequence</span><span class="p"><span class="pre">[</span></span><span class="pre">float</span><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">tuple</span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/napari/_zarr_options.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.napari._zarr_options.auto_chunks" title="Link to this definition"></a></dt>
+<dd><p>Output chunk shape of about <code class="docutils literal notranslate"><span class="pre">target_mb</span></code> (uncompressed), in <code class="docutils literal notranslate"><span class="pre">axes</span></code> order: the same
+chunks as the CLI and Python API (<a class="reference internal" href="../../utils/chunks/index.html#zarrsmith.utils.chunks.auto_chunk_shape" title="zarrsmith.utils.chunks.auto_chunk_shape"><code class="xref py py-func docutils literal notranslate"><span class="pre">zarrsmith.utils.chunks.auto_chunk_shape()</span></code></a>).</p>
+<p>Chunks are 1 along <code class="docutils literal notranslate"><span class="pre">t</span></code> and <code class="docutils literal notranslate"><span class="pre">c</span></code>, about cubic in micrometers (<code class="docutils literal notranslate"><span class="pre">voxel_size</span></code>, of the
+spatial axes; <code class="docutils literal notranslate"><span class="pre">None</span></code> where unknown) and at most 32 planes deep: 4 MB gives
+<code class="docutils literal notranslate"><span class="pre">32</span> <span class="pre">x</span> <span class="pre">256</span> <span class="pre">x</span> <span class="pre">256</span></code> for uint16, <code class="docutils literal notranslate"><span class="pre">32</span> <span class="pre">x</span> <span class="pre">128</span> <span class="pre">x</span> <span class="pre">256</span></code> for float32 and <code class="docutils literal notranslate"><span class="pre">1024</span> <span class="pre">x</span> <span class="pre">2048</span></code> for a
+uint16 2D image.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.napari._zarr_options.auto_channel_names">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.napari._zarr_options.</span></span><span class="sig-name descname"><span class="pre">auto_channel_names</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">channels</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Sequence</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">]</span></span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">str</span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/napari/_zarr_options.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.napari._zarr_options.auto_channel_names" title="Link to this definition"></a></dt>
+<dd><p>The channel names field filled in from the detected <code class="docutils literal notranslate"><span class="pre">channels</span></code>: spaces (which separate
+the names in the field and in batch CSV cells) become underscores, <code class="docutils literal notranslate"><span class="pre">Alexa</span> <span class="pre">488</span></code> -&gt; <code class="docutils literal notranslate"><span class="pre">Alexa_488</span></code>.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.napari._zarr_options.follow_auto_value">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.napari._zarr_options.</span></span><span class="sig-name descname"><span class="pre">follow_auto_value</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">field</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">new</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">state</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">dict</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">key</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">None</span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/napari/_zarr_options.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.napari._zarr_options.follow_auto_value" title="Link to this definition"></a></dt>
+<dd><p>Set the text <code class="docutils literal notranslate"><span class="pre">field</span></code> (a magicgui widget) to <code class="docutils literal notranslate"><span class="pre">new</span></code> unless the user typed a value of
+their own: the field follows while it is empty or still holds the value set last time
+(kept in <code class="docutils literal notranslate"><span class="pre">state[key]</span></code>).</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.napari._zarr_options.parse_channel_names">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.napari._zarr_options.</span></span><span class="sig-name descname"><span class="pre">parse_channel_names</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">text</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">list</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">]</span></span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/napari/_zarr_options.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.napari._zarr_options.parse_channel_names" title="Link to this definition"></a></dt>
+<dd><p>Output channel names typed in the widget, separated by spaces (empty: the defaults).</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.napari._zarr_options.parse_channel_colors">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.napari._zarr_options.</span></span><span class="sig-name descname"><span class="pre">parse_channel_colors</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">text</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">list</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">]</span></span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/napari/_zarr_options.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.napari._zarr_options.parse_channel_colors" title="Link to this definition"></a></dt>
+<dd><p>Output channel colours typed in the widget (6-digit hex codes or matplotlib names, separated
+by spaces; empty: the defaults), as <code class="docutils literal notranslate"><span class="pre">RRGGBB</span></code>. Raises <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> on an unknown colour.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.napari._zarr_options.channel_option_problems">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.napari._zarr_options.</span></span><span class="sig-name descname"><span class="pre">channel_option_problems</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">names_text</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">colors_text</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">channels</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Sequence</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">]</span></span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">dict</span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/napari/_zarr_options.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.napari._zarr_options.channel_option_problems" title="Link to this definition"></a></dt>
+<dd><p>What is wrong with the channel names and colours typed in a widget for the output <code class="docutils literal notranslate"><span class="pre">channels</span></code>.</p>
+<p>Returns <code class="docutils literal notranslate"><span class="pre">{&quot;channel_names&quot;:</span> <span class="pre">[...],</span> <span class="pre">&quot;channel_colors&quot;:</span> <span class="pre">[...]}</span></code>, one message per problem (empty
+lists: both can be used). Names: one per output channel, all different. Colours: one per
+output channel, each a 6-digit hex code or a matplotlib colour name. An empty field (the
+defaults) is always fine.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.napari._zarr_options.channel_warning_text">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.napari._zarr_options.</span></span><span class="sig-name descname"><span class="pre">channel_warning_text</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">problems</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">dict</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">str</span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/napari/_zarr_options.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.napari._zarr_options.channel_warning_text" title="Link to this definition"></a></dt>
+<dd><p>The warning shown under the output estimate for <a class="reference internal" href="#zarrsmith.napari._zarr_options.channel_option_problems" title="zarrsmith.napari._zarr_options.channel_option_problems"><code class="xref py py-func docutils literal notranslate"><span class="pre">channel_option_problems()</span></code></a> (empty: none).</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.napari._zarr_options.channel_error">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.napari._zarr_options.</span></span><span class="sig-name descname"><span class="pre">channel_error</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">problems</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">dict</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">str</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/napari/_zarr_options.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.napari._zarr_options.channel_error" title="Link to this definition"></a></dt>
+<dd><p><a class="reference internal" href="#zarrsmith.napari._zarr_options.channel_option_problems" title="zarrsmith.napari._zarr_options.channel_option_problems"><code class="xref py py-func docutils literal notranslate"><span class="pre">channel_option_problems()</span></code></a> as one line for the log, or <code class="docutils literal notranslate"><span class="pre">None</span></code> when there are none.</p>
+</dd></dl>
+
+</section>
+</section>
+
+
+           </div>
+          </div>
+          <footer><div class="rst-footer-buttons" role="navigation" aria-label="Footer">
+        <a href="../_threshold_widget/index.html" class="btn btn-neutral float-left" title="zarrsmith.napari._threshold_widget" accesskey="p" rel="prev"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> Previous</a>
+        <a href="../../utils/index.html" class="btn btn-neutral float-right" title="zarrsmith.utils" accesskey="n" rel="next">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
+    </div>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Copyright 2023, European Molecular Biology Laboratory (EMBL).</p>
+  </div>
+
+  Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    provided by <a href="https://readthedocs.org">Read the Docs</a>.
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>

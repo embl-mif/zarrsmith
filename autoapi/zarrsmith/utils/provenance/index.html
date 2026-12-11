@@ -1,0 +1,401 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" data-content_root="../../../../">
+<head>
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>zarrsmith.utils.provenance &mdash; ZarrSmith 0.7.2.dev18+gc1f43c1da documentation</title>
+      <link rel="stylesheet" type="text/css" href="../../../../_static/pygments.css?v=b86133f3" />
+      <link rel="stylesheet" type="text/css" href="../../../../_static/css/theme.css?v=9edc463e" />
+      <link rel="stylesheet" type="text/css" href="../../../../_static/graphviz.css?v=4ae1632d" />
+
+  
+      <script src="../../../../_static/jquery.js?v=5d32c60e"></script>
+      <script src="../../../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="../../../../_static/documentation_options.js?v=d993b84a"></script>
+      <script src="../../../../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="../../../../_static/js/theme.js"></script>
+    <link rel="index" title="Index" href="../../../../genindex.html" />
+    <link rel="search" title="Search" href="../../../../search.html" />
+    <link rel="next" title="zarrsmith.utils.pyramid" href="../pyramid/index.html" />
+    <link rel="prev" title="zarrsmith.utils.populate_pyramid" href="../populate_pyramid/index.html" /> 
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="../../../../index.html" class="icon icon-home">
+            ZarrSmith
+              <img src="../../../../_static/zarrsmith-icon.svg" class="logo" alt="Logo"/>
+          </a>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../../../../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <p class="caption" role="heading"><span class="caption-text">Getting started</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../../installation.html">Installation and versioning</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../readers.html">Readers and conventions</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Working with data</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../../python-api.html">Python API</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../mosaic.html">Mosaics: raw tiles and fusion</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../chromatic-shift.html">Chromatic shift correction</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../advanced.html">Advanced writing options</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Interfaces</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../../cli.html">Command line</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../napari-plugin.html">Napari plugin</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Reference</span></p>
+<ul class="current">
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_reference.html">API reference</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../contributing.html">Contributing and extending ZarrSmith</a></li>
+<li class="toctree-l1 current"><a class="reference internal" href="../../../index.html">API Reference</a><ul class="current">
+<li class="toctree-l2 current"><a class="reference internal" href="../../index.html">zarrsmith</a><ul class="current">
+<li class="toctree-l3 current"><a class="reference internal" href="../../index.html#submodules">Submodules</a><ul class="current">
+<li class="toctree-l4"><a class="reference internal" href="../../_version/index.html">zarrsmith._version</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../cli/index.html">zarrsmith.cli</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../microscope_manager/index.html">zarrsmith.microscope_manager</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../mosaic_manager/index.html">zarrsmith.mosaic_manager</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../napari/index.html">zarrsmith.napari</a></li>
+<li class="toctree-l4 current"><a class="reference internal" href="../index.html">zarrsmith.utils</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../index.html#attributes">Attributes</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../index.html#package-contents">Package Contents</a></li>
+</ul>
+</li>
+</ul>
+</li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../../../../index.html">ZarrSmith</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="../../../../index.html" class="icon icon-home" aria-label="Home"></a></li>
+          <li class="breadcrumb-item"><a href="../../../../api_reference.html">API reference</a></li>
+          <li class="breadcrumb-item"><a href="../../index.html">zarrsmith</a></li>
+          <li class="breadcrumb-item"><a href="../index.html">zarrsmith.utils</a></li>
+      <li class="breadcrumb-item active">zarrsmith.utils.provenance</li>
+      <li class="wy-breadcrumbs-aside">
+            <a href="../../../../_sources/autoapi/zarrsmith/utils/provenance/index.rst.txt" rel="nofollow"> View page source</a>
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+             
+  <section id="module-zarrsmith.utils.provenance">
+<span id="zarrsmith-utils-provenance"></span><h1>zarrsmith.utils.provenance<a class="headerlink" href="#module-zarrsmith.utils.provenance" title="Link to this heading"></a></h1>
+<p>Provenance of OME-Zarr images ZarrSmith writes or modifies, following the Zarr provenance convention
+(<a class="reference external" href="https://github.com/BioImageTools/zarr-convention-provenance">https://github.com/BioImageTools/zarr-convention-provenance</a>, v0.1.0).</p>
+<p>Every command or function that writes or changes an image appends one <em>step</em> to the image group’s
+<code class="docutils literal notranslate"><span class="pre">provenance:steps</span></code> attribute: the software (ZarrSmith, its version and what ran), the parameters it ran
+with, its inputs, the outputs other than the image itself, and when it was done (<code class="docutils literal notranslate"><span class="pre">ended</span></code>). An image made
+from one other image starts with that image’s steps, so it carries its whole history. Only history goes
+there: ZarrSmith’s working state (e.g. an allocation for parallel jobs) stays in its own attributes, is
+never copied to other images (<a class="reference internal" href="#zarrsmith.utils.provenance.STATE_KEYS" title="zarrsmith.utils.provenance.STATE_KEYS"><code class="xref py py-data docutils literal notranslate"><span class="pre">STATE_KEYS</span></code></a>), and is removed once the work it serves is complete.</p>
+<p>Each step has a <code class="docutils literal notranslate"><span class="pre">zarrsmith:step_id</span></code>, so a workflow manager can add its own details to the step that
+ran in it (e.g. <code class="docutils literal notranslate"><span class="pre">nextflow:container</span></code>) instead of adding a second step for the same work.</p>
+<section id="attributes">
+<h2>Attributes<a class="headerlink" href="#attributes" title="Link to this heading"></a></h2>
+<table class="autosummary longtable docutils align-default">
+<tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.utils.provenance.CONVENTION" title="zarrsmith.utils.provenance.CONVENTION"><code class="xref py py-obj docutils literal notranslate"><span class="pre">CONVENTION</span></code></a></p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#zarrsmith.utils.provenance.STEPS_KEY" title="zarrsmith.utils.provenance.STEPS_KEY"><code class="xref py py-obj docutils literal notranslate"><span class="pre">STEPS_KEY</span></code></a></p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.utils.provenance.EXTRA_ENV" title="zarrsmith.utils.provenance.EXTRA_ENV"><code class="xref py py-obj docutils literal notranslate"><span class="pre">EXTRA_ENV</span></code></a></p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#zarrsmith.utils.provenance.CONVENTIONS_KEY" title="zarrsmith.utils.provenance.CONVENTIONS_KEY"><code class="xref py py-obj docutils literal notranslate"><span class="pre">CONVENTIONS_KEY</span></code></a></p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.utils.provenance.SOFTWARE_URI" title="zarrsmith.utils.provenance.SOFTWARE_URI"><code class="xref py py-obj docutils literal notranslate"><span class="pre">SOFTWARE_URI</span></code></a></p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#zarrsmith.utils.provenance.STATE_KEYS" title="zarrsmith.utils.provenance.STATE_KEYS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">STATE_KEYS</span></code></a></p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.utils.provenance._ENTRY_POINT" title="zarrsmith.utils.provenance._ENTRY_POINT"><code class="xref py py-obj docutils literal notranslate"><span class="pre">_ENTRY_POINT</span></code></a></p></td>
+<td><p></p></td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="classes">
+<h2>Classes<a class="headerlink" href="#classes" title="Link to this heading"></a></h2>
+<table class="autosummary longtable docutils align-default">
+<tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.utils.provenance._Step" title="zarrsmith.utils.provenance._Step"><code class="xref py py-obj docutils literal notranslate"><span class="pre">_Step</span></code></a></p></td>
+<td><p>A step being recorded (see <a class="reference internal" href="#zarrsmith.utils.provenance.recording" title="zarrsmith.utils.provenance.recording"><code class="xref py py-func docutils literal notranslate"><span class="pre">recording()</span></code></a>): a dict, so the work can add to it (e.g. a result</p></td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="functions">
+<h2>Functions<a class="headerlink" href="#functions" title="Link to this heading"></a></h2>
+<table class="autosummary longtable docutils align-default">
+<tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.utils.provenance.running_as" title="zarrsmith.utils.provenance.running_as"><code class="xref py py-obj docutils literal notranslate"><span class="pre">running_as</span></code></a>(entry_point) → Iterator[None]</p></td>
+<td><p>Record <code class="docutils literal notranslate"><span class="pre">entry_point</span></code> (e.g. <code class="docutils literal notranslate"><span class="pre">zarrsmith</span> <span class="pre">resample</span></code>, <code class="docutils literal notranslate"><span class="pre">napari:</span> <span class="pre">Mosaic</span> <span class="pre">Fusion</span></code>) as what ran, in every</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#zarrsmith.utils.provenance.run_as" title="zarrsmith.utils.provenance.run_as"><code class="xref py py-obj docutils literal notranslate"><span class="pre">run_as</span></code></a>(entry_point, func, *args, **kwargs)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">func(*args,</span> <span class="pre">**kwargs)</span></code> with <code class="docutils literal notranslate"><span class="pre">entry_point</span></code> as what ran (<a class="reference internal" href="#zarrsmith.utils.provenance.running_as" title="zarrsmith.utils.provenance.running_as"><code class="xref py py-func docutils literal notranslate"><span class="pre">running_as()</span></code></a>): for work started in</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.utils.provenance.software" title="zarrsmith.utils.provenance.software"><code class="xref py py-obj docutils literal notranslate"><span class="pre">software</span></code></a>(entry_point) → Dict[str, str]</p></td>
+<td><p>The <code class="docutils literal notranslate"><span class="pre">software</span></code> object of a ZarrSmith step: name, version (with the commit for an unreleased</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#zarrsmith.utils.provenance.now" title="zarrsmith.utils.provenance.now"><code class="xref py py-obj docutils literal notranslate"><span class="pre">now</span></code></a>() → str</p></td>
+<td><p>The current time as the convention writes it: ISO 8601 with the time zone.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.utils.provenance.data_reference" title="zarrsmith.utils.provenance.data_reference"><code class="xref py py-obj docutils literal notranslate"><span class="pre">data_reference</span></code></a>(location[, name]) → Dict[str, str]</p></td>
+<td><p>A data reference for <code class="docutils literal notranslate"><span class="pre">location</span></code>: a remote address as it is, a local path as an absolute</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#zarrsmith.utils.provenance.plain" title="zarrsmith.utils.provenance.plain"><code class="xref py py-obj docutils literal notranslate"><span class="pre">plain</span></code></a>(value) → Any</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">value</span></code> as JSON: paths as strings, tuples and sets as lists, numpy scalars and arrays as numbers</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.utils.provenance.parameters_of" title="zarrsmith.utils.provenance.parameters_of"><code class="xref py py-obj docutils literal notranslate"><span class="pre">parameters_of</span></code></a>(source[, drop]) → Dict[str, Any]</p></td>
+<td><p>The parameters of a run: an <code class="docutils literal notranslate"><span class="pre">argparse.Namespace</span></code> or a mapping, without private names, the</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#zarrsmith.utils.provenance._group" title="zarrsmith.utils.provenance._group"><code class="xref py py-obj docutils literal notranslate"><span class="pre">_group</span></code></a>(target[, group]) → zarr.Group</p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.utils.provenance.steps_of" title="zarrsmith.utils.provenance.steps_of"><code class="xref py py-obj docutils literal notranslate"><span class="pre">steps_of</span></code></a>(image[, group]) → List[Dict[str, Any]]</p></td>
+<td><p>The <code class="docutils literal notranslate"><span class="pre">provenance:steps</span></code> of <code class="docutils literal notranslate"><span class="pre">image</span></code> (or of its image <code class="docutils literal notranslate"><span class="pre">group</span></code>), <code class="docutils literal notranslate"><span class="pre">[]</span></code> without any. Reads a</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#zarrsmith.utils.provenance.extra_keys" title="zarrsmith.utils.provenance.extra_keys"><code class="xref py py-obj docutils literal notranslate"><span class="pre">extra_keys</span></code></a>() → Dict[str, Any]</p></td>
+<td><p>The extra step keys of <a class="reference internal" href="#zarrsmith.utils.provenance.EXTRA_ENV" title="zarrsmith.utils.provenance.EXTRA_ENV"><code class="xref py py-data docutils literal notranslate"><span class="pre">EXTRA_ENV</span></code></a>: only prefixed ones (<code class="docutils literal notranslate"><span class="pre">nextflow:task</span></code>), which the convention</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.utils.provenance.append_step" title="zarrsmith.utils.provenance.append_step"><code class="xref py py-obj docutils literal notranslate"><span class="pre">append_step</span></code></a>(image, step, *[, group, inherit_from]) → Dict[str, Any]</p></td>
+<td><p>Append <code class="docutils literal notranslate"><span class="pre">step</span></code> to the <code class="docutils literal notranslate"><span class="pre">provenance:steps</span></code> of <code class="docutils literal notranslate"><span class="pre">image</span></code> (or of its image <code class="docutils literal notranslate"><span class="pre">group</span></code>) and register</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#zarrsmith.utils.provenance.recording" title="zarrsmith.utils.provenance.recording"><code class="xref py py-obj docutils literal notranslate"><span class="pre">recording</span></code></a>(image, name, category, entry_point, *[, ...]) → Iterator[_Step]</p></td>
+<td><p>Record the work done in the <code class="docutils literal notranslate"><span class="pre">with</span></code> block as one step of <code class="docutils literal notranslate"><span class="pre">image</span></code>, once it succeeded:</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.utils.provenance._value" title="zarrsmith.utils.provenance._value"><code class="xref py py-obj docutils literal notranslate"><span class="pre">_value</span></code></a>(bound, name) → Any</p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#zarrsmith.utils.provenance.records" title="zarrsmith.utils.provenance.records"><code class="xref py py-obj docutils literal notranslate"><span class="pre">records</span></code></a>(name, category[, entry_point, output, inputs, ...])</p></td>
+<td><p>Decorate a function (or a command runner taking parsed arguments) that writes one image, so every</p></td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="module-contents">
+<h2>Module Contents<a class="headerlink" href="#module-contents" title="Link to this heading"></a></h2>
+<dl class="py data">
+<dt class="sig sig-object py" id="zarrsmith.utils.provenance.CONVENTION">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.provenance.</span></span><span class="sig-name descname"><span class="pre">CONVENTION</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/provenance.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.provenance.CONVENTION" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="zarrsmith.utils.provenance.STEPS_KEY">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.provenance.</span></span><span class="sig-name descname"><span class="pre">STEPS_KEY</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'provenance:steps'</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/provenance.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.provenance.STEPS_KEY" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="zarrsmith.utils.provenance.EXTRA_ENV">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.provenance.</span></span><span class="sig-name descname"><span class="pre">EXTRA_ENV</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'ZARRSMITH_PROVENANCE_EXTRA'</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/provenance.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.provenance.EXTRA_ENV" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="zarrsmith.utils.provenance.CONVENTIONS_KEY">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.provenance.</span></span><span class="sig-name descname"><span class="pre">CONVENTIONS_KEY</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'zarr_conventions'</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/provenance.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.provenance.CONVENTIONS_KEY" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="zarrsmith.utils.provenance.SOFTWARE_URI">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.provenance.</span></span><span class="sig-name descname"><span class="pre">SOFTWARE_URI</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'https://github.com/embl-mif/zarrsmith'</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/provenance.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.provenance.SOFTWARE_URI" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="zarrsmith.utils.provenance.STATE_KEYS">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.provenance.</span></span><span class="sig-name descname"><span class="pre">STATE_KEYS</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/provenance.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.provenance.STATE_KEYS" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="zarrsmith.utils.provenance._ENTRY_POINT">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.provenance.</span></span><span class="sig-name descname"><span class="pre">_ENTRY_POINT</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">contextvars.ContextVar</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span><span class="p"><span class="pre">]</span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/provenance.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.provenance._ENTRY_POINT" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.provenance.running_as">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.provenance.</span></span><span class="sig-name descname"><span class="pre">running_as</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">entry_point</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">Iterator</span><span class="p"><span class="pre">[</span></span><span class="pre">None</span><span class="p"><span class="pre">]</span></span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/provenance.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.provenance.running_as" title="Link to this definition"></a></dt>
+<dd><p>Record <code class="docutils literal notranslate"><span class="pre">entry_point</span></code> (e.g. <code class="docutils literal notranslate"><span class="pre">zarrsmith</span> <span class="pre">resample</span></code>, <code class="docutils literal notranslate"><span class="pre">napari:</span> <span class="pre">Mosaic</span> <span class="pre">Fusion</span></code>) as what ran, in every
+step written inside the <code class="docutils literal notranslate"><span class="pre">with</span></code> block, instead of the function that wrote it.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.provenance.run_as">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.provenance.</span></span><span class="sig-name descname"><span class="pre">run_as</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">entry_point</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">func</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">*</span></span><span class="n"><span class="pre">args</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">kwargs</span></span></em><span class="sig-paren">)</span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/provenance.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.provenance.run_as" title="Link to this definition"></a></dt>
+<dd><p><code class="docutils literal notranslate"><span class="pre">func(*args,</span> <span class="pre">**kwargs)</span></code> with <code class="docutils literal notranslate"><span class="pre">entry_point</span></code> as what ran (<a class="reference internal" href="#zarrsmith.utils.provenance.running_as" title="zarrsmith.utils.provenance.running_as"><code class="xref py py-func docutils literal notranslate"><span class="pre">running_as()</span></code></a>): for work started in
+another thread (e.g. a napari worker), which does not see what the caller set.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.provenance.software">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.provenance.</span></span><span class="sig-name descname"><span class="pre">software</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">entry_point</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">Dict</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">str</span><span class="p"><span class="pre">]</span></span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/provenance.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.provenance.software" title="Link to this definition"></a></dt>
+<dd><p>The <code class="docutils literal notranslate"><span class="pre">software</span></code> object of a ZarrSmith step: name, version (with the commit for an unreleased
+build, e.g. <code class="docutils literal notranslate"><span class="pre">0.7.1.dev12+g09d8f4e</span></code>), what ran (the command or widget set by <a class="reference internal" href="#zarrsmith.utils.provenance.running_as" title="zarrsmith.utils.provenance.running_as"><code class="xref py py-func docutils literal notranslate"><span class="pre">running_as()</span></code></a>,
+else <code class="docutils literal notranslate"><span class="pre">entry_point</span></code>) and where ZarrSmith is.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.provenance.now">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.provenance.</span></span><span class="sig-name descname"><span class="pre">now</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">str</span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/provenance.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.provenance.now" title="Link to this definition"></a></dt>
+<dd><p>The current time as the convention writes it: ISO 8601 with the time zone.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.provenance.data_reference">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.provenance.</span></span><span class="sig-name descname"><span class="pre">data_reference</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">location</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Any</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">name</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">Dict</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">str</span><span class="p"><span class="pre">]</span></span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/provenance.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.provenance.data_reference" title="Link to this definition"></a></dt>
+<dd><p>A data reference for <code class="docutils literal notranslate"><span class="pre">location</span></code>: a remote address as it is, a local path as an absolute
+<code class="docutils literal notranslate"><span class="pre">file://</span></code> URI.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.provenance.plain">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.provenance.</span></span><span class="sig-name descname"><span class="pre">plain</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">value</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Any</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">Any</span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/provenance.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.provenance.plain" title="Link to this definition"></a></dt>
+<dd><p><code class="docutils literal notranslate"><span class="pre">value</span></code> as JSON: paths as strings, tuples and sets as lists, numpy scalars and arrays as numbers
+and lists; anything else as its text.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.provenance.parameters_of">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.provenance.</span></span><span class="sig-name descname"><span class="pre">parameters_of</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">source</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Any</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">drop</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Sequence</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">]</span></span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">()</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">Dict</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">Any</span><span class="p"><span class="pre">]</span></span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/provenance.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.provenance.parameters_of" title="Link to this definition"></a></dt>
+<dd><p>The parameters of a run: an <code class="docutils literal notranslate"><span class="pre">argparse.Namespace</span></code> or a mapping, without private names, the
+command bookkeeping and <code class="docutils literal notranslate"><span class="pre">drop</span></code>, as JSON.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.provenance._group">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.provenance.</span></span><span class="sig-name descname"><span class="pre">_group</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">target</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">pathlib.Path</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">zarr.Group</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">group</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">zarr.Group</span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/provenance.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.provenance._group" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.provenance.steps_of">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.provenance.</span></span><span class="sig-name descname"><span class="pre">steps_of</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">image</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">pathlib.Path</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">zarr.Group</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">group</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">List</span><span class="p"><span class="pre">[</span></span><span class="pre">Dict</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">Any</span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">]</span></span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/provenance.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.provenance.steps_of" title="Link to this definition"></a></dt>
+<dd><p>The <code class="docutils literal notranslate"><span class="pre">provenance:steps</span></code> of <code class="docutils literal notranslate"><span class="pre">image</span></code> (or of its image <code class="docutils literal notranslate"><span class="pre">group</span></code>), <code class="docutils literal notranslate"><span class="pre">[]</span></code> without any. Reads a
+remote image too.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.provenance.extra_keys">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.provenance.</span></span><span class="sig-name descname"><span class="pre">extra_keys</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">Dict</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">Any</span><span class="p"><span class="pre">]</span></span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/provenance.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.provenance.extra_keys" title="Link to this definition"></a></dt>
+<dd><p>The extra step keys of <a class="reference internal" href="#zarrsmith.utils.provenance.EXTRA_ENV" title="zarrsmith.utils.provenance.EXTRA_ENV"><code class="xref py py-data docutils literal notranslate"><span class="pre">EXTRA_ENV</span></code></a>: only prefixed ones (<code class="docutils literal notranslate"><span class="pre">nextflow:task</span></code>), which the convention
+allows; <code class="docutils literal notranslate"><span class="pre">{}</span></code> when unset. A value that is not a JSON object is refused, so a broken setting is noticed.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.provenance.append_step">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.provenance.</span></span><span class="sig-name descname"><span class="pre">append_step</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">image</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">pathlib.Path</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">zarr.Group</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">step</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Mapping</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">Any</span><span class="p"><span class="pre">]</span></span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">group</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">inherit_from</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">pathlib.Path</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">zarr.Group</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">Dict</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">Any</span><span class="p"><span class="pre">]</span></span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/provenance.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.provenance.append_step" title="Link to this definition"></a></dt>
+<dd><p>Append <code class="docutils literal notranslate"><span class="pre">step</span></code> to the <code class="docutils literal notranslate"><span class="pre">provenance:steps</span></code> of <code class="docutils literal notranslate"><span class="pre">image</span></code> (or of its image <code class="docutils literal notranslate"><span class="pre">group</span></code>) and register
+the convention. An image without steps yet starts with those of <code class="docutils literal notranslate"><span class="pre">inherit_from</span></code>, the one image it
+was made from. The step gets the extra keys of <a class="reference internal" href="#zarrsmith.utils.provenance.EXTRA_ENV" title="zarrsmith.utils.provenance.EXTRA_ENV"><code class="xref py py-data docutils literal notranslate"><span class="pre">EXTRA_ENV</span></code></a> (e.g. a workflow manager’s), without
+replacing its own. Returns the step written.</p>
+</dd></dl>
+
+<dl class="py class">
+<dt class="sig sig-object py" id="zarrsmith.utils.provenance._Step">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.provenance.</span></span><span class="sig-name descname"><span class="pre">_Step</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/provenance.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.provenance._Step" title="Link to this definition"></a></dt>
+<dd><p>Bases: <code class="xref py py-obj docutils literal notranslate"><span class="pre">dict</span></code></p>
+<p>A step being recorded (see <a class="reference internal" href="#zarrsmith.utils.provenance.recording" title="zarrsmith.utils.provenance.recording"><code class="xref py py-func docutils literal notranslate"><span class="pre">recording()</span></code></a>): a dict, so the work can add to it (e.g. a result
+under <code class="docutils literal notranslate"><span class="pre">parameters</span></code>) before it is written.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.provenance.recording">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.provenance.</span></span><span class="sig-name descname"><span class="pre">recording</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">image</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">pathlib.Path</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">name</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">category</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">entry_point</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">parameters</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Mapping</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">Any</span><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">inputs</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Sequence</span><span class="p"><span class="pre">[</span></span><span class="pre">Mapping</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">Any</span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">]</span></span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">outputs</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Sequence</span><span class="p"><span class="pre">[</span></span><span class="pre">Mapping</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">Any</span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">]</span></span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">group</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">inherit_from</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">pathlib.Path</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">Iterator</span><span class="p"><span class="pre">[</span></span><a class="reference internal" href="#zarrsmith.utils.provenance._Step" title="zarrsmith.utils.provenance._Step"><span class="pre">_Step</span></a><span class="p"><span class="pre">]</span></span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/provenance.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.provenance.recording" title="Link to this definition"></a></dt>
+<dd><p>Record the work done in the <code class="docutils literal notranslate"><span class="pre">with</span></code> block as one step of <code class="docutils literal notranslate"><span class="pre">image</span></code>, once it succeeded:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="k">with</span> <span class="n">recording</span><span class="p">(</span><span class="n">out</span><span class="p">,</span> <span class="s2">"Resample"</span><span class="p">,</span> <span class="s2">"Resampling"</span><span class="p">,</span> <span class="s2">"zarrsmith resample"</span><span class="p">,</span> <span class="n">parameters</span><span class="o">=...</span><span class="p">,</span> <span class="n">inputs</span><span class="o">=...</span><span class="p">):</span>
+    <span class="o">...</span>  <span class="c1"># write out</span>
+</pre></div>
+</div>
+<p>Nothing is recorded when the block raises. The step can be completed in the block (it is a dict).</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.provenance._value">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.provenance.</span></span><span class="sig-name descname"><span class="pre">_value</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">bound</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Mapping</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">Any</span><span class="p"><span class="pre">]</span></span></span></em>, <em class="sig-param"><span class="n"><span class="pre">name</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">Any</span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/provenance.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.provenance._value" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.provenance.records">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.provenance.</span></span><span class="sig-name descname"><span class="pre">records</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">category</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">entry_point</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">output</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">'zarr_path'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">inputs</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Sequence</span><span class="p"><span class="pre">[</span></span><span class="pre">tuple</span><span class="p"><span class="pre">]</span></span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">(('input_path',</span> <span class="pre">'image'),)</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">outputs</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Sequence</span><span class="p"><span class="pre">[</span></span><span class="pre">tuple</span><span class="p"><span class="pre">]</span></span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">inherit</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">'input_path'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">drop</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Sequence</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">]</span></span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">result_key</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">skip</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">'dry_run'</span></span></em><span class="sig-paren">)</span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/provenance.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.provenance.records" title="Link to this definition"></a></dt>
+<dd><p>Decorate a function (or a command runner taking parsed arguments) that writes one image, so every
+successful call records one step on it (see <a class="reference internal" href="#zarrsmith.utils.provenance.recording" title="zarrsmith.utils.provenance.recording"><code class="xref py py-func docutils literal notranslate"><span class="pre">recording()</span></code></a>):</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">output</span></code>, <code class="docutils literal notranslate"><span class="pre">inputs</span></code> and <code class="docutils literal notranslate"><span class="pre">outputs</span></code> (<code class="docutils literal notranslate"><span class="pre">(argument,</span> <span class="pre">role)</span></code> pairs), <code class="docutils literal notranslate"><span class="pre">inherit</span></code>: the arguments naming
+the image written, the data read, the other files written (e.g. a table) and the one image whose
+history the output starts with;</p></li>
+<li><p>the parameters are the call’s arguments with their defaults, without <code class="docutils literal notranslate"><span class="pre">drop</span></code>;</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">result_key</span></code>: also record what the function returns, under that name in <code class="docutils literal notranslate"><span class="pre">parameters</span></code>;</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">skip</span></code>: an argument that, when true, means nothing is written (e.g. <code class="docutils literal notranslate"><span class="pre">dry_run</span></code>);</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">entry_point</span></code>: what ran, when nothing set it (<a class="reference internal" href="#zarrsmith.utils.provenance.running_as" title="zarrsmith.utils.provenance.running_as"><code class="xref py py-func docutils literal notranslate"><span class="pre">running_as()</span></code></a>); default the function’s name.</p></li>
+</ul>
+</dd></dl>
+
+</section>
+</section>
+
+
+           </div>
+          </div>
+          <footer><div class="rst-footer-buttons" role="navigation" aria-label="Footer">
+        <a href="../populate_pyramid/index.html" class="btn btn-neutral float-left" title="zarrsmith.utils.populate_pyramid" accesskey="p" rel="prev"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> Previous</a>
+        <a href="../pyramid/index.html" class="btn btn-neutral float-right" title="zarrsmith.utils.pyramid" accesskey="n" rel="next">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
+    </div>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Copyright 2023, European Molecular Biology Laboratory (EMBL).</p>
+  </div>
+
+  Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    provided by <a href="https://readthedocs.org">Read the Docs</a>.
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>

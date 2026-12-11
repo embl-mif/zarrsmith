@@ -1,0 +1,475 @@
+zarrsmith.napari._explorer_analysis
+===================================
+
+.. py:module:: zarrsmith.napari._explorer_analysis
+
+.. autoapi-nested-parse::
+
+   The Measure, Filter and Embed sections of the Objects Explorer.
+
+   They run the same code as the command line (``zarrsmith measure``, ``zarrsmith filter-labels``,
+   ``zarrsmith embed``), with the same settings, so what is found here can be run as it is by a pipeline:
+
+   * **Measure** makes the features table from the intensity and labels OME-Zarr of the panel (when there
+     is no table yet), at a chosen pyramid level, writes it as a CSV and loads it.
+   * **Filter** keeps the objects within limits on any feature: the kept objects are counted and coloured
+     in the plot and the viewer (feature ``kept``: 1 kept, 0 left out), the limits are given as the text of
+     ``--filters`` / the pipeline's ``filter_properties`` (to copy), and the filtered labels (renumbered
+     1..N, every pyramid level) can be written with the CSV of the kept rows.
+   * **Embed** makes a PCA + UMAP of the objects of the ticked images (those kept by the filter): the PC
+     and UMAP coordinates become features (plotted, and limits of the filter), and the table can be saved
+     with them as a CSV (every row and column of the loaded table(s), plus ``umap_included``, ``PC*``,
+     ``UMAP*``), with what was done in a JSON file beside it.
+
+
+
+Attributes
+----------
+
+.. autoapisummary::
+
+   zarrsmith.napari._explorer_analysis.KEPT
+   zarrsmith.napari._explorer_analysis.COLOUR_DELAY_MS
+   zarrsmith.napari._explorer_analysis.METRICS
+   zarrsmith.napari._explorer_analysis.PCA_MODES
+
+
+Classes
+-------
+
+.. autoapisummary::
+
+   zarrsmith.napari._explorer_analysis.MeasureSection
+   zarrsmith.napari._explorer_analysis.FilterSection
+   zarrsmith.napari._explorer_analysis.EmbedSection
+
+
+Functions
+---------
+
+.. autoapisummary::
+
+   zarrsmith.napari._explorer_analysis.default_table_path
+   zarrsmith.napari._explorer_analysis.measure_features
+   zarrsmith.napari._explorer_analysis.kept_rows_path
+   zarrsmith.napari._explorer_analysis.write_filtered_labels
+   zarrsmith.napari._explorer_analysis.save_embedding
+   zarrsmith.napari._explorer_analysis._line
+   zarrsmith.napari._explorer_analysis._number_box
+   zarrsmith.napari._explorer_analysis._check_item
+   zarrsmith.napari._explorer_analysis._number
+
+
+Module Contents
+---------------
+
+.. py:data:: KEPT
+   :value: 'kept'
+
+
+.. py:data:: COLOUR_DELAY_MS
+   :value: 300
+
+
+.. py:function:: default_table_path(image_path) -> pathlib.Path
+
+   Where Measure writes the table when none is given: ``<intensity name>_features.csv`` beside it.
+
+
+.. py:function:: measure_features(image_path, labels_path, table_path, level=0, channels=None)
+
+   ``zarrsmith measure`` of the panel's files at pyramid ``level`` (of both the intensity and the
+   labels), written to ``table_path``. Returns ``(table_path, number of rows)``.
+
+
+.. py:function:: kept_rows_path(zarr_output) -> pathlib.Path
+
+   The CSV of the kept rows written next to the filtered labels: ``<name>.csv``.
+
+
+.. py:function:: write_filtered_labels(labels, table, limits, zarr_output, *, zarr_format=3, overwrite=False)
+
+   ``zarrsmith filter-labels``: the labels within ``limits`` of ``table``, renumbered 1..N on every
+   level, written to ``zarr_output`` (and the kept rows to :func:`kept_rows_path`). Returns
+   ``(number of kept objects, CSV path)``.
+
+
+.. py:function:: save_embedding(session, embedding, settings, output)
+
+   The loaded table(s) (every row and column, :meth:`Session.original_table`) with the columns of
+   ``embedding``, written to ``output``, and what was done beside it. Returns ``(output, number of rows)``.
+
+
+.. py:function:: _line(*items)
+
+   Widgets (and texts, as labels) side by side; ``(widget, stretch)`` for one that takes the room.
+
+
+.. py:function:: _number_box(low, high, value, decimals=None, step=None, special=None, tip=None)
+
+   A spin box (``decimals``: of floats); ``special``: the text shown at ``low``.
+
+
+.. py:function:: _check_item(checked)
+
+.. py:function:: _number(text)
+
+   A bound typed in a cell: ``None`` when empty, else a float (``ValueError`` if not a number).
+
+
+.. py:class:: MeasureSection(explorer)
+
+   Bases: :py:obj:`qtpy.QtWidgets.QWidget`
+
+
+   Make the features table from the intensity and labels of the panel, then load it.
+
+
+   .. py:attribute:: explorer
+
+
+   .. py:attribute:: _worker
+      :value: None
+
+
+
+   .. py:attribute:: level
+
+
+   .. py:attribute:: channels
+
+
+   .. py:attribute:: button
+
+
+   .. py:attribute:: holder
+
+
+   .. py:method:: table_path()
+
+      The table field when it names a new .csv, else :func:`default_table_path` (``None``: cancelled).
+
+
+
+   .. py:method:: measure()
+
+
+   .. py:method:: _measured(result)
+
+
+   .. py:method:: _failed(error)
+
+
+   .. py:method:: _finished()
+
+
+.. py:class:: FilterSection(explorer)
+
+   Bases: :py:obj:`qtpy.QtWidgets.QWidget`
+
+
+   Limits on the features: the kept objects, the limits as text, and the filtered labels.
+
+
+   .. py:attribute:: explorer
+
+
+   .. py:attribute:: _worker
+      :value: None
+
+
+
+   .. py:attribute:: _columns
+      :value: []
+
+
+
+   .. py:attribute:: _colour_timer
+
+
+   .. py:attribute:: limits_table
+
+
+   .. py:attribute:: colour
+
+
+   .. py:attribute:: count
+
+
+   .. py:attribute:: text
+
+
+   .. py:attribute:: output
+
+
+   .. py:attribute:: overwrite
+
+
+   .. py:attribute:: write_button
+
+
+   .. py:attribute:: write_holder
+
+
+   .. py:method:: session_changed()
+
+      A table was loaded (or cleared): its numeric features become the choices of the limits.
+
+
+
+   .. py:method:: add_limit(column=None, low=None, high=None)
+
+      A row of limits (``column`` and the bounds may be given, e.g. by a script).
+
+
+
+   .. py:method:: remove_limit()
+
+
+   .. py:method:: limits()
+
+      ``{feature: (min, max)}`` of the rows (a bound that is not a number is ignored and marked).
+
+
+
+   .. py:method:: update(now=True)
+
+      Count the kept objects and give the limits as text, then colour by kept (when asked): at once, or
+      (``now`` False: a bound being typed, another feature chosen) once nothing changed for COLOUR_DELAY_MS.
+
+
+
+   .. py:method:: colour_by_kept(limits=None, keep=None)
+
+      Colour the plot and the labels by kept / left out (when asked and there are limits), else not.
+
+
+
+   .. py:method:: copy()
+
+
+   .. py:method:: write()
+
+
+   .. py:method:: _written(result)
+
+
+   .. py:method:: _failed(error)
+
+
+   .. py:method:: _finished()
+
+
+.. py:data:: METRICS
+   :value: ('euclidean', 'manhattan', 'cosine', 'correlation', 'chebyshev', 'canberra')
+
+
+.. py:data:: PCA_MODES
+   :value: ('Keep variance', 'Components', 'No PCA')
+
+
+.. py:class:: EmbedSection(explorer)
+
+   Bases: :py:obj:`qtpy.QtWidgets.QWidget`
+
+
+   PCA + UMAP of the objects of the ticked images, as ``zarrsmith embed``: their PC and UMAP coordinates
+   become features, and the table can be saved with them.
+
+
+   .. py:attribute:: explorer
+
+
+   .. py:attribute:: _worker
+      :value: None
+
+
+
+   .. py:attribute:: _candidates
+      :value: []
+
+
+
+   .. py:attribute:: _choices
+
+
+   .. py:attribute:: _default_output
+      :value: ''
+
+
+
+   .. py:attribute:: search
+
+
+   .. py:attribute:: features
+
+
+   .. py:attribute:: feature_count
+
+
+   .. py:attribute:: only_kept
+
+
+   .. py:attribute:: min_area
+
+
+   .. py:attribute:: max_area_quantile
+
+
+   .. py:attribute:: min_z_slices
+
+
+   .. py:attribute:: pca_mode
+
+
+   .. py:attribute:: pca_variance
+
+
+   .. py:attribute:: pca_components
+
+
+   .. py:attribute:: n_neighbors
+
+
+   .. py:attribute:: min_dist
+
+
+   .. py:attribute:: n_components
+
+
+   .. py:attribute:: metric
+
+
+   .. py:attribute:: reproducible
+
+
+   .. py:attribute:: seed
+
+
+   .. py:attribute:: clip
+
+
+   .. py:attribute:: spread
+
+
+   .. py:attribute:: n_epochs
+
+
+   .. py:attribute:: learning_rate
+
+
+   .. py:attribute:: init
+
+
+   .. py:attribute:: densmap
+
+
+   .. py:attribute:: low_memory
+
+
+   .. py:attribute:: n_jobs
+
+
+   .. py:attribute:: compute_button
+
+
+   .. py:attribute:: compute_holder
+
+
+   .. py:attribute:: status
+
+
+   .. py:attribute:: command
+
+
+   .. py:attribute:: output
+
+
+   .. py:attribute:: save_button
+
+
+   .. py:attribute:: save_holder
+
+
+   .. py:method:: session_changed()
+
+      A table was loaded (or cleared): its features are listed (ticked as before, else as by default).
+
+
+
+   .. py:method:: _checked(r, column)
+
+
+   .. py:method:: chosen()
+
+      ``(features, log features)`` ticked, in the order of the list.
+
+
+
+   .. py:method:: _features_changed()
+
+
+   .. py:method:: _show_matching()
+
+      Only the features whose name has the text of the search (or matches it: ``*_ch1_*``).
+
+
+
+   .. py:method:: tick(action)
+
+      ``"default"``, ``"all"`` or ``"none"`` for the features shown.
+
+
+
+   .. py:method:: _pca_mode_changed(*_)
+
+
+   .. py:method:: settings()
+
+      The :class:`EmbedSettings` of the panel.
+
+
+
+   .. py:method:: objects()
+
+      Whether each row of the table is embedded: those of the ticked images, kept by the filter (when
+      asked; its limits on the outputs of an embedding are not used).
+
+
+
+   .. py:method:: command_text()
+
+      ``zarrsmith embed`` with the tables, features and settings of the panel.
+
+
+
+   .. py:method:: update_command()
+
+
+   .. py:method:: copy()
+
+
+   .. py:method:: compute()
+
+
+   .. py:method:: _computed(session, settings, embedding)
+
+
+   .. py:method:: may_write(path)
+
+      Whether to write the table to ``path``: asked when it replaces a file, the more so a loaded table.
+
+
+
+   .. py:method:: save()
+
+
+   .. py:method:: _saved(result)
+
+
+   .. py:method:: _failed(error)
+
+
+   .. py:method:: _finished()
+
+

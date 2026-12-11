@@ -1,0 +1,600 @@
+zarrsmith.cli.zarrsmith
+=======================
+
+.. py:module:: zarrsmith.cli.zarrsmith
+
+
+Attributes
+----------
+
+.. autoapisummary::
+
+   zarrsmith.cli.zarrsmith._OVERWRITE_HINT
+   zarrsmith.cli.zarrsmith._NOT_CONVERSION_OPTIONS
+   zarrsmith.cli.zarrsmith._ESTIMATE_OPTIONS
+
+
+Functions
+---------
+
+.. autoapisummary::
+
+   zarrsmith.cli.zarrsmith._dataset_size_mb
+   zarrsmith.cli.zarrsmith._check_chunk_size
+   zarrsmith.cli.zarrsmith._present
+   zarrsmith.cli.zarrsmith._normalize_shards
+   zarrsmith.cli.zarrsmith._compression_kwargs
+   zarrsmith.cli.zarrsmith._normalize_shard_exclude_axes
+   zarrsmith.cli.zarrsmith._normalize_subset
+   zarrsmith.cli.zarrsmith._channel_indices
+   zarrsmith.cli.zarrsmith._refuse_output
+   zarrsmith.cli.zarrsmith._report_output_path
+   zarrsmith.cli.zarrsmith._print_dry_run
+   zarrsmith.cli.zarrsmith._warn_rows_skipped
+   zarrsmith.cli.zarrsmith._resolve_zarr_manager
+   zarrsmith.cli.zarrsmith.zarr_convert
+   zarrsmith.cli.zarrsmith._batch_row_kwargs
+   zarrsmith.cli.zarrsmith._options
+   zarrsmith.cli.zarrsmith._write_options
+   zarrsmith.cli.zarrsmith.convert_batch
+   zarrsmith.cli.zarrsmith.convert_single
+   zarrsmith.cli.zarrsmith._mosaic_manager_name_map
+   zarrsmith.cli.zarrsmith._resolve_mosaic_manager
+   zarrsmith.cli.zarrsmith._int_triplet
+   zarrsmith.cli.zarrsmith._subset_to_crop
+   zarrsmith.cli.zarrsmith.mosaic_convert
+   zarrsmith.cli.zarrsmith._label_mappings
+   zarrsmith.cli.zarrsmith._relabel_tiles
+   zarrsmith.cli.zarrsmith._apply_infer_downscale_factors
+   zarrsmith.cli.zarrsmith._fusion_kwargs
+   zarrsmith.cli.zarrsmith.convert_mosaic_single
+   zarrsmith.cli.zarrsmith.fuse_labels_single
+   zarrsmith.cli.zarrsmith._offsets_from_tiles_csv
+   zarrsmith.cli.zarrsmith._derived_write
+   zarrsmith.cli.zarrsmith.project_single
+   zarrsmith.cli.zarrsmith.threshold_single
+   zarrsmith.cli.zarrsmith._channel_or_exit
+   zarrsmith.cli.zarrsmith.mask_single
+   zarrsmith.cli.zarrsmith.measure_single
+   zarrsmith.cli.zarrsmith.zip_single
+   zarrsmith.cli.zarrsmith._checked
+   zarrsmith.cli.zarrsmith.plate_single
+   zarrsmith.cli.zarrsmith.bioimage_archive_zip_single
+   zarrsmith.cli.zarrsmith.filter_labels_single
+   zarrsmith.cli.zarrsmith._embed_refusal
+   zarrsmith.cli.zarrsmith.embed_single
+   zarrsmith.cli.zarrsmith._whole_voxels
+   zarrsmith.cli.zarrsmith.plan_tiles_single
+   zarrsmith.cli.zarrsmith._split_names
+   zarrsmith.cli.zarrsmith.convert_mosaic_batch
+   zarrsmith.cli.zarrsmith._timepoint_cell
+   zarrsmith.cli.zarrsmith._parse_shifts
+   zarrsmith.cli.zarrsmith._print_shift_report
+   zarrsmith.cli.zarrsmith.chromatic_shift_correct
+   zarrsmith.cli.zarrsmith._chromatic_shift_kwargs
+   zarrsmith.cli.zarrsmith.chromatic_shift_single
+   zarrsmith.cli.zarrsmith.chromatic_shift_batch
+   zarrsmith.cli.zarrsmith.resample_zarr
+   zarrsmith.cli.zarrsmith.resample_single
+   zarrsmith.cli.zarrsmith.resample_batch
+   zarrsmith.cli.zarrsmith._single_or_tuple
+   zarrsmith.cli.zarrsmith.allocate_single
+   zarrsmith.cli.zarrsmith._pyramid_groups
+   zarrsmith.cli.zarrsmith.pyramid_single
+   zarrsmith.cli.zarrsmith.main
+
+
+Module Contents
+---------------
+
+.. py:function:: _dataset_size_mb(metadata)
+
+.. py:function:: _check_chunk_size(chunk_size, metadata)
+
+   Return ``chunk_size`` as a tuple, or raise if it does not have one value per dataset axis.
+
+
+.. py:function:: _present(value)
+
+.. py:function:: _normalize_shards(value)
+
+   Normalize a `shards` CLI/CSV/kwarg value into ``None``, ``"auto"`` or a tuple.
+
+
+.. py:function:: _compression_kwargs(compressor, compressor_level) -> Dict[str, Any]
+
+   ``to_zarr`` options from a `compressor` CLI/CSV/kwarg value; ``"none"`` or ``None`` is uncompressed.
+
+
+.. py:function:: _normalize_shard_exclude_axes(value)
+
+   Normalize a `shard_exclude_axes` CLI/CSV/kwarg value into ``None`` or a tuple.
+
+
+.. py:function:: _normalize_subset(value)
+
+   Normalize a subset specification from the CLI or a batch CSV.
+
+
+.. py:function:: _channel_indices(selection, names: List[str])
+
+   A ``--subset c=`` selection with channel names replaced by their indices in ``names``
+   (as the napari converter selects channels by name); other selections are returned as they are.
+
+
+.. py:data:: _OVERWRITE_HINT
+   :value: 'pass --overwrite (or fill the overwrite column of a --batch CSV)'
+
+
+.. py:function:: _refuse_output(zarr_path, *, overwrite, input_path=None) -> None
+
+   Stop before any work is done if ``zarr_path`` must not be written to.
+
+
+.. py:function:: _report_output_path(zarr_path, *, overwrite, input_path=None) -> None
+
+   For a dry run: say whether the real run would be refused at ``zarr_path``, instead of stopping.
+
+
+.. py:function:: _print_dry_run(zarr_path, output_line: str, layout_line: str, num_levels, extra: str = '') -> None
+
+   The recap of ``--dry_run``: the lines the napari widgets show; nothing is written.
+
+
+.. py:function:: _warn_rows_skipped(skipped: List[str]) -> None
+
+   Recap the rows of a batch that were not run because of what is at their output.
+
+
+.. py:function:: _resolve_zarr_manager(input_path: str, microscope: Optional[str] = None)
+
+   Resolve a manager class from an explicit microscope name or by inspecting the path.
+
+
+.. py:function:: zarr_convert(input_path, zarr_path, microscope: Optional[str] = None, max_size: Optional[float] = None, chunk_size: Optional[List[int]] = None, scene_index: Optional[int] = None, channel_names: Optional[List[str]] = None, channel_colors: Optional[List[str]] = None, zarr_format: Optional[int] = 3, downscale_factor: Optional[int] = 2, num_levels: Optional[int] = None, method: Optional[str] = None, subset: Optional[dict] = None, shards: Optional[Any] = 'auto', shard_target_mb: Optional[float] = None, shard_exclude_axes: Optional[Any] = None, compressor: Optional[str] = DEFAULT_COMPRESSOR, compressor_level: Optional[int] = None, drop_singleton: Optional[bool] = True, num_workers: Optional[int] = None, overwrite: Optional[bool] = False, dry_run: bool = False)
+
+   Helper function for CLI to convert a dataset to zarr given some parameters.
+
+   Parameters
+   ----------
+       input_path : str
+           Input path for the data to be converted.
+       zarr_path : str
+           Output .zarr path.
+       microscope : str
+           Microscope used to acquire input data.
+           One of "luxendo", "opera", "viventis", "zeiss", "evident", "zarrv04", "zarr".
+       max_size : Optional[float]
+           Max chunk size in MB. 
+
+           Default: None (about 4 MB, about cubic in micrometers, at most 32 z planes,
+           see zarrsmith.utils.chunks.default_chunk_size)
+       chunk_size : Optional[List[int]]
+           Chunk size in TCZYX format, or whatever axes are present in the dataset.
+           Default: None
+       scene_index : Optional[int]
+           Scene index for .czi and .vsi files. 
+
+           Default: None (the first scene)
+       channel_names : Optional[List[str]]
+           Name of channels.
+
+           Example: "-cn bf gfp rfp"
+
+           Default: None
+       channel_colors : Optional[List[str]]
+           Colors of channels (hex or matplotlib color name)
+
+           Example: "-cc 0000FF cyan 00ff00")
+
+           Default: None
+       zarr_format : Optional[int]
+           Output zarr format. Zarr v2 maps to NGFF 0.4 and Zarr v3 maps to NGFF 0.5.
+
+           Default: 3
+       downscale_factor : Optional[int]
+           Pyramid downsampling factor.
+
+           Example: "-df 1 2 2")
+
+           Default: 2
+       num_levels : Optional[int]
+           Number of pyramid levels.
+
+           Example: "-nl 3")
+
+           Default: None
+       method : Optional[str]
+           Downsampling method of the pyramid levels: "mean", "nearest" or "mode".
+
+           Example: "-me nearest"
+
+           Default: None (mean for intensity data, nearest for labels)
+       subset : Optional[dict]
+           Axis subset to apply before chunk selection and pyramid generation.
+
+           Example: "--subset y=10:100:2;x=20:80"
+
+           Default: None
+       shards : Optional[str | List[int]]
+           Zarr v3 sharding for the output.
+
+           "auto" sizes shards automatically; a shape (matching the dataset's
+           axes) requests that shard shape explicitly; "none" disables sharding.
+           With zarr_format=2 sharding is set to none with a warning.
+
+           Example: "-sh auto", "-sh 1 1 8 2160 4096" or "-sh none"
+
+           Default: "auto"
+       shard_target_mb : Optional[float]
+           Target uncompressed shard size in MB, used when shards="auto".
+
+           Default: 1024 (zarrsmith's own default; unset here means "let zarrsmith choose")
+       shard_exclude_axes : Optional[List[str]]
+           Axes that shards="auto" never merges chunks along.
+
+           Example: "-sea t c" (default) or "-sea none" to allow every axis to merge.
+
+           Default: None (falls back to zarrsmith's own default of t, c)
+       compressor : Optional[str]
+           Codec of the output: "blosc" (Blosc with zstd and byte shuffle), "gzip"
+           (zarr_format 2 only), or "none" or None for uncompressed chunks.
+
+           Example: "-cp none"
+
+           Default: "blosc"
+       compressor_level : Optional[int]
+           Compression level, 0 to 9.
+
+           Default: None (falls back to zarrsmith's own default of 1)
+       drop_singleton : Optional[bool]
+           Remove singleton t/c/z axes from the output dataset.
+
+           Example: "-ds false" to keep them.
+
+           Default: True
+       num_workers : Optional[int]
+           Number of threads used to write the zarr in parallel.
+
+           Example: "-nw 4"
+
+           Default: None (half of the available cores, capped at 8)
+       overwrite : Optional[bool]
+           Replace ``zarr_path`` if it is an existing Zarr store. Otherwise an existing
+           non-empty output raises ``FileExistsError``, before anything is read.
+
+           Default: False
+       dry_run : bool
+           Print the output, its chunks, shards and pyramid levels (as the napari
+           widget shows them) and return without writing anything.
+
+           Default: False
+
+
+.. py:function:: _batch_row_kwargs(v, columns) -> Dict[str, Any]
+
+   ``zarr_convert`` options of one batch CSV row (shared by ``convert --batch`` and ``fuse --batch``).
+
+
+.. py:data:: _NOT_CONVERSION_OPTIONS
+
+.. py:function:: _options(args, *, drop_unset: bool = True) -> Dict[str, Any]
+
+   The parsed options to pass on to a command's function: not the command line's own
+   (command, mode, batch, ...), and with ``drop_unset`` not those left unset or empty, so the
+   function's defaults apply.
+
+
+.. py:function:: _write_options(args) -> Dict[str, Any]
+
+   :func:`_options` for convert and fuse: an explicit chunk size wins over ``max_size``.
+
+
+.. py:function:: convert_batch(args)
+
+   Runmode to convert batch of imaged to zarr
+
+   Args:
+       args (args): parsed arguments
+
+
+.. py:function:: convert_single(args)
+
+   Runmode to convert a single image to zarr
+
+   Args:
+       args (args): parsed arguments
+
+
+.. py:function:: _mosaic_manager_name_map() -> Dict[str, Any]
+
+.. py:function:: _resolve_mosaic_manager(input_path: str, microscope: Optional[str] = None)
+
+   Mosaic reader class from an explicit microscope name or by inspecting the folder.
+
+   An explicit microscope that does not match a recognised folder is refused when
+   the reader is created (:class:`~zarrsmith.mosaic_manager.WrongReaderError`).
+
+
+.. py:function:: _int_triplet(value, default=(1, 1, 1)) -> Tuple[int, int, int]
+
+   ``None`` -> default, ``n`` -> ``(n, n, n)``, ``(y, x)`` -> ``(1, y, x)``, ``(z, y, x)`` as is; positive integers only.
+
+
+.. py:function:: _subset_to_crop(subset, channel_names: List[str])
+
+   Split a convert-style subset into a fusion crop (z/y/x) and a channel selection (c).
+
+
+.. py:function:: mosaic_convert(input_path, zarr_path, microscope: Optional[str] = None, max_size: Optional[float] = None, chunk_size: Optional[List[int]] = None, scene_index: Optional[int] = None, channel_names: Optional[List[str]] = None, channel_colors: Optional[List[str]] = None, zarr_format: Optional[int] = 3, downscale_factor: Optional[Any] = 2, num_levels: Optional[int] = None, method: Optional[str] = None, subset: Optional[Any] = None, shards: Optional[Any] = 'auto', shard_target_mb: Optional[float] = None, shard_exclude_axes: Optional[Any] = None, compressor: Optional[str] = DEFAULT_COMPRESSOR, compressor_level: Optional[int] = None, drop_singleton: Optional[bool] = True, num_workers: Optional[int] = None, read_downsample: Optional[Any] = None, projection: Optional[str] = 'none', blend: Optional[str] = None, sigmoid_steepness: Optional[float] = None, channels: Optional[List[str]] = None, groups: Optional[List[str]] = None, cameras: Optional[List[str]] = None, fields: Optional[List[str]] = None, tiles: Optional[List[str]] = None, skip_tiles: Optional[List[str]] = None, timepoints: Optional[List[int]] = None, reference_timepoint: Union[int, str, None] = None, midline_axis: Optional[str] = None, out_dtype: Optional[str] = None, data_type: Optional[str] = None, label_offsets: Optional[str] = None, label_mapping: Optional[str] = None, read_workers: int = 0, temp_dir: Optional[str] = None, overwrite: bool = False, flatfield: bool = True, transforms: Optional[str] = None, transforms_only: bool = False, register_cameras: bool = False, register_channel: Optional[str] = None, register_model: str = 'rigid', dry_run: bool = False, allocate_only: bool = False, write_regions: Optional[Any] = None, tile_stores: Optional[List[str]] = None, entry_point: str = 'zarrsmith fuse', provenance_parameters: Optional[Dict[str, Any]] = None)
+
+   Fuse a mosaic into an OME-Zarr image (CLI helper for ``zarrsmith fuse``).
+
+   The ``convert`` options (``max_size`` ... ``num_workers``, ``method``) have the same meaning as in
+   :func:`zarr_convert`, applied to the fused output; ``subset`` crops it (z/y/x in
+   output voxels) and selects channels (c). ``tiles`` lists the only tiles to fuse
+   (ids as for ``skip_tiles``); the output then fits them. ``fields`` keeps only the
+   tiles of these fields (connected groups of touching tiles, ``field0``, ``field1``...);
+   without ``tiles`` and ``fields`` the first field is fused. Tiles from several fields
+   are not fused: an error is printed and ``False`` returned (``True`` once the output
+   is saved). ``timepoints`` and ``reference_timepoint`` choose the timepoints to fuse and
+   the one whose geometry they all use (``"all"``: each at its own positions). The other options are those of
+   :func:`zarrsmith.mosaic_manager.fuse_tiles`: ``read_downsample`` is its ``ds`` and
+   ``read_workers`` its ``workers`` (0: automatic, see :func:`~zarrsmith.mosaic_manager.fusion.fusion_workers`). ``flatfield`` is passed to readers that correct
+   the tiles (Opera); the others ignore it.
+
+   ``label_offsets`` (CSV ``store,offset``, optionally ``t_min`` and ``tile``) and
+   ``label_mapping`` (JSON ``{id: new_id}``, or a list of ``(timepoint or None, JSON)``)
+   renumber label tiles as they are read, see :func:`_relabel_tiles`; either implies
+   ``data_type="label"``.
+
+   ``input_path`` may be a remote folder of OME-Zarr tile stores (``s3://``, ``gs://``, ``https://``...);
+   ``tile_stores`` names its stores when it cannot be listed (object storage over https). Raw
+   microscope acquisitions are read locally only.
+
+   Parallel jobs (see :func:`~zarrsmith.mosaic_manager.fuse_tiles`): ``allocate_only`` creates
+   the output without fusing; ``write_regions`` (``(K, N)`` or ``"K/N"``) fuses share K of N of
+   the level-0 regions of ``timepoints`` into such an output.
+
+   The transforms (where every tile goes) are written to
+   :func:`~zarrsmith.mosaic_manager.default_transforms_path` of ``zarr_path`` before
+   fusing; with ``transforms_only`` nothing else is done. ``transforms`` is such a file
+   to place the tiles with instead of the stage positions (its reference timepoint is
+   used unless ``reference_timepoint`` is given). ``register_cameras`` registers the views
+   of opposing cameras on the images before fusing (``register_model`` ``"rigid"`` or
+   ``"translation"``), measured on the reference channel ``register_channel`` (default: the
+   first; ``"all"``: every channel) at the reference timepoint (every timepoint with
+   ``reference_timepoint="all"``) and applied to the others, see :meth:`MosaicManager.register_cameras
+   <zarrsmith.mosaic_manager.MosaicManager.register_cameras>`.
+
+   ``dry_run`` prints the output, its chunks, shards, pyramid levels and fusion workers (as
+   the napari widget shows them) and returns ``True`` without writing anything (camera
+   registration, which reads the images, is skipped).
+
+
+.. py:function:: _label_mappings(mapping_json) -> Tuple[Optional[Dict[int, int]], Dict[int, Dict[int, int]]]
+
+   ``(mapping for every timepoint or None, {timepoint: mapping})`` from ``--label_mapping``: one
+   JSON path, or a list of ``(timepoint or None, path)`` (see ``parse_label_mapping``).
+
+
+.. py:function:: _relabel_tiles(tiles, offsets_csv: Optional[str], mapping_json=None, dtype: str = 'uint32', timepoints: Optional[Sequence[int]] = None) -> None
+
+   Renumber label tiles in place as they are read (``zarrsmith fuse-labels --label_offsets/--label_mapping``).
+
+   ``offsets_csv`` has the columns ``store`` (a store name, with or without ``.ome.zarr``)
+   and ``offset``: every non-zero id of that store's tiles gets the offset added, so
+   tiles numbered separately do not clash. Every tile needs one. Optional columns, for
+   time-lapses: ``t_min``, the timepoint of the store's first ``t`` index (its tiles get
+   timepoints ``t_min``, ``t_min + 1``, ...), and ``tile``, the position the store holds,
+   shared by the stores of one tile at different timepoints so that they are fused as one
+   tile over time (its ``stack``).
+
+   ``mapping_json`` (``{"id": new_id}``) is applied afterwards, e.g. the objects a label
+   solver merged across tile edges; ids it does not list are kept. It is one JSON path for
+   every timepoint, or a list of ``(timepoint or None, path)``: a tile takes the mapping of
+   its timepoint, else the one for every timepoint (a fused timepoint, of ``timepoints`` or
+   of the tiles, with neither is an error once any per-timepoint mapping is given). Each tile is given only the entries between
+   its offset and the next larger one (the ids it can hold), so the workers do not each
+   carry the whole mapping. The tiles are marked as label data.
+
+
+.. py:function:: _apply_infer_downscale_factors(kwargs: Dict[str, Any]) -> None
+
+   ``--infer_downscale_factors IMAGE --start_level K``: the number of levels and the factor of
+   IMAGE from level K on, unless --num_levels/--downscale_factor are given (in place).
+
+
+.. py:function:: _fusion_kwargs(args) -> Dict[str, Any]
+
+.. py:function:: convert_mosaic_single(args)
+
+   Runmode to fuse one mosaic to zarr.
+
+
+.. py:function:: fuse_labels_single(args)
+
+   ``zarrsmith fuse-labels``: the label stores of a folder (one per tile), placed at their NGFF
+   translation, renumbered by --label_offsets/--label_mapping, fused without blending.
+
+
+.. py:function:: _offsets_from_tiles_csv(tiles_csv, step: int, tiles_dir, zarr_path) -> Tuple[str, List[str]]
+
+   ``fuse-labels --tiles_csv --label_offset_step``: ``(the offsets CSV, the store names)``. The CSV
+   (store, tile_index * step, and for time-lapses t_min and tile) is written next to the output,
+   after checking that the CSV and the folder list the same stores; a remote folder that cannot be
+   listed (object storage over https) is not checked: its stores are the CSV's. The stores of one
+   tile_index are one tile (``tile``) at different timepoints. Parallel jobs given the same
+   arguments write the same file: it is replaced whole, never half written.
+
+
+.. py:function:: _derived_write(manager, args, source_metadata) -> None
+
+   Write an image derived from an input (project, threshold, mask, filter-labels): in the
+   input's format unless --zarr_format, axes kept as they are.
+
+
+.. py:function:: project_single(args)
+
+   ``zarrsmith project``.
+
+
+.. py:function:: threshold_single(args)
+
+   ``zarrsmith threshold``: the whole image (every level, or from --level on), or a region of it.
+
+
+.. py:function:: _channel_or_exit(command: str, spec, image) -> int
+
+   The channel index of ``spec`` (an index, a name, or ``None`` for a one-channel image or one without a
+   channel axis), or exit with a one-line error instead of a traceback.
+
+
+.. py:function:: mask_single(args)
+
+   ``zarrsmith mask``.
+
+
+.. py:function:: measure_single(args)
+
+   ``zarrsmith measure``.
+
+
+.. py:function:: zip_single(args)
+
+   ``zarrsmith zip``: pack an OME-Zarr into a zipped OME-Zarr (``.ozx``, RFC-9).
+
+
+.. py:function:: _checked(args) -> str
+
+.. py:function:: plate_single(args)
+
+   ``zarrsmith plate``: arrange fused fields into an OME-Zarr plate, or one OME-Zarr well per store.
+
+
+.. py:function:: bioimage_archive_zip_single(args)
+
+   ``zarrsmith bioimage-archive-zip``: pack an OME-Zarr into a BioImage Archive ``.ome.zarr.zip``.
+
+
+.. py:function:: filter_labels_single(args)
+
+   ``zarrsmith filter-labels``.
+
+
+.. py:function:: _embed_refusal(outputs, inputs, overwrite) -> Optional[str]
+
+   Why ``zarrsmith embed`` must not write ``outputs``: one is an input table, or exists (without overwrite).
+
+
+.. py:function:: embed_single(args)
+
+   ``zarrsmith embed``: PCA + UMAP of features tables, each on its own or (``--joint``) all in one space.
+
+
+.. py:function:: _whole_voxels(value, name: str)
+
+   Voxel lengths for plan_tiles must be whole: 512.0 is fine, 512.5 is refused.
+
+
+.. py:function:: plan_tiles_single(args)
+
+   ``zarrsmith plan-tiles``: plan the tiles of one level of an OME-Zarr image, write the tiles CSV.
+
+
+.. py:function:: _split_names(cell, column: str) -> List[str]
+
+   Space separated names of a batch CSV cell; quote a name with spaces: "Alexa 488" Brightfield.
+
+
+.. py:function:: convert_mosaic_batch(args)
+
+   Runmode to fuse a batch of mosaics listed in a CSV file.
+
+
+.. py:data:: _ESTIMATE_OPTIONS
+   :value: ('timepoint', 'max_shift', 'coarse_level', 'refine_level', 'n_regions', 'crop_yx',...
+
+
+.. py:function:: _timepoint_cell(value) -> Union[int, str]
+
+   A timepoint or ``all`` from a batch CSV cell (pandas reads 3 in a column with empty cells as 3.0).
+
+
+.. py:function:: _parse_shifts(value) -> Any
+
+   ``--shifts`` values or batch cell: one number per channel, or the path to a JSON report.
+
+
+.. py:function:: _print_shift_report(report: Dict[str, Any]) -> None
+
+.. py:function:: chromatic_shift_correct(input_path: str, zarr_path: Optional[str] = None, *, report_path: Optional[str] = None, shifts: Any = None, reference_channel: Any = 0, extent: str = 'union', order: int = 1, include_groups: bool = True, include_labels: bool = True, overwrite: bool = False, num_workers: Optional[int] = None, fail_on_warning: bool = False, **estimate_kwargs) -> Dict[str, Any]
+
+   Measure the Z chromatic shift of an OME-Zarr image and write a corrected copy.
+
+   Without ``zarr_path`` only the estimate runs (and is saved to
+   ``report_path`` when given). ``shifts`` (one value per channel, a report
+   dict or the path to a JSON report) skips the estimate. With
+   ``fail_on_warning`` a report with warnings stops before anything is
+   written except the report. Returns the report, or the given shifts. An existing
+   output or report raises ``FileExistsError`` unless ``overwrite`` is given.
+
+
+.. py:function:: _chromatic_shift_kwargs(args) -> Dict[str, Any]
+
+.. py:function:: chromatic_shift_single(args)
+
+   Runmode to correct the chromatic shift of one OME-Zarr image.
+
+
+.. py:function:: chromatic_shift_batch(args)
+
+   Runmode to correct the chromatic shift of every OME-Zarr image listed in a CSV file.
+
+
+.. py:function:: resample_zarr(input_path: str, zarr_path: str, pixel_size: Any, *, fast: bool = False, include_groups: bool = True, include_labels: bool = True, overwrite: bool = False, num_workers: Optional[int] = None) -> None
+
+   Write a copy of an OME-Zarr image with a new pixel size (one value, or three in Z Y X order).
+
+
+.. py:function:: resample_single(args)
+
+   Runmode to resample one OME-Zarr image.
+
+
+.. py:function:: resample_batch(args)
+
+   Runmode to resample every OME-Zarr image listed in a CSV file.
+
+
+.. py:function:: _single_or_tuple(values)
+
+   A one-value CLI list as a scalar, else a tuple (``None`` stays ``None``).
+
+
+.. py:function:: allocate_single(args)
+
+   Runmode creating an empty OME-Zarr image from a template or an explicit geometry.
+
+
+.. py:function:: _pyramid_groups(z, groups) -> List[Optional[str]]
+
+   Group paths of ``zarrsmith pyramid --group`` (``None`` is the root image).
+
+
+.. py:function:: pyramid_single(args)
+
+   Runmode building the pyramid of an OME-Zarr image in place. Each image built records a step in its
+   provenance. When parallel jobs wrote level 0 (``fuse --allocate_only``, ``allocate --track_writes``):
+   if every one of them is recorded, their working state (allocation, job and region records) is summed
+   up in that step and removed, as it was needed only until now; if some of level 0 is missing, a warning
+   lists it, the step records it, and the state is kept so the missing jobs can still run (then build
+   the pyramid again).
+
+
+.. py:function:: main(argv=None)
+
+   Entry point of the ``zarrsmith`` command: ``convert``, ``fuse``, ``resample``, ``chromatic-shift``,
+   ``plan-tiles``, ``allocate``, ``fuse-labels`` or ``pyramid``.
+
+

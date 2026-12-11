@@ -1,0 +1,312 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" data-content_root="./">
+<head>
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Napari plugin &mdash; ZarrSmith 0.7.2.dev18+gc1f43c1da documentation</title>
+      <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=b86133f3" />
+      <link rel="stylesheet" type="text/css" href="_static/css/theme.css?v=9edc463e" />
+      <link rel="stylesheet" type="text/css" href="_static/graphviz.css?v=4ae1632d" />
+
+  
+      <script src="_static/jquery.js?v=5d32c60e"></script>
+      <script src="_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="_static/documentation_options.js?v=d993b84a"></script>
+      <script src="_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="_static/js/theme.js"></script>
+    <link rel="index" title="Index" href="genindex.html" />
+    <link rel="search" title="Search" href="search.html" />
+    <link rel="next" title="API reference" href="api_reference.html" />
+    <link rel="prev" title="Command line" href="cli.html" /> 
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="index.html" class="icon icon-home">
+            ZarrSmith
+              <img src="_static/zarrsmith-icon.svg" class="logo" alt="Logo"/>
+          </a>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <p class="caption" role="heading"><span class="caption-text">Getting started</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="installation.html">Installation and versioning</a></li>
+<li class="toctree-l1"><a class="reference internal" href="readers.html">Readers and conventions</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Working with data</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="python-api.html">Python API</a></li>
+<li class="toctree-l1"><a class="reference internal" href="mosaic.html">Mosaics: raw tiles and fusion</a></li>
+<li class="toctree-l1"><a class="reference internal" href="chromatic-shift.html">Chromatic shift correction</a></li>
+<li class="toctree-l1"><a class="reference internal" href="advanced.html">Advanced writing options</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Interfaces</span></p>
+<ul class="current">
+<li class="toctree-l1"><a class="reference internal" href="cli.html">Command line</a></li>
+<li class="toctree-l1 current"><a class="current reference internal" href="#">Napari plugin</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="#converter">Converter</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#mosaic-fusion">Mosaic Fusion</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#plate-view">Plate View</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#objects-explorer">Objects Explorer</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="#a-table-from-several-images">A table from several images</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#measure">Measure</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#filter-objects">Filter objects</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#embed-pca-umap">Embed (PCA + UMAP)</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="#threshold-preview">Threshold Preview</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#mif-public-datasets">MIF Public Datasets</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="#credits-of-a-dataset">Credits of a dataset</a></li>
+</ul>
+</li>
+</ul>
+</li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Reference</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="api_reference.html">API reference</a></li>
+<li class="toctree-l1"><a class="reference internal" href="contributing.html">Contributing and extending ZarrSmith</a></li>
+<li class="toctree-l1"><a class="reference internal" href="autoapi/index.html">API Reference</a></li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="index.html">ZarrSmith</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="index.html" class="icon icon-home" aria-label="Home"></a></li>
+      <li class="breadcrumb-item active">Napari plugin</li>
+      <li class="wy-breadcrumbs-aside">
+            <a href="_sources/napari-plugin.md.txt" rel="nofollow"> View page source</a>
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+             
+  <section id="napari-plugin">
+<h1>Napari plugin<a class="headerlink" href="#napari-plugin" title="Link to this heading"></a></h1>
+<p>ZarrSmith provides napari widgets for conversion, mosaic fusion, viewing a screen (plate) and the exploration of segmented objects. After installing the napari extras (<code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span> <span class="pre">&quot;zarrsmith[napari]&quot;</span></code>), they are in the <code class="docutils literal notranslate"><span class="pre">Plugins</span> <span class="pre">&gt;</span> <span class="pre">ZarrSmith</span></code> menu.</p>
+<section id="converter">
+<h2>Converter<a class="headerlink" href="#converter" title="Link to this heading"></a></h2>
+<p>The conversion widget is available from:</p>
+<p><code class="docutils literal notranslate"><span class="pre">Plugins</span> <span class="pre">&gt;</span> <span class="pre">ZarrSmith</span> <span class="pre">&gt;</span> <span class="pre">Converter</span> <span class="pre">Plugin</span></code></p>
+<p>The widget can load data, preview channels, define a 3D ROI, restrict z/time/channel ranges, choose pyramid settings, and export to OME-Zarr. For axis-aware zarr datasets, controls tied to missing axes are disabled; for example, a dataset with <code class="docutils literal notranslate"><span class="pre">axes=&quot;yx&quot;</span></code> has no active T slider or channel selector.</p>
+<p>The widgets are built to be docked on any side of the napari window, or floated, and to stay usable at small sizes:</p>
+<ul class="simple">
+<li><p>The three boxes (dataset loading, dataset conversion, batch CSV export) sit in one scroll area, so nothing is cut off in a narrow or short dock.</p></li>
+<li><p>In the <strong>Dataset conversion</strong> box, the arrow in its title expands or collapses the parameters in place. The <strong>Convert to zarr</strong> button stays inside the box and visible when they are collapsed, and is disabled while a conversion runs.</p></li>
+<li><p>The output field is empty until a dataset is loaded. The output is then named after the input, with the scene for a file with several (<code class="docutils literal notranslate"><span class="pre">scan_TR1.zarr</span></code>, <code class="docutils literal notranslate"><span class="pre">scan_P1.zarr</span></code>), and with the region once you crop it: every cropped axis and a channel subset are added, as inclusive voxel indices (<code class="docutils literal notranslate"><span class="pre">scan_TR1_c1_z10-50_y100-611_x200-711.zarr</span></code>). It follows the scene, the ROI and the ranges until you type your own path. <strong>Convert to zarr</strong> refuses an output that already exists unless <strong>Overwrite output</strong> is ticked. Changing the scene reloads the dataset and resets the ranges and channels; click <strong>Visualize in napari</strong> to see it.</p></li>
+<li><p>Above the button, a line recaps the output at full resolution and follows the T/Z/Y/X ranges, the selected channels and <strong>Drop singleton axes</strong>, for example <code class="docutils literal notranslate"><span class="pre">3</span> <span class="pre">t</span> <span class="pre">x</span> <span class="pre">2</span> <span class="pre">ch</span> <span class="pre">x</span> <span class="pre">120</span> <span class="pre">x</span> <span class="pre">1024</span> <span class="pre">x</span> <span class="pre">1024</span> <span class="pre">px</span> <span class="pre">(tczyx),</span> <span class="pre">1.51</span> <span class="pre">GB,</span> <span class="pre">voxel</span> <span class="pre">2</span> <span class="pre">x</span> <span class="pre">0.65</span> <span class="pre">x</span> <span class="pre">0.65</span> <span class="pre">micrometer</span></code>. The size is uncompressed, so the files on disk are usually smaller.</p></li>
+<li><p>The ROI layer holds one rectangle. Draw it, and the layer switches to select mode: dragging the rectangle then moves it at the same size (it stops at the image edge), and its handles resize it. To convert or batch several regions of one size, draw once, click <strong>Convert to zarr</strong> or <strong>Append to batch CSV</strong>, drag the rectangle, and click again. Drawing a new rectangle (rectangle tool) replaces the old one.</p></li>
+<li><p>The ROI crops the two axes on screen and is named after them (<code class="docutils literal notranslate"><span class="pre">XY-ROI</span></code>); the third axis, which napari’s slider moves through, is cropped with its range slider in the widget. Reslice the view with napari’s roll or transpose buttons to see the XZ or YZ plane: the ROI becomes <code class="docutils literal notranslate"><span class="pre">XZ-ROI</span></code> (or <code class="docutils literal notranslate"><span class="pre">YZ-ROI</span></code>), crops Z and X (or Z and Y), and follows the slider. The range points (the <code class="docutils literal notranslate"><span class="pre">Zrange</span></code> layer, <code class="docutils literal notranslate"><span class="pre">Yrange</span></code> or <code class="docutils literal notranslate"><span class="pre">Xrange</span></code> once resliced) are hidden; show the layer to set that range by moving its two points. With time or channel on screen, the ROI is hidden.</p></li>
+<li><p>In 3D view the <strong>Z</strong>, <strong>Y</strong> and <strong>X range</strong> sliders crop all three axes, and the <code class="docutils literal notranslate"><span class="pre">Crop</span> <span class="pre">volume</span></code> layer shows the result. That layer is locked: only the ROI and the range sliders change it. The ROI cannot be drawn or dragged in 3D (napari edits shapes on a plane only): switch back to 2D to draw it.</p></li>
+<li><p>The batch CSV field starts empty and is never filled in for you. <strong>Choose file</strong> opens a save dialog: browse to a folder and type a name (a <code class="docutils literal notranslate"><span class="pre">.csv</span></code> suffix is added if missing), or pick an existing CSV to append to. When a row of the CSV already writes to the same output, <strong>Append to batch CSV</strong> asks whether to add the row anyway; the question names that row and the settings that differ from it, and on Yes the new row writes to the next free name (<code class="docutils literal notranslate"><span class="pre">_1</span></code>, <code class="docutils literal notranslate"><span class="pre">_2</span></code>, …). The Mosaic Fusion widget does the same.</p></li>
+<li><p>The log is a separate pane under a drag handle: drag it taller to see more lines, or shorter to give room to the parameters. Progress bars update a single line instead of filling the log.</p></li>
+</ul>
+<p>Before writing, or appending a row to a batch CSV, the Converter and Mosaic Fusion widgets check the output and show a warning if they refuse it. The name must end in <code class="docutils literal notranslate"><span class="pre">.zarr</span></code> or <code class="docutils literal notranslate"><span class="pre">.ome.zarr</span></code>. If the output already holds data, tick <strong>Overwrite output</strong> to replace it; this replaces a Zarr store only, never any other folder and never the input (see <a class="reference internal" href="advanced.html#existing-outputs"><span class="std std-ref">Existing outputs</span></a>). The box is unticked when another dataset is loaded. The Export widget likewise refuses to replace files from an earlier export unless <strong>Overwrite files</strong> is ticked.</p>
+<p><img alt="napari-demo" src="_images/napari-demo.png" /></p>
+</section>
+<section id="mosaic-fusion">
+<h2>Mosaic Fusion<a class="headerlink" href="#mosaic-fusion" title="Link to this heading"></a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">Plugins</span> <span class="pre">&gt;</span> <span class="pre">ZarrSmith</span> <span class="pre">&gt;</span> <span class="pre">Mosaic</span> <span class="pre">Fusion</span></code> loads the raw tiles of a mosaic, shows them as one layer per tile at its stage position (with a time slider, starting on the first timepoint, for a mosaic with several timepoints), and fuses them into an OME-Zarr image in the background, with a live estimate of the output size. See <a class="reference internal" href="mosaic.html#napari"><span class="std std-ref">Mosaics</span></a> for details.</p>
+<p><img alt="mosaic-demo" src="_images/mosaic-demo.png" /></p>
+</section>
+<section id="plate-view">
+<h2>Plate View<a class="headerlink" href="#plate-view" title="Link to this heading"></a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">Plugins</span> <span class="pre">&gt;</span> <span class="pre">ZarrSmith</span> <span class="pre">&gt;</span> <span class="pre">Plate</span> <span class="pre">View</span></code> shows a screen: the whole plate at low resolution, then any well at full resolution. It opens</p>
+<ul class="simple">
+<li><p>the fields fused by ZarrSmith, one store per field (the folder of <code class="docutils literal notranslate"><span class="pre">expt_A1_field0.ome.zarr</span></code>, …);</p></li>
+<li><p>OME-Zarr well stores (a folder of <code class="docutils literal notranslate"><span class="pre">expt_A01.ome.zarr</span></code>, …, or one of them), e.g. from <code class="docutils literal notranslate"><span class="pre">zarrsmith</span> <span class="pre">plate</span> <span class="pre">--layout</span> <span class="pre">well</span></code>;</p></li>
+<li><p>an OME-Zarr plate (<code class="docutils literal notranslate"><span class="pre">expt.ome.zarr</span></code>), from <code class="docutils literal notranslate"><span class="pre">zarrsmith</span> <span class="pre">plate</span></code> or another tool (IDR, Fractal, …), on a local or mounted drive.</p></li>
+</ul>
+<p><strong>Show plate</strong> reads the metadata of every field, then builds one image per channel of the whole plate, about <code class="docutils literal notranslate"><span class="pre">Plate</span> <span class="pre">image</span></code> pixels along its longer side (4096 by default), from the coarsest pyramid level of each field that is still fine enough: full resolution is not read. Fields are matched by channel name; a z stack shows its maximum projection, a time-lapse its first timepoint. The wells are outlined and named. Fields fused by ZarrSmith are shown where they are on the plate (their positions); fields without positions, or whose wells would overlap, are shown in a grid: each well at its row and column, its fields side by side. While it reads, the status line counts the fields read (<code class="docutils literal notranslate"><span class="pre">12</span> <span class="pre">/</span> <span class="pre">384</span> <span class="pre">fields</span> <span class="pre">...</span></code>).</p>
+<p><strong>Open well at full resolution</strong>, or a double-click on a well in the viewer, adds its fields as multiscale layers (only what is shown is read), at the place the plate shows them and with the plate’s contrast; the well opened before is removed. Layer names are <code class="docutils literal notranslate"><span class="pre">&lt;well&gt;/&lt;field&gt;</span></code>, e.g. <code class="docutils literal notranslate"><span class="pre">A1/0</span></code>.</p>
+<p>The labels of each field are added with it, as labels layers named <code class="docutils literal notranslate"><span class="pre">&lt;well&gt;/&lt;field&gt;:</span> <span class="pre">&lt;name&gt;</span></code> (e.g. <code class="docutils literal notranslate"><span class="pre">A1/0:</span> <span class="pre">labels</span></code>), at the field’s place. They are found wherever they are kept: inside the field (<code class="docutils literal notranslate"><span class="pre">&lt;field&gt;/labels/&lt;name&gt;</span></code>), or in their own store named after the field, well or plate (<code class="docutils literal notranslate"><span class="pre">expt_A1_field0_labels.ome.zarr</span></code>, <code class="docutils literal notranslate"><span class="pre">expt_A01_labels.ome.zarr</span></code>, <code class="docutils literal notranslate"><span class="pre">expt_labels.ome.zarr</span></code>), next to it. For a remote plate or well, label stores next to it are found where the folder can be listed (<code class="docutils literal notranslate"><span class="pre">s3://</span></code>, <code class="docutils literal notranslate"><span class="pre">gs://</span></code>); object storage over plain https cannot list folders, so give its <code class="docutils literal notranslate"><span class="pre">s3://</span></code> address to see those labels (labels inside the fields are found either way). With <strong>Show labels on the plate image</strong> (on by default), the plate image also gets one labels layer per label name (<code class="docutils literal notranslate"><span class="pre">&lt;plate&gt;:</span> <span class="pre">labels</span></code>), built from the coarse levels of every field’s labels. Each of its pixels shows an object found anywhere inside it (the largest id), so objects smaller than a pixel of the plate image still show. Its ids are renumbered per field so neighbouring fields don’t share colours; the labels of an opened well keep their own ids.</p>
+<p>Unlike napari-ome-zarr, which shows only the first field of each well and needs every well’s first field to be the same size, the Plate View shows every field, of any size.</p>
+</section>
+<section id="objects-explorer">
+<h2>Objects Explorer<a class="headerlink" href="#objects-explorer" title="Link to this heading"></a></h2>
+<p><img alt="objects-explorer-demo" src="_images/objects-explorer.gif" /></p>
+<p><em>A table from three images: hovering a point shows a thumbnail of its object; clicking a point of another image shows that image and goes to the object; unticking an image removes its objects from the plot.</em></p>
+<p><code class="docutils literal notranslate"><span class="pre">Plugins</span> <span class="pre">&gt;</span> <span class="pre">ZarrSmith</span> <span class="pre">&gt;</span> <span class="pre">Objects</span> <span class="pre">Explorer</span></code> plots the features of segmented objects with <a class="reference external" href="https://github.com/BiAPoL/napari-clusters-plotter">napari-clusters-plotter</a> and links the plot with the viewer. It loads three things, dropped on their field, dropped all at once anywhere on the panel, or browsed:</p>
+<ul class="simple">
+<li><p>the intensity OME-Zarr (all channels and resolution levels, read lazily),</p></li>
+<li><p>the labels OME-Zarr (optional: else the first group in <code class="docutils literal notranslate"><span class="pre">&lt;intensity&gt;.ome.zarr/labels/</span></code>),</p></li>
+<li><p>a CSV with one row per object: a label column and any features.</p></li>
+</ul>
+<p>A CSV alone (the <strong>Intensity</strong> field empty) finds its image beside it: the OME-Zarr it is named after (<code class="docutils literal notranslate"><span class="pre">B3_F1.ome.zarr</span></code> for <code class="docutils literal notranslate"><span class="pre">B3_F1_features.csv</span></code>, as <strong>Measure</strong> names its tables), or the only one of a folder holding only this table. The <strong>Intensity</strong> field is filled with it, and the <strong>Labels</strong> field with the label OME-Zarr (a label image by its metadata) named after the image, <code class="docutils literal notranslate"><span class="pre">B3_F1_&lt;anything&gt;.ome.zarr</span></code> (of several, the one the table is named after), else it stays empty: the labels inside the image.</p>
+<p>Several CSVs, dropped or browsed together, are put together as one <a class="reference internal" href="#a-table-from-several-images">table from several images</a>: their rows one after the other, each table with the image found beside it as above (or the <code class="docutils literal notranslate"><span class="pre">image_path</span></code> and <code class="docutils literal notranslate"><span class="pre">labels_path</span></code> columns it has).</p>
+<p><strong>Load</strong> reads them in the background, then adds one layer per channel and the labels layer, and plots the first features of the table. The plot sits under the panel, behind a drag handle, with everything napari-clusters-plotter can do: x / y features, colour of the plot and of the labels by any feature, selections (lasso, ellipse, rectangle) to make clusters, 2D histogram. The plot is linked with the viewer:</p>
+<ul class="simple">
+<li><p><strong>Click a point</strong>: the viewer goes to that object (its plane, centred and zoomed in) and selects its label. Turn off the zoom and pan tools of the plot first: while one of them is on, clicks don’t select points.</p></li>
+<li><p><strong>Click an object in the viewer</strong>: its label is selected. Only a click selects: a drag still pans, and nothing happens while a modifier key is held or the selected layer is not in pan / zoom mode (for example while painting labels). An object missing from the table shows a message.</p></li>
+<li><p><strong>Histograms beside the plot</strong>: above it, the histogram of the x feature; on its right, the one of the y feature. They count the plotted objects only (with a table from several images, those of the ticked images), follow the zoom of the plot, and can be hidden by unticking <em>Histograms beside the plot</em>.</p></li>
+<li><p><strong>The selected object is marked in the plot</strong>, however it was selected: a magenta ring and a dashed cross through its point, drawn above all the other points, with the cross continued over the two histograms. The marker follows the point when the plot shows other features.</p></li>
+<li><p><strong>A feature window</strong> lists all the features of the clicked object, including the clusters drawn in the plot. Next to each number, a small histogram of that feature over the plotted objects shows where the object sits (dotted magenta line); categories, such as clusters, have none. The window opens left of the mouse on a click, in the viewer or on a point, then stays open and follows the selection. Untick <em>Feature window for the clicked object</em> to turn it off.</p></li>
+<li><p><strong>Hover a point</strong>: the marker moves to it, and a thumbnail of the object appears next to the mouse, with XY and XZ views through its centre and the object outlined in magenta. Clicking the point keeps the thumbnail. Away from the points, the marker goes back to the selected object and the thumbnail disappears.</p></li>
+<li><p><strong>Clear the selection</strong> with a click on an empty part of the plot, or on the background in the viewer: the marker and the feature window disappear. The window can also be closed on its own, with its close button.</p></li>
+<li><p><strong>Pick a label in napari</strong> (for example with the picker): its point is marked in the plot.</p></li>
+</ul>
+<p>Where the objects are comes from centroid columns of the CSV: <code class="docutils literal notranslate"><span class="pre">centroid-0/1/2</span></code> (skimage <code class="docutils literal notranslate"><span class="pre">regionprops_table</span></code>), <code class="docutils literal notranslate"><span class="pre">centroid_z/y/x</span></code> or <code class="docutils literal notranslate"><span class="pre">z/y/x</span></code>, in voxels of the labels at full resolution, in voxels of another level (<em>Table voxels of level</em>, e.g. for a table measured there), or in µm (tick the box). Without them the centroids are computed from a low resolution level of the labels; this is slow for big images and can miss small objects. The size of the thumbnail comes from <code class="docutils literal notranslate"><span class="pre">bbox-*</span></code> columns (regionprops) or a size column (<code class="docutils literal notranslate"><span class="pre">area</span></code>, <code class="docutils literal notranslate"><span class="pre">volume</span></code>, …).</p>
+<p>In the table, text columns become categories (1, 2, …) and <code class="docutils literal notranslate"><span class="pre">inf</span></code> values become NaN. Those objects are then missing from plots of that feature.</p>
+<p>Each object needs a single row. If a label appears several times, the table is not loaded and a message says which label is repeated. This usually means the table comes from several images: see below.</p>
+<section id="a-table-from-several-images">
+<h3>A table from several images<a class="headerlink" href="#a-table-from-several-images" title="Link to this heading"></a></h3>
+<p>A table with the columns <code class="docutils literal notranslate"><span class="pre">image_path</span></code> and <code class="docutils literal notranslate"><span class="pre">labels_path</span></code> describes objects from several images. Each row gives the intensity and labels OME-Zarr of its object’s image, relative to the folder of the table (absolute paths work too; <code class="docutils literal notranslate"><span class="pre">\</span></code> is read as <code class="docutils literal notranslate"><span class="pre">/</span></code>, so a table written on Windows also works on Linux):</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">label</span><span class="p">,</span><span class="n">image_path</span><span class="p">,</span><span class="n">labels_path</span><span class="p">,</span><span class="n">area</span><span class="p">,</span><span class="n">solidity</span>
+<span class="mi">12</span><span class="p">,</span><span class="n">images</span><span class="o">/</span><span class="n">sample_01</span><span class="o">.</span><span class="n">ome</span><span class="o">.</span><span class="n">zarr</span><span class="p">,</span><span class="n">labels</span><span class="o">/</span><span class="n">sample_01_labels</span><span class="o">.</span><span class="n">ome</span><span class="o">.</span><span class="n">zarr</span><span class="p">,</span><span class="mi">523</span><span class="p">,</span><span class="mf">0.91</span>
+<span class="mi">12</span><span class="p">,</span><span class="n">images</span><span class="o">/</span><span class="n">sample_02</span><span class="o">.</span><span class="n">ome</span><span class="o">.</span><span class="n">zarr</span><span class="p">,</span><span class="n">labels</span><span class="o">/</span><span class="n">sample_02_labels</span><span class="o">.</span><span class="n">ome</span><span class="o">.</span><span class="n">zarr</span><span class="p">,</span><span class="mi">388</span><span class="p">,</span><span class="mf">0.87</span>
+</pre></div>
+</div>
+<p>An empty <code class="docutils literal notranslate"><span class="pre">labels_path</span></code> stands for the labels inside the image (<code class="docutils literal notranslate"><span class="pre">&lt;image&gt;.ome.zarr/labels/</span></code>). The <strong>Intensity</strong> and <strong>Labels</strong> fields are then not used, and greyed out.</p>
+<p>After <strong>Load</strong>, the panel lists the images of the table with their number of objects. Images whose files can’t be found are greyed out, with the reason.</p>
+<ul class="simple">
+<li><p><strong>Tick the images to plot</strong>: the plot shows the objects of the ticked images only. <strong>All</strong> ticks all of them, <strong>Only the shown one</strong> keeps just the image in the viewer. At least one image stays ticked.</p></li>
+<li><p><strong>The viewer shows one image at a time</strong>, in bold in the list. Clicking a point of another image reads that image and shows it in the same layers, then goes to the object. Double-clicking an image in the list shows it too.</p></li>
+<li><p><strong>Thumbnails</strong> work for the objects of any ticked image; each image is read the first time it is needed.</p></li>
+<li><p>The feature <code class="docutils literal notranslate"><span class="pre">image_index</span></code> (1, 2, … as numbered in the list) is added, so the plot or the labels can be coloured by image. Clusters drawn in the plot are kept when images are unticked and ticked again.</p></li>
+</ul>
+</section>
+<section id="measure">
+<h3>Measure<a class="headerlink" href="#measure" title="Link to this heading"></a></h3>
+<p>No table yet? <strong>Measure</strong> makes one from the intensity and labels in the panel, exactly as <code class="docutils literal notranslate"><span class="pre">zarrsmith</span> <span class="pre">measure</span></code> does (shape properties, and per channel the mean, min and max intensity), at a chosen pyramid <strong>Level</strong> of both (a coarse level is faster; areas and centroids are then in its voxels) and for the given <strong>Channels</strong> (all by default). The table is written to the <strong>Features</strong> field when it names a new <code class="docutils literal notranslate"><span class="pre">.csv</span></code>, else to <code class="docutils literal notranslate"><span class="pre">&lt;intensity</span> <span class="pre">name&gt;_features.csv</span></code> beside the intensity (asking before replacing one), and loaded, with <em>Table voxels of level</em> set to the measured level.</p>
+</section>
+<section id="filter-objects">
+<h3>Filter objects<a class="headerlink" href="#filter-objects" title="Link to this heading"></a></h3>
+<p>Limits on the features keep some objects, as <code class="docutils literal notranslate"><span class="pre">zarrsmith</span> <span class="pre">filter-labels</span></code> does. <strong>Add limit</strong> adds a row: a feature (any numeric column of the table, or a PC or UMAP coordinate of an <a class="reference internal" href="#embed-pca-umap">embedding</a>) with a minimum and/or a maximum, both inclusive; an empty bound is no bound, and two rows of the same feature both apply.</p>
+<ul class="simple">
+<li><p>The panel counts the kept objects, and colours the plot and the labels by the feature <code class="docutils literal notranslate"><span class="pre">kept</span></code> (1 kept, 0 left out; untick <em>Colour … by kept</em> to keep your own colours).</p></li>
+<li><p><strong>Filters</strong> gives the limits as text, e.g. <code class="docutils literal notranslate"><span class="pre">area:100:;solidity:0.8:</span></code>: what <code class="docutils literal notranslate"><span class="pre">zarrsmith</span> <span class="pre">filter-labels</span> <span class="pre">--filters</span></code> and the pipelines’ <code class="docutils literal notranslate"><span class="pre">filter_properties</span></code> column take (area limits included). <strong>Copy</strong> puts it on the clipboard.</p></li>
+<li><p><strong>Write filtered labels</strong> writes the labels of the kept objects, renumbered 1..N on every pyramid level, to <strong>Output</strong> (a new <code class="docutils literal notranslate"><span class="pre">.ome.zarr</span></code>, or tick <em>Overwrite output</em>), and the kept rows of the table (with the columns of an embedding), with their new <code class="docutils literal notranslate"><span class="pre">label</span></code> and their <code class="docutils literal notranslate"><span class="pre">original_label</span></code>, to <code class="docutils literal notranslate"><span class="pre">&lt;output</span> <span class="pre">name&gt;.csv</span></code> next to it. This is for a table of one image.</p></li>
+</ul>
+</section>
+<section id="embed-pca-umap">
+<span id="embed-pca--umap"></span><h3>Embed (PCA + UMAP)<a class="headerlink" href="#embed-pca-umap" title="Link to this heading"></a></h3>
+<p><strong>Compute PCA + UMAP</strong> places the objects in a PCA and a UMAP space, as <a class="reference internal" href="cli.html#embed-the-objects-pca-umap"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">zarrsmith</span> <span class="pre">embed</span></code></span></a> does, so that objects that look alike sit together: the PCA scores and the UMAP coordinates become the features <code class="docutils literal notranslate"><span class="pre">PC1</span></code>, <code class="docutils literal notranslate"><span class="pre">PC2</span></code>, … and <code class="docutils literal notranslate"><span class="pre">UMAP1</span></code>, <code class="docutils literal notranslate"><span class="pre">UMAP2</span></code>, …, and the plot shows <code class="docutils literal notranslate"><span class="pre">UMAP1</span></code> against <code class="docutils literal notranslate"><span class="pre">UMAP2</span></code>. Click, hover, colour and filter in that plot as in any other.</p>
+<ul class="simple">
+<li><p><strong>The features</strong> to embed are listed with two ticks: <em>Use</em>, and <em>Log</em> (taken as signed <code class="docutils literal notranslate"><span class="pre">log1p</span></code>: sizes and intensities are skewed). Ids, positions, paths and earlier outputs are not listed. Typing in the box above the list shows only the features with that text (<code class="docutils literal notranslate"><span class="pre">DAPI</span></code>), or that match a pattern (<code class="docutils literal notranslate"><span class="pre">*_ch1_*</span></code>); <strong>Default</strong> (shape, and per channel the mean, std, cv, p25, p75, sbr and snr intensity, plus the background-subtracted mean), <strong>All</strong> and <strong>None</strong> then tick the features shown. The ticks stay when another table is loaded.</p></li>
+<li><p><strong>The objects</strong> embedded are those of the ticked images (with a table from several images, all of them in one space), and with <em>Only the objects kept by the filter</em> those within the limits of <strong>Filter objects</strong> (limits on <code class="docutils literal notranslate"><span class="pre">PC</span></code> and <code class="docutils literal notranslate"><span class="pre">UMAP</span></code> features excepted). Of these, objects with a feature that is not a number, an area under <em>Min area</em> or above its <em>max area quantile</em> (likely merges), or fewer than <em>Min z-slices</em> (3D, from the <code class="docutils literal notranslate"><span class="pre">bbox-*</span></code> columns) are left out: their <code class="docutils literal notranslate"><span class="pre">PC</span></code> and <code class="docutils literal notranslate"><span class="pre">UMAP</span></code> features are empty, so they are missing from the UMAP plot, and <code class="docutils literal notranslate"><span class="pre">umap_included</span></code> (1 embedded, 0 left out) can colour them in any other plot.</p></li>
+<li><p><strong>PCA</strong> keeps the components explaining a fraction of the variance (default 0.99), a number of components, or none. <strong>UMAP</strong>: <em>Neighbours</em> (larger keeps more of the global structure), <em>min dist</em> (smaller makes tighter clusters), <em>Dimensions</em>, <em>metric</em>; <em>Reproducible, seed</em> gives the same embedding every time, on one thread (slower). <em>More settings</em>: clip, spread, epochs, learning rate, init, threads, densMAP, low memory.</p></li>
+</ul>
+<p>It runs in the background; the panel then says how many objects were embedded, why the others were left out, and the variance the PCA kept. The first run compiles UMAP: up to a minute more. Computing again replaces the <code class="docutils literal notranslate"><span class="pre">PC</span></code> and <code class="docutils literal notranslate"><span class="pre">UMAP</span></code> features.</p>
+<ul class="simple">
+<li><p><strong>Command</strong> is the same embedding with <code class="docutils literal notranslate"><span class="pre">zarrsmith</span> <span class="pre">embed</span></code>, of every object of the table(s) (the ticked images and the limits of the filter are not part of it); <strong>Copy</strong> puts it on the clipboard.</p></li>
+<li><p><strong>Save table with embedding</strong> writes the loaded table(s), every row and column as in the file(s), plus <code class="docutils literal notranslate"><span class="pre">umap_included</span></code>, <code class="docutils literal notranslate"><span class="pre">PC*</span></code> and <code class="docutils literal notranslate"><span class="pre">UMAP*</span></code> (empty for the rows not embedded), to <strong>Output</strong>, with what was done (features, settings, objects left out, versions) in a <code class="docutils literal notranslate"><span class="pre">.json</span></code> file beside it. <strong>Output</strong> is <code class="docutils literal notranslate"><span class="pre">&lt;table&gt;_umap.csv</span></code> beside the table, or <code class="docutils literal notranslate"><span class="pre">combined_umap.csv</span></code> for several tables (one table of all their objects, with <code class="docutils literal notranslate"><span class="pre">image_path</span></code>, <code class="docutils literal notranslate"><span class="pre">labels_path</span></code> and <code class="docutils literal notranslate"><span class="pre">source_table</span></code>, which loads as a table from several images). Before replacing a file the panel asks, and it warns when that file is a loaded table.</p></li>
+</ul>
+<p>The same widget opens from a script, with the files given on the command line: <code class="docutils literal notranslate"><span class="pre">python</span> <span class="pre">examples/label_features_explorer.py</span> <span class="pre">image.ome.zarr</span> <span class="pre">labels.ome.zarr</span> <span class="pre">features.csv</span></code>.</p>
+</section>
+</section>
+<section id="threshold-preview">
+<h2>Threshold Preview<a class="headerlink" href="#threshold-preview" title="Link to this heading"></a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">Plugins</span> <span class="pre">&gt;</span> <span class="pre">ZarrSmith</span> <span class="pre">&gt;</span> <span class="pre">Threshold</span> <span class="pre">Preview</span></code> chooses the settings of <code class="docutils literal notranslate"><span class="pre">zarrsmith</span> <span class="pre">threshold</span></code> (Otsu threshold x a factor, then connected components) while seeing them, on images of any size. Otsu thresholding has a global step and a local one, and the widget keeps them apart:</p>
+<ul class="simple">
+<li><p><strong>The threshold</strong> is the Otsu value of the whole channel at the <strong>Otsu level</strong>, computed in the background chunk by chunk (once per channel and level; it starts at the finest level of at most 20 million voxels per channel and timepoint, a coarser one being faster and nearly the same), times the <strong>Factor</strong>. The panel shows both.</p></li>
+<li><p><strong>The mask</strong> of the whole image, on every pyramid level, is computed by napari for the tiles in view only: it follows a change of the factor at once, at any zoom, whatever the size of the image. Untick <em>Show the mask</em> to hide it.</p></li>
+<li><p><strong>The objects of the view</strong> are the connected components of the visible region at the <strong>Labelling level</strong>, with the threshold of the whole image, so as the whole image would be segmented (objects are cut at the border of the view). With <em>Label the view as it moves</em> they follow every pan, zoom and setting while the view holds at most 30 million voxels; otherwise press <strong>Label the view</strong>. The panel gives their number.</p></li>
+</ul>
+<p>Then:</p>
+<ul class="simple">
+<li><p><strong>Write whole image</strong> writes the labels of every level of the image, and <strong>Write the view</strong> those of the visible region, placed at its position, to <strong>Output</strong>, exactly as <code class="docutils literal notranslate"><span class="pre">zarrsmith</span> <span class="pre">threshold</span></code> (and <code class="docutils literal notranslate"><span class="pre">-roi</span></code>) does; the threshold used is recorded in the output.</p></li>
+<li><p><strong>Command</strong> is the <code class="docutils literal notranslate"><span class="pre">zarrsmith</span> <span class="pre">threshold</span></code> command with these settings (with <em>Command for the view</em>, its <code class="docutils literal notranslate"><span class="pre">-roi</span></code>); <strong>Copy</strong> puts it on the clipboard. In a pipeline the same settings are <code class="docutils literal notranslate"><span class="pre">otsu_channel</span></code>, <code class="docutils literal notranslate"><span class="pre">otsu_resolution_level</span></code> and <code class="docutils literal notranslate"><span class="pre">otsu_multiplier</span></code>.</p></li>
+</ul>
+</section>
+<section id="mif-public-datasets">
+<h2>MIF Public Datasets<a class="headerlink" href="#mif-public-datasets" title="Link to this heading"></a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">Plugins</span> <span class="pre">&gt;</span> <span class="pre">ZarrSmith</span> <span class="pre">&gt;</span> <span class="pre">MIF</span> <span class="pre">Public</span> <span class="pre">Datasets</span></code> opens the public OME-Zarr datasets of the EMBL Barcelona Mesoscopic Imaging Facility (MIF), from its mesoscopic-imaging collection (<a class="reference external" href="https://mif-hd.buckets.embl.de/mesoscopic-imaging">https://mif-hd.buckets.embl.de/mesoscopic-imaging</a>), straight from the internet. A note at the top of the widget says where the datasets come from.</p>
+<ul class="simple">
+<li><p><strong>The list is read on the spot.</strong> When the widget opens, it reads the list of the bucket and opens the dropdown for you to choose from. Every time you click the dropdown, the list is read again, so a dataset added to the bucket appears at once, without updating ZarrSmith or restarting napari. Every top-level <code class="docutils literal notranslate"><span class="pre">*.zarr</span></code> folder of the bucket is a dataset.</p></li>
+<li><p><strong>Choosing a dataset shows it</strong>: its full address (with a <strong>Copy</strong> button, to open it elsewhere, e.g. <code class="docutils literal notranslate"><span class="pre">zarrsmith</span> <span class="pre">...</span> <span class="pre">-i</span> <span class="pre">&lt;address&gt;</span></code>) and a panel with its metadata: channels and their colours, size in voxels, voxel size, physical extent, pyramid levels, data type and uncompressed size, chunks and shards, OME-Zarr version, and the software that made it. Only the metadata is read (a few kB).</p></li>
+<li><p><strong>Open in viewer</strong> adds it with one layer per channel, in the colours and contrast stored in the file. napari then downloads only the tiles of the resolution level it shows, as you pan and zoom. Nothing is saved to disk.</p></li>
+<li><p><strong>Without an internet connection</strong>, or when the server cannot be reached, the widget shows a warning and downloads nothing; click the dropdown to try again once you are back online.</p></li>
+</ul>
+<section id="credits-of-a-dataset">
+<h3>Credits of a dataset<a class="headerlink" href="#credits-of-a-dataset" title="Link to this heading"></a></h3>
+<p>The metadata panel starts with the credits of the dataset, when its root <code class="docutils literal notranslate"><span class="pre">zarr.json</span></code> has them: the lab, the people of the project, who acquired the data, the microscope and objective used, and the sample and its preparation. Names with an ORCID link to the ORCID record. The credits are a <code class="docutils literal notranslate"><span class="pre">credits</span></code> attribute next to <code class="docutils literal notranslate"><span class="pre">ome</span></code> (not inside it: <code class="docutils literal notranslate"><span class="pre">ome</span></code> holds the OME-Zarr metadata only). ZarrSmith keeps this attribute when it writes a new image from the dataset.</p>
+<div class="highlight-json notranslate"><div class="highlight"><pre><span></span><span class="p">{</span>
+<span class="w">  </span><span class="nt">"zarr_format"</span><span class="p">:</span><span class="w"> </span><span class="mi">3</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">"node_type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"group"</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">"attributes"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nt">"ome"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">"..."</span><span class="p">:</span><span class="w"> </span><span class="s2">"unchanged"</span><span class="w"> </span><span class="p">},</span>
+<span class="w">    </span><span class="nt">"credits"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">      </span><span class="nt">"lab"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">"name"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Lab name"</span><span class="p">,</span><span class="w"> </span><span class="nt">"institute"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Institute"</span><span class="p">,</span><span class="w"> </span><span class="nt">"head"</span><span class="p">:</span><span class="w"> </span><span class="s2">"PI name"</span><span class="p">},</span>
+<span class="w">      </span><span class="nt">"project"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="nt">"people"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
+<span class="w">          </span><span class="p">{</span><span class="nt">"name"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Person name"</span><span class="p">,</span><span class="w"> </span><span class="nt">"orcid"</span><span class="p">:</span><span class="w"> </span><span class="s2">"https://orcid.org/0000-0000-0000-0000"</span><span class="p">,</span><span class="w"> </span><span class="nt">"role"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Investigation"</span><span class="p">},</span>
+<span class="w">          </span><span class="p">{</span><span class="nt">"name"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Person name"</span><span class="p">,</span><span class="w"> </span><span class="nt">"role"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Sample preparation"</span><span class="p">}</span>
+<span class="w">        </span><span class="p">]</span>
+<span class="w">      </span><span class="p">},</span>
+<span class="w">      </span><span class="nt">"acquisition"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="nt">"acquired_by"</span><span class="p">:</span><span class="w"> </span><span class="p">[{</span><span class="nt">"name"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Person name"</span><span class="p">,</span><span class="w"> </span><span class="nt">"orcid"</span><span class="p">:</span><span class="w"> </span><span class="s2">"0000-0000-0000-0000"</span><span class="p">}],</span>
+<span class="w">        </span><span class="nt">"microscope"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">"name"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Microscope name"</span><span class="p">,</span><span class="w"> </span><span class="nt">"type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Light-sheet"</span><span class="p">,</span><span class="w"> </span><span class="nt">"manufacturer"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Manufacturer"</span><span class="p">},</span>
+<span class="w">        </span><span class="nt">"objective"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">"magnification"</span><span class="p">:</span><span class="w"> </span><span class="mi">4</span><span class="p">,</span><span class="w"> </span><span class="nt">"numerical_aperture"</span><span class="p">:</span><span class="w"> </span><span class="mf">0.28</span><span class="p">,</span><span class="w"> </span><span class="nt">"immersion"</span><span class="p">:</span><span class="w"> </span><span class="s2">"air"</span><span class="p">}</span>
+<span class="w">      </span><span class="p">},</span>
+<span class="w">      </span><span class="nt">"sample"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">"organism"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Mus musculus"</span><span class="p">,</span><span class="w"> </span><span class="nt">"preparation"</span><span class="p">:</span><span class="w"> </span><span class="s2">"BABB clearing"</span><span class="p">}</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="w">  </span><span class="p">}</span>
+<span class="p">}</span>
+</pre></div>
+</div>
+<p>Each person is an object (<code class="docutils literal notranslate"><span class="pre">name</span></code>, and optional <code class="docutils literal notranslate"><span class="pre">orcid</span></code> and <code class="docutils literal notranslate"><span class="pre">role</span></code>) or a plain name; <code class="docutils literal notranslate"><span class="pre">lab</span></code> and <code class="docutils literal notranslate"><span class="pre">microscope</span></code> may also be plain names, <code class="docutils literal notranslate"><span class="pre">objective</span></code> a plain magnification (<code class="docutils literal notranslate"><span class="pre">4</span></code>), and <code class="docutils literal notranslate"><span class="pre">sample</span></code> a plain organism. Every field is optional. More fields (license…) can sit in <code class="docutils literal notranslate"><span class="pre">credits</span></code>: the panel shows the ones above.</p>
+<p>To start napari with the widget already docked: <code class="docutils literal notranslate"><span class="pre">napari</span> <span class="pre">-w</span> <span class="pre">zarrsmith</span> <span class="pre">&quot;MIF</span> <span class="pre">Public</span> <span class="pre">Datasets&quot;</span></code>.</p>
+</section>
+</section>
+</section>
+
+
+           </div>
+          </div>
+          <footer><div class="rst-footer-buttons" role="navigation" aria-label="Footer">
+        <a href="cli.html" class="btn btn-neutral float-left" title="Command line" accesskey="p" rel="prev"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> Previous</a>
+        <a href="api_reference.html" class="btn btn-neutral float-right" title="API reference" accesskey="n" rel="next">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
+    </div>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Copyright 2023, European Molecular Biology Laboratory (EMBL).</p>
+  </div>
+
+  Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    provided by <a href="https://readthedocs.org">Read the Docs</a>.
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>

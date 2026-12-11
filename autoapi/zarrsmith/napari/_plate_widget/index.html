@@ -1,0 +1,405 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" data-content_root="../../../../">
+<head>
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>zarrsmith.napari._plate_widget &mdash; ZarrSmith 0.7.2.dev18+gc1f43c1da documentation</title>
+      <link rel="stylesheet" type="text/css" href="../../../../_static/pygments.css?v=b86133f3" />
+      <link rel="stylesheet" type="text/css" href="../../../../_static/css/theme.css?v=9edc463e" />
+      <link rel="stylesheet" type="text/css" href="../../../../_static/graphviz.css?v=4ae1632d" />
+
+  
+      <script src="../../../../_static/jquery.js?v=5d32c60e"></script>
+      <script src="../../../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="../../../../_static/documentation_options.js?v=d993b84a"></script>
+      <script src="../../../../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="../../../../_static/js/theme.js"></script>
+    <link rel="index" title="Index" href="../../../../genindex.html" />
+    <link rel="search" title="Search" href="../../../../search.html" />
+    <link rel="next" title="zarrsmith.napari._public_data_widget" href="../_public_data_widget/index.html" />
+    <link rel="prev" title="zarrsmith.napari._output_check" href="../_output_check/index.html" /> 
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="../../../../index.html" class="icon icon-home">
+            ZarrSmith
+              <img src="../../../../_static/zarrsmith-icon.svg" class="logo" alt="Logo"/>
+          </a>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../../../../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <p class="caption" role="heading"><span class="caption-text">Getting started</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../../installation.html">Installation and versioning</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../readers.html">Readers and conventions</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Working with data</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../../python-api.html">Python API</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../mosaic.html">Mosaics: raw tiles and fusion</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../chromatic-shift.html">Chromatic shift correction</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../advanced.html">Advanced writing options</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Interfaces</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../../cli.html">Command line</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../napari-plugin.html">Napari plugin</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Reference</span></p>
+<ul class="current">
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_reference.html">API reference</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../contributing.html">Contributing and extending ZarrSmith</a></li>
+<li class="toctree-l1 current"><a class="reference internal" href="../../../index.html">API Reference</a><ul class="current">
+<li class="toctree-l2 current"><a class="reference internal" href="../../index.html">zarrsmith</a><ul class="current">
+<li class="toctree-l3 current"><a class="reference internal" href="../../index.html#submodules">Submodules</a><ul class="current">
+<li class="toctree-l4"><a class="reference internal" href="../../_version/index.html">zarrsmith._version</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../cli/index.html">zarrsmith.cli</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../microscope_manager/index.html">zarrsmith.microscope_manager</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../mosaic_manager/index.html">zarrsmith.mosaic_manager</a></li>
+<li class="toctree-l4 current"><a class="reference internal" href="../index.html">zarrsmith.napari</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../utils/index.html">zarrsmith.utils</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../index.html#attributes">Attributes</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../index.html#package-contents">Package Contents</a></li>
+</ul>
+</li>
+</ul>
+</li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../../../../index.html">ZarrSmith</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="../../../../index.html" class="icon icon-home" aria-label="Home"></a></li>
+          <li class="breadcrumb-item"><a href="../../../../api_reference.html">API reference</a></li>
+          <li class="breadcrumb-item"><a href="../../index.html">zarrsmith</a></li>
+          <li class="breadcrumb-item"><a href="../index.html">zarrsmith.napari</a></li>
+      <li class="breadcrumb-item active">zarrsmith.napari._plate_widget</li>
+      <li class="wy-breadcrumbs-aside">
+            <a href="../../../../_sources/autoapi/zarrsmith/napari/_plate_widget/index.rst.txt" rel="nofollow"> View page source</a>
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+             
+  <section id="module-zarrsmith.napari._plate_widget">
+<span id="zarrsmith-napari-plate-widget"></span><h1>zarrsmith.napari._plate_widget<a class="headerlink" href="#module-zarrsmith.napari._plate_widget" title="Link to this heading"></a></h1>
+<p>napari widget to look at a screen: the whole plate at low resolution, then any well at full resolution.</p>
+<p>It opens an OME-Zarr plate, OME-Zarr well stores, or the fields fused by ZarrSmith (one store per
+field), see <a class="reference internal" href="../../utils/screen/index.html#module-zarrsmith.utils.screen" title="zarrsmith.utils.screen"><code class="xref py py-mod docutils literal notranslate"><span class="pre">zarrsmith.utils.screen</span></code></a>. The plate is one image per channel, built from the coarse
+pyramid levels of every field, with the wells outlined and named, and one label image per
+label name (the labels of every field, also from coarse levels); picking a well (or
+double-clicking it) adds its fields at full resolution, at the same place.</p>
+<section id="attributes">
+<h2>Attributes<a class="headerlink" href="#attributes" title="Link to this heading"></a></h2>
+<table class="autosummary longtable docutils align-default">
+<tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.napari._plate_widget.WELLS_LAYER" title="zarrsmith.napari._plate_widget.WELLS_LAYER"><code class="xref py py-obj docutils literal notranslate"><span class="pre">WELLS_LAYER</span></code></a></p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#zarrsmith.napari._plate_widget.WELL_COLOR" title="zarrsmith.napari._plate_widget.WELL_COLOR"><code class="xref py py-obj docutils literal notranslate"><span class="pre">WELL_COLOR</span></code></a></p></td>
+<td><p></p></td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="classes">
+<h2>Classes<a class="headerlink" href="#classes" title="Link to this heading"></a></h2>
+<table class="autosummary longtable docutils align-default">
+<tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.napari._plate_widget.PlatePanel" title="zarrsmith.napari._plate_widget.PlatePanel"><code class="xref py py-obj docutils literal notranslate"><span class="pre">PlatePanel</span></code></a></p></td>
+<td><p>Path of a screen, its overview and wells in the viewer, and a well picker that opens fields at full</p></td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="functions">
+<h2>Functions<a class="headerlink" href="#functions" title="Link to this heading"></a></h2>
+<table class="autosummary longtable docutils align-default">
+<tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.napari._plate_widget._colormap" title="zarrsmith.napari._plate_widget._colormap"><code class="xref py py-obj docutils literal notranslate"><span class="pre">_colormap</span></code></a>(color, index, n_channels)</p></td>
+<td><p>The colour of a channel, as napari takes it: the file's (OMERO), else ZarrSmith's palette; a</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#zarrsmith.napari._plate_widget._contrast" title="zarrsmith.napari._plate_widget._contrast"><code class="xref py py-obj docutils literal notranslate"><span class="pre">_contrast</span></code></a>(window, values)</p></td>
+<td><p>The stored display window, else the one ZarrSmith computes from the (non-zero) values.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.napari._plate_widget.open_well_fields" title="zarrsmith.napari._plate_widget.open_well_fields"><code class="xref py py-obj docutils literal notranslate"><span class="pre">open_well_fields</span></code></a>(screen, well)</p></td>
+<td><p>The field images of <code class="docutils literal notranslate"><span class="pre">well</span></code> and their label images (runs in a background thread):</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#zarrsmith.napari._plate_widget._shift_to" title="zarrsmith.napari._plate_widget._shift_to"><code class="xref py py-obj docutils literal notranslate"><span class="pre">_shift_to</span></code></a>(layers, metadata, shift)</p></td>
+<td><p>Move <code class="docutils literal notranslate"><span class="pre">layers</span></code> (one dataset) by <code class="docutils literal notranslate"><span class="pre">shift</span></code> <code class="docutils literal notranslate"><span class="pre">(dy,</span> <span class="pre">dx)</span></code> from where the dataset's own position puts them.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.napari._plate_widget.plate_widget" title="zarrsmith.napari._plate_widget.plate_widget"><code class="xref py py-obj docutils literal notranslate"><span class="pre">plate_widget</span></code></a>()</p></td>
+<td><p>The Plate View dock. It exposes <code class="docutils literal notranslate"><span class="pre">dock.panel</span></code> (<a class="reference internal" href="#zarrsmith.napari._plate_widget.PlatePanel" title="zarrsmith.napari._plate_widget.PlatePanel"><code class="xref py py-class docutils literal notranslate"><span class="pre">PlatePanel</span></code></a>).</p></td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="module-contents">
+<h2>Module Contents<a class="headerlink" href="#module-contents" title="Link to this heading"></a></h2>
+<dl class="py data">
+<dt class="sig sig-object py" id="zarrsmith.napari._plate_widget.WELLS_LAYER">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.napari._plate_widget.</span></span><span class="sig-name descname"><span class="pre">WELLS_LAYER</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'wells'</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/napari/_plate_widget.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.napari._plate_widget.WELLS_LAYER" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="zarrsmith.napari._plate_widget.WELL_COLOR">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.napari._plate_widget.</span></span><span class="sig-name descname"><span class="pre">WELL_COLOR</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'#ffd54f'</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/napari/_plate_widget.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.napari._plate_widget.WELL_COLOR" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.napari._plate_widget._colormap">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.napari._plate_widget.</span></span><span class="sig-name descname"><span class="pre">_colormap</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">color</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">index</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">int</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">n_channels</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">int</span></span></em><span class="sig-paren">)</span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/napari/_plate_widget.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.napari._plate_widget._colormap" title="Link to this definition"></a></dt>
+<dd><p>The colour of a channel, as napari takes it: the file’s (OMERO), else ZarrSmith’s palette; a
+lone channel without a colour is gray.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.napari._plate_widget._contrast">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.napari._plate_widget.</span></span><span class="sig-name descname"><span class="pre">_contrast</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">window</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">values</span></span></em><span class="sig-paren">)</span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/napari/_plate_widget.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.napari._plate_widget._contrast" title="Link to this definition"></a></dt>
+<dd><p>The stored display window, else the one ZarrSmith computes from the (non-zero) values.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.napari._plate_widget.open_well_fields">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.napari._plate_widget.</span></span><span class="sig-name descname"><span class="pre">open_well_fields</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">screen</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">well</span></span></em><span class="sig-paren">)</span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/napari/_plate_widget.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.napari._plate_widget.open_well_fields" title="Link to this definition"></a></dt>
+<dd><p>The field images of <code class="docutils literal notranslate"><span class="pre">well</span></code> and their label images (runs in a background thread):
+<code class="docutils literal notranslate"><span class="pre">(field,</span> <span class="pre">ZarrManager,</span> <span class="pre">[(label</span> <span class="pre">name,</span> <span class="pre">ZarrManager),</span> <span class="pre">...])</span></code>, read lazily (only what napari shows
+is read).</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.napari._plate_widget._shift_to">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.napari._plate_widget.</span></span><span class="sig-name descname"><span class="pre">_shift_to</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">layers</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">metadata</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">shift</span></span></em><span class="sig-paren">)</span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/napari/_plate_widget.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.napari._plate_widget._shift_to" title="Link to this definition"></a></dt>
+<dd><p>Move <code class="docutils literal notranslate"><span class="pre">layers</span></code> (one dataset) by <code class="docutils literal notranslate"><span class="pre">shift</span></code> <code class="docutils literal notranslate"><span class="pre">(dy,</span> <span class="pre">dx)</span></code> from where the dataset’s own position puts them.</p>
+</dd></dl>
+
+<dl class="py class">
+<dt class="sig sig-object py" id="zarrsmith.napari._plate_widget.PlatePanel">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">zarrsmith.napari._plate_widget.</span></span><span class="sig-name descname"><span class="pre">PlatePanel</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">viewer</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">opener</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">open_screen</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">overview</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">screen_overview</span></span></em><span class="sig-paren">)</span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/napari/_plate_widget.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.napari._plate_widget.PlatePanel" title="Link to this definition"></a></dt>
+<dd><p>Bases: <code class="xref py py-obj docutils literal notranslate"><span class="pre">qtpy.QtWidgets.QWidget</span></code></p>
+<p>Path of a screen, its overview and wells in the viewer, and a well picker that opens fields at full
+resolution.</p>
+<dl class="py attribute">
+<dt class="sig sig-object py" id="zarrsmith.napari._plate_widget.PlatePanel._progress">
+<span class="sig-name descname"><span class="pre">_progress</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/napari/_plate_widget.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.napari._plate_widget.PlatePanel._progress" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="zarrsmith.napari._plate_widget.PlatePanel.viewer">
+<span class="sig-name descname"><span class="pre">viewer</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/napari/_plate_widget.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.napari._plate_widget.PlatePanel.viewer" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="zarrsmith.napari._plate_widget.PlatePanel.screen">
+<span class="sig-name descname"><span class="pre">screen</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/napari/_plate_widget.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.napari._plate_widget.PlatePanel.screen" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="zarrsmith.napari._plate_widget.PlatePanel.overview">
+<span class="sig-name descname"><span class="pre">overview</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/napari/_plate_widget.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.napari._plate_widget.PlatePanel.overview" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="zarrsmith.napari._plate_widget.PlatePanel._plate_layers">
+<span class="sig-name descname"><span class="pre">_plate_layers</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">list</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">[]</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/napari/_plate_widget.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.napari._plate_widget.PlatePanel._plate_layers" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="zarrsmith.napari._plate_widget.PlatePanel._well_layers">
+<span class="sig-name descname"><span class="pre">_well_layers</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">list</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">[]</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/napari/_plate_widget.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.napari._plate_widget.PlatePanel._well_layers" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="zarrsmith.napari._plate_widget.PlatePanel._limits">
+<span class="sig-name descname"><span class="pre">_limits</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">dict</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/napari/_plate_widget.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.napari._plate_widget.PlatePanel._limits" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="zarrsmith.napari._plate_widget.PlatePanel._field_path">
+<span class="sig-name descname"><span class="pre">_field_path</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/napari/_plate_widget.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.napari._plate_widget.PlatePanel._field_path" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="zarrsmith.napari._plate_widget.PlatePanel.path_field">
+<span class="sig-name descname"><span class="pre">path_field</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/napari/_plate_widget.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.napari._plate_widget.PlatePanel.path_field" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="zarrsmith.napari._plate_widget.PlatePanel.size">
+<span class="sig-name descname"><span class="pre">size</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/napari/_plate_widget.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.napari._plate_widget.PlatePanel.size" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="zarrsmith.napari._plate_widget.PlatePanel.show_labels">
+<span class="sig-name descname"><span class="pre">show_labels</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/napari/_plate_widget.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.napari._plate_widget.PlatePanel.show_labels" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="zarrsmith.napari._plate_widget.PlatePanel.show_button">
+<span class="sig-name descname"><span class="pre">show_button</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/napari/_plate_widget.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.napari._plate_widget.PlatePanel.show_button" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="zarrsmith.napari._plate_widget.PlatePanel.status">
+<span class="sig-name descname"><span class="pre">status</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/napari/_plate_widget.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.napari._plate_widget.PlatePanel.status" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="zarrsmith.napari._plate_widget.PlatePanel.wells">
+<span class="sig-name descname"><span class="pre">wells</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/napari/_plate_widget.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.napari._plate_widget.PlatePanel.wells" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="zarrsmith.napari._plate_widget.PlatePanel.open_button">
+<span class="sig-name descname"><span class="pre">open_button</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/napari/_plate_widget.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.napari._plate_widget.PlatePanel.open_button" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="zarrsmith.napari._plate_widget.PlatePanel.info">
+<span class="sig-name descname"><span class="pre">info</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/napari/_plate_widget.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.napari._plate_widget.PlatePanel.info" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="zarrsmith.napari._plate_widget.PlatePanel._update_buttons">
+<span class="sig-name descname"><span class="pre">_update_buttons</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/napari/_plate_widget.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.napari._plate_widget.PlatePanel._update_buttons" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="zarrsmith.napari._plate_widget.PlatePanel.show_plate">
+<span class="sig-name descname"><span class="pre">show_plate</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">path</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/napari/_plate_widget.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.napari._plate_widget.PlatePanel.show_plate" title="Link to this definition"></a></dt>
+<dd><p>Read the screen at <code class="docutils literal notranslate"><span class="pre">path</span></code> (default: the path field) and show its overview, in the background.</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="zarrsmith.napari._plate_widget.PlatePanel._show_progress">
+<span class="sig-name descname"><span class="pre">_show_progress</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">path</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">done</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">total</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">labels</span></span></em><span class="sig-paren">)</span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/napari/_plate_widget.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.napari._plate_widget.PlatePanel._show_progress" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="zarrsmith.napari._plate_widget.PlatePanel._shown">
+<span class="sig-name descname"><span class="pre">_shown</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">result</span></span></em><span class="sig-paren">)</span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/napari/_plate_widget.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.napari._plate_widget.PlatePanel._shown" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="zarrsmith.napari._plate_widget.PlatePanel._show_failed">
+<span class="sig-name descname"><span class="pre">_show_failed</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">error</span></span></em><span class="sig-paren">)</span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/napari/_plate_widget.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.napari._plate_widget.PlatePanel._show_failed" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="zarrsmith.napari._plate_widget.PlatePanel._show_finished">
+<span class="sig-name descname"><span class="pre">_show_finished</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/napari/_plate_widget.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.napari._plate_widget.PlatePanel._show_finished" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="zarrsmith.napari._plate_widget.PlatePanel._double_clicked">
+<span class="sig-name descname"><span class="pre">_double_clicked</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">viewer</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">event</span></span></em><span class="sig-paren">)</span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/napari/_plate_widget.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.napari._plate_widget.PlatePanel._double_clicked" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="zarrsmith.napari._plate_widget.PlatePanel.open_well">
+<span class="sig-name descname"><span class="pre">open_well</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">well</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/napari/_plate_widget.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.napari._plate_widget.PlatePanel.open_well" title="Link to this definition"></a></dt>
+<dd><p>Add the fields of <code class="docutils literal notranslate"><span class="pre">well</span></code> (default: the picked one) at full resolution, replacing the well
+opened before.</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="zarrsmith.napari._plate_widget.PlatePanel._well_opened">
+<span class="sig-name descname"><span class="pre">_well_opened</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">well</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">fields</span></span></em><span class="sig-paren">)</span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/napari/_plate_widget.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.napari._plate_widget.PlatePanel._well_opened" title="Link to this definition"></a></dt>
+<dd><p>Add the fields of <code class="docutils literal notranslate"><span class="pre">well</span></code>, and their labels, where the plate shows them: each field’s own
+position moved to its place on the plate, its labels moved with it.</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="zarrsmith.napari._plate_widget.PlatePanel._zoom_to">
+<span class="sig-name descname"><span class="pre">_zoom_to</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">layers</span></span></em><span class="sig-paren">)</span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/napari/_plate_widget.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.napari._plate_widget.PlatePanel._zoom_to" title="Link to this definition"></a></dt>
+<dd><p>Fit the view to the opened well (napari 0.6 and later fit to chosen layers).</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="zarrsmith.napari._plate_widget.PlatePanel._well_failed">
+<span class="sig-name descname"><span class="pre">_well_failed</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">well</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">error</span></span></em><span class="sig-paren">)</span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/napari/_plate_widget.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.napari._plate_widget.PlatePanel._well_failed" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="zarrsmith.napari._plate_widget.PlatePanel._well_finished">
+<span class="sig-name descname"><span class="pre">_well_finished</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/napari/_plate_widget.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.napari._plate_widget.PlatePanel._well_finished" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="zarrsmith.napari._plate_widget.PlatePanel._remove">
+<span class="sig-name descname"><span class="pre">_remove</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">layers</span></span></em><span class="sig-paren">)</span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/napari/_plate_widget.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.napari._plate_widget.PlatePanel._remove" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.napari._plate_widget.plate_widget">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.napari._plate_widget.</span></span><span class="sig-name descname"><span class="pre">plate_widget</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/napari/_plate_widget.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.napari._plate_widget.plate_widget" title="Link to this definition"></a></dt>
+<dd><p>The Plate View dock. It exposes <code class="docutils literal notranslate"><span class="pre">dock.panel</span></code> (<a class="reference internal" href="#zarrsmith.napari._plate_widget.PlatePanel" title="zarrsmith.napari._plate_widget.PlatePanel"><code class="xref py py-class docutils literal notranslate"><span class="pre">PlatePanel</span></code></a>).</p>
+</dd></dl>
+
+</section>
+</section>
+
+
+           </div>
+          </div>
+          <footer><div class="rst-footer-buttons" role="navigation" aria-label="Footer">
+        <a href="../_output_check/index.html" class="btn btn-neutral float-left" title="zarrsmith.napari._output_check" accesskey="p" rel="prev"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> Previous</a>
+        <a href="../_public_data_widget/index.html" class="btn btn-neutral float-right" title="zarrsmith.napari._public_data_widget" accesskey="n" rel="next">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
+    </div>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Copyright 2023, European Molecular Biology Laboratory (EMBL).</p>
+  </div>
+
+  Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    provided by <a href="https://readthedocs.org">Read the Docs</a>.
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>

@@ -1,0 +1,31 @@
+zarrsmith.utils.optional
+========================
+
+.. py:module:: zarrsmith.utils.optional
+
+.. autoapi-nested-parse::
+
+   Dependencies that only some readers need, imported when they are first used.
+
+   ``pip install zarrsmith`` installs the core (OME-Zarr reading, writing and processing); the
+   microscope readers need the ``zarrsmith[readers]`` extra. A reader whose library is missing
+   fails when it opens a file, with the command that installs it, not when zarrsmith is imported.
+
+
+
+Functions
+---------
+
+.. autoapisummary::
+
+   zarrsmith.utils.optional.require
+
+
+Module Contents
+---------------
+
+.. py:function:: require(module: str) -> types.ModuleType
+
+   The module ``module``, or an ``ImportError`` saying that ``zarrsmith[readers]`` installs it.
+
+

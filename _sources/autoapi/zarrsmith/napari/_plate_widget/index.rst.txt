@@ -1,0 +1,206 @@
+zarrsmith.napari._plate_widget
+==============================
+
+.. py:module:: zarrsmith.napari._plate_widget
+
+.. autoapi-nested-parse::
+
+   napari widget to look at a screen: the whole plate at low resolution, then any well at full resolution.
+
+   It opens an OME-Zarr plate, OME-Zarr well stores, or the fields fused by ZarrSmith (one store per
+   field), see :mod:`zarrsmith.utils.screen`. The plate is one image per channel, built from the coarse
+   pyramid levels of every field, with the wells outlined and named, and one label image per
+   label name (the labels of every field, also from coarse levels); picking a well (or
+   double-clicking it) adds its fields at full resolution, at the same place.
+
+
+
+Attributes
+----------
+
+.. autoapisummary::
+
+   zarrsmith.napari._plate_widget.WELLS_LAYER
+   zarrsmith.napari._plate_widget.WELL_COLOR
+
+
+Classes
+-------
+
+.. autoapisummary::
+
+   zarrsmith.napari._plate_widget.PlatePanel
+
+
+Functions
+---------
+
+.. autoapisummary::
+
+   zarrsmith.napari._plate_widget._colormap
+   zarrsmith.napari._plate_widget._contrast
+   zarrsmith.napari._plate_widget.open_well_fields
+   zarrsmith.napari._plate_widget._shift_to
+   zarrsmith.napari._plate_widget.plate_widget
+
+
+Module Contents
+---------------
+
+.. py:data:: WELLS_LAYER
+   :value: 'wells'
+
+
+.. py:data:: WELL_COLOR
+   :value: '#ffd54f'
+
+
+.. py:function:: _colormap(color, index: int, n_channels: int)
+
+   The colour of a channel, as napari takes it: the file's (OMERO), else ZarrSmith's palette; a
+   lone channel without a colour is gray.
+
+
+.. py:function:: _contrast(window, values)
+
+   The stored display window, else the one ZarrSmith computes from the (non-zero) values.
+
+
+.. py:function:: open_well_fields(screen, well)
+
+   The field images of ``well`` and their label images (runs in a background thread):
+   ``(field, ZarrManager, [(label name, ZarrManager), ...])``, read lazily (only what napari shows
+   is read).
+
+
+.. py:function:: _shift_to(layers, metadata, shift)
+
+   Move ``layers`` (one dataset) by ``shift`` ``(dy, dx)`` from where the dataset's own position puts them.
+
+
+.. py:class:: PlatePanel(viewer, opener=open_screen, overview=screen_overview)
+
+   Bases: :py:obj:`qtpy.QtWidgets.QWidget`
+
+
+   Path of a screen, its overview and wells in the viewer, and a well picker that opens fields at full
+   resolution.
+
+
+   .. py:attribute:: _progress
+
+
+   .. py:attribute:: viewer
+
+
+   .. py:attribute:: screen
+      :value: None
+
+
+
+   .. py:attribute:: overview
+      :value: None
+
+
+
+   .. py:attribute:: _plate_layers
+      :type:  list
+      :value: []
+
+
+
+   .. py:attribute:: _well_layers
+      :type:  list
+      :value: []
+
+
+
+   .. py:attribute:: _limits
+      :type:  dict
+
+
+   .. py:attribute:: _field_path
+
+
+   .. py:attribute:: path_field
+
+
+   .. py:attribute:: size
+
+
+   .. py:attribute:: show_labels
+
+
+   .. py:attribute:: show_button
+
+
+   .. py:attribute:: status
+
+
+   .. py:attribute:: wells
+
+
+   .. py:attribute:: open_button
+
+
+   .. py:attribute:: info
+
+
+   .. py:method:: _update_buttons()
+
+
+   .. py:method:: show_plate(path=None)
+
+      Read the screen at ``path`` (default: the path field) and show its overview, in the background.
+
+
+
+   .. py:method:: _show_progress(path, done, total, labels)
+
+
+   .. py:method:: _shown(result)
+
+
+   .. py:method:: _show_failed(error)
+
+
+   .. py:method:: _show_finished()
+
+
+   .. py:method:: _double_clicked(viewer, event)
+
+
+   .. py:method:: open_well(well=None)
+
+      Add the fields of ``well`` (default: the picked one) at full resolution, replacing the well
+      opened before.
+
+
+
+   .. py:method:: _well_opened(well, fields)
+
+      Add the fields of ``well``, and their labels, where the plate shows them: each field's own
+      position moved to its place on the plate, its labels moved with it.
+
+
+
+   .. py:method:: _zoom_to(layers)
+
+      Fit the view to the opened well (napari 0.6 and later fit to chosen layers).
+
+
+
+   .. py:method:: _well_failed(well, error)
+
+
+   .. py:method:: _well_finished()
+
+
+   .. py:method:: _remove(layers)
+
+
+.. py:function:: plate_widget()
+
+   The Plate View dock. It exposes ``dock.panel`` (:class:`PlatePanel`).
+
+

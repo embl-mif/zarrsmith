@@ -1,0 +1,607 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" data-content_root="../../../../">
+<head>
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>zarrsmith.utils.hcs &mdash; ZarrSmith 0.7.2.dev18+gc1f43c1da documentation</title>
+      <link rel="stylesheet" type="text/css" href="../../../../_static/pygments.css?v=b86133f3" />
+      <link rel="stylesheet" type="text/css" href="../../../../_static/css/theme.css?v=9edc463e" />
+      <link rel="stylesheet" type="text/css" href="../../../../_static/graphviz.css?v=4ae1632d" />
+
+  
+      <script src="../../../../_static/jquery.js?v=5d32c60e"></script>
+      <script src="../../../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="../../../../_static/documentation_options.js?v=d993b84a"></script>
+      <script src="../../../../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="../../../../_static/js/theme.js"></script>
+    <link rel="index" title="Index" href="../../../../genindex.html" />
+    <link rel="search" title="Search" href="../../../../search.html" />
+    <link rel="next" title="zarrsmith.utils.labels" href="../labels/index.html" />
+    <link rel="prev" title="zarrsmith.utils.feature_tables" href="../feature_tables/index.html" /> 
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="../../../../index.html" class="icon icon-home">
+            ZarrSmith
+              <img src="../../../../_static/zarrsmith-icon.svg" class="logo" alt="Logo"/>
+          </a>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../../../../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <p class="caption" role="heading"><span class="caption-text">Getting started</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../../installation.html">Installation and versioning</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../readers.html">Readers and conventions</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Working with data</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../../python-api.html">Python API</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../mosaic.html">Mosaics: raw tiles and fusion</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../chromatic-shift.html">Chromatic shift correction</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../advanced.html">Advanced writing options</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Interfaces</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../../cli.html">Command line</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../napari-plugin.html">Napari plugin</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Reference</span></p>
+<ul class="current">
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_reference.html">API reference</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../contributing.html">Contributing and extending ZarrSmith</a></li>
+<li class="toctree-l1 current"><a class="reference internal" href="../../../index.html">API Reference</a><ul class="current">
+<li class="toctree-l2 current"><a class="reference internal" href="../../index.html">zarrsmith</a><ul class="current">
+<li class="toctree-l3 current"><a class="reference internal" href="../../index.html#submodules">Submodules</a><ul class="current">
+<li class="toctree-l4"><a class="reference internal" href="../../_version/index.html">zarrsmith._version</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../cli/index.html">zarrsmith.cli</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../microscope_manager/index.html">zarrsmith.microscope_manager</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../mosaic_manager/index.html">zarrsmith.mosaic_manager</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../napari/index.html">zarrsmith.napari</a></li>
+<li class="toctree-l4 current"><a class="reference internal" href="../index.html">zarrsmith.utils</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../index.html#attributes">Attributes</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../index.html#package-contents">Package Contents</a></li>
+</ul>
+</li>
+</ul>
+</li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../../../../index.html">ZarrSmith</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="../../../../index.html" class="icon icon-home" aria-label="Home"></a></li>
+          <li class="breadcrumb-item"><a href="../../../../api_reference.html">API reference</a></li>
+          <li class="breadcrumb-item"><a href="../../index.html">zarrsmith</a></li>
+          <li class="breadcrumb-item"><a href="../index.html">zarrsmith.utils</a></li>
+      <li class="breadcrumb-item active">zarrsmith.utils.hcs</li>
+      <li class="wy-breadcrumbs-aside">
+            <a href="../../../../_sources/autoapi/zarrsmith/utils/hcs/index.rst.txt" rel="nofollow"> View page source</a>
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+             
+  <section id="module-zarrsmith.utils.hcs">
+<span id="zarrsmith-utils-hcs"></span><h1>zarrsmith.utils.hcs<a class="headerlink" href="#module-zarrsmith.utils.hcs" title="Link to this heading"></a></h1>
+<p>High-content screening (HCS) layouts: where a fused field sits on its plate, and OME-Zarr plates.</p>
+<p>ZarrSmith writes one OME-Zarr image per field (<code class="docutils literal notranslate"><span class="pre">expt_A1_field0.ome.zarr</span></code>). Each such image
+records where it belongs on its plate under the root attribute <a class="reference internal" href="#zarrsmith.utils.hcs.HCS_KEY" title="zarrsmith.utils.hcs.HCS_KEY"><code class="xref py py-data docutils literal notranslate"><span class="pre">HCS_KEY</span></code></a>:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="s2">"zarrsmith_hcs"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"plate"</span><span class="p">:</span> <span class="s2">"expt"</span><span class="p">,</span> <span class="s2">"plate_format"</span><span class="p">:</span> <span class="p">[</span><span class="mi">8</span><span class="p">,</span> <span class="mi">12</span><span class="p">],</span> <span class="s2">"well"</span><span class="p">:</span> <span class="s2">"A1"</span><span class="p">,</span> <span class="s2">"row"</span><span class="p">:</span> <span class="mi">1</span><span class="p">,</span>
+                  <span class="s2">"column"</span><span class="p">:</span> <span class="mi">1</span><span class="p">,</span> <span class="s2">"field"</span><span class="p">:</span> <span class="s2">"A1_field0"</span><span class="p">,</span> <span class="s2">"field_index"</span><span class="p">:</span> <span class="mi">0</span><span class="p">}</span>
+</pre></div>
+</div>
+<p>(<code class="docutils literal notranslate"><span class="pre">row</span></code> and <code class="docutils literal notranslate"><span class="pre">column</span></code> count from 1, as Harmony does). <a class="reference internal" href="#zarrsmith.utils.hcs.arrange_fields" title="zarrsmith.utils.hcs.arrange_fields"><code class="xref py py-func docutils literal notranslate"><span class="pre">arrange_fields()</span></code></a> then puts those
+images, unchanged, into the layouts other tools read:</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">&quot;plate&quot;</span></code>: one OME-Zarr plate (<code class="docutils literal notranslate"><span class="pre">expt.ome.zarr/A/01/0</span></code>), as napari-ome-zarr, vizarr and
+OMERO show it;</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">&quot;well&quot;</span></code>: one OME-Zarr well per store (<code class="docutils literal notranslate"><span class="pre">expt_A01.ome.zarr/0</span></code>), each field an image.</p></li>
+</ul>
+<p>A field image is the same group in every layout, so arranging copies (or moves) folders and
+writes the well and plate metadata; no pixel data is rewritten. Column names are zero-padded
+(<code class="docutils literal notranslate"><span class="pre">01</span></code> … <code class="docutils literal notranslate"><span class="pre">12</span></code>, so wells sort in order), rows are letters (<code class="docutils literal notranslate"><span class="pre">A</span></code> … <code class="docutils literal notranslate"><span class="pre">Z</span></code>, <code class="docutils literal notranslate"><span class="pre">AA</span></code> …).</p>
+<p>Label images are found in both places they are kept: inside an image (<code class="docutils literal notranslate"><span class="pre">&lt;image&gt;/labels/&lt;name&gt;</span></code>,
+as many tools write them) and in their own store named after the image
+(<code class="docutils literal notranslate"><span class="pre">expt_A1_field0_labels.ome.zarr</span></code>: suffix <code class="docutils literal notranslate"><span class="pre">labels</span></code>), as ZarrSmith pipelines write them so an
+image is never edited in place. The same naming holds for wells and plates
+(<code class="docutils literal notranslate"><span class="pre">expt_A01_labels.ome.zarr</span></code>, <code class="docutils literal notranslate"><span class="pre">expt_labels.ome.zarr</span></code>), whose fields match the image’s.</p>
+<section id="attributes">
+<h2>Attributes<a class="headerlink" href="#attributes" title="Link to this heading"></a></h2>
+<table class="autosummary longtable docutils align-default">
+<tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.utils.hcs.logger" title="zarrsmith.utils.hcs.logger"><code class="xref py py-obj docutils literal notranslate"><span class="pre">logger</span></code></a></p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#zarrsmith.utils.hcs.HCS_KEY" title="zarrsmith.utils.hcs.HCS_KEY"><code class="xref py py-obj docutils literal notranslate"><span class="pre">HCS_KEY</span></code></a></p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.utils.hcs.LAYOUTS" title="zarrsmith.utils.hcs.LAYOUTS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">LAYOUTS</span></code></a></p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#zarrsmith.utils.hcs.LABEL_MODES" title="zarrsmith.utils.hcs.LABEL_MODES"><code class="xref py py-obj docutils literal notranslate"><span class="pre">LABEL_MODES</span></code></a></p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.utils.hcs._WELL" title="zarrsmith.utils.hcs._WELL"><code class="xref py py-obj docutils literal notranslate"><span class="pre">_WELL</span></code></a></p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#zarrsmith.utils.hcs._FIELD_NAME" title="zarrsmith.utils.hcs._FIELD_NAME"><code class="xref py py-obj docutils literal notranslate"><span class="pre">_FIELD_NAME</span></code></a></p></td>
+<td><p></p></td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="classes">
+<h2>Classes<a class="headerlink" href="#classes" title="Link to this heading"></a></h2>
+<table class="autosummary longtable docutils align-default">
+<tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.utils.hcs.FieldStore" title="zarrsmith.utils.hcs.FieldStore"><code class="xref py py-obj docutils literal notranslate"><span class="pre">FieldStore</span></code></a></p></td>
+<td><p>A field image and where it sits on its plate.</p></td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="functions">
+<h2>Functions<a class="headerlink" href="#functions" title="Link to this heading"></a></h2>
+<table class="autosummary longtable docutils align-default">
+<tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.utils.hcs.row_name" title="zarrsmith.utils.hcs.row_name"><code class="xref py py-obj docutils literal notranslate"><span class="pre">row_name</span></code></a>(row) → str</p></td>
+<td><p>Name of a plate row counted from 1: <code class="docutils literal notranslate"><span class="pre">1</span></code> -&gt; <code class="docutils literal notranslate"><span class="pre">&quot;A&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">27</span></code> -&gt; <code class="docutils literal notranslate"><span class="pre">&quot;AA&quot;</span></code>.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#zarrsmith.utils.hcs.row_number" title="zarrsmith.utils.hcs.row_number"><code class="xref py py-obj docutils literal notranslate"><span class="pre">row_number</span></code></a>(name) → int</p></td>
+<td><p>Inverse of <a class="reference internal" href="#zarrsmith.utils.hcs.row_name" title="zarrsmith.utils.hcs.row_name"><code class="xref py py-func docutils literal notranslate"><span class="pre">row_name()</span></code></a>: <code class="docutils literal notranslate"><span class="pre">&quot;A&quot;</span></code> -&gt; <code class="docutils literal notranslate"><span class="pre">1</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;AA&quot;</span></code> -&gt; <code class="docutils literal notranslate"><span class="pre">27</span></code>.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.utils.hcs.column_name" title="zarrsmith.utils.hcs.column_name"><code class="xref py py-obj docutils literal notranslate"><span class="pre">column_name</span></code></a>(column, n_columns) → str</p></td>
+<td><p>Name of a plate column counted from 1, zero-padded to the widest column of the plate</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#zarrsmith.utils.hcs.well_name" title="zarrsmith.utils.hcs.well_name"><code class="xref py py-obj docutils literal notranslate"><span class="pre">well_name</span></code></a>(row, column) → str</p></td>
+<td><p>The well's name as microscopes write it: <code class="docutils literal notranslate"><span class="pre">(1,</span> <span class="pre">3)</span></code> -&gt; <code class="docutils literal notranslate"><span class="pre">&quot;A3&quot;</span></code>.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.utils.hcs.parse_well" title="zarrsmith.utils.hcs.parse_well"><code class="xref py py-obj docutils literal notranslate"><span class="pre">parse_well</span></code></a>(name, *[, at_end]) → Optional[Tuple[int, int]]</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">(row,</span> <span class="pre">column)</span></code>, from 1, of a well name: <code class="docutils literal notranslate"><span class="pre">&quot;C9&quot;</span></code> -&gt; <code class="docutils literal notranslate"><span class="pre">(3,</span> <span class="pre">9)</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;AA01&quot;</span></code> -&gt; <code class="docutils literal notranslate"><span class="pre">(27,</span> <span class="pre">1)</span></code>;</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#zarrsmith.utils.hcs.refuse_duplicate_fields" title="zarrsmith.utils.hcs.refuse_duplicate_fields"><code class="xref py py-obj docutils literal notranslate"><span class="pre">refuse_duplicate_fields</span></code></a>(fields) → None</p></td>
+<td><p>Refuse two fields (with <code class="docutils literal notranslate"><span class="pre">row</span></code>, <code class="docutils literal notranslate"><span class="pre">column</span></code>, <code class="docutils literal notranslate"><span class="pre">index</span></code> and <code class="docutils literal notranslate"><span class="pre">path</span></code>) at one place on the plate.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.utils.hcs.field_identity" title="zarrsmith.utils.hcs.field_identity"><code class="xref py py-obj docutils literal notranslate"><span class="pre">field_identity</span></code></a>(tiles) → Optional[Dict[str, Any]]</p></td>
+<td><p>The <a class="reference internal" href="#zarrsmith.utils.hcs.HCS_KEY" title="zarrsmith.utils.hcs.HCS_KEY"><code class="xref py py-data docutils literal notranslate"><span class="pre">HCS_KEY</span></code></a> record of a field fused from <code class="docutils literal notranslate"><span class="pre">tiles</span></code>, or <code class="docutils literal notranslate"><span class="pre">None</span></code> when the tiles</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#zarrsmith.utils.hcs.write_field_identity" title="zarrsmith.utils.hcs.write_field_identity"><code class="xref py py-obj docutils literal notranslate"><span class="pre">write_field_identity</span></code></a>(group, record) → None</p></td>
+<td><p>Store <code class="docutils literal notranslate"><span class="pre">record</span></code> (see <a class="reference internal" href="#zarrsmith.utils.hcs.field_identity" title="zarrsmith.utils.hcs.field_identity"><code class="xref py py-func docutils literal notranslate"><span class="pre">field_identity()</span></code></a>) on an image; nothing when it is <code class="docutils literal notranslate"><span class="pre">None</span></code>.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.utils.hcs.read_field_store" title="zarrsmith.utils.hcs.read_field_store"><code class="xref py py-obj docutils literal notranslate"><span class="pre">read_field_store</span></code></a>(path) → FieldStore</p></td>
+<td><p>Open the field image at <code class="docutils literal notranslate"><span class="pre">path</span></code> and find where it sits on its plate: from its</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#zarrsmith.utils.hcs._ome_of" title="zarrsmith.utils.hcs._ome_of"><code class="xref py py-obj docutils literal notranslate"><span class="pre">_ome_of</span></code></a>(group) → Dict[str, Any]</p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.utils.hcs.first_image" title="zarrsmith.utils.hcs.first_image"><code class="xref py py-obj docutils literal notranslate"><span class="pre">first_image</span></code></a>(group) → Optional[zarr.Group]</p></td>
+<td><p>The first image of a plate (its first well's first field), of a well, or the image itself.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#zarrsmith.utils.hcs.is_label_store" title="zarrsmith.utils.hcs.is_label_store"><code class="xref py py-obj docutils literal notranslate"><span class="pre">is_label_store</span></code></a>(path) → bool</p></td>
+<td><p>Whether the store at <code class="docutils literal notranslate"><span class="pre">path</span></code> (local or remote) holds label images (an image, or the fields of a</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.utils.hcs.nested_label_names" title="zarrsmith.utils.hcs.nested_label_names"><code class="xref py py-obj docutils literal notranslate"><span class="pre">nested_label_names</span></code></a>(image) → List[str]</p></td>
+<td><p>Names of the label images inside an image (<code class="docutils literal notranslate"><span class="pre">&lt;image&gt;/labels/&lt;name&gt;</span></code>): those its <code class="docutils literal notranslate"><span class="pre">labels</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#zarrsmith.utils.hcs.match_label_stores" title="zarrsmith.utils.hcs.match_label_stores"><code class="xref py py-obj docutils literal notranslate"><span class="pre">match_label_stores</span></code></a>(images, labels) → Tuple[Dict[pathlib.Path, Dict[str, pathlib.Path]], List[pathlib.Path]]</p></td>
+<td><p>Each label store matched to its image, by name: <code class="docutils literal notranslate"><span class="pre">&lt;image&gt;_&lt;suffix&gt;.ome.zarr</span></code> holds labels of</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.utils.hcs.collect_stores" title="zarrsmith.utils.hcs.collect_stores"><code class="xref py py-obj docutils literal notranslate"><span class="pre">collect_stores</span></code></a>(paths) → Tuple[List[pathlib.Path], Dict[pathlib.Path, Dict[str, pathlib.Path]]]</p></td>
+<td><p>The image stores among <code class="docutils literal notranslate"><span class="pre">paths</span></code>, and the label stores of each by suffix.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#zarrsmith.utils.hcs._format" title="zarrsmith.utils.hcs._format"><code class="xref py py-obj docutils literal notranslate"><span class="pre">_format</span></code></a>(ngff_version)</p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.utils.hcs.plate_shape" title="zarrsmith.utils.hcs.plate_shape"><code class="xref py py-obj docutils literal notranslate"><span class="pre">plate_shape</span></code></a>(fields) → Tuple[int, int]</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">(rows,</span> <span class="pre">columns)</span></code> of the plate: its format when the fields record one (the largest,</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#zarrsmith.utils.hcs.write_well_metadata" title="zarrsmith.utils.hcs.write_well_metadata"><code class="xref py py-obj docutils literal notranslate"><span class="pre">write_well_metadata</span></code></a>(group, field_paths, ngff_version) → None</p></td>
+<td><p>NGFF <code class="docutils literal notranslate"><span class="pre">well</span></code> metadata of <code class="docutils literal notranslate"><span class="pre">group</span></code>, listing its field images.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.utils.hcs.write_plate_metadata" title="zarrsmith.utils.hcs.write_plate_metadata"><code class="xref py py-obj docutils literal notranslate"><span class="pre">write_plate_metadata</span></code></a>(group, shape, wells, field_count, ...) → None</p></td>
+<td><p>NGFF <code class="docutils literal notranslate"><span class="pre">plate</span></code> metadata of <code class="docutils literal notranslate"><span class="pre">group</span></code>: every row and column of a <code class="docutils literal notranslate"><span class="pre">shape</span></code> plate, and the</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#zarrsmith.utils.hcs._check_fields" title="zarrsmith.utils.hcs._check_fields"><code class="xref py py-obj docutils literal notranslate"><span class="pre">_check_fields</span></code></a>(fields) → None</p></td>
+<td><p>Refuse fields that cannot share a plate; warn about ones viewers will show unevenly.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.utils.hcs._warn_uneven_shapes" title="zarrsmith.utils.hcs._warn_uneven_shapes"><code class="xref py py-obj docutils literal notranslate"><span class="pre">_warn_uneven_shapes</span></code></a>(by_well, layout) → None</p></td>
+<td><p>Warn when viewers that tile fields side by side will not open the result: napari-ome-zarr</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#zarrsmith.utils.hcs._place" title="zarrsmith.utils.hcs._place"><code class="xref py py-obj docutils literal notranslate"><span class="pre">_place</span></code></a>(src, dst, move) → None</p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.utils.hcs._nest_label" title="zarrsmith.utils.hcs._nest_label"><code class="xref py py-obj docutils literal notranslate"><span class="pre">_nest_label</span></code></a>(image, name, ngff_version) → None</p></td>
+<td><p>Register <code class="docutils literal notranslate"><span class="pre">&lt;image&gt;/labels/&lt;name&gt;</span></code> (copied there from its own store) in the image's <code class="docutils literal notranslate"><span class="pre">labels</span></code>, with</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#zarrsmith.utils.hcs._record" title="zarrsmith.utils.hcs._record"><code class="xref py py-obj docutils literal notranslate"><span class="pre">_record</span></code></a>(path, layout, sources, move, labels) → None</p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.utils.hcs.arrange_fields" title="zarrsmith.utils.hcs.arrange_fields"><code class="xref py py-obj docutils literal notranslate"><span class="pre">arrange_fields</span></code></a>(inputs, output[, layout, labels, move, ...]) → List[pathlib.Path]</p></td>
+<td><p>Arrange field images fused by ZarrSmith into an OME-Zarr plate, or one OME-Zarr well per store.</p></td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="module-contents">
+<h2>Module Contents<a class="headerlink" href="#module-contents" title="Link to this heading"></a></h2>
+<dl class="py data">
+<dt class="sig sig-object py" id="zarrsmith.utils.hcs.logger">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.hcs.</span></span><span class="sig-name descname"><span class="pre">logger</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/hcs.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.hcs.logger" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="zarrsmith.utils.hcs.HCS_KEY">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.hcs.</span></span><span class="sig-name descname"><span class="pre">HCS_KEY</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'zarrsmith_hcs'</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/hcs.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.hcs.HCS_KEY" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="zarrsmith.utils.hcs.LAYOUTS">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.hcs.</span></span><span class="sig-name descname"><span class="pre">LAYOUTS</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">('plate',</span> <span class="pre">'well')</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/hcs.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.hcs.LAYOUTS" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="zarrsmith.utils.hcs.LABEL_MODES">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.hcs.</span></span><span class="sig-name descname"><span class="pre">LABEL_MODES</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">('separate',</span> <span class="pre">'nested')</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/hcs.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.hcs.LABEL_MODES" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="zarrsmith.utils.hcs._WELL">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.hcs.</span></span><span class="sig-name descname"><span class="pre">_WELL</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'(?P&lt;row&gt;[A-Za-z]+)(?P&lt;col&gt;\\d+)'</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/hcs.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.hcs._WELL" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="zarrsmith.utils.hcs._FIELD_NAME">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.hcs.</span></span><span class="sig-name descname"><span class="pre">_FIELD_NAME</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/hcs.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.hcs._FIELD_NAME" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.hcs.row_name">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.hcs.</span></span><span class="sig-name descname"><span class="pre">row_name</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">row</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">int</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">str</span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/hcs.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.hcs.row_name" title="Link to this definition"></a></dt>
+<dd><p>Name of a plate row counted from 1: <code class="docutils literal notranslate"><span class="pre">1</span></code> -&gt; <code class="docutils literal notranslate"><span class="pre">&quot;A&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">27</span></code> -&gt; <code class="docutils literal notranslate"><span class="pre">&quot;AA&quot;</span></code>.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.hcs.row_number">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.hcs.</span></span><span class="sig-name descname"><span class="pre">row_number</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">int</span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/hcs.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.hcs.row_number" title="Link to this definition"></a></dt>
+<dd><p>Inverse of <a class="reference internal" href="#zarrsmith.utils.hcs.row_name" title="zarrsmith.utils.hcs.row_name"><code class="xref py py-func docutils literal notranslate"><span class="pre">row_name()</span></code></a>: <code class="docutils literal notranslate"><span class="pre">&quot;A&quot;</span></code> -&gt; <code class="docutils literal notranslate"><span class="pre">1</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;AA&quot;</span></code> -&gt; <code class="docutils literal notranslate"><span class="pre">27</span></code>.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.hcs.column_name">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.hcs.</span></span><span class="sig-name descname"><span class="pre">column_name</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">column</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">int</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">n_columns</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">int</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">str</span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/hcs.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.hcs.column_name" title="Link to this definition"></a></dt>
+<dd><p>Name of a plate column counted from 1, zero-padded to the widest column of the plate
+(at least 2 digits): <code class="docutils literal notranslate"><span class="pre">(1,</span> <span class="pre">12)</span></code> -&gt; <code class="docutils literal notranslate"><span class="pre">&quot;01&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">(7,</span> <span class="pre">1536</span> <span class="pre">//</span> <span class="pre">32)</span></code> -&gt; <code class="docutils literal notranslate"><span class="pre">&quot;07&quot;</span></code>.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.hcs.well_name">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.hcs.</span></span><span class="sig-name descname"><span class="pre">well_name</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">row</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">int</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">column</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">int</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">str</span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/hcs.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.hcs.well_name" title="Link to this definition"></a></dt>
+<dd><p>The well’s name as microscopes write it: <code class="docutils literal notranslate"><span class="pre">(1,</span> <span class="pre">3)</span></code> -&gt; <code class="docutils literal notranslate"><span class="pre">&quot;A3&quot;</span></code>.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.hcs.parse_well">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.hcs.</span></span><span class="sig-name descname"><span class="pre">parse_well</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">at_end</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">bool</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">Tuple</span><span class="p"><span class="pre">[</span></span><span class="pre">int</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">int</span><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/hcs.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.hcs.parse_well" title="Link to this definition"></a></dt>
+<dd><p><code class="docutils literal notranslate"><span class="pre">(row,</span> <span class="pre">column)</span></code>, from 1, of a well name: <code class="docutils literal notranslate"><span class="pre">&quot;C9&quot;</span></code> -&gt; <code class="docutils literal notranslate"><span class="pre">(3,</span> <span class="pre">9)</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;AA01&quot;</span></code> -&gt; <code class="docutils literal notranslate"><span class="pre">(27,</span> <span class="pre">1)</span></code>;
+<code class="docutils literal notranslate"><span class="pre">None</span></code> if <code class="docutils literal notranslate"><span class="pre">name</span></code> is not one. With <code class="docutils literal notranslate"><span class="pre">at_end</span></code>, the well that ends <code class="docutils literal notranslate"><span class="pre">name</span></code>
+(<code class="docutils literal notranslate"><span class="pre">&quot;expt_A01&quot;</span></code> -&gt; <code class="docutils literal notranslate"><span class="pre">(1,</span> <span class="pre">1)</span></code>).</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.hcs.refuse_duplicate_fields">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.hcs.</span></span><span class="sig-name descname"><span class="pre">refuse_duplicate_fields</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">fields</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Iterable</span><span class="p"><span class="pre">[</span></span><span class="pre">Any</span><span class="p"><span class="pre">]</span></span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">None</span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/hcs.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.hcs.refuse_duplicate_fields" title="Link to this definition"></a></dt>
+<dd><p>Refuse two fields (with <code class="docutils literal notranslate"><span class="pre">row</span></code>, <code class="docutils literal notranslate"><span class="pre">column</span></code>, <code class="docutils literal notranslate"><span class="pre">index</span></code> and <code class="docutils literal notranslate"><span class="pre">path</span></code>) at one place on the plate.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.hcs.field_identity">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.hcs.</span></span><span class="sig-name descname"><span class="pre">field_identity</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">tiles</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Sequence</span><span class="p"><span class="pre">[</span></span><span class="pre">Any</span><span class="p"><span class="pre">]</span></span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">Dict</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">Any</span><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/hcs.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.hcs.field_identity" title="Link to this definition"></a></dt>
+<dd><p>The <a class="reference internal" href="#zarrsmith.utils.hcs.HCS_KEY" title="zarrsmith.utils.hcs.HCS_KEY"><code class="xref py py-data docutils literal notranslate"><span class="pre">HCS_KEY</span></code></a> record of a field fused from <code class="docutils literal notranslate"><span class="pre">tiles</span></code>, or <code class="docutils literal notranslate"><span class="pre">None</span></code> when the tiles
+come from no well (their reader records none) or from several wells.</p>
+<p>Readers that know the plate (Opera) give each tile <code class="docutils literal notranslate"><span class="pre">attrs[&quot;row&quot;]</span></code>, <code class="docutils literal notranslate"><span class="pre">attrs[&quot;col&quot;]</span></code>
+(from 1), and may give <code class="docutils literal notranslate"><span class="pre">attrs[&quot;plate&quot;]</span></code>, <code class="docutils literal notranslate"><span class="pre">attrs[&quot;plate_format&quot;]</span></code> and
+<code class="docutils literal notranslate"><span class="pre">attrs[&quot;well_field&quot;]</span></code> (index of the field within its well).</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.hcs.write_field_identity">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.hcs.</span></span><span class="sig-name descname"><span class="pre">write_field_identity</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">group</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">zarr.Group</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">str</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">pathlib.Path</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">record</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Dict</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">Any</span><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">None</span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/hcs.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.hcs.write_field_identity" title="Link to this definition"></a></dt>
+<dd><p>Store <code class="docutils literal notranslate"><span class="pre">record</span></code> (see <a class="reference internal" href="#zarrsmith.utils.hcs.field_identity" title="zarrsmith.utils.hcs.field_identity"><code class="xref py py-func docutils literal notranslate"><span class="pre">field_identity()</span></code></a>) on an image; nothing when it is <code class="docutils literal notranslate"><span class="pre">None</span></code>.</p>
+</dd></dl>
+
+<dl class="py class">
+<dt class="sig sig-object py" id="zarrsmith.utils.hcs.FieldStore">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.hcs.</span></span><span class="sig-name descname"><span class="pre">FieldStore</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/hcs.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.hcs.FieldStore" title="Link to this definition"></a></dt>
+<dd><p>A field image and where it sits on its plate.</p>
+<dl class="py attribute">
+<dt class="sig sig-object py" id="zarrsmith.utils.hcs.FieldStore.path">
+<span class="sig-name descname"><span class="pre">path</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">pathlib.Path</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/hcs.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.hcs.FieldStore.path" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="zarrsmith.utils.hcs.FieldStore.plate">
+<span class="sig-name descname"><span class="pre">plate</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">str</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/hcs.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.hcs.FieldStore.plate" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="zarrsmith.utils.hcs.FieldStore.stem">
+<span class="sig-name descname"><span class="pre">stem</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">str</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/hcs.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.hcs.FieldStore.stem" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="zarrsmith.utils.hcs.FieldStore.row">
+<span class="sig-name descname"><span class="pre">row</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">int</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/hcs.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.hcs.FieldStore.row" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="zarrsmith.utils.hcs.FieldStore.column">
+<span class="sig-name descname"><span class="pre">column</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">int</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/hcs.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.hcs.FieldStore.column" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="zarrsmith.utils.hcs.FieldStore.index">
+<span class="sig-name descname"><span class="pre">index</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">int</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/hcs.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.hcs.FieldStore.index" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="zarrsmith.utils.hcs.FieldStore.plate_format">
+<span class="sig-name descname"><span class="pre">plate_format</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">Tuple</span><span class="p"><span class="pre">[</span></span><span class="pre">int</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">int</span><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/hcs.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.hcs.FieldStore.plate_format" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="zarrsmith.utils.hcs.FieldStore.zarr_format">
+<span class="sig-name descname"><span class="pre">zarr_format</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">int</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/hcs.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.hcs.FieldStore.zarr_format" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="zarrsmith.utils.hcs.FieldStore.ngff_version">
+<span class="sig-name descname"><span class="pre">ngff_version</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">str</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/hcs.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.hcs.FieldStore.ngff_version" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="zarrsmith.utils.hcs.FieldStore.identity">
+<span class="sig-name descname"><span class="pre">identity</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">Dict</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">Any</span><span class="p"><span class="pre">]</span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/hcs.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.hcs.FieldStore.identity" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="zarrsmith.utils.hcs.FieldStore.image">
+<span class="sig-name descname"><span class="pre">image</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">Any</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/hcs.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.hcs.FieldStore.image" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="zarrsmith.utils.hcs.FieldStore.labels">
+<span class="sig-name descname"><span class="pre">labels</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">Dict</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">pathlib.Path</span><span class="p"><span class="pre">]</span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/hcs.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.hcs.FieldStore.labels" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py property">
+<dt class="sig sig-object py" id="zarrsmith.utils.hcs.FieldStore.well">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">well</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">Tuple</span><span class="p"><span class="pre">[</span></span><span class="pre">int</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">int</span><span class="p"><span class="pre">]</span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/hcs.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.hcs.FieldStore.well" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py property">
+<dt class="sig sig-object py" id="zarrsmith.utils.hcs.FieldStore.channels">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">channels</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">Tuple</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="p"><span class="pre">...</span></span><span class="p"><span class="pre">]</span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/hcs.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.hcs.FieldStore.channels" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py property">
+<dt class="sig sig-object py" id="zarrsmith.utils.hcs.FieldStore.scale">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">scale</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">Tuple</span><span class="p"><span class="pre">[</span></span><span class="pre">float</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="p"><span class="pre">...</span></span><span class="p"><span class="pre">]</span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/hcs.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.hcs.FieldStore.scale" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py property">
+<dt class="sig sig-object py" id="zarrsmith.utils.hcs.FieldStore.shape">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">shape</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">Tuple</span><span class="p"><span class="pre">[</span></span><span class="pre">int</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="p"><span class="pre">...</span></span><span class="p"><span class="pre">]</span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/hcs.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.hcs.FieldStore.shape" title="Link to this definition"></a></dt>
+<dd><p>Of the full-resolution level.</p>
+</dd></dl>
+
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.hcs.read_field_store">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.hcs.</span></span><span class="sig-name descname"><span class="pre">read_field_store</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">path</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">pathlib.Path</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference internal" href="#zarrsmith.utils.hcs.FieldStore" title="zarrsmith.utils.hcs.FieldStore"><span class="pre">FieldStore</span></a></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/hcs.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.hcs.read_field_store" title="Link to this definition"></a></dt>
+<dd><p>Open the field image at <code class="docutils literal notranslate"><span class="pre">path</span></code> and find where it sits on its plate: from its
+<a class="reference internal" href="#zarrsmith.utils.hcs.HCS_KEY" title="zarrsmith.utils.hcs.HCS_KEY"><code class="xref py py-data docutils literal notranslate"><span class="pre">HCS_KEY</span></code></a> attribute, else (stores fused by older ZarrSmith versions) from a name
+ending in <code class="docutils literal notranslate"><span class="pre">_&lt;well&gt;_field&lt;k&gt;</span></code>, e.g. <code class="docutils literal notranslate"><span class="pre">expt_A1_field0.ome.zarr</span></code>.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.hcs._ome_of">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.hcs.</span></span><span class="sig-name descname"><span class="pre">_ome_of</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">group</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">zarr.Group</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">Dict</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">Any</span><span class="p"><span class="pre">]</span></span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/hcs.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.hcs._ome_of" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.hcs.first_image">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.hcs.</span></span><span class="sig-name descname"><span class="pre">first_image</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">group</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">zarr.Group</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">zarr.Group</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/hcs.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.hcs.first_image" title="Link to this definition"></a></dt>
+<dd><p>The first image of a plate (its first well’s first field), of a well, or the image itself.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.hcs.is_label_store">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.hcs.</span></span><span class="sig-name descname"><span class="pre">is_label_store</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">path</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">pathlib.Path</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">bool</span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/hcs.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.hcs.is_label_store" title="Link to this definition"></a></dt>
+<dd><p>Whether the store at <code class="docutils literal notranslate"><span class="pre">path</span></code> (local or remote) holds label images (an image, or the fields of a
+well or plate).</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.hcs.nested_label_names">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.hcs.</span></span><span class="sig-name descname"><span class="pre">nested_label_names</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">image</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">zarr.Group</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">List</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">]</span></span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/hcs.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.hcs.nested_label_names" title="Link to this definition"></a></dt>
+<dd><p>Names of the label images inside an image (<code class="docutils literal notranslate"><span class="pre">&lt;image&gt;/labels/&lt;name&gt;</span></code>): those its <code class="docutils literal notranslate"><span class="pre">labels</span></code>
+metadata names, in that order, then any other group the store lists, sorted (a store’s listing
+order depends on its filesystem; a store that cannot list shows the named ones only).</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.hcs.match_label_stores">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.hcs.</span></span><span class="sig-name descname"><span class="pre">match_label_stores</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">images</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Sequence</span><span class="p"><span class="pre">[</span></span><span class="pre">pathlib.Path</span><span class="p"><span class="pre">]</span></span></span></em>, <em class="sig-param"><span class="n"><span class="pre">labels</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Sequence</span><span class="p"><span class="pre">[</span></span><span class="pre">pathlib.Path</span><span class="p"><span class="pre">]</span></span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">Tuple</span><span class="p"><span class="pre">[</span></span><span class="pre">Dict</span><span class="p"><span class="pre">[</span></span><span class="pre">pathlib.Path</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">Dict</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">pathlib.Path</span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">List</span><span class="p"><span class="pre">[</span></span><span class="pre">pathlib.Path</span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">]</span></span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/hcs.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.hcs.match_label_stores" title="Link to this definition"></a></dt>
+<dd><p>Each label store matched to its image, by name: <code class="docutils literal notranslate"><span class="pre">&lt;image&gt;_&lt;suffix&gt;.ome.zarr</span></code> holds labels of
+<code class="docutils literal notranslate"><span class="pre">&lt;image&gt;.ome.zarr</span></code> (the longest image name that fits); <code class="docutils literal notranslate"><span class="pre">({image:</span> <span class="pre">{suffix:</span> <span class="pre">label</span> <span class="pre">store}},</span> <span class="pre">unmatched)</span></code>.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.hcs.collect_stores">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.hcs.</span></span><span class="sig-name descname"><span class="pre">collect_stores</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">paths</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Iterable</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">pathlib.Path</span><span class="p"><span class="pre">]</span></span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">Tuple</span><span class="p"><span class="pre">[</span></span><span class="pre">List</span><span class="p"><span class="pre">[</span></span><span class="pre">pathlib.Path</span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">Dict</span><span class="p"><span class="pre">[</span></span><span class="pre">pathlib.Path</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">Dict</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">pathlib.Path</span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">]</span></span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/hcs.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.hcs.collect_stores" title="Link to this definition"></a></dt>
+<dd><p>The image stores among <code class="docutils literal notranslate"><span class="pre">paths</span></code>, and the label stores of each by suffix.</p>
+<p>Each path is a store, or a folder whose <code class="docutils literal notranslate"><span class="pre">*.zarr</span></code> / <code class="docutils literal notranslate"><span class="pre">*.ome.zarr</span></code> entries are taken (not
+recursively). Label stores are those whose (first) image is label data; each belongs to the image
+it is named after (see <a class="reference internal" href="#zarrsmith.utils.hcs.match_label_stores" title="zarrsmith.utils.hcs.match_label_stores"><code class="xref py py-func docutils literal notranslate"><span class="pre">match_label_stores()</span></code></a>). A store given on its own also brings the
+label stores next to it. Label stores that match no image are left out, with a warning.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.hcs._format">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.hcs.</span></span><span class="sig-name descname"><span class="pre">_format</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">ngff_version</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em><span class="sig-paren">)</span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/hcs.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.hcs._format" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.hcs.plate_shape">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.hcs.</span></span><span class="sig-name descname"><span class="pre">plate_shape</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">fields</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Sequence</span><span class="p"><span class="pre">[</span></span><a class="reference internal" href="#zarrsmith.utils.hcs.FieldStore" title="zarrsmith.utils.hcs.FieldStore"><span class="pre">FieldStore</span></a><span class="p"><span class="pre">]</span></span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">Tuple</span><span class="p"><span class="pre">[</span></span><span class="pre">int</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">int</span><span class="p"><span class="pre">]</span></span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/hcs.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.hcs.plate_shape" title="Link to this definition"></a></dt>
+<dd><p><code class="docutils literal notranslate"><span class="pre">(rows,</span> <span class="pre">columns)</span></code> of the plate: its format when the fields record one (the largest,
+and never fewer than the wells used), else just enough for the wells used.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.hcs.write_well_metadata">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.hcs.</span></span><span class="sig-name descname"><span class="pre">write_well_metadata</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">group</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">zarr.Group</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">field_paths</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Sequence</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">]</span></span></span></em>, <em class="sig-param"><span class="n"><span class="pre">ngff_version</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">None</span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/hcs.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.hcs.write_well_metadata" title="Link to this definition"></a></dt>
+<dd><p>NGFF <code class="docutils literal notranslate"><span class="pre">well</span></code> metadata of <code class="docutils literal notranslate"><span class="pre">group</span></code>, listing its field images.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.hcs.write_plate_metadata">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.hcs.</span></span><span class="sig-name descname"><span class="pre">write_plate_metadata</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">group</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">zarr.Group</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">shape</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Tuple</span><span class="p"><span class="pre">[</span></span><span class="pre">int</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">int</span><span class="p"><span class="pre">]</span></span></span></em>, <em class="sig-param"><span class="n"><span class="pre">wells</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Sequence</span><span class="p"><span class="pre">[</span></span><span class="pre">Tuple</span><span class="p"><span class="pre">[</span></span><span class="pre">int</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">int</span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">]</span></span></span></em>, <em class="sig-param"><span class="n"><span class="pre">field_count</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">int</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">name</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">ngff_version</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">None</span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/hcs.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.hcs.write_plate_metadata" title="Link to this definition"></a></dt>
+<dd><p>NGFF <code class="docutils literal notranslate"><span class="pre">plate</span></code> metadata of <code class="docutils literal notranslate"><span class="pre">group</span></code>: every row and column of a <code class="docutils literal notranslate"><span class="pre">shape</span></code> plate, and the
+<code class="docutils literal notranslate"><span class="pre">wells</span></code> (row, column from 1) it holds, at <code class="docutils literal notranslate"><span class="pre">&lt;row&gt;/&lt;column&gt;</span></code>.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.hcs._check_fields">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.hcs.</span></span><span class="sig-name descname"><span class="pre">_check_fields</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">fields</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Sequence</span><span class="p"><span class="pre">[</span></span><a class="reference internal" href="#zarrsmith.utils.hcs.FieldStore" title="zarrsmith.utils.hcs.FieldStore"><span class="pre">FieldStore</span></a><span class="p"><span class="pre">]</span></span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">None</span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/hcs.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.hcs._check_fields" title="Link to this definition"></a></dt>
+<dd><p>Refuse fields that cannot share a plate; warn about ones viewers will show unevenly.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.hcs._warn_uneven_shapes">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.hcs.</span></span><span class="sig-name descname"><span class="pre">_warn_uneven_shapes</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">by_well</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Dict</span><span class="p"><span class="pre">[</span></span><span class="pre">Tuple</span><span class="p"><span class="pre">[</span></span><span class="pre">int</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">int</span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">List</span><span class="p"><span class="pre">[</span></span><a class="reference internal" href="#zarrsmith.utils.hcs.FieldStore" title="zarrsmith.utils.hcs.FieldStore"><span class="pre">FieldStore</span></a><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">]</span></span></span></em>, <em class="sig-param"><span class="n"><span class="pre">layout</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">None</span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/hcs.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.hcs._warn_uneven_shapes" title="Link to this definition"></a></dt>
+<dd><p>Warn when viewers that tile fields side by side will not open the result: napari-ome-zarr
+(and ome-zarr-py) show a plate from the first field of every well, and ome-zarr-py a well
+from all its fields, and both need those fields to have one shape.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.hcs._place">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.hcs.</span></span><span class="sig-name descname"><span class="pre">_place</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">src</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">pathlib.Path</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">dst</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">pathlib.Path</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">move</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">bool</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">None</span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/hcs.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.hcs._place" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.hcs._nest_label">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.hcs.</span></span><span class="sig-name descname"><span class="pre">_nest_label</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">image</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">zarr.Group</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">name</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">ngff_version</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">None</span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/hcs.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.hcs._nest_label" title="Link to this definition"></a></dt>
+<dd><p>Register <code class="docutils literal notranslate"><span class="pre">&lt;image&gt;/labels/&lt;name&gt;</span></code> (copied there from its own store) in the image’s <code class="docutils literal notranslate"><span class="pre">labels</span></code>, with
+its <code class="docutils literal notranslate"><span class="pre">image-label</span></code> pointing back to the image (<code class="docutils literal notranslate"><span class="pre">source:</span> <span class="pre">../../</span></code>).</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.hcs._record">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.hcs.</span></span><span class="sig-name descname"><span class="pre">_record</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">path</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">pathlib.Path</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">layout</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">sources</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Sequence</span><span class="p"><span class="pre">[</span></span><span class="pre">pathlib.Path</span><span class="p"><span class="pre">]</span></span></span></em>, <em class="sig-param"><span class="n"><span class="pre">move</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">bool</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">labels</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">None</span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/hcs.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.hcs._record" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.hcs.arrange_fields">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.hcs.</span></span><span class="sig-name descname"><span class="pre">arrange_fields</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">inputs</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Iterable</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">pathlib.Path</span><span class="p"><span class="pre">]</span></span></span></em>, <em class="sig-param"><span class="n"><span class="pre">output</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">pathlib.Path</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">layout</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">'plate'</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">labels</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">'separate'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">move</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">bool</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">overwrite</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">bool</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">name</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">List</span><span class="p"><span class="pre">[</span></span><span class="pre">pathlib.Path</span><span class="p"><span class="pre">]</span></span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/hcs.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.hcs.arrange_fields" title="Link to this definition"></a></dt>
+<dd><p>Arrange field images fused by ZarrSmith into an OME-Zarr plate, or one OME-Zarr well per store.</p>
+<section id="parameters">
+<h3>Parameters<a class="headerlink" href="#parameters" title="Link to this heading"></a></h3>
+<dl class="simple">
+<dt>inputs</dt><dd><p>Field images, or folders of them (see <a class="reference internal" href="#zarrsmith.utils.hcs.collect_stores" title="zarrsmith.utils.hcs.collect_stores"><code class="xref py py-func docutils literal notranslate"><span class="pre">collect_stores()</span></code></a>). Each says where it sits on
+its plate (see <a class="reference internal" href="#zarrsmith.utils.hcs.read_field_store" title="zarrsmith.utils.hcs.read_field_store"><code class="xref py py-func docutils literal notranslate"><span class="pre">read_field_store()</span></code></a>). They must come from one plate and share one
+OME-Zarr version. Label stores named after a field (<code class="docutils literal notranslate"><span class="pre">expt_A1_field0_labels.ome.zarr</span></code>)
+go with it; labels inside a field (<code class="docutils literal notranslate"><span class="pre">&lt;field&gt;/labels/</span></code>) are copied with it.</p>
+</dd>
+<dt>output</dt><dd><p><code class="docutils literal notranslate"><span class="pre">layout=&quot;plate&quot;</span></code>: the plate store (<code class="docutils literal notranslate"><span class="pre">expt.ome.zarr</span></code>). <code class="docutils literal notranslate"><span class="pre">layout=&quot;well&quot;</span></code>: the folder the
+well stores are written to, as <code class="docutils literal notranslate"><span class="pre">&lt;name&gt;_&lt;row&gt;&lt;column&gt;.ome.zarr</span></code> (<code class="docutils literal notranslate"><span class="pre">expt_A01.ome.zarr</span></code>).</p>
+</dd>
+<dt>layout</dt><dd><p><code class="docutils literal notranslate"><span class="pre">&quot;plate&quot;</span></code> or <code class="docutils literal notranslate"><span class="pre">&quot;well&quot;</span></code> (see the module docstring).</p>
+</dd>
+<dt>labels</dt><dd><p>Where label stores go. <code class="docutils literal notranslate"><span class="pre">&quot;separate&quot;</span></code>: into parallel stores of the same layout, one per
+suffix (<code class="docutils literal notranslate"><span class="pre">expt_labels.ome.zarr/A/01/0</span></code>, or <code class="docutils literal notranslate"><span class="pre">expt_A01_labels.ome.zarr/0</span></code>).
+<code class="docutils literal notranslate"><span class="pre">&quot;nested&quot;</span></code>: inside their field (<code class="docutils literal notranslate"><span class="pre">expt.ome.zarr/A/01/0/labels/labels</span></code>), as other tools
+expect. Either way the label stores themselves are left as they are (unless <code class="docutils literal notranslate"><span class="pre">move</span></code>).</p>
+</dd>
+<dt>move</dt><dd><p>Move the field images (and label stores) instead of copying them: instant on one
+filesystem, but they are then gone from where they were. <code class="docutils literal notranslate"><span class="pre">.transforms.json</span></code> files stay.</p>
+</dd>
+<dt>overwrite</dt><dd><p>Replace outputs that exist.</p>
+</dd>
+<dt>name</dt><dd><p>Name of the plate, in its metadata and the well store names. Default: in the metadata, the
+plate the fields record (Opera: the Harmony export folder); for the well stores, the name
+the fields were fused under (<code class="docutils literal notranslate"><span class="pre">expt_A1_field0.ome.zarr</span></code> -&gt; <code class="docutils literal notranslate"><span class="pre">expt_A01.ome.zarr</span></code>).</p>
+</dd>
+</dl>
+<p>Returns the stores written: the plate (then its label plates), or the well stores (then their
+label stores).</p>
+</section>
+</dd></dl>
+
+</section>
+</section>
+
+
+           </div>
+          </div>
+          <footer><div class="rst-footer-buttons" role="navigation" aria-label="Footer">
+        <a href="../feature_tables/index.html" class="btn btn-neutral float-left" title="zarrsmith.utils.feature_tables" accesskey="p" rel="prev"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> Previous</a>
+        <a href="../labels/index.html" class="btn btn-neutral float-right" title="zarrsmith.utils.labels" accesskey="n" rel="next">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
+    </div>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Copyright 2023, European Molecular Biology Laboratory (EMBL).</p>
+  </div>
+
+  Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    provided by <a href="https://readthedocs.org">Read the Docs</a>.
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>

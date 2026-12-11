@@ -1,0 +1,299 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" data-content_root="../../../../">
+<head>
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>zarrsmith.utils.write_records &mdash; ZarrSmith 0.7.2.dev18+gc1f43c1da documentation</title>
+      <link rel="stylesheet" type="text/css" href="../../../../_static/pygments.css?v=b86133f3" />
+      <link rel="stylesheet" type="text/css" href="../../../../_static/css/theme.css?v=9edc463e" />
+      <link rel="stylesheet" type="text/css" href="../../../../_static/graphviz.css?v=4ae1632d" />
+
+  
+      <script src="../../../../_static/jquery.js?v=5d32c60e"></script>
+      <script src="../../../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="../../../../_static/documentation_options.js?v=d993b84a"></script>
+      <script src="../../../../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="../../../../_static/js/theme.js"></script>
+    <link rel="index" title="Index" href="../../../../genindex.html" />
+    <link rel="search" title="Search" href="../../../../search.html" />
+    <link rel="next" title="zarrsmith.utils.zoom" href="../zoom/index.html" />
+    <link rel="prev" title="zarrsmith.utils.write_label_region" href="../write_label_region/index.html" /> 
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="../../../../index.html" class="icon icon-home">
+            ZarrSmith
+              <img src="../../../../_static/zarrsmith-icon.svg" class="logo" alt="Logo"/>
+          </a>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../../../../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <p class="caption" role="heading"><span class="caption-text">Getting started</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../../installation.html">Installation and versioning</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../readers.html">Readers and conventions</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Working with data</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../../python-api.html">Python API</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../mosaic.html">Mosaics: raw tiles and fusion</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../chromatic-shift.html">Chromatic shift correction</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../advanced.html">Advanced writing options</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Interfaces</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../../cli.html">Command line</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../napari-plugin.html">Napari plugin</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Reference</span></p>
+<ul class="current">
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_reference.html">API reference</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../contributing.html">Contributing and extending ZarrSmith</a></li>
+<li class="toctree-l1 current"><a class="reference internal" href="../../../index.html">API Reference</a><ul class="current">
+<li class="toctree-l2 current"><a class="reference internal" href="../../index.html">zarrsmith</a><ul class="current">
+<li class="toctree-l3 current"><a class="reference internal" href="../../index.html#submodules">Submodules</a><ul class="current">
+<li class="toctree-l4"><a class="reference internal" href="../../_version/index.html">zarrsmith._version</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../cli/index.html">zarrsmith.cli</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../microscope_manager/index.html">zarrsmith.microscope_manager</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../mosaic_manager/index.html">zarrsmith.mosaic_manager</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../napari/index.html">zarrsmith.napari</a></li>
+<li class="toctree-l4 current"><a class="reference internal" href="../index.html">zarrsmith.utils</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../index.html#attributes">Attributes</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../index.html#package-contents">Package Contents</a></li>
+</ul>
+</li>
+</ul>
+</li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../../../../index.html">ZarrSmith</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="../../../../index.html" class="icon icon-home" aria-label="Home"></a></li>
+          <li class="breadcrumb-item"><a href="../../../../api_reference.html">API reference</a></li>
+          <li class="breadcrumb-item"><a href="../../index.html">zarrsmith</a></li>
+          <li class="breadcrumb-item"><a href="../index.html">zarrsmith.utils</a></li>
+      <li class="breadcrumb-item active">zarrsmith.utils.write_records</li>
+      <li class="wy-breadcrumbs-aside">
+            <a href="../../../../_sources/autoapi/zarrsmith/utils/write_records/index.rst.txt" rel="nofollow"> View page source</a>
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+             
+  <section id="module-zarrsmith.utils.write_records">
+<span id="zarrsmith-utils-write-records"></span><h1>zarrsmith.utils.write_records<a class="headerlink" href="#module-zarrsmith.utils.write_records" title="Link to this heading"></a></h1>
+<p>Records of the regions parallel jobs write into one OME-Zarr image, so its pyramid is built only
+once level 0 is complete.</p>
+<p>An image allocated for parallel writers is <em>tracked</em> (<a class="reference internal" href="#zarrsmith.utils.write_records.track_writes" title="zarrsmith.utils.write_records.track_writes"><code class="xref py py-func docutils literal notranslate"><span class="pre">track_writes()</span></code></a>, <code class="docutils literal notranslate"><span class="pre">zarrsmith</span> <span class="pre">allocate</span>
+<span class="pre">--track_writes</span></code>): it records which timepoints are expected and the shape of the write blocks of
+level 0 (a write block is the part of an array stored as one file: a shard, or a chunk when the array
+has no shards). Every writer then records each region of level 0 it wrote
+(<a class="reference internal" href="#zarrsmith.utils.write_records.record_region" title="zarrsmith.utils.write_records.record_region"><code class="xref py py-func docutils literal notranslate"><span class="pre">record_region()</span></code></a>; ZarrSmith’s own region writers do it themselves), one small JSON file per
+region in a folder next to the image (<code class="docutils literal notranslate"><span class="pre">img.ome.zarr</span></code> -&gt; <code class="docutils literal notranslate"><span class="pre">img.write_regions/</span></code>, the folder the
+records of <code class="docutils literal notranslate"><span class="pre">zarrsmith</span> <span class="pre">fuse-labels</span> <span class="pre">--write_regions</span></code> also use). <a class="reference internal" href="#zarrsmith.utils.write_records.write_status" title="zarrsmith.utils.write_records.write_status"><code class="xref py py-func docutils literal notranslate"><span class="pre">write_status()</span></code></a> lists what is
+still missing; <code class="docutils literal notranslate"><span class="pre">zarrsmith</span> <span class="pre">pyramid</span></code> builds a tracked image anyway, but warns about what is missing
+and keeps the records until level 0 is complete.</p>
+<p>A region counts for the write blocks it covers whole (a write block cut at the image’s edge counts
+whole when the region reaches the edge), so jobs must write whole write blocks, as they must anyway so
+that they never share a file. Writing a region again replaces its record: a retried job leaves the same record.</p>
+<section id="attributes">
+<h2>Attributes<a class="headerlink" href="#attributes" title="Link to this heading"></a></h2>
+<table class="autosummary longtable docutils align-default">
+<tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.utils.write_records.TRACK_KEY" title="zarrsmith.utils.write_records.TRACK_KEY"><code class="xref py py-obj docutils literal notranslate"><span class="pre">TRACK_KEY</span></code></a></p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#zarrsmith.utils.write_records.Region" title="zarrsmith.utils.write_records.Region"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Region</span></code></a></p></td>
+<td><p></p></td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="functions">
+<h2>Functions<a class="headerlink" href="#functions" title="Link to this heading"></a></h2>
+<table class="autosummary longtable docutils align-default">
+<tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.utils.write_records.records_folder" title="zarrsmith.utils.write_records.records_folder"><code class="xref py py-obj docutils literal notranslate"><span class="pre">records_folder</span></code></a>(image[, group]) → pathlib.Path</p></td>
+<td><p>Folder of the write records of <code class="docutils literal notranslate"><span class="pre">image</span></code> (<code class="docutils literal notranslate"><span class="pre">img.ome.zarr</span></code> -&gt; <code class="docutils literal notranslate"><span class="pre">img.write_regions</span></code> next to it),</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#zarrsmith.utils.write_records._level0" title="zarrsmith.utils.write_records._level0"><code class="xref py py-obj docutils literal notranslate"><span class="pre">_level0</span></code></a>(root, group) → Tuple[zarr.Group, zarr.Array, List[str]]</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">(image</span> <span class="pre">group,</span> <span class="pre">its</span> <span class="pre">level-0</span> <span class="pre">array,</span> <span class="pre">the</span> <span class="pre">array's</span> <span class="pre">axis</span> <span class="pre">names)</span></code>.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.utils.write_records._write_block" title="zarrsmith.utils.write_records._write_block"><code class="xref py py-obj docutils literal notranslate"><span class="pre">_write_block</span></code></a>(array) → List[int]</p></td>
+<td><p>The shape of a write block of <code class="docutils literal notranslate"><span class="pre">array</span></code>: its shard, or its chunk without shards.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#zarrsmith.utils.write_records.track_writes" title="zarrsmith.utils.write_records.track_writes"><code class="xref py py-obj docutils literal notranslate"><span class="pre">track_writes</span></code></a>(image[, timepoints, group]) → Dict[str, Any]</p></td>
+<td><p>Mark <code class="docutils literal notranslate"><span class="pre">image</span></code> (or its image <code class="docutils literal notranslate"><span class="pre">group</span></code>) as written by parallel jobs that record their regions</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.utils.write_records.tracking" title="zarrsmith.utils.write_records.tracking"><code class="xref py py-obj docutils literal notranslate"><span class="pre">tracking</span></code></a>(image[, group]) → Optional[Dict[str, Any]]</p></td>
+<td><p>The tracking record of <code class="docutils literal notranslate"><span class="pre">image</span></code> (<a class="reference internal" href="#zarrsmith.utils.write_records.track_writes" title="zarrsmith.utils.write_records.track_writes"><code class="xref py py-func docutils literal notranslate"><span class="pre">track_writes()</span></code></a>), or <code class="docutils literal notranslate"><span class="pre">None</span></code> when it is not tracked.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#zarrsmith.utils.write_records._bounds" title="zarrsmith.utils.write_records._bounds"><code class="xref py py-obj docutils literal notranslate"><span class="pre">_bounds</span></code></a>(region, axes, shape) → Dict[str, List[int]]</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">{axis:</span> <span class="pre">[start,</span> <span class="pre">stop)}</span></code> of every axis of level 0; an axis not in <code class="docutils literal notranslate"><span class="pre">region</span></code> is whole.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.utils.write_records.record_region" title="zarrsmith.utils.write_records.record_region"><code class="xref py py-obj docutils literal notranslate"><span class="pre">record_region</span></code></a>(image, region[, group, _root]) → Optional[pathlib.Path]</p></td>
+<td><p>Record that <code class="docutils literal notranslate"><span class="pre">region</span></code> of level 0 of <code class="docutils literal notranslate"><span class="pre">image</span></code> (or of its image <code class="docutils literal notranslate"><span class="pre">group</span></code>) is written:</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#zarrsmith.utils.write_records._covered_blocks" title="zarrsmith.utils.write_records._covered_blocks"><code class="xref py py-obj docutils literal notranslate"><span class="pre">_covered_blocks</span></code></a>(start, stop, block, size) → range</p></td>
+<td><p>Indices of the write blocks along one axis that <code class="docutils literal notranslate"><span class="pre">[start,</span> <span class="pre">stop)</span></code> covers whole (the last one, cut by</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.utils.write_records.write_status" title="zarrsmith.utils.write_records.write_status"><code class="xref py py-obj docutils literal notranslate"><span class="pre">write_status</span></code></a>(image[, group, max_listed]) → List[str]</p></td>
+<td><p>What is still to be written into the tracked <code class="docutils literal notranslate"><span class="pre">image</span></code> (<a class="reference internal" href="#zarrsmith.utils.write_records.track_writes" title="zarrsmith.utils.write_records.track_writes"><code class="xref py py-func docutils literal notranslate"><span class="pre">track_writes()</span></code></a>): one line per</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#zarrsmith.utils.write_records.finish_tracking" title="zarrsmith.utils.write_records.finish_tracking"><code class="xref py py-obj docutils literal notranslate"><span class="pre">finish_tracking</span></code></a>(image[, group]) → Dict[str, Any]</p></td>
+<td><p>Once level 0 of the tracked <code class="docutils literal notranslate"><span class="pre">image</span></code> is complete: remove the tracking (its attribute and the</p></td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="module-contents">
+<h2>Module Contents<a class="headerlink" href="#module-contents" title="Link to this heading"></a></h2>
+<dl class="py data">
+<dt class="sig sig-object py" id="zarrsmith.utils.write_records.TRACK_KEY">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.write_records.</span></span><span class="sig-name descname"><span class="pre">TRACK_KEY</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'zarrsmith_write_records'</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/write_records.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.write_records.TRACK_KEY" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="zarrsmith.utils.write_records.Region">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.write_records.</span></span><span class="sig-name descname"><span class="pre">Region</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/write_records.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.write_records.Region" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.write_records.records_folder">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.write_records.</span></span><span class="sig-name descname"><span class="pre">records_folder</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">image</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">pathlib.Path</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">group</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">pathlib.Path</span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/write_records.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.write_records.records_folder" title="Link to this definition"></a></dt>
+<dd><p>Folder of the write records of <code class="docutils literal notranslate"><span class="pre">image</span></code> (<code class="docutils literal notranslate"><span class="pre">img.ome.zarr</span></code> -&gt; <code class="docutils literal notranslate"><span class="pre">img.write_regions</span></code> next to it),
+or of its image <code class="docutils literal notranslate"><span class="pre">group</span></code> (a sub-folder named after the group).</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.write_records._level0">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.write_records.</span></span><span class="sig-name descname"><span class="pre">_level0</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">root</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">zarr.Group</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">group</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">Tuple</span><span class="p"><span class="pre">[</span></span><span class="pre">zarr.Group</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">zarr.Array</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">List</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">]</span></span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/write_records.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.write_records._level0" title="Link to this definition"></a></dt>
+<dd><p><code class="docutils literal notranslate"><span class="pre">(image</span> <span class="pre">group,</span> <span class="pre">its</span> <span class="pre">level-0</span> <span class="pre">array,</span> <span class="pre">the</span> <span class="pre">array's</span> <span class="pre">axis</span> <span class="pre">names)</span></code>.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.write_records._write_block">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.write_records.</span></span><span class="sig-name descname"><span class="pre">_write_block</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">array</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">zarr.Array</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">List</span><span class="p"><span class="pre">[</span></span><span class="pre">int</span><span class="p"><span class="pre">]</span></span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/write_records.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.write_records._write_block" title="Link to this definition"></a></dt>
+<dd><p>The shape of a write block of <code class="docutils literal notranslate"><span class="pre">array</span></code>: its shard, or its chunk without shards.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.write_records.track_writes">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.write_records.</span></span><span class="sig-name descname"><span class="pre">track_writes</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">image</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">pathlib.Path</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">timepoints</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Sequence</span><span class="p"><span class="pre">[</span></span><span class="pre">int</span><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">group</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">Dict</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">Any</span><span class="p"><span class="pre">]</span></span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/write_records.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.write_records.track_writes" title="Link to this definition"></a></dt>
+<dd><p>Mark <code class="docutils literal notranslate"><span class="pre">image</span></code> (or its image <code class="docutils literal notranslate"><span class="pre">group</span></code>) as written by parallel jobs that record their regions
+(<a class="reference internal" href="#zarrsmith.utils.write_records.record_region" title="zarrsmith.utils.write_records.record_region"><code class="xref py py-func docutils literal notranslate"><span class="pre">record_region()</span></code></a>): its pyramid is then built only once every write block of level 0 is
+recorded for every expected timepoint, <code class="docutils literal notranslate"><span class="pre">timepoints</span></code> (indices along <code class="docutils literal notranslate"><span class="pre">t</span></code>; default every one).
+Earlier records are removed. Returns the tracking record.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.write_records.tracking">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.write_records.</span></span><span class="sig-name descname"><span class="pre">tracking</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">image</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">pathlib.Path</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">zarr.Group</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">group</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">Dict</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">Any</span><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/write_records.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.write_records.tracking" title="Link to this definition"></a></dt>
+<dd><p>The tracking record of <code class="docutils literal notranslate"><span class="pre">image</span></code> (<a class="reference internal" href="#zarrsmith.utils.write_records.track_writes" title="zarrsmith.utils.write_records.track_writes"><code class="xref py py-func docutils literal notranslate"><span class="pre">track_writes()</span></code></a>), or <code class="docutils literal notranslate"><span class="pre">None</span></code> when it is not tracked.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.write_records._bounds">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.write_records.</span></span><span class="sig-name descname"><span class="pre">_bounds</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">region</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="../region/index.html#zarrsmith.utils.region.Region" title="zarrsmith.utils.region.Region"><span class="pre">Region</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">axes</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Sequence</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">]</span></span></span></em>, <em class="sig-param"><span class="n"><span class="pre">shape</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Sequence</span><span class="p"><span class="pre">[</span></span><span class="pre">int</span><span class="p"><span class="pre">]</span></span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">Dict</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">List</span><span class="p"><span class="pre">[</span></span><span class="pre">int</span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">]</span></span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/write_records.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.write_records._bounds" title="Link to this definition"></a></dt>
+<dd><p><code class="docutils literal notranslate"><span class="pre">{axis:</span> <span class="pre">[start,</span> <span class="pre">stop)}</span></code> of every axis of level 0; an axis not in <code class="docutils literal notranslate"><span class="pre">region</span></code> is whole.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.write_records.record_region">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.write_records.</span></span><span class="sig-name descname"><span class="pre">record_region</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">image</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">pathlib.Path</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">region</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="../region/index.html#zarrsmith.utils.region.Region" title="zarrsmith.utils.region.Region"><span class="pre">Region</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">group</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">_root</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">zarr.Group</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">pathlib.Path</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/write_records.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.write_records.record_region" title="Link to this definition"></a></dt>
+<dd><p>Record that <code class="docutils literal notranslate"><span class="pre">region</span></code> of level 0 of <code class="docutils literal notranslate"><span class="pre">image</span></code> (or of its image <code class="docutils literal notranslate"><span class="pre">group</span></code>) is written:
+<code class="docutils literal notranslate"><span class="pre">{axis:</span> <span class="pre">slice</span> <span class="pre">|</span> <span class="pre">index</span> <span class="pre">|</span> <span class="pre">(start,</span> <span class="pre">stop)}</span></code>, an axis left out meaning all of it, e.g.
+<code class="docutils literal notranslate"><span class="pre">{&quot;t&quot;:</span> <span class="pre">(10,</span> <span class="pre">20),</span> <span class="pre">&quot;y&quot;:</span> <span class="pre">(0,</span> <span class="pre">2048),</span> <span class="pre">&quot;x&quot;:</span> <span class="pre">(2048,</span> <span class="pre">4096)}</span></code>. Call it once the data is on disk. Does
+nothing (<code class="docutils literal notranslate"><span class="pre">None</span></code>) when the image is not tracked; else returns the record file. Each region has
+its own file, written whole: writing the same region again (a retried job) replaces its record.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.write_records._covered_blocks">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.write_records.</span></span><span class="sig-name descname"><span class="pre">_covered_blocks</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">start</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">int</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">stop</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">int</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">block</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">int</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">size</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">int</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">range</span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/write_records.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.write_records._covered_blocks" title="Link to this definition"></a></dt>
+<dd><p>Indices of the write blocks along one axis that <code class="docutils literal notranslate"><span class="pre">[start,</span> <span class="pre">stop)</span></code> covers whole (the last one, cut by
+the edge, is whole when the region reaches the edge).</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.write_records.write_status">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.write_records.</span></span><span class="sig-name descname"><span class="pre">write_status</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">image</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">pathlib.Path</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">group</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">max_listed</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">int</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">5</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">List</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">]</span></span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/write_records.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.write_records.write_status" title="Link to this definition"></a></dt>
+<dd><p>What is still to be written into the tracked <code class="docutils literal notranslate"><span class="pre">image</span></code> (<a class="reference internal" href="#zarrsmith.utils.write_records.track_writes" title="zarrsmith.utils.write_records.track_writes"><code class="xref py py-func docutils literal notranslate"><span class="pre">track_writes()</span></code></a>): one line per
+expected timepoint whose level 0 has write blocks no record covers, <code class="docutils literal notranslate"><span class="pre">[]</span></code> when every one is
+complete. <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> for an image that is not tracked.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.write_records.finish_tracking">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.write_records.</span></span><span class="sig-name descname"><span class="pre">finish_tracking</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">image</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">pathlib.Path</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">group</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">Dict</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">Any</span><span class="p"><span class="pre">]</span></span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/write_records.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.write_records.finish_tracking" title="Link to this definition"></a></dt>
+<dd><p>Once level 0 of the tracked <code class="docutils literal notranslate"><span class="pre">image</span></code> is complete: remove the tracking (its attribute and the
+region records, which were only needed until now) and return a summary for its provenance (the
+expected timepoints, the write blocks and how many regions the jobs recorded).</p>
+</dd></dl>
+
+</section>
+</section>
+
+
+           </div>
+          </div>
+          <footer><div class="rst-footer-buttons" role="navigation" aria-label="Footer">
+        <a href="../write_label_region/index.html" class="btn btn-neutral float-left" title="zarrsmith.utils.write_label_region" accesskey="p" rel="prev"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> Previous</a>
+        <a href="../zoom/index.html" class="btn btn-neutral float-right" title="zarrsmith.utils.zoom" accesskey="n" rel="next">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
+    </div>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Copyright 2023, European Molecular Biology Laboratory (EMBL).</p>
+  </div>
+
+  Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    provided by <a href="https://readthedocs.org">Read the Docs</a>.
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>

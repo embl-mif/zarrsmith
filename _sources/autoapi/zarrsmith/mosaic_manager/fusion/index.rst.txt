@@ -1,0 +1,1310 @@
+zarrsmith.mosaic_manager.fusion
+===============================
+
+.. py:module:: zarrsmith.mosaic_manager.fusion
+
+.. autoapi-nested-parse::
+
+   Fuse the tiles of a :class:`~zarrsmith.mosaic_manager.MosaicManager` into one OME-Zarr image.
+
+   Fusion runs in two steps:
+
+   1. The output OME-Zarr is allocated empty, with every pyramid level and its
+      metadata, as ``zarrsmith allocate`` does (:mod:`zarrsmith.utils.allocate`): the
+      geometry is the plan's (:func:`plan_fusion`), so it follows the tile positions,
+      flips and registrations.
+   2. **Level 0** is fused straight into it, region by region: for each region only
+      the tile voxels that fall in it are read, downsampled and merged. A region is one
+      shard of level 0 (whole chunks without shards), so workers never write the same
+      file and need no locks; it is merged in pieces sized to cover whole source chunks
+      in ``y``/``x`` (so compressed tile chunks are decoded about once) and cut into
+      ``z`` slabs of bounded size, so memory stays bounded whatever the depth and no
+      dask graph over all tiles is ever built. Sigmoid weights are only evaluated where
+      tiles or groups overlap. Level 0 is written once.
+   3. The coarser levels are built in place from level 0 on disk, as ``zarrsmith
+      pyramid`` does (:func:`~zarrsmith.utils.populate_pyramid.populate_pyramid`).
+
+   Tiles of several timepoints give one output with a ``t`` axis. The geometry (output
+   grid, tile offsets, transitions between tiles and groups) comes from the tiles of one
+   **reference timepoint**, and every timepoint is fused with it, tile by tile. Stage
+   positions reported at other timepoints are not used, so a position stays at the same
+   place throughout the output.
+
+   With ``reference_timepoint="all"`` every timepoint uses its own stage positions instead:
+   the output grid covers the tiles of all timepoints, and the tile offsets and transitions
+   are computed for each timepoint.
+
+
+
+Attributes
+----------
+
+.. autoapisummary::
+
+   zarrsmith.mosaic_manager.fusion.logger
+   zarrsmith.mosaic_manager.fusion.BLENDS
+   zarrsmith.mosaic_manager.fusion.PROJECTIONS
+   zarrsmith.mosaic_manager.fusion.DATA_TYPES
+   zarrsmith.mosaic_manager.fusion.SIGMOID_STEEPNESS
+   zarrsmith.mosaic_manager.fusion._SLAB_PLANES
+   zarrsmith.mosaic_manager.fusion._REGION_3D
+   zarrsmith.mosaic_manager.fusion._REGION_2D
+   zarrsmith.mosaic_manager.fusion._REGION_MAX
+   zarrsmith.mosaic_manager.fusion._REGION_VOXELS
+   zarrsmith.mosaic_manager.fusion.FUSION_SHARD_TARGET_MB
+   zarrsmith.mosaic_manager.fusion._WINDOW_SAMPLES
+   zarrsmith.mosaic_manager.fusion.ALL_TIMEPOINTS
+   zarrsmith.mosaic_manager.fusion.PROVENANCE_KEY
+   zarrsmith.mosaic_manager.fusion.SOURCES_KEY
+   zarrsmith.mosaic_manager.fusion.TRANSFORMS_FORMAT
+   zarrsmith.mosaic_manager.fusion.TRANSFORMS_VERSION
+   zarrsmith.mosaic_manager.fusion._RESERVED_WRITE_OPTIONS
+   zarrsmith.mosaic_manager.fusion._OPEN_OUTPUTS
+   zarrsmith.mosaic_manager.fusion._CANVASES_PER_PIECE
+   zarrsmith.mosaic_manager.fusion.MAX_AUTO_WORKERS
+
+
+Classes
+-------
+
+.. autoapisummary::
+
+   zarrsmith.mosaic_manager.fusion._Placed
+   zarrsmith.mosaic_manager.fusion._Region
+   zarrsmith.mosaic_manager.fusion._RegionSeries
+   zarrsmith.mosaic_manager.fusion.FusionPlan
+
+
+Functions
+---------
+
+.. autoapisummary::
+
+   zarrsmith.mosaic_manager.fusion._place_tiles
+   zarrsmith.mosaic_manager.fusion._crop_bounds
+   zarrsmith.mosaic_manager.fusion._downsample
+   zarrsmith.mosaic_manager.fusion._subsample
+   zarrsmith.mosaic_manager.fusion._cast
+   zarrsmith.mosaic_manager.fusion._combine
+   zarrsmith.mosaic_manager.fusion._group_extents
+   zarrsmith.mosaic_manager.fusion._ordered_groups
+   zarrsmith.mosaic_manager.fusion._midline_ranges
+   zarrsmith.mosaic_manager.fusion._sigmoid_transitions
+   zarrsmith.mosaic_manager.fusion._source_chunks
+   zarrsmith.mosaic_manager.fusion._region_shape
+   zarrsmith.mosaic_manager.fusion._overlap
+   zarrsmith.mosaic_manager.fusion._target
+   zarrsmith.mosaic_manager.fusion._layout_blocks
+   zarrsmith.mosaic_manager.fusion._read_block
+   zarrsmith.mosaic_manager.fusion._source_slice
+   zarrsmith.mosaic_manager.fusion._flip
+   zarrsmith.mosaic_manager.fusion._merge_groups
+   zarrsmith.mosaic_manager.fusion._log_border_distance
+   zarrsmith.mosaic_manager.fusion._tile_log_weight
+   zarrsmith.mosaic_manager.fusion._softmax_add
+   zarrsmith.mosaic_manager.fusion._runs
+   zarrsmith.mosaic_manager.fusion._sigmoid_add
+   zarrsmith.mosaic_manager.fusion._new_softmax_state
+   zarrsmith.mosaic_manager.fusion._group_log_weight
+   zarrsmith.mosaic_manager.fusion._merge_sigmoid
+   zarrsmith.mosaic_manager.fusion._merge_views
+   zarrsmith.mosaic_manager.fusion._fuse_region
+   zarrsmith.mosaic_manager.fusion._output_group
+   zarrsmith.mosaic_manager.fusion._write_fused_region
+   zarrsmith.mosaic_manager.fusion._merge_region
+   zarrsmith.mosaic_manager.fusion._worker_bytes
+   zarrsmith.mosaic_manager.fusion._workers_that_fit
+   zarrsmith.mosaic_manager.fusion.default_fusion_levels
+   zarrsmith.mosaic_manager.fusion.fusion_regions
+   zarrsmith.mosaic_manager.fusion.fusion_workers
+   zarrsmith.mosaic_manager.fusion._process_context
+   zarrsmith.mosaic_manager.fusion._fuse_region_task
+   zarrsmith.mosaic_manager.fusion._fuse_level0
+   zarrsmith.mosaic_manager.fusion.check_write_regions
+   zarrsmith.mosaic_manager.fusion._region_share
+   zarrsmith.mosaic_manager.fusion._write_level0
+   zarrsmith.mosaic_manager.fusion._display_windows
+   zarrsmith.mosaic_manager.fusion._write_display_windows
+   zarrsmith.mosaic_manager.fusion.tile_sources
+   zarrsmith.mosaic_manager.fusion._record_fusion_step
+   zarrsmith.mosaic_manager.fusion._write_provenance
+   zarrsmith.mosaic_manager.fusion.default_jobs_path
+   zarrsmith.mosaic_manager.fusion._record_job
+   zarrsmith.mosaic_manager.fusion.fusion_status
+   zarrsmith.mosaic_manager.fusion.finish_fusion_jobs
+   zarrsmith.mosaic_manager.fusion._allocation_record
+   zarrsmith.mosaic_manager.fusion._same_record_value
+   zarrsmith.mosaic_manager.fusion._write_sources
+   zarrsmith.mosaic_manager.fusion.display_windows
+   zarrsmith.mosaic_manager.fusion.fused_position
+   zarrsmith.mosaic_manager.fusion._select_timepoints
+   zarrsmith.mosaic_manager.fusion._build_frames
+   zarrsmith.mosaic_manager.fusion._build_own_frames
+   zarrsmith.mosaic_manager.fusion.tile_data_type
+   zarrsmith.mosaic_manager.fusion._select_data_type
+   zarrsmith.mosaic_manager.fusion.plan_fusion
+   zarrsmith.mosaic_manager.fusion._blend_groups
+   zarrsmith.mosaic_manager.fusion._camera_order
+   zarrsmith.mosaic_manager.fusion._spatial_factor
+   zarrsmith.mosaic_manager.fusion._check_write_options
+   zarrsmith.mosaic_manager.fusion.default_transforms_path
+   zarrsmith.mosaic_manager.fusion._default_tile_id
+   zarrsmith.mosaic_manager.fusion.transforms_document
+   zarrsmith.mosaic_manager.fusion.write_transforms
+   zarrsmith.mosaic_manager.fusion.load_transforms
+   zarrsmith.mosaic_manager.fusion._open_allocated
+   zarrsmith.mosaic_manager.fusion.fuse_tiles
+
+
+Module Contents
+---------------
+
+.. py:data:: logger
+
+.. py:data:: BLENDS
+   :value: ('sigmoid', 'max', 'sum', 'midline', 'none')
+
+
+.. py:data:: PROJECTIONS
+   :value: (None, 'max', 'sum')
+
+
+.. py:data:: DATA_TYPES
+   :value: ('intensity', 'label')
+
+
+.. py:data:: SIGMOID_STEEPNESS
+   :value: 4.0
+
+
+.. py:data:: _SLAB_PLANES
+   :value: 64
+
+
+.. py:data:: _REGION_3D
+   :value: (256, 256)
+
+
+.. py:data:: _REGION_2D
+   :value: (1024, 1024)
+
+
+.. py:data:: _REGION_MAX
+   :value: 2048
+
+
+.. py:data:: _REGION_VOXELS
+   :value: 8388608
+
+
+.. py:data:: FUSION_SHARD_TARGET_MB
+   :value: 256.0
+
+
+.. py:data:: _WINDOW_SAMPLES
+   :value: 65536
+
+
+.. py:data:: ALL_TIMEPOINTS
+   :value: 'all'
+
+
+.. py:data:: PROVENANCE_KEY
+   :value: 'zarrsmith_fusion'
+
+
+.. py:data:: SOURCES_KEY
+   :value: 'zarrsmith_sources'
+
+
+.. py:data:: TRANSFORMS_FORMAT
+   :value: 'zarrsmith-fusion-transforms'
+
+
+.. py:data:: TRANSFORMS_VERSION
+   :value: 1
+
+
+.. py:data:: _RESERVED_WRITE_OPTIONS
+
+.. py:class:: _Placed
+
+   A tile positioned on the output grid (integer offsets/sizes, ``z, y, x``).
+
+
+   .. py:attribute:: tile
+      :type:  zarrsmith.mosaic_manager.tile.Tile
+
+
+   .. py:attribute:: offset
+      :type:  Tuple[int, int, int]
+
+
+   .. py:attribute:: size
+      :type:  Tuple[int, int, int]
+
+
+.. py:function:: _place_tiles(tiles: Sequence[zarrsmith.mosaic_manager.tile.Tile], ds: Tuple[int, int, int])
+
+   Place ``tiles`` on a common output grid.
+
+   Returns ``(placed, grid_shape, out_voxel, origin)``. All tiles must share the
+   voxel size and unit. A tile covers ``shape // ds`` output voxels starting at
+   ``round((tile origin - global origin) / output voxel size)``.
+
+
+.. py:function:: _crop_bounds(crop, grid: Tuple[int, int, int]) -> List[Tuple[int, int]]
+
+   ``(start, stop)`` per ``z, y, x`` axis from a ``{"z": slice, ...}`` crop on the output grid.
+
+
+.. py:function:: _downsample(block: numpy.ndarray, ds: Tuple[int, int, int]) -> numpy.ndarray
+
+   Block-mean downsample a block whose shape is a multiple of ``ds``, to float32.
+
+
+.. py:function:: _subsample(block: numpy.ndarray, ds: Tuple[int, ...]) -> numpy.ndarray
+
+   Downsample a block whose shape is a multiple of ``ds`` by keeping the first voxel
+   of every ``ds`` block, unchanged (``blend="none"``: label values are never mixed).
+
+
+.. py:function:: _cast(arr: numpy.ndarray, dtype: numpy.dtype) -> numpy.ndarray
+
+   Cast a float array to ``dtype``, rounding and clipping for integers.
+
+
+.. py:function:: _combine(acc: numpy.ndarray, cov: numpy.ndarray, blk: numpy.ndarray, blend: str) -> None
+
+   Merge ``blk`` into the ``acc`` view in place (``cov`` marks voxels already written).
+
+
+.. py:function:: _group_extents(placed: Sequence[_Placed], axis: int, key: str = 'group') -> Dict[Optional[str], Tuple[int, int]]
+
+   ``(start, stop)`` of every group along ``axis``, in output voxels. ``key`` is the
+   tile attribute that names the groups: ``"group"`` or ``"camera"``.
+
+
+.. py:function:: _ordered_groups(placed: Sequence[_Placed], axis: int, key: str, order: Optional[Dict]) -> List[tuple]
+
+   ``(group, (start, stop))`` along ``axis``, by ``order`` (rank of each group, lowest
+   first) when given, then by the centre of their extent.
+
+
+.. py:function:: _midline_ranges(placed: Sequence[_Placed], axis: int, key: str = 'group', order: Optional[Dict] = None) -> Dict[Optional[str], Tuple[float, float]]
+
+   Owner interval (output voxels, along ``axis``) of every group.
+
+   Groups are ordered by the centre of their extent (or by ``order``, see
+   :func:`_ordered_groups`); consecutive groups are separated at the middle of their
+   overlap (or of the gap between them).
+
+
+.. py:function:: _sigmoid_transitions(placed: Sequence[_Placed], axis: int, key: str = 'group', order: Optional[Dict] = None) -> Dict[Optional[str], List[Tuple[int, int, int]]]
+
+   Overlaps of every group with its neighbours along ``axis`` (groups ordered as for
+   ``midline``), as ``(start, stop, direction)`` in output voxels: ``+1`` if the
+   group's weight rises across the overlap, ``-1`` if it falls.
+
+
+.. py:class:: _Region
+
+   One output region of one channel and the tiles that overlap it.
+
+
+   .. py:attribute:: channel_index
+      :type:  int
+
+
+   .. py:attribute:: bounds
+      :type:  Tuple[int, int, int, int]
+
+
+   .. py:attribute:: placed
+      :type:  List[_Placed]
+
+
+   .. py:attribute:: midline
+      :type:  Optional[tuple]
+
+
+   .. py:attribute:: transitions
+      :type:  Optional[tuple]
+      :value: None
+
+
+
+   .. py:attribute:: zrange
+      :type:  Tuple[int, int]
+      :value: (0, 0)
+
+
+
+   .. py:attribute:: time_index
+      :type:  Optional[int]
+      :value: None
+
+
+
+   .. py:attribute:: samples
+      :type:  int
+      :value: 65536
+
+
+
+   .. py:attribute:: key
+      :type:  str
+      :value: 'group'
+
+
+
+   .. py:attribute:: piece
+      :type:  Optional[Tuple[int, int, int]]
+      :value: None
+
+
+
+.. py:function:: _source_chunks(data) -> Optional[Tuple[int, int, int]]
+
+   ``(z, y, x)`` chunk shape of a tile's data (zarr, h5py, dask, ...), or ``None``.
+
+
+.. py:function:: _region_shape(tiles: Sequence[zarrsmith.mosaic_manager.tile.Tile], grid: Tuple[int, int, int], ds: Tuple[int, int, int], flat: bool) -> Tuple[int, int, int]
+
+   ``(z, y, x)`` size of the output regions fused at once, in output voxels.
+
+   A region is read in one go from every tile it overlaps, and a compressed source
+   chunk is decoded in full by every region that touches it. So regions are made at
+   least as large as the (downsampled) source chunks in y and x, preferably twice as
+   large, which keeps the number of times each chunk is decoded close to one. Along
+   z, 3D regions are cut into slabs of whole source chunks so that a region holds
+   about ``_REGION_VOXELS`` voxels whatever the depth. Projections keep the whole z
+   range (it is reduced while reading).
+
+
+.. py:function:: _overlap(p: _Placed, region, zrange: Tuple[int, int])
+
+   Output-grid ranges ``(k0, k1, j0, j1, i0, i1)`` where tile ``p`` meets ``region``
+   (``y0, y1, x0, x1``) within ``zrange`` (``z0, z1``), or ``None``.
+
+
+.. py:function:: _target(p: _Placed, region, zrange: Tuple[int, int], flat: bool)
+
+   Canvas slices of ``region`` covered by tile ``p`` (``None`` if they do not overlap).
+
+
+.. py:function:: _layout_blocks(index: int, channel: str, placed: Sequence[_Placed], yx: Tuple[int, int], depth: int, region: Tuple[int, int, int], blend: str, axis: int, key: str = 'group', order: Optional[Dict] = None) -> List[tuple]
+
+   The regions of one channel that hold tiles of the layout ``placed``, see :class:`_RegionSeries`.
+
+   ``region`` is the ``(z, y, x)`` size of a region. Looks up the regions of every tile, so
+   the cost follows the tiles and not the regions of the whole output. ``key`` and
+   ``order`` name and order the blended groups (see :func:`_ordered_groups`).
+
+
+.. py:function:: _read_block(job) -> numpy.ndarray
+
+   Read and downsample the part of one tile inside one region (runs in workers).
+
+   Returns float32 ``(h, w)`` for projections, ``(d, h, w)`` otherwise. Positions are
+   those of the tile flipped along ``Tile.flip``: the matching data range is read and
+   mirrored. With ``exact`` (``blend="none"``) the values keep the tile dtype and are
+   downsampled by keeping one voxel per block instead of the mean.
+
+
+.. py:function:: _source_slice(start: int, stop: int, n: int, flipped: bool) -> slice
+
+   Data indices of the range ``[start, stop)`` of an axis of length ``n``, counted on
+   the flipped axis when ``flipped`` (the data read must then be reversed).
+
+
+.. py:function:: _flip(arr: numpy.ndarray, flips: Sequence[bool]) -> numpy.ndarray
+
+   ``arr`` reversed along the axes where ``flips`` is true (a view).
+
+
+.. py:function:: _merge_groups(canvases, midline, region, flat: bool, shape, z0: int = 0) -> numpy.ndarray
+
+   Merge per-group canvases: each group wins on its own side of the cut, others fill gaps.
+
+
+.. py:function:: _log_border_distance(start: int, size: int, lo: int, hi: int) -> numpy.ndarray
+
+   ln of the distance from the centres of output voxels ``lo..hi`` to the nearer
+   border of the interval ``[start, start + size)`` (all inside it).
+
+
+.. py:function:: _tile_log_weight(p: _Placed, region, zrange: Tuple[int, int], flat: bool, steepness: float) -> numpy.ndarray
+
+   Log weight of tile ``p`` on its part of ``region`` (shape of :func:`_read_block`).
+
+
+.. py:function:: _softmax_add(state, sel, values: numpy.ndarray, log_weight: numpy.ndarray, mask=None) -> None
+
+   Add ``values`` with weights ``exp(log_weight)`` to the running weighted sum
+   ``state = (acc, wsum, log_max)`` at ``sel`` (a tuple of slices), in place.
+
+   Only voxels where ``mask`` is true are updated (all of them when ``None``).
+   ``log_weight`` may be any array broadcastable to the selection.
+
+   Equivalent to ``new = max(old, lw); acc = acc * exp(old - new) + exp(lw - new) * v``
+   (and likewise for ``wsum``), but one of the two exponentials is always
+   ``exp(0) = 1``, so a single ``exp(-|lw - old|)`` is computed and the updates are
+   done in place on the voxels where each case applies. The result is identical.
+
+
+.. py:function:: _runs(flags: numpy.ndarray) -> List[slice]
+
+   Slices of the runs of ``True`` in a 1D boolean array.
+
+
+.. py:function:: _sigmoid_add(state, sl, blk: numpy.ndarray, log_weight: numpy.ndarray, previous: List[tuple]) -> None
+
+   Add tile block ``blk`` at canvas slices ``sl`` to a group's softmax ``state``.
+
+   Where no tile was added before (most of a tile, away from the overlaps), the
+   weighted sum is simply initialised with the tile; the weighted update of
+   :func:`_softmax_add` only runs on the boxes where the tile meets the tiles in
+   ``previous`` (their canvas slices, to which ``sl`` is then appended). The
+   result is identical to running :func:`_softmax_add` on the whole block.
+
+
+.. py:function:: _new_softmax_state(shape)
+
+.. py:function:: _group_log_weight(transitions, pos: numpy.ndarray, steepness: float) -> numpy.ndarray
+
+   Log weight of a group at voxel centres ``pos`` along the midline axis: across
+   each overlap with a neighbour, ``steepness * ln`` of the relative distance from the
+   side where the group comes in; 0 (full weight) outside its overlaps.
+
+
+.. py:function:: _merge_sigmoid(canvases, transitions, region, flat: bool, shape, steepness: float, z0: int = 0) -> numpy.ndarray
+
+   Weighted mean of every group, then of the groups across their overlaps.
+
+
+.. py:function:: _merge_views(canvases, sigmoid: bool, shape, projection: str) -> numpy.ndarray
+
+   Projections of several cameras: the maximum of the views (``projection="max"``) or
+   their mean (``"sum"``), where they cover the region.
+
+
+.. py:function:: _fuse_region(r: _Region, out, ds, projection, blend, dtype, steepness: float = SIGMOID_STEEPNESS, axes: str = 'czyx', data_type: str = 'intensity') -> numpy.ndarray
+
+   Read the tiles of region ``r``, merge them, write the region into level 0 of the
+   OME-Zarr image at ``out`` and return a small sample of its non-zero values (for the
+   display window).
+
+   Runs in the workers: regions are whole write blocks of level 0 (shards, or chunks
+   without shards), so two regions never write the same file and need no lock. A
+   region is merged ``r.piece`` at a time, which bounds the memory of the canvases,
+   and written in one go with :func:`~zarrsmith.utils.write_image_region.write_image_region`
+   (:func:`~zarrsmith.utils.write_label_region.write_label_region` for labels), level 0
+   only and checked against the block grid; the coarser levels are built afterwards.
+   ``axes`` are the axes of the output (singleton axes may have been left out).
+
+
+.. py:data:: _OPEN_OUTPUTS
+   :type:  Dict[str, zarr.Group]
+
+.. py:function:: _output_group(out) -> zarr.Group
+
+   The output image ``out``, opened once per process for the regions of one fusion, instead of
+   once per region: opening reads its metadata, and a fusion writes thousands of regions, from
+   worker processes on a network drive. Worker processes end with their fusion; in this process,
+   :func:`_fuse_level0` forgets the groups once its regions are written.
+
+
+.. py:function:: _write_fused_region(out, block: numpy.ndarray, r: _Region, flat: bool, axes: str, data_type: str) -> None
+
+   Write the fused ``block`` of region ``r`` into level 0 of ``out``, nothing else.
+
+   Selectors of axes the output does not have (singletons left out) are ignored by the
+   region writers; ``block`` is given the output's axes, 1 along ``t`` and ``c``. The
+   image is the root of ``out`` (``group_name=None``: ``write_label_region`` would
+   otherwise look for ``labels/nuclei``).
+
+
+.. py:function:: _merge_region(r: _Region, ds, projection, blend, dtype, steepness: float) -> numpy.ndarray
+
+   Read the tiles of region ``r`` and merge them into one block of ``dtype``.
+
+
+.. py:data:: _CANVASES_PER_PIECE
+   :value: 3
+
+
+.. py:function:: _worker_bytes(region, piece, dtype, flat: bool) -> int
+
+   Memory of one fusion worker: its region (a whole level-0 shard, in the output
+   dtype, plus its encoded copy while it is written) and the canvases of one piece.
+
+
+.. py:function:: _workers_that_fit(workers: int, region, piece, dtype, flat: bool, free_mb: Optional[float] = None, warn: bool = True) -> int
+
+   ``workers``, lowered (with a warning) to as many as fit in the memory budget.
+
+   The number of worker processes to start, and what ``--dry_run`` reports: each worker
+   holds one whole region, a shard of level 0 (about ``shard_target_mb`` with
+   ``shards="auto"``), so ``workers`` x the region size must fit in the budget of every
+   writer (:func:`zarrsmith.utils.block_writer.memory_budget`, or the share of ``free_mb``
+   when given). While the regions are fused, :func:`~zarrsmith.utils.block_writer.run_tasks`
+   keeps to the same budget as the free memory changes.
+
+
+.. py:data:: MAX_AUTO_WORKERS
+   :value: 16
+
+
+.. py:function:: default_fusion_levels(plan: FusionPlan, downscale_factor=2) -> int
+
+   Default number of pyramid levels of the output of ``plan`` (``levels=None``): the rule
+   of ``zarrsmith convert`` (:func:`~zarrsmith.utils.chunks.default_num_levels`), used by
+   :func:`fuse_tiles`, ``zarrsmith fuse`` and the napari fusion widget.
+
+
+.. py:function:: fusion_regions(plan: FusionPlan, block: Sequence[int]) -> Tuple[tuple, tuple, int]
+
+   ``(region, piece, n_regions)`` of fusing ``plan`` into write blocks of shape ``block``
+   (a level-0 shard, or chunk without shards, in ``plan.axes`` order).
+
+   A region is what one worker fuses and writes at once: whole blocks covering at least
+   one ``piece`` (the part merged at a time, see :func:`_region_shape`); ``n_regions`` is
+   their number over every timepoint and channel (an upper bound: empty regions are skipped).
+
+
+.. py:function:: fusion_workers(plan: FusionPlan, block: Sequence[int], workers: int = 0, *, n_regions: Optional[int] = None, cores: Optional[int] = None, free_mb: Optional[float] = None) -> int
+
+   Number of regions of ``plan`` fused in parallel with write blocks ``block`` (see
+   :func:`fusion_regions`): the one rule of :func:`fuse_tiles`, ``zarrsmith fuse`` and the
+   napari fusion widget.
+
+   ``workers=0`` chooses automatically: half of the ``cores`` (at most
+   :data:`MAX_AUTO_WORKERS`), no more than there are regions, and as many as fit in half of
+   the free memory (``free_mb``). A ``workers`` given is lowered, with a warning, to what
+   fits in memory.
+
+
+.. py:function:: _process_context()
+
+   How worker processes are started: ``forkserver`` where the platform has it (Linux), else the
+   default (``spawn`` on macOS and Windows). Forking a process that runs threads (zarr, dask) can
+   deadlock, which Python 3.12 warns about; ``forkserver`` is also Python 3.14's default on Linux.
+   The workers then import their code fresh, as with ``spawn``: a script that fuses must protect
+   its entry point with ``if __name__ == "__main__":``.
+
+
+.. py:function:: _fuse_region_task(args: tuple, r: _Region) -> numpy.ndarray
+
+   :func:`_fuse_region` of ``r`` with the fusion's ``args``, as a task of the write engine.
+
+
+.. py:function:: _fuse_level0(regions, out, *, ds, projection, blend, dtype, steepness: float, workers: int, executor: str, progress: bool, axes: str, data_type: str = 'intensity', task_bytes: float = 0) -> Dict[int, numpy.ndarray]
+
+   Fuse and write every region of level 0 of the image at ``out``; return a sample of
+   values per channel index.
+
+   The unit of parallel work is one whole region: a worker reads the tiles that overlap it,
+   merges them and writes the result (see :func:`_fuse_region`). Regions are whole write blocks
+   of level 0 (shards, or chunks), so concurrent writes never touch the same file. They run as
+   tasks of the write engine (:func:`zarrsmith.utils.block_writer.run_tasks`): at most
+   ``workers`` at once, and no more than fit in the memory budget at ``task_bytes`` each (see
+   :func:`_worker_bytes`), re-checked as the regions are fused.
+
+
+.. py:function:: check_write_regions(write_regions) -> Optional[Tuple[int, int]]
+
+   ``write_regions`` as ``(k, n)`` with ``1 <= k <= n`` (share ``k`` of ``n``), or ``None``.
+
+
+.. py:function:: _region_share(cells: Sequence[tuple], k: int, n: int) -> List[tuple]
+
+   Share ``k`` of ``n`` of the regions ``cells`` (see :func:`_layout_blocks`): a contiguous run of
+   them, in the order they are listed, holding about ``1/n`` of the work. A region's work is
+   estimated as its volume times the number of tiles that overlap it (each is read and merged), so
+   regions on many overlapping tiles count more. Every region falls in exactly one share: the one
+   whose part of the cumulated work holds the region's midpoint.
+
+
+.. py:function:: _write_level0(plan: FusionPlan, out, block: Sequence[int], axes: str, *, ds, projection, blend, dtype, steepness: float, workers: int, executor: str, progress: bool, data_type: str = 'intensity', time_index: Optional[Callable[[int], int]] = None, region: Optional[Sequence[int]] = None, write_regions: Optional[Tuple[int, int]] = None) -> Dict[int, numpy.ndarray]
+
+   Fuse the plan's tiles into level 0 of the OME-Zarr image at ``out``, region by region;
+   return a sample of values per channel.
+
+   ``block`` is the write block of level 0 (its shards, or chunks) in ``plan.axes`` order,
+   with 1 along the axes level 0 has not. A region is a whole write block, so workers never
+   write the same file; it is merged ``piece`` at a time to bound the memory, and written with
+   :func:`~zarrsmith.utils.write_image_region.write_image_region` (``write_label_region`` when
+   ``data_type`` is ``"label"``), level 0 only. ``axes`` are the axes of the output (singleton
+   ``t``, ``c`` and ``z`` may have been left out); ``time_index`` the position of a timepoint on its ``t`` axis (default: its place among the
+   fused timepoints). ``region`` is the ``(z, y, x)`` size of the regions (default: from
+   :func:`fusion_regions`). ``write_regions=(k, n)`` writes only share ``k`` of ``n`` of the
+   regions of every timepoint and channel (see :func:`_region_share`): separate jobs given the
+   same plan and ``region`` write ``write_regions=(1, n)`` ... ``(n, n)`` without sharing a
+   region, and together write them all.
+
+
+.. py:class:: _RegionSeries(blocks: Union[Sequence[tuple], Callable[[int], Sequence[tuple]]], plan: FusionPlan, piece: Optional[Tuple[int, int, int]] = None, time_index: Optional[Callable[[int], int]] = None)
+
+   The regions of every fused timepoint, built when they are read, since there can
+   be many timepoints.
+
+   ``blocks`` holds ``(channel index, channel, bounds, zrange, midline, transitions,
+   indices)`` for one timepoint, where ``indices`` are the tiles of the channel's layout
+   that overlap the region. It is a list when every timepoint has the same layout, or a
+   function of the timepoint when each has its own. Regions in which a timepoint has no
+   tile to read are left out: they keep the fill value (0).
+
+
+   .. py:attribute:: blocks
+
+
+   .. py:attribute:: plan
+
+
+   .. py:attribute:: piece
+      :value: None
+
+
+
+   .. py:attribute:: stacked
+
+
+   .. py:attribute:: time_index
+      :value: None
+
+
+
+   .. py:attribute:: samples
+
+
+   .. py:attribute:: total
+
+
+   .. py:method:: _blocks(timepoint: int) -> Sequence[tuple]
+
+
+   .. py:method:: __len__() -> int
+
+
+   .. py:method:: __iter__() -> Iterator[_Region]
+
+
+.. py:function:: _display_windows(samples: Dict[int, numpy.ndarray], n_channels: int, dtype) -> List[Tuple[float, float]]
+
+   ``(start, end)`` display window per channel from the fused-value samples
+   (:data:`~zarrsmith.utils.display_window.DISPLAY_PERCENTILES`, as every zarrsmith write).
+
+
+.. py:function:: _write_display_windows(path, windows: Sequence[Tuple[float, float]]) -> None
+
+   Store the display windows in the OMERO channel metadata (NGFF 0.4 and 0.5).
+
+
+.. py:function:: tile_sources(tiles: Sequence[zarrsmith.mosaic_manager.tile.Tile]) -> List[str]
+
+   Files or folders the ``tiles`` are read from (``attrs["path"]``, else ``attrs["folder"]``).
+
+
+.. py:function:: _record_fusion_step(path, plan: FusionPlan, call: Dict[str, Any], provenance: Optional[Dict[str, Any]], allocate_only: bool) -> None
+
+   Append the fusion (or, with ``allocate_only``, the allocation for parallel jobs) to the provenance of
+   ``path``: the parameters (``provenance["parameters"]`` from a caller such as the command line, else
+   those of the ``fuse_tiles`` call), what the plan resolved (timepoints of the ``t`` axis, the
+   reference timepoint, channels, data type, blending) and the tiles read, by file or folder (their
+   common folder when there are many). Parallel write jobs record nothing here: the pyramid sums them up.
+
+
+.. py:function:: _write_provenance(path, plan: FusionPlan, allocation: Dict[str, Any]) -> None
+
+   Record the working state of an output made by ``fuse_tiles(allocate_only=True)`` for its parallel
+   jobs: its ``allocation`` (see :func:`_allocation_record`) and the acquired timepoints its ``t`` axis
+   holds. Removed by ``zarrsmith pyramid`` once every job is done (its history is in the provenance).
+
+
+.. py:function:: default_jobs_path(out: str | pathlib.Path) -> pathlib.Path
+
+   Folder of the job records of an allocated output (see :func:`fusion_status`):
+   ``fused.ome.zarr`` -> ``fused.write_regions`` next to it, the folder of every write record
+   (:mod:`zarrsmith.utils.write_records`).
+
+
+.. py:function:: _record_job(out: pathlib.Path, timepoints: Sequence[int], write_regions: Tuple[int, int]) -> pathlib.Path
+
+   Record that a job wrote ``write_regions`` of ``timepoints`` into ``out``: one small JSON file
+   per job (written whole, so jobs never share or half-write one).
+
+
+.. py:function:: fusion_status(out: str | pathlib.Path) -> List[str]
+
+   What is still to be written into ``out``, an output of ``fuse_tiles(allocate_only=True)``: one
+   line per timepoint whose level 0 is not complete, from the records the jobs leave when they
+   finish (:func:`default_jobs_path`); ``[]`` when every timepoint is. A timepoint is complete
+   once shares ``1/n`` ... ``n/n`` of its regions are written, for one ``n``. ``ValueError`` for an
+   output that was not allocated for parallel jobs.
+
+
+.. py:function:: finish_fusion_jobs(out: str | pathlib.Path) -> Dict[str, Any]
+
+   Once every job has written ``out``, an output of ``fuse_tiles(allocate_only=True)``: remove its
+   working state, the allocation record and the job records (needed only until now), and return a
+   summary for its provenance (the allocation and the jobs). ``{}`` for an output that was not allocated.
+
+
+.. py:function:: _allocation_record(plan: FusionPlan, region: Sequence[int]) -> Dict[str, Any]
+
+   What an output allocated for ``plan`` was made for: its grid (shape of the channels and
+   spatial axes, voxel size, origin), dtype, data type, blending and read downsampling, and the
+   ``region`` size every job cuts level 0 into. Jobs that fuse into it must match it; their
+   timepoints may be any of the output's.
+
+
+.. py:function:: _same_record_value(a, b) -> bool
+
+.. py:function:: _write_sources(path, plan: FusionPlan) -> None
+
+   Record the files or folders of the fused tiles (:data:`SOURCES_KEY`).
+
+
+.. py:function:: display_windows(path) -> List[Tuple[float, float]]
+
+   Display window ``(start, end)`` of every channel of an OME-Zarr image, from its
+   OMERO metadata (written by :func:`fuse_tiles` from the fused values).
+
+
+.. py:function:: fused_position(plan: FusionPlan) -> Dict[str, float]
+
+   Position of voxel ``[0, 0, 0]`` of the fused image, the NGFF ``translation`` of the output.
+
+   The fused grid starts at ``plan.origin``: the corner of the fused tiles (the field,
+   or the given tiles), moved to the ``crop`` when there is one, in the frame the
+   mosaic reader places its tiles in. An output voxel is the mean of ``ds`` input
+   voxels, so its centre is ``(ds - 1) / 2`` input voxels further. A projection has no
+   ``z`` axis, hence no ``z`` position.
+
+
+.. py:class:: FusionPlan
+
+   Level-0 geometry of a fusion, computed without reading any pixel data.
+
+
+   .. py:attribute:: tiles
+      :type:  List[zarrsmith.mosaic_manager.tile.Tile]
+
+
+   .. py:attribute:: placed
+      :type:  Dict[str, List[_Placed]]
+
+
+   .. py:attribute:: layout
+      :type:  Dict[str, List[_Placed]]
+
+
+   .. py:attribute:: channels
+      :type:  List[str]
+
+
+   .. py:attribute:: ds
+      :type:  Tuple[int, int, int]
+
+
+   .. py:attribute:: blend
+      :type:  str
+
+
+   .. py:attribute:: dtype
+      :type:  numpy.dtype
+
+
+   .. py:attribute:: axes
+      :type:  str
+
+
+   .. py:attribute:: grid_shape
+      :type:  Tuple[int, int, int]
+
+
+   .. py:attribute:: shape
+      :type:  Tuple[int, ...]
+
+
+   .. py:attribute:: scale
+      :type:  Tuple[float, ...]
+
+
+   .. py:attribute:: origin
+      :type:  Tuple[float, float, float]
+
+
+   .. py:attribute:: n_skipped
+      :type:  int
+      :value: 0
+
+
+
+   .. py:attribute:: fields
+      :type:  List[str]
+      :value: []
+
+
+
+   .. py:attribute:: timepoints
+      :type:  List[int]
+      :value: []
+
+
+
+   .. py:attribute:: reference_timepoint
+      :type:  Union[int, str]
+      :value: 0
+
+
+
+   .. py:attribute:: frames
+      :type:  Dict[int, Dict[str, List[Optional[_Placed]]]]
+
+
+   .. py:attribute:: n_missing
+      :type:  int
+      :value: 0
+
+
+
+   .. py:attribute:: n_available
+      :type:  int
+      :value: 1
+
+
+
+   .. py:attribute:: layouts
+      :type:  Dict[int, Dict[str, List[_Placed]]]
+
+
+   .. py:attribute:: blend_by
+      :type:  str
+      :value: 'group'
+
+
+
+   .. py:attribute:: group_order
+      :type:  Dict[Optional[str], float]
+
+
+   .. py:attribute:: midline_axis
+      :type:  str
+      :value: 'x'
+
+
+
+   .. py:attribute:: data_type
+      :type:  str
+      :value: 'intensity'
+
+
+
+   .. py:attribute:: projection
+      :type:  Optional[str]
+      :value: None
+
+
+
+   .. py:property:: cameras
+      :type: List[Optional[str]]
+
+
+      Cameras of the fused tiles, in order of first appearance.
+
+
+
+   .. py:property:: voxel_size
+      :type: Dict[str, Optional[float]]
+
+
+      Level-0 voxel size of every spatial axis, ``None`` where a tile's file did not record
+      it (``Tile.attrs[UNRECORDED_SCALE_KEY]``; ``scale`` then holds a 1.0 placeholder).
+
+
+
+   .. py:property:: per_timepoint
+      :type: bool
+
+
+      Whether every timepoint is placed at its own positions.
+
+
+
+   .. py:property:: nbytes
+      :type: int
+
+
+      Size of level 0 in bytes.
+
+
+
+   .. py:method:: summary(with_error: bool = True) -> str
+
+      One line such as ``2 ch x 260 x 1100 x 1500 px (czyx), 1.71 GB, voxel 12 x 11.7 x 11.7 micrometer`` (MB below 0.1 GB);
+      ``5 t x 2 ch x ...`` for several timepoints, followed by the reference timepoint
+      or by ``own positions per timepoint``. ``with_error=False`` leaves out the
+      ``ERROR`` of tiles from separate fields (see :attr:`error`), for a caller that shows it apart.
+
+
+
+   .. py:property:: multiple_fields
+      :type: bool
+
+
+      Whether the fused tiles come from more than one field (such a plan is not fused).
+
+
+
+   .. py:property:: error
+      :type: Optional[str]
+
+
+      Why the plan cannot be fused (tiles from separate fields), or ``None``.
+
+
+
+.. py:function:: _select_timepoints(tiles: Sequence[zarrsmith.mosaic_manager.tile.Tile], timepoints, reference_timepoint) -> Tuple[List[int], Union[int, str], List[int]]
+
+   ``(fused timepoints, reference timepoint or ALL_TIMEPOINTS, available timepoints)``, validated.
+
+
+.. py:function:: _build_frames(tiles: Sequence[zarrsmith.mosaic_manager.tile.Tile], layout: Dict[str, List[_Placed]], timepoints: Sequence[int], reference: int, skipped: set) -> Tuple[dict, int, int]
+
+   Place the tiles of every timepoint with the geometry of the reference timepoint.
+
+   Returns ``(frames, n_skipped, n_missing)``, see :attr:`FusionPlan.frames`. A tile that
+   has another shape, voxel size or unit than its reference tile cannot be placed the
+   same way and raises ``ValueError``.
+
+
+.. py:function:: _build_own_frames(tiles: Sequence[zarrsmith.mosaic_manager.tile.Tile], placed: Sequence[_Placed], names: Sequence[str], timepoints: Sequence[int], skipped: set) -> Tuple[dict, dict, int, int]
+
+   Split ``placed`` into the tiles of every timepoint, each at its own position.
+
+   Returns ``(layouts, frames, n_skipped, n_missing)``, see :attr:`FusionPlan.layouts`. A
+   position that a timepoint does not have is missing there; one cropped away is not.
+
+
+.. py:function:: tile_data_type(tile: zarrsmith.mosaic_manager.tile.Tile) -> Optional[str]
+
+   ``"label"`` for a tile of label data (``attrs["data_type"]``, set by the readers of
+   label stores), ``"intensity"`` for an image tile, ``None`` when the reader does not say.
+
+
+.. py:function:: _select_data_type(tiles: Sequence[zarrsmith.mosaic_manager.tile.Tile], data_type: Optional[str]) -> Tuple[List[zarrsmith.mosaic_manager.tile.Tile], str]
+
+   ``(tiles, data type)`` of a fusion.
+
+   ``data_type=None`` is ``"label"`` when every tile is marked as label data, else
+   ``"intensity"``. Tiles marked as the other type are left out (with a message);
+   unmarked tiles are taken as the requested type.
+
+
+.. py:function:: plan_fusion(tiles: Sequence[zarrsmith.mosaic_manager.tile.Tile], *, ds: Sequence[int] = (1, 1, 1), projection: Optional[str] = None, blend: Optional[str] = None, channels: Optional[Sequence[str]] = None, crop: Optional[dict] = None, skip: Optional[Sequence[zarrsmith.mosaic_manager.tile.Tile]] = None, out_dtype=None, midline_axis: Optional[str] = None, timepoints: Optional[Sequence[int]] = None, reference_timepoint: Union[int, str, None] = None, data_type: Optional[str] = None) -> FusionPlan
+
+   Validate fusion arguments and compute the level-0 geometry (see :func:`fuse_tiles`).
+
+   The geometry comes from the tiles as they are: ``Tile.origin``, ``voxel_size``,
+   ``shape`` and ``flip``, so it follows a transforms file or a camera registration
+   applied to them beforehand. ``blend=None`` is ``"none"`` for label data and
+   ``"sigmoid"`` otherwise; ``data_type`` as in :func:`fuse_tiles`.
+
+
+.. py:function:: _blend_groups(tiles: Sequence[zarrsmith.mosaic_manager.tile.Tile], blend: str) -> Tuple[str, Dict]
+
+   ``(tile attribute naming the blended groups, empty order)``: ``"camera"`` when the
+   tiles come from several cameras (opposing views), ``"group"`` otherwise.
+
+
+.. py:function:: _camera_order(tiles: Sequence[zarrsmith.mosaic_manager.tile.Tile], axis: int) -> Dict[Optional[str], float]
+
+   Rank of every camera along ``axis``: the component of its detection direction
+   (``attrs["detection_direction"]``), so each camera is given the side it images
+   sharply, towards which its detection direction points. Empty (cameras ordered by
+   position) when a tile has no detection direction.
+
+
+.. py:function:: _spatial_factor(value, flat: bool)
+
+   Pyramid downscale factor for the output axes (``(z, y, x)`` given; z dropped for projections).
+
+
+.. py:function:: _check_write_options(options: dict) -> None
+
+.. py:function:: default_transforms_path(out: str | pathlib.Path) -> pathlib.Path
+
+   Transforms file of a fused output: ``fused.ome.zarr`` -> ``fused.transforms.json`` next to it.
+
+
+.. py:function:: _default_tile_id(t: zarrsmith.mosaic_manager.tile.Tile) -> str
+
+.. py:function:: transforms_document(plan: FusionPlan, tile_id: Optional[Callable[[zarrsmith.mosaic_manager.tile.Tile], str]] = None, source: Optional[str] = None) -> Dict
+
+   The transforms of a fusion plan, as a JSON-ready dict.
+
+   Positions are ``(z, y, x)`` in ``units``, in the frame of the tile origins (for
+   Luxendo, the stage frame). ``output`` is the fused grid: ``origin`` (position of output
+   voxel ``[0, 0, 0]``), ``voxel_size``, ``shape`` and the ``downsampling`` of the tiles.
+   ``tiles`` lists every fused tile at every fused timepoint:
+
+   * ``id`` (``tile_id(tile)``, default ``channel/stack[/camera]``) and ``timepoint``
+     identify it (see :meth:`MosaicManager.apply_transforms
+     <zarrsmith.mosaic_manager.MosaicManager.apply_transforms>`), ``channel``,
+     ``camera``, ``group``, ``stack``, ``field`` and ``path`` describe it;
+   * ``translation`` is the position of voxel ``[0, 0, 0]`` of the tile after its ``flip``
+     (``Tile.origin``), ``stage_translation`` the one given by the reader, and
+     ``method`` how ``translation`` was obtained (``"stage"``, or the method of a
+     transforms file that was applied);
+   * ``offset`` is the output voxel where the tile starts and ``placed_at`` the matching
+     position: with a reference timepoint, the tiles of every timepoint are placed where
+     their reference tile is;
+   * ``affine`` (4 x 4) maps a voxel index ``(z, y, x, 1)`` of the raw tile data to its
+     position as fused (``placed_at``, with the flips, and the rotation of a registration);
+   * ``registration`` (tiles registered on the images, see
+     :meth:`MosaicManager.register_cameras <zarrsmith.mosaic_manager.MosaicManager.register_cameras>`):
+     ``matrix``, the 4 x 4 transform from a reference position to the stage-placed tile,
+     and for a rotation ``grid``, the grid the raw data is resampled on (``origin``,
+     ``voxel_size``, ``shape``, ``flip``: ``translation``, ``shape`` and ``flip`` above are
+     then those of the resampled tile, ``source_shape`` the raw one).
+
+
+.. py:function:: write_transforms(path: str | pathlib.Path, document: Dict) -> pathlib.Path
+
+   Write a :func:`transforms_document` to ``path`` (JSON); returns the path.
+
+
+.. py:function:: load_transforms(transforms) -> Dict
+
+   A transforms document from a JSON file (or the dict itself), checked.
+
+
+.. py:function:: _open_allocated(plan: FusionPlan, out)
+
+   For ``fuse_tiles(write_regions=...)``: ``(level0, block, drop, time_index, region, manager)`` of
+   ``out``, an output made for ``plan``'s tiles by ``fuse_tiles(allocate_only=True)``; see
+   :func:`_write_level0` for the values. Refused when ``out`` records another grid, dtype, data
+   type, blending or read downsampling (another plan), or does not hold the plan's timepoints.
+
+
+.. py:function:: fuse_tiles(tiles: Sequence[zarrsmith.mosaic_manager.tile.Tile], out: str | pathlib.Path, *, ds: Sequence[int] = (1, 1, 1), projection: Optional[str] = None, blend: Optional[str] = None, channels: Optional[Sequence[str]] = None, channel_names: Optional[Sequence[str]] = None, channel_colors: Optional[Sequence[str]] = None, crop: Optional[dict] = None, skip: Optional[Sequence[zarrsmith.mosaic_manager.tile.Tile]] = None, levels: Optional[int] = 1, downscale_factor=2, pyramid_method: Optional[str] = None, workers: int = 1, executor: str = 'auto', out_dtype=None, data_type: Optional[str] = None, midline_axis: Optional[str] = None, sigmoid_steepness: float = SIGMOID_STEEPNESS, timepoints: Optional[Sequence[int]] = None, reference_timepoint: Union[int, str, None] = None, overwrite: bool = False, name: Optional[str] = None, temp_dir: str | pathlib.Path | None = None, temp_compression: bool = False, progress: bool = True, transforms_path: str | pathlib.Path | bool | None = True, tile_id: Optional[Callable[[zarrsmith.mosaic_manager.tile.Tile], str]] = None, source: Optional[str] = None, allocate_only: bool = False, write_regions: Optional[Tuple[int, int]] = None, plan: Optional[FusionPlan] = None, provenance: Optional[Dict[str, Any]] = None, **write_options)
+
+   Fuse ``tiles`` into an OME-Zarr image and return it as a ``ZarrManager``.
+
+   Parameters
+   ----------
+   tiles
+       Tiles to fuse (all must share voxel size and unit).
+   out
+       Output ``.ome.zarr`` path.
+   ds
+       ``(z, y, x)`` integer downsampling factors applied while reading the tiles
+       (each output voxel is the mean of its block).
+   projection
+       ``None`` for a 3D volume, ``"max"``/``"sum"`` for a 2D projection along z.
+   blend
+       How tiles that overlap are merged:
+
+       * ``"sigmoid"`` (default for intensity data) -- smooth transition: across an overlap, the
+         share of each tile follows a sigmoid of the log ratio of the distances
+         to the two tile borders, from 0 at a tile's border through 1/2 in the
+         middle of the overlap to 1 at the other tile's border, so no seam is
+         visible. The tiles of each ``group`` are fused separately, then the
+         groups are merged the same way across their overlap along
+         ``midline_axis`` (the switch is centred where ``"midline"`` cuts);
+       * ``"max"`` -- keep the brighter value;
+       * ``"sum"`` -- add the values, so overlaps show up as brighter bands;
+       * ``"midline"`` -- ``max`` within each tile ``group``; where groups
+         overlap, the image switches sharply from one group to the next at the
+         middle of their overlap, along ``midline_axis``;
+       * ``"none"`` (default for label data) -- no blending: every voxel is copied unchanged from exactly
+         one tile, the one whose border is farthest from it (so two tiles of the
+         same size meet in the middle of their overlap; on a tie the earlier
+         tile wins). Values keep the tile dtype (no float32 round trip) and ``ds``
+         keeps one voxel per block instead of the mean, so label IDs are never
+         mixed or rounded. Groups and cameras switch sharply as for
+         ``"midline"``. Required for ``data_type="label"``.
+
+       Tiles of several **cameras** (``Tile.camera``, e.g. the opposing views of a
+       MuVi SPIM) are blended like groups, one view per camera: the tiles of each
+       camera are fused first, then the views are blended along ``midline_axis``
+       (default ``z``, the detection axis), each camera on the side its
+       ``attrs["detection_direction"]`` points to, where it images sharply. Tiles
+       with several cameras and several groups are refused. Projections of several
+       cameras are merged with the maximum (``projection="max"``) or the mean
+       (``"sum"``) of the views. With ``"max"``/``"sum"`` the cameras are merged like
+       any other tiles.
+   channels
+       Tile channels to fuse, in output order. Default: all, in tile order.
+   channel_names, channel_colors
+       Names and colours (hex or matplotlib names) written for the output
+       channels. Default: the tile channel names and the ZarrSmith palette.
+   crop
+       Part of the output to write, in output voxels (after ``ds``), e.g.
+       ``{"y": slice(100, 900), "z": slice(0, 50)}``. For projections, a ``z``
+       crop limits the planes that are projected.
+   skip
+       Tiles to leave blank: they are not read, but the output keeps the size and
+       position it has with them, so their area stays 0 (where no other tile
+       covers it). With ``blend="midline"``/``"sigmoid"`` they still count for
+       the position of the switch between groups.
+   levels
+       Number of pyramid levels. ``None``: as many as ``zarrsmith convert`` makes, until no
+       axis of the coarsest level is above 2048 voxels (:func:`default_fusion_levels`).
+   downscale_factor
+       Factor between pyramid levels: one integer or ``(z, y, x)``.
+   pyramid_method
+       Downsampling of the pyramid levels: ``"mean"``, ``"nearest"`` or ``"mode"``.
+       ``None`` (default): ``"mean"`` for intensity, ``"nearest"`` for labels
+       (``"mean"`` is refused for labels).
+   workers
+       Number of regions fused in parallel (threads or processes, see ``executor``);
+       ``0`` chooses automatically from the cores, the regions and the free memory
+       (:func:`fusion_workers`, the choice of ``zarrsmith fuse`` and of the napari widget).
+       Each worker holds one region, a whole shard of level 0 (about ``shard_target_mb``,
+       256 MB by default), twice over while it is written: memory is about
+       ``workers x 2 x shard size``. Fewer workers are used, with a warning, when they
+       would not fit in half of the free memory; smaller shards allow more of them.
+   executor
+       ``"process"``, ``"thread"`` or ``"auto"`` (processes when ``workers > 1`` and
+       every tile's data is picklable, e.g. :class:`~zarrsmith.mosaic_manager.H5Array`;
+       threads otherwise). h5py serialises reads inside one process, so processes
+       are what actually speeds up reading from HDF5 tiles.
+   out_dtype
+       Output dtype. Default: input dtype for ``sigmoid``/``max``/``midline``/``none``,
+       ``float32`` for ``sum``.
+   data_type
+       ``"intensity"`` or ``"label"``: write the output as a label image
+       (segmentation, e.g. tiles of label IDs that already agree across tiles). Labels
+       need ``blend="none"`` (their default) and an integer dtype; their pyramid levels
+       sample voxels instead of averaging them, and no display window is written.
+       ``None`` (default): ``"label"`` when every tile is label data (tiles of label
+       stores, see :func:`tile_data_type`), else ``"intensity"``. Tiles of the other
+       type are left out.
+   midline_axis
+       ``"x"``, ``"y"`` or ``"z"``: axis along which groups (or cameras) are separated
+       (``midline`` and ``sigmoid``). Default: ``"z"`` for the views of several cameras
+       in 3D, ``"x"`` otherwise.
+   sigmoid_steepness
+       Steepness of the ``sigmoid`` transition (> 0). The share of a tile
+       goes from 10% to 90% over the central ``1 - 2 / (1 + 9 ** (1 / s))``
+       of the overlap: about 27% for the default 4, 14% for 8, 50% for 2.
+   timepoints
+       Timepoints to fuse (``Tile.timepoint`` values). Default: all. With more than
+       one, the output has a leading ``t`` axis (``tczyx``, or ``tcyx`` for
+       projections), in increasing order; with one, it has none.
+   reference_timepoint
+       Timepoint whose tiles set the geometry (output grid, tile offsets, transitions
+       between tiles and groups); it need not be among ``timepoints``. Every timepoint
+       is fused with this geometry, so ``crop``, tile selections and the output shape
+       hold for all of them, and timepoints fused in separate runs line up. Default:
+       the first timepoint of ``tiles``. Tiles are matched across timepoints with
+       :func:`~zarrsmith.mosaic_manager.tile.series_keys`. A tile missing at a timepoint
+       stays blank there (with a warning), a tile without a counterpart at the reference
+       is not fused (with a warning), and a tile with another shape, voxel size or
+       unit than its reference tile raises ``ValueError``.
+
+       ``"all"`` places every timepoint at its own positions instead. The output grid
+       covers the tiles of all timepoints of ``tiles``, also those not in ``timepoints``,
+       so ``crop`` and the output shape hold for all of them and timepoints fused in
+       separate runs line up. Tile offsets and transitions are computed for each
+       timepoint, so tiles and the overlaps between them follow the reported positions.
+       A tile missing at a timepoint stays blank there (with a warning).
+   overwrite
+       Replace ``out`` if it is an existing Zarr store (with a warning, once the
+       fusion has succeeded). Otherwise an existing non-empty ``out`` raises
+       ``FileExistsError``.
+   name
+       Image name stored in the metadata.
+   temp_dir, temp_compression
+       Deprecated and ignored (with a warning): level 0 is fused directly into the output.
+   transforms_path
+       Where to write the transforms of the fusion (JSON, see :func:`transforms_document`):
+       the position and flips of every fused tile at every timepoint, before anything
+       is fused. ``True`` (default): next to ``out``, see :func:`default_transforms_path`;
+       ``False``/``None``: not written. Load it back with
+       :meth:`MosaicManager.apply_transforms <zarrsmith.mosaic_manager.MosaicManager.apply_transforms>`.
+   tile_id, source
+       Name of every tile in the transforms (default: ``channel/stack[/camera]``) and
+       the mosaic they come from; :meth:`MosaicManager.fuse` sets both.
+   plan
+       The :func:`plan_fusion` of ``tiles``, when the caller already made it (e.g. to show it
+       first): it is fused as it is, without planning again. It holds the planning arguments
+       (``ds``, ``projection``, ``blend``, ``channels``, ``crop``, ``skip``, ``out_dtype``,
+       ``midline_axis``, ``timepoints``, ``reference_timepoint``, ``data_type``), so giving any
+       of them too raises ``TypeError``. Make it after anything that moves the tiles (camera
+       registration, a transforms file).
+   progress
+       Show progress bars.
+   allocate_only, write_regions
+       Fuse in parallel jobs, in three steps:
+
+       1. ``allocate_only=True`` creates ``out`` as this call would, with every pyramid level,
+          its metadata and the transforms, but writes no data: level 0 and the coarser levels
+          stay empty (0). ``out`` records the timepoints it holds and what it was made for.
+       2. Jobs given the same tiles and options, except ``timepoints`` and ``write_regions``,
+          each run with ``write_regions=(k, n)``: they write into ``out`` share ``k`` of ``n``
+          (``k`` from 1 to ``n``) of the level-0 regions of their timepoints (any of ``out``'s),
+          and change nothing else. Level 0 is cut into regions of whole write blocks (shards,
+          or chunks), the same in every job, so jobs never write the same file, and shares
+          ``(1, n)`` ... ``(n, n)`` together cover every timepoint they are given;
+          ``(1, 1)`` writes every region, for jobs split by timepoint only. ``out`` must have
+          been allocated for the same grid, dtype, data type, blending and ``ds``.
+       3. ``populate_pyramid`` (``zarrsmith pyramid``) once every job is done: it builds the
+          allocated levels with the recorded method and sets the display windows. Every job
+          leaves a record next to ``out`` (:func:`default_jobs_path`); :func:`fusion_status`
+          lists what is still missing, and ``zarrsmith pyramid`` checks it first. Regions are
+          shared by estimated work (:func:`_region_share`), so the jobs take about as long.
+
+       The result is the image a single call makes, except for the display windows, which
+       step 3 estimates from the coarsest level instead of from the fused values.
+   **write_options
+       Any other :meth:`~zarrsmith.microscope_manager.MicroscopeManager.to_zarr`
+       option, as for ``zarrsmith convert``: ``chunks``, ``shards``, ``shard_target_mb``,
+       ``shard_exclude_axes``, ``zarr_format``, ``ngff_version``, ``compressor``,
+       ``compressor_level``, ``drop_singleton``, ``num_workers`` (threads building the
+       pyramid). ``chunks`` and ``shards`` are given in the output axis order (``c, z, y, x``,
+       or ``c, y, x`` for projections, after a leading ``t`` for several timepoints),
+       and must be 1 along ``t`` and ``c``. ``chunks`` defaults to the chunks of ``convert``
+       (:func:`~zarrsmith.utils.chunks.auto_chunk_shape`: about 4 MB, from the output voxel
+       size). ``shard_target_mb`` defaults to
+       :data:`FUSION_SHARD_TARGET_MB` (256 MB) instead of ``convert``'s 512 MB: smaller
+       shards keep each worker's memory low and give more of them work.
+
+   The output is allocated first, with every level and its metadata (see
+   :func:`~zarrsmith.utils.allocate.build_allocation_metadata`); level 0 is fused
+   straight into it, region by region, with
+   :func:`~zarrsmith.utils.write_image_region.write_image_region` (or
+   :func:`~zarrsmith.utils.write_label_region.write_label_region`) and
+   ``update_pyramid=False, aligned=True``, and the coarser levels are then built from it
+   on disk (see :func:`~zarrsmith.utils.populate_pyramid.populate_pyramid`), so level 0
+   is written once. Each fused region is one shard of level 0 (one or more whole chunks without
+   shards): a worker holds one shard, in the output dtype, plus the canvases of the
+   piece it is merging, and the number of shards bounds the parallelism. An existing
+   output is replaced at the end: the fusion is written next to it (``.NAME.partial.zarr``).
+
+   The display window of every channel (OMERO ``window`` metadata) is set to the
+   0.5th-99.9th percentile of the fused values of all timepoints, ignoring blank
+   areas, so viewers open the result with a usable contrast; see :func:`display_windows`.
+
+   When ``tiles`` hold several timepoints, the root attribute ``zarrsmith_fusion``
+   records the acquired timepoints of the output's ``t`` axis and the reference. The root
+   attribute ``zarrsmith_sources`` lists the files or folders of the fused tiles
+   (:class:`~zarrsmith.mosaic_manager.ZarrMosaicManager` uses it to leave out a fusion of
+   its own stores). The NGFF ``translation`` is the position of the fused field (see
+   :func:`fused_position`). Tiles from a plate (e.g. Opera) also give the root attribute
+   ``zarrsmith_hcs``: the plate, well and field (see :mod:`zarrsmith.utils.hcs`), used by
+   ``zarrsmith plate`` to arrange fields into an OME-Zarr plate or wells.
+
+   Use :func:`plan_fusion` with the same arguments to get the output shape and
+   size without reading or writing anything.
+
+   ``tiles`` must come from one field (``Tile.field``, set by
+   :class:`~zarrsmith.mosaic_manager.MosaicManager`; skipped tiles count): tiles of
+   separate fields are not fused, a
+   :class:`~zarrsmith.mosaic_manager.fields.MultipleFieldsError` is raised before
+   anything is read or written.
+
+

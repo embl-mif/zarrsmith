@@ -1,0 +1,309 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" data-content_root="../../../../">
+<head>
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>zarrsmith.utils.feature_tables &mdash; ZarrSmith 0.7.2.dev18+gc1f43c1da documentation</title>
+      <link rel="stylesheet" type="text/css" href="../../../../_static/pygments.css?v=b86133f3" />
+      <link rel="stylesheet" type="text/css" href="../../../../_static/css/theme.css?v=9edc463e" />
+      <link rel="stylesheet" type="text/css" href="../../../../_static/graphviz.css?v=4ae1632d" />
+
+  
+      <script src="../../../../_static/jquery.js?v=5d32c60e"></script>
+      <script src="../../../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="../../../../_static/documentation_options.js?v=d993b84a"></script>
+      <script src="../../../../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="../../../../_static/js/theme.js"></script>
+    <link rel="index" title="Index" href="../../../../genindex.html" />
+    <link rel="search" title="Search" href="../../../../search.html" />
+    <link rel="next" title="zarrsmith.utils.hcs" href="../hcs/index.html" />
+    <link rel="prev" title="zarrsmith.utils.embed" href="../embed/index.html" /> 
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="../../../../index.html" class="icon icon-home">
+            ZarrSmith
+              <img src="../../../../_static/zarrsmith-icon.svg" class="logo" alt="Logo"/>
+          </a>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../../../../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <p class="caption" role="heading"><span class="caption-text">Getting started</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../../installation.html">Installation and versioning</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../readers.html">Readers and conventions</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Working with data</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../../python-api.html">Python API</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../mosaic.html">Mosaics: raw tiles and fusion</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../chromatic-shift.html">Chromatic shift correction</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../advanced.html">Advanced writing options</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Interfaces</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../../cli.html">Command line</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../napari-plugin.html">Napari plugin</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Reference</span></p>
+<ul class="current">
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_reference.html">API reference</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../contributing.html">Contributing and extending ZarrSmith</a></li>
+<li class="toctree-l1 current"><a class="reference internal" href="../../../index.html">API Reference</a><ul class="current">
+<li class="toctree-l2 current"><a class="reference internal" href="../../index.html">zarrsmith</a><ul class="current">
+<li class="toctree-l3 current"><a class="reference internal" href="../../index.html#submodules">Submodules</a><ul class="current">
+<li class="toctree-l4"><a class="reference internal" href="../../_version/index.html">zarrsmith._version</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../cli/index.html">zarrsmith.cli</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../microscope_manager/index.html">zarrsmith.microscope_manager</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../mosaic_manager/index.html">zarrsmith.mosaic_manager</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../napari/index.html">zarrsmith.napari</a></li>
+<li class="toctree-l4 current"><a class="reference internal" href="../index.html">zarrsmith.utils</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../index.html#attributes">Attributes</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../index.html#package-contents">Package Contents</a></li>
+</ul>
+</li>
+</ul>
+</li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../../../../index.html">ZarrSmith</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="../../../../index.html" class="icon icon-home" aria-label="Home"></a></li>
+          <li class="breadcrumb-item"><a href="../../../../api_reference.html">API reference</a></li>
+          <li class="breadcrumb-item"><a href="../../index.html">zarrsmith</a></li>
+          <li class="breadcrumb-item"><a href="../index.html">zarrsmith.utils</a></li>
+      <li class="breadcrumb-item active">zarrsmith.utils.feature_tables</li>
+      <li class="wy-breadcrumbs-aside">
+            <a href="../../../../_sources/autoapi/zarrsmith/utils/feature_tables/index.rst.txt" rel="nofollow"> View page source</a>
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+             
+  <section id="module-zarrsmith.utils.feature_tables">
+<span id="zarrsmith-utils-feature-tables"></span><h1>zarrsmith.utils.feature_tables<a class="headerlink" href="#module-zarrsmith.utils.feature_tables" title="Link to this heading"></a></h1>
+<p>Features tables (one row per object): reading them, and assembling several into one.</p>
+<p>A table from several images has the columns <code class="docutils literal notranslate"><span class="pre">image_path</span></code> and <code class="docutils literal notranslate"><span class="pre">labels_path</span></code>: the intensity and labels
+OME-Zarr of the image of every row, relative to the folder of the table (or absolute). Tables of one image
+each (e.g. from <code class="docutils literal notranslate"><span class="pre">zarrsmith</span> <span class="pre">measure</span></code>) are put together into such a table by <a class="reference internal" href="#zarrsmith.utils.feature_tables.assemble_tables" title="zarrsmith.utils.feature_tables.assemble_tables"><code class="xref py py-func docutils literal notranslate"><span class="pre">assemble_tables()</span></code></a>, which
+finds the OME-Zarr of every table beside it (<a class="reference internal" href="#zarrsmith.utils.feature_tables.match_images" title="zarrsmith.utils.feature_tables.match_images"><code class="xref py py-func docutils literal notranslate"><span class="pre">match_images()</span></code></a>).</p>
+<section id="attributes">
+<h2>Attributes<a class="headerlink" href="#attributes" title="Link to this heading"></a></h2>
+<table class="autosummary longtable docutils align-default">
+<tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.utils.feature_tables.LABEL_COLUMNS" title="zarrsmith.utils.feature_tables.LABEL_COLUMNS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">LABEL_COLUMNS</span></code></a></p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#zarrsmith.utils.feature_tables.TIME_COLUMNS" title="zarrsmith.utils.feature_tables.TIME_COLUMNS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">TIME_COLUMNS</span></code></a></p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.utils.feature_tables.TABLE_SUFFIXES" title="zarrsmith.utils.feature_tables.TABLE_SUFFIXES"><code class="xref py py-obj docutils literal notranslate"><span class="pre">TABLE_SUFFIXES</span></code></a></p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#zarrsmith.utils.feature_tables.PATH_COLUMNS" title="zarrsmith.utils.feature_tables.PATH_COLUMNS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">PATH_COLUMNS</span></code></a></p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.utils.feature_tables.SOURCE_TABLE" title="zarrsmith.utils.feature_tables.SOURCE_TABLE"><code class="xref py py-obj docutils literal notranslate"><span class="pre">SOURCE_TABLE</span></code></a></p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#zarrsmith.utils.feature_tables.GLOB_CHARS" title="zarrsmith.utils.feature_tables.GLOB_CHARS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">GLOB_CHARS</span></code></a></p></td>
+<td><p></p></td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="functions">
+<h2>Functions<a class="headerlink" href="#functions" title="Link to this heading"></a></h2>
+<table class="autosummary longtable docutils align-default">
+<tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.utils.feature_tables.read_table" title="zarrsmith.utils.feature_tables.read_table"><code class="xref py py-obj docutils literal notranslate"><span class="pre">read_table</span></code></a>(path, **kwargs)</p></td>
+<td><p>CSV / TSV, the separator guessed from the header.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#zarrsmith.utils.feature_tables.has_path_columns" title="zarrsmith.utils.feature_tables.has_path_columns"><code class="xref py py-obj docutils literal notranslate"><span class="pre">has_path_columns</span></code></a>(columns)</p></td>
+<td><p>True for a table from several images (it has the image_path and labels_path columns).</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.utils.feature_tables.path_text" title="zarrsmith.utils.feature_tables.path_text"><code class="xref py py-obj docutils literal notranslate"><span class="pre">path_text</span></code></a>(value)</p></td>
+<td><p>A path of the table as text: '' when empty, '' read as '/' (a table written on Windows).</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#zarrsmith.utils.feature_tables.resolve_path" title="zarrsmith.utils.feature_tables.resolve_path"><code class="xref py py-obj docutils literal notranslate"><span class="pre">resolve_path</span></code></a>(value, folder)</p></td>
+<td><p>A path of the table, relative to <code class="docutils literal notranslate"><span class="pre">folder</span></code> (the folder of the table) unless absolute; None if empty.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.utils.feature_tables.is_number_column" title="zarrsmith.utils.feature_tables.is_number_column"><code class="xref py py-obj docutils literal notranslate"><span class="pre">is_number_column</span></code></a>(values) → bool</p></td>
+<td><p>Whether a column of a table holds numbers (not categories or booleans).</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#zarrsmith.utils.feature_tables.expand_tables" title="zarrsmith.utils.feature_tables.expand_tables"><code class="xref py py-obj docutils literal notranslate"><span class="pre">expand_tables</span></code></a>(patterns[, skip_suffix])</p></td>
+<td><p>The tables named by <code class="docutils literal notranslate"><span class="pre">patterns</span></code> (files, or glob patterns: <code class="docutils literal notranslate"><span class="pre">**</span></code> is any depth), each once, in order.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.utils.feature_tables._starts_with" title="zarrsmith.utils.feature_tables._starts_with"><code class="xref py py-obj docutils literal notranslate"><span class="pre">_starts_with</span></code></a>(name, prefix)</p></td>
+<td><p>Whether <code class="docutils literal notranslate"><span class="pre">name</span></code> is <code class="docutils literal notranslate"><span class="pre">prefix</span></code>, or starts with it followed by a separator (B3_F1_x: B3_F1, not B3_F).</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#zarrsmith.utils.feature_tables.match_images" title="zarrsmith.utils.feature_tables.match_images"><code class="xref py py-obj docutils literal notranslate"><span class="pre">match_images</span></code></a>(table_paths)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">{table:</span> <span class="pre">(intensity</span> <span class="pre">OME-Zarr</span> <span class="pre">or</span> <span class="pre">None,</span> <span class="pre">labels</span> <span class="pre">OME-Zarr</span> <span class="pre">or</span> <span class="pre">None)}</span></code> for tables of one image each, found</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.utils.feature_tables.assemble_tables" title="zarrsmith.utils.feature_tables.assemble_tables"><code class="xref py py-obj docutils literal notranslate"><span class="pre">assemble_tables</span></code></a>(table_paths[, notes])</p></td>
+<td><p>One table from several, as one table from several images: the rows of every table, in order, with</p></td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="module-contents">
+<h2>Module Contents<a class="headerlink" href="#module-contents" title="Link to this heading"></a></h2>
+<dl class="py data">
+<dt class="sig sig-object py" id="zarrsmith.utils.feature_tables.LABEL_COLUMNS">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.feature_tables.</span></span><span class="sig-name descname"><span class="pre">LABEL_COLUMNS</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">('label',</span> <span class="pre">'label_id',</span> <span class="pre">'labels',</span> <span class="pre">'id',</span> <span class="pre">'object_id',</span> <span class="pre">'cell_id')</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/feature_tables.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.feature_tables.LABEL_COLUMNS" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="zarrsmith.utils.feature_tables.TIME_COLUMNS">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.feature_tables.</span></span><span class="sig-name descname"><span class="pre">TIME_COLUMNS</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">('frame',</span> <span class="pre">'t',</span> <span class="pre">'timepoint',</span> <span class="pre">'time')</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/feature_tables.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.feature_tables.TIME_COLUMNS" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="zarrsmith.utils.feature_tables.TABLE_SUFFIXES">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.feature_tables.</span></span><span class="sig-name descname"><span class="pre">TABLE_SUFFIXES</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">('.csv',</span> <span class="pre">'.tsv',</span> <span class="pre">'.txt')</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/feature_tables.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.feature_tables.TABLE_SUFFIXES" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="zarrsmith.utils.feature_tables.PATH_COLUMNS">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.feature_tables.</span></span><span class="sig-name descname"><span class="pre">PATH_COLUMNS</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/feature_tables.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.feature_tables.PATH_COLUMNS" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="zarrsmith.utils.feature_tables.SOURCE_TABLE">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.feature_tables.</span></span><span class="sig-name descname"><span class="pre">SOURCE_TABLE</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'source_table'</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/feature_tables.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.feature_tables.SOURCE_TABLE" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="zarrsmith.utils.feature_tables.GLOB_CHARS">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.feature_tables.</span></span><span class="sig-name descname"><span class="pre">GLOB_CHARS</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/feature_tables.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.feature_tables.GLOB_CHARS" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.feature_tables.read_table">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.feature_tables.</span></span><span class="sig-name descname"><span class="pre">read_table</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">path</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">kwargs</span></span></em><span class="sig-paren">)</span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/feature_tables.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.feature_tables.read_table" title="Link to this definition"></a></dt>
+<dd><p>CSV / TSV, the separator guessed from the header.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.feature_tables.has_path_columns">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.feature_tables.</span></span><span class="sig-name descname"><span class="pre">has_path_columns</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">columns</span></span></em><span class="sig-paren">)</span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/feature_tables.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.feature_tables.has_path_columns" title="Link to this definition"></a></dt>
+<dd><p>True for a table from several images (it has the image_path and labels_path columns).</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.feature_tables.path_text">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.feature_tables.</span></span><span class="sig-name descname"><span class="pre">path_text</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">value</span></span></em><span class="sig-paren">)</span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/feature_tables.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.feature_tables.path_text" title="Link to this definition"></a></dt>
+<dd><p>A path of the table as text: ‘’ when empty, ‘' read as ‘/’ (a table written on Windows).</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.feature_tables.resolve_path">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.feature_tables.</span></span><span class="sig-name descname"><span class="pre">resolve_path</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">value</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">folder</span></span></em><span class="sig-paren">)</span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/feature_tables.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.feature_tables.resolve_path" title="Link to this definition"></a></dt>
+<dd><p>A path of the table, relative to <code class="docutils literal notranslate"><span class="pre">folder</span></code> (the folder of the table) unless absolute; None if empty.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.feature_tables.is_number_column">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.feature_tables.</span></span><span class="sig-name descname"><span class="pre">is_number_column</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">values</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">bool</span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/feature_tables.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.feature_tables.is_number_column" title="Link to this definition"></a></dt>
+<dd><p>Whether a column of a table holds numbers (not categories or booleans).</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.feature_tables.expand_tables">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.feature_tables.</span></span><span class="sig-name descname"><span class="pre">expand_tables</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">patterns</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">skip_suffix</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/feature_tables.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.feature_tables.expand_tables" title="Link to this definition"></a></dt>
+<dd><p>The tables named by <code class="docutils literal notranslate"><span class="pre">patterns</span></code> (files, or glob patterns: <code class="docutils literal notranslate"><span class="pre">**</span></code> is any depth), each once, in order.
+Tables whose name ends in <code class="docutils literal notranslate"><span class="pre">&lt;skip_suffix&gt;.csv</span></code> (outputs of an earlier run) are left out.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.feature_tables._starts_with">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.feature_tables.</span></span><span class="sig-name descname"><span class="pre">_starts_with</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">prefix</span></span></em><span class="sig-paren">)</span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/feature_tables.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.feature_tables._starts_with" title="Link to this definition"></a></dt>
+<dd><p>Whether <code class="docutils literal notranslate"><span class="pre">name</span></code> is <code class="docutils literal notranslate"><span class="pre">prefix</span></code>, or starts with it followed by a separator (B3_F1_x: B3_F1, not B3_F).</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.feature_tables.match_images">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.feature_tables.</span></span><span class="sig-name descname"><span class="pre">match_images</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">table_paths</span></span></em><span class="sig-paren">)</span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/feature_tables.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.feature_tables.match_images" title="Link to this definition"></a></dt>
+<dd><p><code class="docutils literal notranslate"><span class="pre">{table:</span> <span class="pre">(intensity</span> <span class="pre">OME-Zarr</span> <span class="pre">or</span> <span class="pre">None,</span> <span class="pre">labels</span> <span class="pre">OME-Zarr</span> <span class="pre">or</span> <span class="pre">None)}</span></code> for tables of one image each, found
+beside them (<a class="reference internal" href="../hcs/index.html#zarrsmith.utils.hcs.collect_stores" title="zarrsmith.utils.hcs.collect_stores"><code class="xref py py-func docutils literal notranslate"><span class="pre">zarrsmith.utils.hcs.collect_stores()</span></code></a>: label stores by their metadata, each belonging to
+the image it is named after). A table’s image is the one it is named after (<code class="docutils literal notranslate"><span class="pre">B3_F1.ome.zarr</span></code> for
+<code class="docutils literal notranslate"><span class="pre">B3_F1_features.csv</span></code>: the longest such name), or the only image of a folder holding only this table.
+Its labels: the only label store of the image, or of several the one the table is named after; None:
+the labels inside the image.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.feature_tables.assemble_tables">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.feature_tables.</span></span><span class="sig-name descname"><span class="pre">assemble_tables</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">table_paths</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">notes</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/feature_tables.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.feature_tables.assemble_tables" title="Link to this definition"></a></dt>
+<dd><p>One table from several, as one table from several images: the rows of every table, in order, with
+the <code class="docutils literal notranslate"><span class="pre">image_path</span></code> and <code class="docutils literal notranslate"><span class="pre">labels_path</span></code> of their image (absolute; <code class="docutils literal notranslate"><span class="pre">labels_path</span></code> empty: the labels inside
+the image) and their <code class="docutils literal notranslate"><span class="pre">source_table</span></code>. A table with these columns keeps them; for the others the images
+are found beside them (<a class="reference internal" href="#zarrsmith.utils.feature_tables.match_images" title="zarrsmith.utils.feature_tables.match_images"><code class="xref py py-func docutils literal notranslate"><span class="pre">match_images()</span></code></a>). What was found is appended to <code class="docutils literal notranslate"><span class="pre">notes</span></code>.</p>
+</dd></dl>
+
+</section>
+</section>
+
+
+           </div>
+          </div>
+          <footer><div class="rst-footer-buttons" role="navigation" aria-label="Footer">
+        <a href="../embed/index.html" class="btn btn-neutral float-left" title="zarrsmith.utils.embed" accesskey="p" rel="prev"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> Previous</a>
+        <a href="../hcs/index.html" class="btn btn-neutral float-right" title="zarrsmith.utils.hcs" accesskey="n" rel="next">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
+    </div>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Copyright 2023, European Molecular Biology Laboratory (EMBL).</p>
+  </div>
+
+  Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    provided by <a href="https://readthedocs.org">Read the Docs</a>.
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>

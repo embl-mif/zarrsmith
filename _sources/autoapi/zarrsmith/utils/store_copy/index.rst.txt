@@ -1,0 +1,51 @@
+zarrsmith.utils.store_copy
+==========================
+
+.. py:module:: zarrsmith.utils.store_copy
+
+.. autoapi-nested-parse::
+
+   Shared steps of the writers that copy an OME-Zarr store with its structure (the chromatic
+   shift correction and the resampling): the datasets are checked before anything is written,
+   and the output gets the source's zarr format and group attributes.
+
+
+
+Functions
+---------
+
+.. autoapisummary::
+
+   zarrsmith.utils.store_copy.datasets_on_disk
+   zarrsmith.utils.store_copy._history
+   zarrsmith.utils.store_copy.open_store_copy
+   zarrsmith.utils.store_copy.copy_group
+
+
+Module Contents
+---------------
+
+.. py:function:: datasets_on_disk(datasets: Sequence[Tuple[str, Any]]) -> List[Tuple[str, Any]]
+
+   The ``(name, dataset)`` pairs that hold data, each checked to still match its arrays on
+   disk (their chunks, shards and codecs are copied, so they must be known).
+
+
+.. py:function:: _history(attrs: dict) -> dict
+
+   ``attrs`` without ZarrSmith's working state, which belongs to the source image only (its history,
+   ``provenance:steps``, is kept).
+
+
+.. py:function:: open_store_copy(source_root: zarr.Group, path: str | pathlib.Path, datasets: Sequence[Tuple[str, Any]], *, overwrite: bool = False) -> zarr.Group
+
+   Create the output store at ``path`` (refused if it would replace data or the source) in
+   the zarr format of ``source_root``, with its root attributes and, when label datasets are
+   written, those of its ``labels`` group.
+
+
+.. py:function:: copy_group(root: zarr.Group, source_root: zarr.Group, dataset: Any) -> zarr.Group
+
+   The output group of ``dataset`` (the root for the raw image), with its source's attributes.
+
+

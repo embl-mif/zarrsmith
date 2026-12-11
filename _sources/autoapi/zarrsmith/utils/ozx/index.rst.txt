@@ -1,0 +1,191 @@
+zarrsmith.utils.ozx
+===================
+
+.. py:module:: zarrsmith.utils.ozx
+
+.. autoapi-nested-parse::
+
+   Pack an OME-Zarr into one zip file, in two layouts:
+
+   * :func:`write_ozx`, a zipped OME-Zarr (``.ozx``) following RFC-9 of OME-NGFF ("Zipped OME-Zarr",
+     https://ngff.openmicroscopy.org/rfc/9/index.html; a proposal under review);
+   * :func:`write_bia_zip`, the ``.ome.zarr.zip`` the BioImage Archive (EMBL-EBI) asks submitters for
+     (https://www.ebi.ac.uk/bioimage-archive/help-zarr/).
+
+   Both write the archive the same way:
+
+   - Entries are stored without zip compression: the chunks are already compressed by their codecs,
+     and stored entries can be read in place, by byte range.
+   - ZIP64 is used for every entry and for the end of the archive, whatever the size. Python's
+     :mod:`zipfile` adds ZIP64 only where it is needed, so the archive is written here.
+   - The metadata comes first: the root ``zarr.json`` (Zarr v2: ``.zgroup``/``.zattrs``), then the
+     metadata of every group and array breadth-first, then the chunks and shards; the central
+     directory lists them in the same order.
+   - Files and folders whose name starts with ``.`` (e.g. ``.DS_Store``) are left out, except the
+     Zarr v2 metadata files.
+   - The archive is written next to the output and moved there once complete, so an interrupted run
+     never leaves a partial zip. Outputs are local only.
+
+   The layouts differ:
+
+   - RFC-9 (``.ozx``): the zip's root is the OME-Zarr root (no enclosing folder); the store must be
+     Zarr v3 (NGFF 0.5 or later); the archive comment is
+     ``{"ome": {"version": ..., "zipFile": {"centralDirectory": {"jsonFirst": true}}}}``; arrays
+     without shards are warned about (RFC-9 recommends sharding, for fewer entries).
+   - BioImage Archive (``<name>.ome.zarr.zip``): the zip holds the ``<name>.ome.zarr`` folder, so
+     unzipping it gives the folder back; Zarr v2 and v3 are both packed; no archive comment. The
+     Archive does not accept files larger than 2 TB (refused before anything is written) and
+     recommends zips below 100 GB (warned about).
+
+
+
+Attributes
+----------
+
+.. autoapisummary::
+
+   zarrsmith.utils.ozx._COPY_BYTES
+   zarrsmith.utils.ozx._VERSION
+   zarrsmith.utils.ozx._UTF8
+   zarrsmith.utils.ozx._MAX32
+   zarrsmith.utils.ozx._MAX16
+   zarrsmith.utils.ozx._METADATA
+   zarrsmith.utils.ozx.BIA_MAX_BYTES
+   zarrsmith.utils.ozx.BIA_RECOMMENDED_BYTES
+   zarrsmith.utils.ozx.BIA_SUFFIX
+
+
+Functions
+---------
+
+.. autoapisummary::
+
+   zarrsmith.utils.ozx._dos_time
+   zarrsmith.utils.ozx._is_metadata
+   zarrsmith.utils.ozx._store_files
+   zarrsmith.utils.ozx._ome_version
+   zarrsmith.utils.ozx._unsharded_arrays
+   zarrsmith.utils.ozx._write_entry
+   zarrsmith.utils.ozx._central_directory
+   zarrsmith.utils.ozx._check_paths
+   zarrsmith.utils.ozx._write_archive
+   zarrsmith.utils.ozx._check_archive
+   zarrsmith.utils.ozx.write_ozx
+   zarrsmith.utils.ozx.default_bia_zip_path
+   zarrsmith.utils.ozx.write_bia_zip
+
+
+Module Contents
+---------------
+
+.. py:data:: _COPY_BYTES
+   :value: 16777216
+
+
+.. py:data:: _VERSION
+   :value: 45
+
+
+.. py:data:: _UTF8
+   :value: 2048
+
+
+.. py:data:: _MAX32
+   :value: 4294967295
+
+
+.. py:data:: _MAX16
+   :value: 65535
+
+
+.. py:data:: _METADATA
+   :value: ('zarr.json', '.zgroup', '.zattrs', '.zarray', '.zmetadata')
+
+
+.. py:data:: BIA_MAX_BYTES
+   :value: 2000000000000
+
+
+.. py:data:: BIA_RECOMMENDED_BYTES
+   :value: 100000000000
+
+
+.. py:data:: BIA_SUFFIX
+   :value: '.ome.zarr.zip'
+
+
+.. py:function:: _dos_time(mtime: float) -> Tuple[int, int]
+
+.. py:function:: _is_metadata(name: str) -> bool
+
+.. py:function:: _store_files(root: pathlib.Path) -> List[str]
+
+   The files of the store under ``root`` as zip names (``/``-separated, relative to it): the
+   metadata first, breadth-first (the root's first), then the other files in name order.
+
+
+.. py:function:: _ome_version(root: pathlib.Path, *, v2: bool = False) -> str
+
+   The NGFF version of the OME-Zarr at ``root``; ``ValueError`` for a store that is not one.
+   Zarr v2 stores (NGFF 0.4 and earlier) are accepted only with ``v2``.
+
+
+.. py:function:: _unsharded_arrays(root: pathlib.Path, names: List[str]) -> List[str]
+
+   The Zarr v3 arrays of the store whose chunks are separate files (no sharding codec).
+
+
+.. py:function:: _write_entry(out, path: pathlib.Path, name: str) -> Tuple[int, int, int, int, int]
+
+   Write one stored entry (local header with ZIP64 sizes, then the data of ``path``); return
+   ``(offset, size, crc, dos time, dos date)``. The CRC is patched into the header afterwards,
+   so every file is read once.
+
+
+.. py:function:: _central_directory(entries) -> Iterator[bytes]
+
+.. py:function:: _check_paths(root: pathlib.Path, out: pathlib.Path, overwrite: bool) -> None
+
+   Refuse an input that is not a local folder, and an output that is a folder, exists (without
+   ``overwrite``), is remote or lies inside the input.
+
+
+.. py:function:: _write_archive(root: pathlib.Path, out: pathlib.Path, names: List[str], *, prefix: str = '', comment: bytes = b'') -> None
+
+   Write the files ``names`` of ``root`` to the zip ``out``, as ``prefix + name``.
+
+
+.. py:function:: _check_archive(out: pathlib.Path, names: List[str], *, verify: bool) -> None
+
+   Read the archive back: its entries and sizes from the central directory; with ``verify``,
+   also every byte against its CRC (reads the whole archive).
+
+
+.. py:function:: write_ozx(zarr_path: str | pathlib.Path, ozx_path: str | pathlib.Path, *, overwrite: bool = False, verify: bool = False) -> pathlib.Path
+
+   Pack the local OME-Zarr ``zarr_path`` (Zarr v3, NGFF 0.5 or later) into the zipped OME-Zarr
+   ``ozx_path`` following RFC-9 (see the module description), and return its path.
+
+   ``zarr_path`` is left as it is. An existing ``ozx_path`` is refused unless ``overwrite``. The
+   archive's entries are read back once written; ``verify`` also reads every byte against its CRC.
+
+
+.. py:function:: default_bia_zip_path(zarr_path: str | pathlib.Path) -> pathlib.Path
+
+   The BioImage Archive zip of ``zarr_path``, next to it: ``image.ome.zarr`` -> ``image.ome.zarr.zip``
+   (``image.zarr`` or ``image`` -> ``image.ome.zarr.zip``).
+
+
+.. py:function:: write_bia_zip(zarr_path: str | pathlib.Path, zip_path: Optional[str | pathlib.Path] = None, *, overwrite: bool = False, verify: bool = False) -> pathlib.Path
+
+   Pack the local OME-Zarr ``zarr_path`` (Zarr v2 or v3) into the ``.ome.zarr.zip`` the BioImage
+   Archive asks for, and return its path (default: :func:`default_bia_zip_path`).
+
+   The zip holds one folder, the zip's name without ``.zip`` (``image.ome.zarr.zip`` holds
+   ``image.ome.zarr/``), so unzipping it gives the image folder back. The name must end with
+   ``.ome.zarr.zip`` (lower case). An image larger than the Archive accepts (:data:`BIA_MAX_BYTES`)
+   is refused before anything is written; one above :data:`BIA_RECOMMENDED_BYTES` is packed with
+   a warning. The archive's entries are read back once written; ``verify`` also reads every byte
+   against its CRC, as the Archive advises checking a zip before uploading it.
+
+

@@ -1,0 +1,316 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" data-content_root="../../../../">
+<head>
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>zarrsmith.utils.populate_pyramid &mdash; ZarrSmith 0.7.2.dev18+gc1f43c1da documentation</title>
+      <link rel="stylesheet" type="text/css" href="../../../../_static/pygments.css?v=b86133f3" />
+      <link rel="stylesheet" type="text/css" href="../../../../_static/css/theme.css?v=9edc463e" />
+      <link rel="stylesheet" type="text/css" href="../../../../_static/graphviz.css?v=4ae1632d" />
+
+  
+      <script src="../../../../_static/jquery.js?v=5d32c60e"></script>
+      <script src="../../../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="../../../../_static/documentation_options.js?v=d993b84a"></script>
+      <script src="../../../../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="../../../../_static/js/theme.js"></script>
+    <link rel="index" title="Index" href="../../../../genindex.html" />
+    <link rel="search" title="Search" href="../../../../search.html" />
+    <link rel="next" title="zarrsmith.utils.provenance" href="../provenance/index.html" />
+    <link rel="prev" title="zarrsmith.utils.ozx" href="../ozx/index.html" /> 
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="../../../../index.html" class="icon icon-home">
+            ZarrSmith
+              <img src="../../../../_static/zarrsmith-icon.svg" class="logo" alt="Logo"/>
+          </a>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../../../../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <p class="caption" role="heading"><span class="caption-text">Getting started</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../../installation.html">Installation and versioning</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../readers.html">Readers and conventions</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Working with data</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../../python-api.html">Python API</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../mosaic.html">Mosaics: raw tiles and fusion</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../chromatic-shift.html">Chromatic shift correction</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../advanced.html">Advanced writing options</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Interfaces</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../../cli.html">Command line</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../napari-plugin.html">Napari plugin</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Reference</span></p>
+<ul class="current">
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_reference.html">API reference</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../contributing.html">Contributing and extending ZarrSmith</a></li>
+<li class="toctree-l1 current"><a class="reference internal" href="../../../index.html">API Reference</a><ul class="current">
+<li class="toctree-l2 current"><a class="reference internal" href="../../index.html">zarrsmith</a><ul class="current">
+<li class="toctree-l3 current"><a class="reference internal" href="../../index.html#submodules">Submodules</a><ul class="current">
+<li class="toctree-l4"><a class="reference internal" href="../../_version/index.html">zarrsmith._version</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../cli/index.html">zarrsmith.cli</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../microscope_manager/index.html">zarrsmith.microscope_manager</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../mosaic_manager/index.html">zarrsmith.mosaic_manager</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../napari/index.html">zarrsmith.napari</a></li>
+<li class="toctree-l4 current"><a class="reference internal" href="../index.html">zarrsmith.utils</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../index.html#attributes">Attributes</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../index.html#package-contents">Package Contents</a></li>
+</ul>
+</li>
+</ul>
+</li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../../../../index.html">ZarrSmith</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="../../../../index.html" class="icon icon-home" aria-label="Home"></a></li>
+          <li class="breadcrumb-item"><a href="../../../../api_reference.html">API reference</a></li>
+          <li class="breadcrumb-item"><a href="../../index.html">zarrsmith</a></li>
+          <li class="breadcrumb-item"><a href="../index.html">zarrsmith.utils</a></li>
+      <li class="breadcrumb-item active">zarrsmith.utils.populate_pyramid</li>
+      <li class="wy-breadcrumbs-aside">
+            <a href="../../../../_sources/autoapi/zarrsmith/utils/populate_pyramid/index.rst.txt" rel="nofollow"> View page source</a>
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+             
+  <section id="module-zarrsmith.utils.populate_pyramid">
+<span id="zarrsmith-utils-populate-pyramid"></span><h1>zarrsmith.utils.populate_pyramid<a class="headerlink" href="#module-zarrsmith.utils.populate_pyramid" title="Link to this heading"></a></h1>
+<p>Build the pyramid of an OME-Zarr image in place, from level 0 on disk.</p>
+<p>Used by <a class="reference internal" href="../../microscope_manager/index.html#zarrsmith.microscope_manager.ZarrManager.populate_pyramid" title="zarrsmith.microscope_manager.ZarrManager.populate_pyramid"><code class="xref py py-meth docutils literal notranslate"><span class="pre">zarrsmith.microscope_manager.ZarrManager.populate_pyramid()</span></code></a>
+and <code class="docutils literal notranslate"><span class="pre">zarrsmith</span> <span class="pre">pyramid</span></code>. Level 0 is never rewritten: each coarser level is
+read back from the level above it, one output block (a shard on zarr v3, a
+chunk otherwise) per task of the write engine
+(<a class="reference internal" href="../block_writer/index.html#zarrsmith.utils.block_writer.run_tasks" title="zarrsmith.utils.block_writer.run_tasks"><code class="xref py py-func docutils literal notranslate"><span class="pre">zarrsmith.utils.block_writer.run_tasks()</span></code></a>), so no two tasks write the same
+file and as many run at once as fit in the memory budget.</p>
+<section id="functions">
+<h2>Functions<a class="headerlink" href="#functions" title="Link to this heading"></a></h2>
+<table class="autosummary longtable docutils align-default">
+<tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.utils.populate_pyramid._downsample_region" title="zarrsmith.utils.populate_pyramid._downsample_region"><code class="xref py py-obj docutils literal notranslate"><span class="pre">_downsample_region</span></code></a>(src, region, per_axis, ...) → numpy.ndarray</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">region</span></code> of the next level, computed from the part of <code class="docutils literal notranslate"><span class="pre">src</span></code> it covers.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#zarrsmith.utils.populate_pyramid._downsample_block" title="zarrsmith.utils.populate_pyramid._downsample_block"><code class="xref py py-obj docutils literal notranslate"><span class="pre">_downsample_block</span></code></a>(src, dst, region, per_axis, ...) → None</p></td>
+<td><p>Compute <code class="docutils literal notranslate"><span class="pre">region</span></code> (one shard, or one chunk) of <code class="docutils literal notranslate"><span class="pre">dst</span></code> and write it in one go.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.utils.populate_pyramid._task_bytes" title="zarrsmith.utils.populate_pyramid._task_bytes"><code class="xref py py-obj docutils literal notranslate"><span class="pre">_task_bytes</span></code></a>(dst, src_dtype, per_axis, method) → int</p></td>
+<td><p>Peak memory of one task: its output block, plus one chunk's source window</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#zarrsmith.utils.populate_pyramid._write_level" title="zarrsmith.utils.populate_pyramid._write_level"><code class="xref py py-obj docutils literal notranslate"><span class="pre">_write_level</span></code></a>(src, dst, factors, spatial_axes, method, ...)</p></td>
+<td><p>Fill <code class="docutils literal notranslate"><span class="pre">dst</span></code> from <code class="docutils literal notranslate"><span class="pre">src</span></code>, one task of the write engine per shard (or chunk) of <code class="docutils literal notranslate"><span class="pre">dst</span></code>: as</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.utils.populate_pyramid._level_array_kwargs" title="zarrsmith.utils.populate_pyramid._level_array_kwargs"><code class="xref py py-obj docutils literal notranslate"><span class="pre">_level_array_kwargs</span></code></a>(level0, name, shape) → dict[str, Any]</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">create_array</span></code> keywords of a new level: level 0's format, codecs and chunk</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#zarrsmith.utils.populate_pyramid.resolve_group" title="zarrsmith.utils.populate_pyramid.resolve_group"><code class="xref py py-obj docutils literal notranslate"><span class="pre">resolve_group</span></code></a>(root, group_name) → zarr.Group</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">root</span></code> itself, or a (possibly nested, e.g. <code class="docutils literal notranslate"><span class="pre">labels/nuclei</span></code>) group of it.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.utils.populate_pyramid._resolve_start_level" title="zarrsmith.utils.populate_pyramid._resolve_start_level"><code class="xref py py-obj docutils literal notranslate"><span class="pre">_resolve_start_level</span></code></a>(datasets, start_level) → int</p></td>
+<td><p>Index in <code class="docutils literal notranslate"><span class="pre">datasets</span></code> of <code class="docutils literal notranslate"><span class="pre">start_level</span></code>: an index, or a dataset path such as <code class="docutils literal notranslate"><span class="pre">&quot;1&quot;</span></code>.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#zarrsmith.utils.populate_pyramid.level_factors" title="zarrsmith.utils.populate_pyramid.level_factors"><code class="xref py py-obj docutils literal notranslate"><span class="pre">level_factors</span></code></a>(shape_a, shape_b, spatial_axes) → tuple[int, ...]</p></td>
+<td><p>Integer factor per spatial axis between a level of shape <code class="docutils literal notranslate"><span class="pre">shape_a</span></code> and the</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.utils.populate_pyramid._existing_level_factors" title="zarrsmith.utils.populate_pyramid._existing_level_factors"><code class="xref py py-obj docutils literal notranslate"><span class="pre">_existing_level_factors</span></code></a>(group, datasets, start, ...) → tuple[int, ...] | None</p></td>
+<td><p>Factors between the start level and the existing level after it, if there is one.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#zarrsmith.utils.populate_pyramid.populate_pyramid" title="zarrsmith.utils.populate_pyramid.populate_pyramid"><code class="xref py py-obj docutils literal notranslate"><span class="pre">populate_pyramid</span></code></a>(root[, group_name, num_levels, ...]) → zarr.Group</p></td>
+<td><p>Create or overwrite the levels after <code class="docutils literal notranslate"><span class="pre">start_level</span></code> of an image, from that level.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.utils.populate_pyramid.build_levels" title="zarrsmith.utils.populate_pyramid.build_levels"><code class="xref py py-obj docutils literal notranslate"><span class="pre">build_levels</span></code></a>(group, steps, *[, method, num_workers, ...]) → zarr.Group</p></td>
+<td><p>Build the levels after level 0 of the image <code class="docutils literal notranslate"><span class="pre">group</span></code> from level 0 on disk, one per entry of</p></td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="module-contents">
+<h2>Module Contents<a class="headerlink" href="#module-contents" title="Link to this heading"></a></h2>
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.populate_pyramid._downsample_region">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.populate_pyramid.</span></span><span class="sig-name descname"><span class="pre">_downsample_region</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">src</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">region</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">per_axis</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">spatial_axes</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">factors</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">method</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">numpy.ndarray</span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/populate_pyramid.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.populate_pyramid._downsample_region" title="Link to this definition"></a></dt>
+<dd><p><code class="docutils literal notranslate"><span class="pre">region</span></code> of the next level, computed from the part of <code class="docutils literal notranslate"><span class="pre">src</span></code> it covers.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.populate_pyramid._downsample_block">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.populate_pyramid.</span></span><span class="sig-name descname"><span class="pre">_downsample_block</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">src</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">zarr.Array</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">dst</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">zarr.Array</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">region</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">tuple</span><span class="p"><span class="pre">[</span></span><span class="pre">slice</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="p"><span class="pre">...</span></span><span class="p"><span class="pre">]</span></span></span></em>, <em class="sig-param"><span class="n"><span class="pre">per_axis</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">spatial_axes</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">factors</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">method</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">None</span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/populate_pyramid.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.populate_pyramid._downsample_block" title="Link to this definition"></a></dt>
+<dd><p>Compute <code class="docutils literal notranslate"><span class="pre">region</span></code> (one shard, or one chunk) of <code class="docutils literal notranslate"><span class="pre">dst</span></code> and write it in one go.</p>
+<p>A shard is assembled one inner chunk at a time, so a task holds the output
+shard plus the source window of a single chunk, not the source of the whole
+shard (<code class="docutils literal notranslate"><span class="pre">f**3</span></code> times larger in 3D).</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.populate_pyramid._task_bytes">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.populate_pyramid.</span></span><span class="sig-name descname"><span class="pre">_task_bytes</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">dst</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">zarr.Array</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">src_dtype</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">per_axis</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">method</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">int</span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/populate_pyramid.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.populate_pyramid._task_bytes" title="Link to this definition"></a></dt>
+<dd><p>Peak memory of one task: its output block, plus one chunk’s source window
+and the float copy that <code class="docutils literal notranslate"><span class="pre">&quot;mean&quot;</span></code> makes of it.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.populate_pyramid._write_level">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.populate_pyramid.</span></span><span class="sig-name descname"><span class="pre">_write_level</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">src</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">zarr.Array</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">dst</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">zarr.Array</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">factors</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">spatial_axes</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">method</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">cfg</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="../ngff/index.html#zarrsmith.utils.ngff.ZarrWriteConfig" title="zarrsmith.utils.ngff.ZarrWriteConfig"><span class="pre">zarrsmith.utils.ngff.ZarrWriteConfig</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">desc</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em><span class="sig-paren">)</span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/populate_pyramid.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.populate_pyramid._write_level" title="Link to this definition"></a></dt>
+<dd><p>Fill <code class="docutils literal notranslate"><span class="pre">dst</span></code> from <code class="docutils literal notranslate"><span class="pre">src</span></code>, one task of the write engine per shard (or chunk) of <code class="docutils literal notranslate"><span class="pre">dst</span></code>: as
+many at once as fit in the memory budget (see <a class="reference internal" href="../block_writer/index.html#zarrsmith.utils.block_writer.run_tasks" title="zarrsmith.utils.block_writer.run_tasks"><code class="xref py py-func docutils literal notranslate"><span class="pre">zarrsmith.utils.block_writer.run_tasks()</span></code></a>).</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.populate_pyramid._level_array_kwargs">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.populate_pyramid.</span></span><span class="sig-name descname"><span class="pre">_level_array_kwargs</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">level0</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">zarr.Array</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">name</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">shape</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Sequence</span><span class="p"><span class="pre">[</span></span><span class="pre">int</span><span class="p"><span class="pre">]</span></span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">dict</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">Any</span><span class="p"><span class="pre">]</span></span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/populate_pyramid.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.populate_pyramid._level_array_kwargs" title="Link to this definition"></a></dt>
+<dd><p><code class="docutils literal notranslate"><span class="pre">create_array</span></code> keywords of a new level: level 0’s format, codecs and chunk
+key encoding, with chunks (and shards) fitted to the level’s shape.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.populate_pyramid.resolve_group">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.populate_pyramid.</span></span><span class="sig-name descname"><span class="pre">resolve_group</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">root</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">zarr.Group</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">group_name</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">zarr.Group</span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/populate_pyramid.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.populate_pyramid.resolve_group" title="Link to this definition"></a></dt>
+<dd><p><code class="docutils literal notranslate"><span class="pre">root</span></code> itself, or a (possibly nested, e.g. <code class="docutils literal notranslate"><span class="pre">labels/nuclei</span></code>) group of it.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.populate_pyramid._resolve_start_level">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.populate_pyramid.</span></span><span class="sig-name descname"><span class="pre">_resolve_start_level</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">datasets</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Sequence</span><span class="p"><span class="pre">[</span></span><span class="pre">dict</span><span class="p"><span class="pre">]</span></span></span></em>, <em class="sig-param"><span class="n"><span class="pre">start_level</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">int</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">str</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">int</span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/populate_pyramid.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.populate_pyramid._resolve_start_level" title="Link to this definition"></a></dt>
+<dd><p>Index in <code class="docutils literal notranslate"><span class="pre">datasets</span></code> of <code class="docutils literal notranslate"><span class="pre">start_level</span></code>: an index, or a dataset path such as <code class="docutils literal notranslate"><span class="pre">&quot;1&quot;</span></code>.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.populate_pyramid.level_factors">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.populate_pyramid.</span></span><span class="sig-name descname"><span class="pre">level_factors</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">shape_a</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Sequence</span><span class="p"><span class="pre">[</span></span><span class="pre">int</span><span class="p"><span class="pre">]</span></span></span></em>, <em class="sig-param"><span class="n"><span class="pre">shape_b</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Sequence</span><span class="p"><span class="pre">[</span></span><span class="pre">int</span><span class="p"><span class="pre">]</span></span></span></em>, <em class="sig-param"><span class="n"><span class="pre">spatial_axes</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Sequence</span><span class="p"><span class="pre">[</span></span><span class="pre">int</span><span class="p"><span class="pre">]</span></span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">tuple</span><span class="p"><span class="pre">[</span></span><span class="pre">int</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="p"><span class="pre">...</span></span><span class="p"><span class="pre">]</span></span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/populate_pyramid.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.populate_pyramid.level_factors" title="Link to this definition"></a></dt>
+<dd><p>Integer factor per spatial axis between a level of shape <code class="docutils literal notranslate"><span class="pre">shape_a</span></code> and the
+next, coarser one of shape <code class="docutils literal notranslate"><span class="pre">shape_b</span></code> (sizes rounded up or down both work).</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.populate_pyramid._existing_level_factors">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.populate_pyramid.</span></span><span class="sig-name descname"><span class="pre">_existing_level_factors</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">group</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">zarr.Group</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">datasets</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">start</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">int</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">spatial_axes</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">tuple</span><span class="p"><span class="pre">[</span></span><span class="pre">int</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="p"><span class="pre">...</span></span><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/populate_pyramid.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.populate_pyramid._existing_level_factors" title="Link to this definition"></a></dt>
+<dd><p>Factors between the start level and the existing level after it, if there is one.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.populate_pyramid.populate_pyramid">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.populate_pyramid.</span></span><span class="sig-name descname"><span class="pre">populate_pyramid</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">root</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">zarr.Group</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">group_name</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">num_levels</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">int</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">downscale_factor</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="../downsampling/index.html#zarrsmith.utils.downsampling.SpatialFactor" title="zarrsmith.utils.downsampling.SpatialFactor"><span class="pre">zarrsmith.utils.downsampling.SpatialFactor</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">method</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">start_level</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">int</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">str</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">num_workers</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">int</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">progress</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">bool</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">display_windows</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">bool</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">zarr.Group</span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/populate_pyramid.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.populate_pyramid.populate_pyramid" title="Link to this definition"></a></dt>
+<dd><p>Create or overwrite the levels after <code class="docutils literal notranslate"><span class="pre">start_level</span></code> of an image, from that level.</p>
+<section id="parameters">
+<h3>Parameters<a class="headerlink" href="#parameters" title="Link to this heading"></a></h3>
+<dl class="simple">
+<dt>root</dt><dd><p>The store’s root group, opened for writing.</p>
+</dd>
+<dt>group_name</dt><dd><p>Image to process: <code class="docutils literal notranslate"><span class="pre">None</span></code> for the root image, else a group path such as
+<code class="docutils literal notranslate"><span class="pre">&quot;segmentation&quot;</span></code> or <code class="docutils literal notranslate"><span class="pre">&quot;labels/nuclei&quot;</span></code>.</p>
+</dd>
+<dt>num_levels</dt><dd><p>Total number of levels, level 0 included. <code class="docutils literal notranslate"><span class="pre">None</span></code> keeps the number of
+levels the image already has (e.g. as laid out by <code class="docutils literal notranslate"><span class="pre">allocate</span></code> from a
+template); with no level after the start level, it keeps downscaling until
+no spatial axis is above 2048 pixels (see
+<a class="reference internal" href="../chunks/index.html#zarrsmith.utils.chunks.default_num_levels" title="zarrsmith.utils.chunks.default_num_levels"><code class="xref py py-func docutils literal notranslate"><span class="pre">zarrsmith.utils.chunks.default_num_levels()</span></code></a>). <code class="docutils literal notranslate"><span class="pre">start_level</span> <span class="pre">+</span> <span class="pre">1</span></code>
+removes every level after the start level.</p>
+</dd>
+<dt>start_level</dt><dd><p>Level the new levels are built from: its index in <code class="docutils literal notranslate"><span class="pre">multiscales.datasets</span></code>
+or its path (e.g. <code class="docutils literal notranslate"><span class="pre">&quot;1&quot;</span></code>). It and the levels above it are kept as they are
+(data and metadata); every level after it is removed and rebuilt. <code class="docutils literal notranslate"><span class="pre">0</span></code>
+(default) rebuilds the whole pyramid from full resolution.</p>
+</dd>
+<dt>downscale_factor</dt><dd><p>Integer factor between consecutive levels: one value, or one per spatial
+axis (e.g. <code class="docutils literal notranslate"><span class="pre">(1,</span> <span class="pre">2,</span> <span class="pre">2)</span></code> to keep Z). <code class="docutils literal notranslate"><span class="pre">None</span></code> takes it from the shapes of the
+start level and the existing level after it, else 2.</p>
+</dd>
+<dt>method</dt><dd><p><code class="docutils literal notranslate"><span class="pre">&quot;mean&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;nearest&quot;</span></code> or <code class="docutils literal notranslate"><span class="pre">&quot;mode&quot;</span></code>. <code class="docutils literal notranslate"><span class="pre">None</span></code> takes the method the image
+records (e.g. chosen when it was allocated), else <code class="docutils literal notranslate"><span class="pre">&quot;nearest&quot;</span></code> for label images
+and <code class="docutils literal notranslate"><span class="pre">&quot;mean&quot;</span></code> otherwise; <code class="docutils literal notranslate"><span class="pre">&quot;mean&quot;</span></code> is refused for labels.</p>
+</dd>
+<dt>display_windows</dt><dd><p>Afterwards, set the display window of every channel of an intensity image that
+still has the writer’s default (the whole range of the data type) from the
+coarsest level; windows someone chose are kept.</p>
+</dd>
+<dt>num_workers, progress</dt><dd><p>As in <a class="reference internal" href="../ngff/index.html#zarrsmith.utils.ngff.ZarrWriteConfig" title="zarrsmith.utils.ngff.ZarrWriteConfig"><code class="xref py py-class docutils literal notranslate"><span class="pre">ZarrWriteConfig</span></code></a>.</p>
+</dd>
+</dl>
+<p>The zarr format, NGFF version, codecs and chunk key encoding come from level 0,
+so a zarr v2 store gets v2 levels (and no shards). Each new level’s <code class="docutils literal notranslate"><span class="pre">scale</span></code> is
+the start level’s times the factor per step; a <code class="docutils literal notranslate"><span class="pre">translation</span></code> follows the method (see
+<a class="reference internal" href="../translation/index.html#zarrsmith.utils.translation.pyramid_translations" title="zarrsmith.utils.translation.pyramid_translations"><code class="xref py py-func docutils literal notranslate"><span class="pre">zarrsmith.utils.translation.pyramid_translations()</span></code></a>, the NGFF 0.6 convention). Every other key
+of the <code class="docutils literal notranslate"><span class="pre">multiscales</span></code> block, and every other group attribute, is kept.</p>
+</section>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.populate_pyramid.build_levels">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.populate_pyramid.</span></span><span class="sig-name descname"><span class="pre">build_levels</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">group</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">zarr.Group</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">steps</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Sequence</span><span class="p"><span class="pre">[</span></span><span class="pre">Sequence</span><span class="p"><span class="pre">[</span></span><span class="pre">int</span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">]</span></span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">method</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">num_workers</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">int</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">progress</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">bool</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">True</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">zarr.Group</span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/populate_pyramid.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.populate_pyramid.build_levels" title="Link to this definition"></a></dt>
+<dd><p>Build the levels after level 0 of the image <code class="docutils literal notranslate"><span class="pre">group</span></code> from level 0 on disk, one per entry of
+<code class="docutils literal notranslate"><span class="pre">steps</span></code>: the integer factor per spatial axis from each level to the next (e.g. those of a
+pyramid the image replaces, see <a class="reference internal" href="#zarrsmith.utils.populate_pyramid.level_factors" title="zarrsmith.utils.populate_pyramid.level_factors"><code class="xref py py-func docutils literal notranslate"><span class="pre">level_factors()</span></code></a>). Used where a new level 0 replaces one
+(resample, chromatic shift), so every coarser level is built as <code class="docutils literal notranslate"><span class="pre">populate_pyramid</span></code> builds it.</p>
+</dd></dl>
+
+</section>
+</section>
+
+
+           </div>
+          </div>
+          <footer><div class="rst-footer-buttons" role="navigation" aria-label="Footer">
+        <a href="../ozx/index.html" class="btn btn-neutral float-left" title="zarrsmith.utils.ozx" accesskey="p" rel="prev"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> Previous</a>
+        <a href="../provenance/index.html" class="btn btn-neutral float-right" title="zarrsmith.utils.provenance" accesskey="n" rel="next">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
+    </div>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Copyright 2023, European Molecular Biology Laboratory (EMBL).</p>
+  </div>
+
+  Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    provided by <a href="https://readthedocs.org">Read the Docs</a>.
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>

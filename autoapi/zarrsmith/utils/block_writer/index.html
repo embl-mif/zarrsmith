@@ -1,0 +1,630 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" data-content_root="../../../../">
+<head>
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>zarrsmith.utils.block_writer &mdash; ZarrSmith 0.7.2.dev18+gc1f43c1da documentation</title>
+      <link rel="stylesheet" type="text/css" href="../../../../_static/pygments.css?v=b86133f3" />
+      <link rel="stylesheet" type="text/css" href="../../../../_static/css/theme.css?v=9edc463e" />
+      <link rel="stylesheet" type="text/css" href="../../../../_static/graphviz.css?v=4ae1632d" />
+
+  
+      <script src="../../../../_static/jquery.js?v=5d32c60e"></script>
+      <script src="../../../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="../../../../_static/documentation_options.js?v=d993b84a"></script>
+      <script src="../../../../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="../../../../_static/js/theme.js"></script>
+    <link rel="index" title="Index" href="../../../../genindex.html" />
+    <link rel="search" title="Search" href="../../../../search.html" />
+    <link rel="next" title="zarrsmith.utils.chromatic_shift" href="../chromatic_shift/index.html" />
+    <link rel="prev" title="zarrsmith.utils.axes" href="../axes/index.html" /> 
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="../../../../index.html" class="icon icon-home">
+            ZarrSmith
+              <img src="../../../../_static/zarrsmith-icon.svg" class="logo" alt="Logo"/>
+          </a>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../../../../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <p class="caption" role="heading"><span class="caption-text">Getting started</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../../installation.html">Installation and versioning</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../readers.html">Readers and conventions</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Working with data</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../../python-api.html">Python API</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../mosaic.html">Mosaics: raw tiles and fusion</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../chromatic-shift.html">Chromatic shift correction</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../advanced.html">Advanced writing options</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Interfaces</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../../cli.html">Command line</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../napari-plugin.html">Napari plugin</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Reference</span></p>
+<ul class="current">
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_reference.html">API reference</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../contributing.html">Contributing and extending ZarrSmith</a></li>
+<li class="toctree-l1 current"><a class="reference internal" href="../../../index.html">API Reference</a><ul class="current">
+<li class="toctree-l2 current"><a class="reference internal" href="../../index.html">zarrsmith</a><ul class="current">
+<li class="toctree-l3 current"><a class="reference internal" href="../../index.html#submodules">Submodules</a><ul class="current">
+<li class="toctree-l4"><a class="reference internal" href="../../_version/index.html">zarrsmith._version</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../cli/index.html">zarrsmith.cli</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../microscope_manager/index.html">zarrsmith.microscope_manager</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../mosaic_manager/index.html">zarrsmith.mosaic_manager</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../napari/index.html">zarrsmith.napari</a></li>
+<li class="toctree-l4 current"><a class="reference internal" href="../index.html">zarrsmith.utils</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../index.html#attributes">Attributes</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../index.html#package-contents">Package Contents</a></li>
+</ul>
+</li>
+</ul>
+</li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../../../../index.html">ZarrSmith</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="../../../../index.html" class="icon icon-home" aria-label="Home"></a></li>
+          <li class="breadcrumb-item"><a href="../../../../api_reference.html">API reference</a></li>
+          <li class="breadcrumb-item"><a href="../../index.html">zarrsmith</a></li>
+          <li class="breadcrumb-item"><a href="../index.html">zarrsmith.utils</a></li>
+      <li class="breadcrumb-item active">zarrsmith.utils.block_writer</li>
+      <li class="wy-breadcrumbs-aside">
+            <a href="../../../../_sources/autoapi/zarrsmith/utils/block_writer/index.rst.txt" rel="nofollow"> View page source</a>
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+             
+  <section id="module-zarrsmith.utils.block_writer">
+<span id="zarrsmith-utils-block-writer"></span><h1>zarrsmith.utils.block_writer<a class="headerlink" href="#module-zarrsmith.utils.block_writer" title="Link to this heading"></a></h1>
+<p>The write engine of zarrsmith: how every writer fills the arrays of an OME-Zarr image.</p>
+<p>convert / <code class="docutils literal notranslate"><span class="pre">to_zarr</span></code>, the region writers (<code class="docutils literal notranslate"><span class="pre">write_image_region</span></code>, <code class="docutils literal notranslate"><span class="pre">write_label_region</span></code>),
+fuse, fuse-labels, the pyramid (<code class="docutils literal notranslate"><span class="pre">populate_pyramid</span></code>), resample and chromatic shift all write
+through here, so they follow the same rules.</p>
+<p>Two words for the parts of an array:</p>
+<ul class="simple">
+<li><p>A <strong>write block</strong> is the part of an array stored as one file: a shard, or a chunk when the
+array has no shards. Writers that run at the same time are safe when each writes whole write
+blocks, so no two of them write one file (<code class="docutils literal notranslate"><span class="pre">aligned=True</span></code>, the tiling, the fusion regions and
+the write records of <a class="reference internal" href="../write_records/index.html#module-zarrsmith.utils.write_records" title="zarrsmith.utils.write_records"><code class="xref py py-mod docutils literal notranslate"><span class="pre">zarrsmith.utils.write_records</span></code></a> all count write blocks).</p></li>
+<li><p>A <strong>task block</strong> is the part of an array one task of this engine stores: a shard, or, without
+shards, whole chunks grouped up to the shard target, as <code class="docutils literal notranslate"><span class="pre">shards=&quot;auto&quot;</span></code> would group them
+(<a class="reference internal" href="#zarrsmith.utils.block_writer.task_block" title="zarrsmith.utils.block_writer.task_block"><code class="xref py py-func docutils literal notranslate"><span class="pre">task_block()</span></code></a>), so a task is neither a tiny chunk nor larger than a shard would be. A
+task block is one or more whole write blocks.</p></li>
+</ul>
+<p>The rules:</p>
+<ul class="simple">
+<li><p><strong>Whole blocks.</strong> A task stores one task block. A region that is not on the task-block grid is
+cut along it, so a task writes the part of one task block the region holds. No two tasks write
+the same file, so no lock is needed. Every write goes through <a class="reference internal" href="#zarrsmith.utils.block_writer.write_task_block" title="zarrsmith.utils.block_writer.write_task_block"><code class="xref py py-func docutils literal notranslate"><span class="pre">write_task_block()</span></code></a>.</p></li>
+<li><p><strong>One memory budget.</strong> The work in flight may hold <a class="reference internal" href="../ngff/index.html#zarrsmith.utils.ngff.memory_fraction" title="zarrsmith.utils.ngff.memory_fraction"><code class="xref py py-func docutils literal notranslate"><span class="pre">zarrsmith.utils.ngff.memory_fraction()</span></code></a>
+(half by default) of the free memory, within the process’s cgroup limit (a Slurm job’s
+<code class="docutils literal notranslate"><span class="pre">--mem</span></code>, a container’s limit). The budget is read again as the work goes on, and the
+estimate of what the work holds is corrected by the peak memory it is measured to use.</p></li>
+<li><p><strong>In parallel.</strong> On threads, or on worker processes for work that holds the GIL (fusion).</p></li>
+</ul>
+<p>Two ways to run, for two kinds of work:</p>
+<ul class="simple">
+<li><p><a class="reference internal" href="#zarrsmith.utils.block_writer.write_slabs" title="zarrsmith.utils.block_writer.write_slabs"><code class="xref py py-func docutils literal notranslate"><span class="pre">write_slabs()</span></code></a>: the source is an array (dask or NumPy) or a function of a region, and
+neighbouring task blocks may read the same source chunks (planes of a reader, the kernel of a
+resampling). The region is written in slabs, boxes of whole task blocks as large as the budget
+allows, each computed in one dask pass, so inside a slab every source chunk is read once.</p></li>
+<li><p><a class="reference internal" href="#zarrsmith.utils.block_writer.run_tasks" title="zarrsmith.utils.block_writer.run_tasks"><code class="xref py py-func docutils literal notranslate"><span class="pre">run_tasks()</span></code></a>: independent tasks that each compute and write their own whole write blocks
+(a fusion region, a write block of a pyramid level read from the level above on disk). As many
+run at once as fit in the budget.</p></li>
+</ul>
+<section id="attributes">
+<h2>Attributes<a class="headerlink" href="#attributes" title="Link to this heading"></a></h2>
+<table class="autosummary longtable docutils align-default">
+<tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.utils.block_writer.MEMORY_CHECK_INTERVAL" title="zarrsmith.utils.block_writer.MEMORY_CHECK_INTERVAL"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MEMORY_CHECK_INTERVAL</span></code></a></p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#zarrsmith.utils.block_writer.MAX_SLAB_BLOCKS" title="zarrsmith.utils.block_writer.MAX_SLAB_BLOCKS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MAX_SLAB_BLOCKS</span></code></a></p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.utils.block_writer.MAX_SLAB_CHUNKS" title="zarrsmith.utils.block_writer.MAX_SLAB_CHUNKS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MAX_SLAB_CHUNKS</span></code></a></p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#zarrsmith.utils.block_writer.LOG_PROGRESS_INTERVAL" title="zarrsmith.utils.block_writer.LOG_PROGRESS_INTERVAL"><code class="xref py py-obj docutils literal notranslate"><span class="pre">LOG_PROGRESS_INTERVAL</span></code></a></p></td>
+<td><p></p></td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="exceptions">
+<h2>Exceptions<a class="headerlink" href="#exceptions" title="Link to this heading"></a></h2>
+<table class="autosummary longtable docutils align-default">
+<tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.utils.block_writer.WorkersUnavailable" title="zarrsmith.utils.block_writer.WorkersUnavailable"><code class="xref py py-obj docutils literal notranslate"><span class="pre">WorkersUnavailable</span></code></a></p></td>
+<td><p>Worker processes could not be started (e.g. from some GUI launchers): the work can run on</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#zarrsmith.utils.block_writer.WorkerProcessDied" title="zarrsmith.utils.block_writer.WorkerProcessDied"><code class="xref py py-obj docutils literal notranslate"><span class="pre">WorkerProcessDied</span></code></a></p></td>
+<td><p>A worker process ended while it ran a task, most often killed for using more memory than</p></td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="classes">
+<h2>Classes<a class="headerlink" href="#classes" title="Link to this heading"></a></h2>
+<table class="autosummary longtable docutils align-default">
+<tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.utils.block_writer.PeakMemory" title="zarrsmith.utils.block_writer.PeakMemory"><code class="xref py py-obj docutils literal notranslate"><span class="pre">PeakMemory</span></code></a></p></td>
+<td><p>Highest resident memory of this process (and of its worker processes, with <code class="docutils literal notranslate"><span class="pre">children</span></code>)</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#zarrsmith.utils.block_writer._SlabProgress" title="zarrsmith.utils.block_writer._SlabProgress"><code class="xref py py-obj docutils literal notranslate"><span class="pre">_SlabProgress</span></code></a></p></td>
+<td><p>Moves <code class="docutils literal notranslate"><span class="pre">bar</span></code> by <code class="docutils literal notranslate"><span class="pre">share</span></code> over the tasks of the dask computations run inside the <code class="docutils literal notranslate"><span class="pre">with</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.utils.block_writer._BlockTarget" title="zarrsmith.utils.block_writer._BlockTarget"><code class="xref py py-obj docutils literal notranslate"><span class="pre">_BlockTarget</span></code></a></p></td>
+<td><p>Where dask stores a slab: each computed task block goes to <a class="reference internal" href="#zarrsmith.utils.block_writer.write_task_block" title="zarrsmith.utils.block_writer.write_task_block"><code class="xref py py-func docutils literal notranslate"><span class="pre">write_task_block()</span></code></a>, at its place in</p></td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="functions">
+<h2>Functions<a class="headerlink" href="#functions" title="Link to this heading"></a></h2>
+<table class="autosummary longtable docutils align-default">
+<tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.utils.block_writer._ngff" title="zarrsmith.utils.block_writer._ngff"><code class="xref py py-obj docutils literal notranslate"><span class="pre">_ngff</span></code></a>()</p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#zarrsmith.utils.block_writer.memory_budget" title="zarrsmith.utils.block_writer.memory_budget"><code class="xref py py-obj docutils literal notranslate"><span class="pre">memory_budget</span></code></a>() → float</p></td>
+<td><p>Bytes the work in flight may hold now: <a class="reference internal" href="../ngff/index.html#zarrsmith.utils.ngff.memory_fraction" title="zarrsmith.utils.ngff.memory_fraction"><code class="xref py py-func docutils literal notranslate"><span class="pre">memory_fraction()</span></code></a> of</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.utils.block_writer.resolve_workers" title="zarrsmith.utils.block_writer.resolve_workers"><code class="xref py py-obj docutils literal notranslate"><span class="pre">resolve_workers</span></code></a>([num_workers]) → int</p></td>
+<td><p>Threads to use: <code class="docutils literal notranslate"><span class="pre">num_workers</span></code>, or half of the cores, at most 8 (as <code class="docutils literal notranslate"><span class="pre">ZarrWriteConfig</span></code>).</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#zarrsmith.utils.block_writer.task_block" title="zarrsmith.utils.block_writer.task_block"><code class="xref py py-obj docutils literal notranslate"><span class="pre">task_block</span></code></a>(target[, axes, cfg]) → tuple[int, ...]</p></td>
+<td><p>The shape of the task blocks of <code class="docutils literal notranslate"><span class="pre">target</span></code> (see the module docstring): its shard, or, without</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.utils.block_writer.write_task_block" title="zarrsmith.utils.block_writer.write_task_block"><code class="xref py py-obj docutils literal notranslate"><span class="pre">write_task_block</span></code></a>(target, region, data) → None</p></td>
+<td><p>Write <code class="docutils literal notranslate"><span class="pre">data</span></code>, the values of <code class="docutils literal notranslate"><span class="pre">region</span></code> of <code class="docutils literal notranslate"><span class="pre">target</span></code>, in one go. <code class="docutils literal notranslate"><span class="pre">region</span></code> is one task</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#zarrsmith.utils.block_writer.full_region" title="zarrsmith.utils.block_writer.full_region"><code class="xref py py-obj docutils literal notranslate"><span class="pre">full_region</span></code></a>(shape) → tuple[slice, ...]</p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.utils.block_writer.region_pixels" title="zarrsmith.utils.block_writer.region_pixels"><code class="xref py py-obj docutils literal notranslate"><span class="pre">region_pixels</span></code></a>(region) → int</p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#zarrsmith.utils.block_writer.count_blocks" title="zarrsmith.utils.block_writer.count_blocks"><code class="xref py py-obj docutils literal notranslate"><span class="pre">count_blocks</span></code></a>(region, block) → int</p></td>
+<td><p>Number of blocks of the grid <code class="docutils literal notranslate"><span class="pre">block</span></code> (which starts at 0) that <code class="docutils literal notranslate"><span class="pre">region</span></code> touches.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.utils.block_writer.blocks_of" title="zarrsmith.utils.block_writer.blocks_of"><code class="xref py py-obj docutils literal notranslate"><span class="pre">blocks_of</span></code></a>(region, block)</p></td>
+<td><p>The part of <code class="docutils literal notranslate"><span class="pre">region</span></code> in each block of the grid <code class="docutils literal notranslate"><span class="pre">block</span></code> it touches, in C order.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#zarrsmith.utils.block_writer._grid_chunks" title="zarrsmith.utils.block_writer._grid_chunks"><code class="xref py py-obj docutils literal notranslate"><span class="pre">_grid_chunks</span></code></a>(region, block) → tuple[tuple[int, ...], ...]</p></td>
+<td><p>Dask chunks of <code class="docutils literal notranslate"><span class="pre">region</span></code> that follow the grid <code class="docutils literal notranslate"><span class="pre">block</span></code>: each is the part of one block.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.utils.block_writer.halve" title="zarrsmith.utils.block_writer.halve"><code class="xref py py-obj docutils literal notranslate"><span class="pre">halve</span></code></a>(region, block)</p></td>
+<td><p>Split <code class="docutils literal notranslate"><span class="pre">region</span></code> in two on a line of the grid <code class="docutils literal notranslate"><span class="pre">block</span></code>, along its outermost axis that</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#zarrsmith.utils.block_writer._local" title="zarrsmith.utils.block_writer._local"><code class="xref py py-obj docutils literal notranslate"><span class="pre">_local</span></code></a>(region, within) → tuple[slice, ...]</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">region</span></code> in the coordinates of <code class="docutils literal notranslate"><span class="pre">within</span></code> (which holds it).</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.utils.block_writer._log_interval" title="zarrsmith.utils.block_writer._log_interval"><code class="xref py py-obj docutils literal notranslate"><span class="pre">_log_interval</span></code></a>(bar_class) → float | None</p></td>
+<td><p><a class="reference internal" href="#zarrsmith.utils.block_writer.LOG_PROGRESS_INTERVAL" title="zarrsmith.utils.block_writer.LOG_PROGRESS_INTERVAL"><code class="xref py py-data docutils literal notranslate"><span class="pre">LOG_PROGRESS_INTERVAL</span></code></a> when the bar goes to a log file, <code class="docutils literal notranslate"><span class="pre">None</span></code> (tqdm's default)</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#zarrsmith.utils.block_writer.new_bar" title="zarrsmith.utils.block_writer.new_bar"><code class="xref py py-obj docutils literal notranslate"><span class="pre">new_bar</span></code></a>(total, desc[, unit])</p></td>
+<td><p>A tqdm bar (terminal or notebook), or <code class="docutils literal notranslate"><span class="pre">None</span></code> without tqdm. Without <code class="docutils literal notranslate"><span class="pre">unit</span></code> it shows the</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.utils.block_writer.write_slabs" title="zarrsmith.utils.block_writer.write_slabs"><code class="xref py py-obj docutils literal notranslate"><span class="pre">write_slabs</span></code></a>(target, source[, region, block, ...]) → None</p></td>
+<td><p>Write <code class="docutils literal notranslate"><span class="pre">source</span></code> into <code class="docutils literal notranslate"><span class="pre">region</span></code> of <code class="docutils literal notranslate"><span class="pre">target</span></code> (default: all of it), slab by slab, each slab</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#zarrsmith.utils.block_writer._write_slabs" title="zarrsmith.utils.block_writer._write_slabs"><code class="xref py py-obj docutils literal notranslate"><span class="pre">_write_slabs</span></code></a>(target, source, region, block, workers, ...) → None</p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.utils.block_writer._write_cells" title="zarrsmith.utils.block_writer._write_cells"><code class="xref py py-obj docutils literal notranslate"><span class="pre">_write_cells</span></code></a>(target, data, slab, block, threads, progress) → None</p></td>
+<td><p>Write <code class="docutils literal notranslate"><span class="pre">data</span></code> (the values of <code class="docutils literal notranslate"><span class="pre">slab</span></code>) one task block at a time, on <code class="docutils literal notranslate"><span class="pre">threads</span></code> threads.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#zarrsmith.utils.block_writer.run_tasks" title="zarrsmith.utils.block_writer.run_tasks"><code class="xref py py-obj docutils literal notranslate"><span class="pre">run_tasks</span></code></a>(tasks, fn, *, task_bytes[, num_workers, ...]) → None</p></td>
+<td><p>Run <code class="docutils literal notranslate"><span class="pre">fn(task)</span></code> for every task of <code class="docutils literal notranslate"><span class="pre">tasks</span></code> in parallel; each computes and writes its own</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.utils.block_writer._warm_up" title="zarrsmith.utils.block_writer._warm_up"><code class="xref py py-obj docutils literal notranslate"><span class="pre">_warm_up</span></code></a>() → None</p></td>
+<td><p>A task that does nothing, to start a worker process (see <a class="reference internal" href="#zarrsmith.utils.block_writer._start_workers" title="zarrsmith.utils.block_writer._start_workers"><code class="xref py py-func docutils literal notranslate"><span class="pre">_start_workers()</span></code></a>).</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#zarrsmith.utils.block_writer._start_workers" title="zarrsmith.utils.block_writer._start_workers"><code class="xref py py-obj docutils literal notranslate"><span class="pre">_start_workers</span></code></a>(pool, workers) → None</p></td>
+<td><p>Start the <code class="docutils literal notranslate"><span class="pre">workers</span></code> processes of <code class="docutils literal notranslate"><span class="pre">pool</span></code> before the memory is measured, so the memory a</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.utils.block_writer._memory_for_tasks" title="zarrsmith.utils.block_writer._memory_for_tasks"><code class="xref py py-obj docutils literal notranslate"><span class="pre">_memory_for_tasks</span></code></a>(peak) → float</p></td>
+<td><p>Bytes the tasks of <a class="reference internal" href="#zarrsmith.utils.block_writer.run_tasks" title="zarrsmith.utils.block_writer.run_tasks"><code class="xref py py-func docutils literal notranslate"><span class="pre">run_tasks()</span></code></a> may hold in all: the budget of the free memory, plus</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#zarrsmith.utils.block_writer._run_parallel" title="zarrsmith.utils.block_writer._run_parallel"><code class="xref py py-obj docutils literal notranslate"><span class="pre">_run_parallel</span></code></a>(tasks, fn, task_bytes, workers, ...) → None</p></td>
+<td><p></p></td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="module-contents">
+<h2>Module Contents<a class="headerlink" href="#module-contents" title="Link to this heading"></a></h2>
+<dl class="py data">
+<dt class="sig sig-object py" id="zarrsmith.utils.block_writer.MEMORY_CHECK_INTERVAL">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.block_writer.</span></span><span class="sig-name descname"><span class="pre">MEMORY_CHECK_INTERVAL</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">0.5</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/block_writer.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.block_writer.MEMORY_CHECK_INTERVAL" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="zarrsmith.utils.block_writer.MAX_SLAB_BLOCKS">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.block_writer.</span></span><span class="sig-name descname"><span class="pre">MAX_SLAB_BLOCKS</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">2048</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/block_writer.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.block_writer.MAX_SLAB_BLOCKS" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="zarrsmith.utils.block_writer.MAX_SLAB_CHUNKS">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.block_writer.</span></span><span class="sig-name descname"><span class="pre">MAX_SLAB_CHUNKS</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">16384</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/block_writer.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.block_writer.MAX_SLAB_CHUNKS" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="zarrsmith.utils.block_writer.LOG_PROGRESS_INTERVAL">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.block_writer.</span></span><span class="sig-name descname"><span class="pre">LOG_PROGRESS_INTERVAL</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">60.0</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/block_writer.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.block_writer.LOG_PROGRESS_INTERVAL" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.block_writer._ngff">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.block_writer.</span></span><span class="sig-name descname"><span class="pre">_ngff</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/block_writer.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.block_writer._ngff" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.block_writer.memory_budget">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.block_writer.</span></span><span class="sig-name descname"><span class="pre">memory_budget</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">float</span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/block_writer.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.block_writer.memory_budget" title="Link to this definition"></a></dt>
+<dd><p>Bytes the work in flight may hold now: <a class="reference internal" href="../ngff/index.html#zarrsmith.utils.ngff.memory_fraction" title="zarrsmith.utils.ngff.memory_fraction"><code class="xref py py-func docutils literal notranslate"><span class="pre">memory_fraction()</span></code></a> of
+the free memory, within the cgroup limit (<a class="reference internal" href="../ngff/index.html#zarrsmith.utils.ngff._available_memory_mb" title="zarrsmith.utils.ngff._available_memory_mb"><code class="xref py py-func docutils literal notranslate"><span class="pre">_available_memory_mb()</span></code></a>).</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.block_writer.resolve_workers">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.block_writer.</span></span><span class="sig-name descname"><span class="pre">resolve_workers</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">num_workers</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">int</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">int</span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/block_writer.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.block_writer.resolve_workers" title="Link to this definition"></a></dt>
+<dd><p>Threads to use: <code class="docutils literal notranslate"><span class="pre">num_workers</span></code>, or half of the cores, at most 8 (as <code class="docutils literal notranslate"><span class="pre">ZarrWriteConfig</span></code>).</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.block_writer.task_block">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.block_writer.</span></span><span class="sig-name descname"><span class="pre">task_block</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">target</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">zarr.Array</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">axes</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Sequence</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">cfg</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Any</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">tuple</span><span class="p"><span class="pre">[</span></span><span class="pre">int</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="p"><span class="pre">...</span></span><span class="p"><span class="pre">]</span></span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/block_writer.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.block_writer.task_block" title="Link to this definition"></a></dt>
+<dd><p>The shape of the task blocks of <code class="docutils literal notranslate"><span class="pre">target</span></code> (see the module docstring): its shard, or, without
+shards, its chunks grouped up to the shard target of <code class="docutils literal notranslate"><span class="pre">cfg</span></code> (a
+<a class="reference internal" href="../ngff/index.html#zarrsmith.utils.ngff.ZarrWriteConfig" title="zarrsmith.utils.ngff.ZarrWriteConfig"><code class="xref py py-class docutils literal notranslate"><span class="pre">ZarrWriteConfig</span></code></a>, default settings when <code class="docutils literal notranslate"><span class="pre">None</span></code>).</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.block_writer.write_task_block">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.block_writer.</span></span><span class="sig-name descname"><span class="pre">write_task_block</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">target</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">zarr.Array</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">region</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">tuple</span><span class="p"><span class="pre">[</span></span><span class="pre">slice</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="p"><span class="pre">...</span></span><span class="p"><span class="pre">]</span></span></span></em>, <em class="sig-param"><span class="n"><span class="pre">data</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">numpy.ndarray</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">None</span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/block_writer.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.block_writer.write_task_block" title="Link to this definition"></a></dt>
+<dd><p>Write <code class="docutils literal notranslate"><span class="pre">data</span></code>, the values of <code class="docutils literal notranslate"><span class="pre">region</span></code> of <code class="docutils literal notranslate"><span class="pre">target</span></code>, in one go. <code class="docutils literal notranslate"><span class="pre">region</span></code> is one task
+block, or the part of one that a region off the grid holds; either way, the write blocks
+(files) it touches are written by no other task. Every write of the engine goes through here.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.block_writer.full_region">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.block_writer.</span></span><span class="sig-name descname"><span class="pre">full_region</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">shape</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Sequence</span><span class="p"><span class="pre">[</span></span><span class="pre">int</span><span class="p"><span class="pre">]</span></span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">tuple</span><span class="p"><span class="pre">[</span></span><span class="pre">slice</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="p"><span class="pre">...</span></span><span class="p"><span class="pre">]</span></span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/block_writer.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.block_writer.full_region" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.block_writer.region_pixels">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.block_writer.</span></span><span class="sig-name descname"><span class="pre">region_pixels</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">region</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Sequence</span><span class="p"><span class="pre">[</span></span><span class="pre">slice</span><span class="p"><span class="pre">]</span></span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">int</span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/block_writer.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.block_writer.region_pixels" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.block_writer.count_blocks">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.block_writer.</span></span><span class="sig-name descname"><span class="pre">count_blocks</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">region</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Sequence</span><span class="p"><span class="pre">[</span></span><span class="pre">slice</span><span class="p"><span class="pre">]</span></span></span></em>, <em class="sig-param"><span class="n"><span class="pre">block</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Sequence</span><span class="p"><span class="pre">[</span></span><span class="pre">int</span><span class="p"><span class="pre">]</span></span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">int</span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/block_writer.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.block_writer.count_blocks" title="Link to this definition"></a></dt>
+<dd><p>Number of blocks of the grid <code class="docutils literal notranslate"><span class="pre">block</span></code> (which starts at 0) that <code class="docutils literal notranslate"><span class="pre">region</span></code> touches.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.block_writer.blocks_of">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.block_writer.</span></span><span class="sig-name descname"><span class="pre">blocks_of</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">region</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Sequence</span><span class="p"><span class="pre">[</span></span><span class="pre">slice</span><span class="p"><span class="pre">]</span></span></span></em>, <em class="sig-param"><span class="n"><span class="pre">block</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Sequence</span><span class="p"><span class="pre">[</span></span><span class="pre">int</span><span class="p"><span class="pre">]</span></span></span></em><span class="sig-paren">)</span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/block_writer.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.block_writer.blocks_of" title="Link to this definition"></a></dt>
+<dd><p>The part of <code class="docutils literal notranslate"><span class="pre">region</span></code> in each block of the grid <code class="docutils literal notranslate"><span class="pre">block</span></code> it touches, in C order.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.block_writer._grid_chunks">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.block_writer.</span></span><span class="sig-name descname"><span class="pre">_grid_chunks</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">region</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Sequence</span><span class="p"><span class="pre">[</span></span><span class="pre">slice</span><span class="p"><span class="pre">]</span></span></span></em>, <em class="sig-param"><span class="n"><span class="pre">block</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Sequence</span><span class="p"><span class="pre">[</span></span><span class="pre">int</span><span class="p"><span class="pre">]</span></span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">tuple</span><span class="p"><span class="pre">[</span></span><span class="pre">tuple</span><span class="p"><span class="pre">[</span></span><span class="pre">int</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="p"><span class="pre">...</span></span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="p"><span class="pre">...</span></span><span class="p"><span class="pre">]</span></span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/block_writer.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.block_writer._grid_chunks" title="Link to this definition"></a></dt>
+<dd><p>Dask chunks of <code class="docutils literal notranslate"><span class="pre">region</span></code> that follow the grid <code class="docutils literal notranslate"><span class="pre">block</span></code>: each is the part of one block.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.block_writer.halve">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.block_writer.</span></span><span class="sig-name descname"><span class="pre">halve</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">region</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">tuple</span><span class="p"><span class="pre">[</span></span><span class="pre">slice</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="p"><span class="pre">...</span></span><span class="p"><span class="pre">]</span></span></span></em>, <em class="sig-param"><span class="n"><span class="pre">block</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Sequence</span><span class="p"><span class="pre">[</span></span><span class="pre">int</span><span class="p"><span class="pre">]</span></span></span></em><span class="sig-paren">)</span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/block_writer.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.block_writer.halve" title="Link to this definition"></a></dt>
+<dd><p>Split <code class="docutils literal notranslate"><span class="pre">region</span></code> in two on a line of the grid <code class="docutils literal notranslate"><span class="pre">block</span></code>, along its outermost axis that
+crosses one, or <code class="docutils literal notranslate"><span class="pre">None</span></code> if it lies in a single block. Cutting the outer axes first keeps a
+slab whole in the inner ones (planes of z-slabs), so few source chunks straddle two slabs.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.block_writer._local">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.block_writer.</span></span><span class="sig-name descname"><span class="pre">_local</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">region</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Sequence</span><span class="p"><span class="pre">[</span></span><span class="pre">slice</span><span class="p"><span class="pre">]</span></span></span></em>, <em class="sig-param"><span class="n"><span class="pre">within</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Sequence</span><span class="p"><span class="pre">[</span></span><span class="pre">slice</span><span class="p"><span class="pre">]</span></span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">tuple</span><span class="p"><span class="pre">[</span></span><span class="pre">slice</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="p"><span class="pre">...</span></span><span class="p"><span class="pre">]</span></span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/block_writer.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.block_writer._local" title="Link to this definition"></a></dt>
+<dd><p><code class="docutils literal notranslate"><span class="pre">region</span></code> in the coordinates of <code class="docutils literal notranslate"><span class="pre">within</span></code> (which holds it).</p>
+</dd></dl>
+
+<dl class="py class">
+<dt class="sig sig-object py" id="zarrsmith.utils.block_writer.PeakMemory">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.block_writer.</span></span><span class="sig-name descname"><span class="pre">PeakMemory</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">interval</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">float</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">0.05</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">children</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">bool</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/block_writer.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.block_writer.PeakMemory" title="Link to this definition"></a></dt>
+<dd><p>Highest resident memory of this process (and of its worker processes, with <code class="docutils literal notranslate"><span class="pre">children</span></code>)
+while the <code class="docutils literal notranslate"><span class="pre">with</span></code> block runs, sampled by a thread; <a class="reference internal" href="#zarrsmith.utils.block_writer.PeakMemory.used" title="zarrsmith.utils.block_writer.PeakMemory.used"><code class="xref py py-attr docutils literal notranslate"><span class="pre">used</span></code></a> is the growth over the start
+(<code class="docutils literal notranslate"><span class="pre">None</span></code> without psutil).</p>
+<dl class="py method">
+<dt class="sig sig-object py" id="zarrsmith.utils.block_writer.PeakMemory._rss">
+<span class="sig-name descname"><span class="pre">_rss</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">int</span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/block_writer.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.block_writer.PeakMemory._rss" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="zarrsmith.utils.block_writer.PeakMemory.__enter__">
+<span class="sig-name descname"><span class="pre">__enter__</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/block_writer.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.block_writer.PeakMemory.__enter__" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="zarrsmith.utils.block_writer.PeakMemory.__exit__">
+<span class="sig-name descname"><span class="pre">__exit__</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="o"><span class="pre">*</span></span><span class="n"><span class="pre">exc</span></span></em><span class="sig-paren">)</span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/block_writer.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.block_writer.PeakMemory.__exit__" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py property">
+<dt class="sig sig-object py" id="zarrsmith.utils.block_writer.PeakMemory.used">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">used</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">int</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/block_writer.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.block_writer.PeakMemory.used" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="zarrsmith.utils.block_writer.PeakMemory.current">
+<span class="sig-name descname"><span class="pre">current</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">int</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/block_writer.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.block_writer.PeakMemory.current" title="Link to this definition"></a></dt>
+<dd><p>Memory held now over the start (<code class="docutils literal notranslate"><span class="pre">None</span></code> without psutil): with the free memory read at
+the same moment, it gives what the work may hold in all, whatever its tasks hold yet.</p>
+</dd></dl>
+
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.block_writer._log_interval">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.block_writer.</span></span><span class="sig-name descname"><span class="pre">_log_interval</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">bar_class</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">float</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/block_writer.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.block_writer._log_interval" title="Link to this definition"></a></dt>
+<dd><p><a class="reference internal" href="#zarrsmith.utils.block_writer.LOG_PROGRESS_INTERVAL" title="zarrsmith.utils.block_writer.LOG_PROGRESS_INTERVAL"><code class="xref py py-data docutils literal notranslate"><span class="pre">LOG_PROGRESS_INTERVAL</span></code></a> when the bar goes to a log file, <code class="docutils literal notranslate"><span class="pre">None</span></code> (tqdm’s default)
+in a terminal or a notebook (whose widget does not write lines).</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.block_writer.new_bar">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.block_writer.</span></span><span class="sig-name descname"><span class="pre">new_bar</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">total</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">float</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">desc</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">unit</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/block_writer.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.block_writer.new_bar" title="Link to this definition"></a></dt>
+<dd><p>A tqdm bar (terminal or notebook), or <code class="docutils literal notranslate"><span class="pre">None</span></code> without tqdm. Without <code class="docutils literal notranslate"><span class="pre">unit</span></code> it shows the
+share done, not a count (slabs advance it by fractions). In a log file it writes a line at most
+every <a class="reference internal" href="#zarrsmith.utils.block_writer.LOG_PROGRESS_INTERVAL" title="zarrsmith.utils.block_writer.LOG_PROGRESS_INTERVAL"><code class="xref py py-data docutils literal notranslate"><span class="pre">LOG_PROGRESS_INTERVAL</span></code></a> seconds.</p>
+</dd></dl>
+
+<dl class="py class">
+<dt class="sig sig-object py" id="zarrsmith.utils.block_writer._SlabProgress">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.block_writer.</span></span><span class="sig-name descname"><span class="pre">_SlabProgress</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">bar</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">share</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">float</span></span></em><span class="sig-paren">)</span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/block_writer.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.block_writer._SlabProgress" title="Link to this definition"></a></dt>
+<dd><p>Moves <code class="docutils literal notranslate"><span class="pre">bar</span></code> by <code class="docutils literal notranslate"><span class="pre">share</span></code> over the tasks of the dask computations run inside the <code class="docutils literal notranslate"><span class="pre">with</span></code>
+block, or by hand with <a class="reference internal" href="#zarrsmith.utils.block_writer._SlabProgress.advance" title="zarrsmith.utils.block_writer._SlabProgress.advance"><code class="xref py py-meth docutils literal notranslate"><span class="pre">advance()</span></code></a> (nothing without a bar).</p>
+<dl class="py attribute">
+<dt class="sig sig-object py" id="zarrsmith.utils.block_writer._SlabProgress._callback">
+<span class="sig-name descname"><span class="pre">_callback</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/block_writer.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.block_writer._SlabProgress._callback" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="zarrsmith.utils.block_writer._SlabProgress.advance">
+<span class="sig-name descname"><span class="pre">advance</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">amount</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">float</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">None</span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/block_writer.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.block_writer._SlabProgress.advance" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="zarrsmith.utils.block_writer._SlabProgress.__enter__">
+<span class="sig-name descname"><span class="pre">__enter__</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/block_writer.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.block_writer._SlabProgress.__enter__" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="zarrsmith.utils.block_writer._SlabProgress.__exit__">
+<span class="sig-name descname"><span class="pre">__exit__</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="o"><span class="pre">*</span></span><span class="n"><span class="pre">exc</span></span></em><span class="sig-paren">)</span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/block_writer.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.block_writer._SlabProgress.__exit__" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="zarrsmith.utils.block_writer._SlabProgress.undo">
+<span class="sig-name descname"><span class="pre">undo</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">None</span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/block_writer.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.block_writer._SlabProgress.undo" title="Link to this definition"></a></dt>
+<dd><p>Take back what was shown, for a slab computed again in halves.</p>
+</dd></dl>
+
+</dd></dl>
+
+<dl class="py class">
+<dt class="sig sig-object py" id="zarrsmith.utils.block_writer._BlockTarget">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.block_writer.</span></span><span class="sig-name descname"><span class="pre">_BlockTarget</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">target</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">zarr.Array</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">region</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">tuple</span><span class="p"><span class="pre">[</span></span><span class="pre">slice</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="p"><span class="pre">...</span></span><span class="p"><span class="pre">]</span></span></span></em><span class="sig-paren">)</span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/block_writer.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.block_writer._BlockTarget" title="Link to this definition"></a></dt>
+<dd><p>Where dask stores a slab: each computed task block goes to <a class="reference internal" href="#zarrsmith.utils.block_writer.write_task_block" title="zarrsmith.utils.block_writer.write_task_block"><code class="xref py py-func docutils literal notranslate"><span class="pre">write_task_block()</span></code></a>, at its place in
+<code class="docutils literal notranslate"><span class="pre">target</span></code> (the slab is <code class="docutils literal notranslate"><span class="pre">region</span></code> of it).</p>
+<dl class="py attribute">
+<dt class="sig sig-object py" id="zarrsmith.utils.block_writer._BlockTarget.target">
+<span class="sig-name descname"><span class="pre">target</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/block_writer.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.block_writer._BlockTarget.target" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="zarrsmith.utils.block_writer._BlockTarget.offset">
+<span class="sig-name descname"><span class="pre">offset</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/block_writer.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.block_writer._BlockTarget.offset" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="zarrsmith.utils.block_writer._BlockTarget.shape">
+<span class="sig-name descname"><span class="pre">shape</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/block_writer.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.block_writer._BlockTarget.shape" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="zarrsmith.utils.block_writer._BlockTarget.dtype">
+<span class="sig-name descname"><span class="pre">dtype</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/block_writer.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.block_writer._BlockTarget.dtype" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="zarrsmith.utils.block_writer._BlockTarget.ndim">
+<span class="sig-name descname"><span class="pre">ndim</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/block_writer.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.block_writer._BlockTarget.ndim" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="zarrsmith.utils.block_writer._BlockTarget.__setitem__">
+<span class="sig-name descname"><span class="pre">__setitem__</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">index</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">value</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">None</span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/block_writer.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.block_writer._BlockTarget.__setitem__" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.block_writer.write_slabs">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.block_writer.</span></span><span class="sig-name descname"><span class="pre">write_slabs</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">target</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">zarr.Array</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">source</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">region</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Sequence</span><span class="p"><span class="pre">[</span></span><span class="pre">slice</span><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">block</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Sequence</span><span class="p"><span class="pre">[</span></span><span class="pre">int</span><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">num_workers</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">int</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">progress</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">bool</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">desc</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">bar</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">pixel_bytes</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">float</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">None</span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/block_writer.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.block_writer.write_slabs" title="Link to this definition"></a></dt>
+<dd><p>Write <code class="docutils literal notranslate"><span class="pre">source</span></code> into <code class="docutils literal notranslate"><span class="pre">region</span></code> of <code class="docutils literal notranslate"><span class="pre">target</span></code> (default: all of it), slab by slab, each slab
+as large as the free memory allows.</p>
+<p><code class="docutils literal notranslate"><span class="pre">source</span></code> is a dask or NumPy array of the region’s shape, or a function returning the data of
+a part of the region (given in the coordinates of <code class="docutils literal notranslate"><span class="pre">target</span></code>; a dask or NumPy array of that
+part’s shape). <code class="docutils literal notranslate"><span class="pre">block</span></code> is the shape of the task blocks (default <a class="reference internal" href="#zarrsmith.utils.block_writer.task_block" title="zarrsmith.utils.block_writer.task_block"><code class="xref py py-func docutils literal notranslate"><span class="pre">task_block()</span></code></a>; see the
+module docstring). <code class="docutils literal notranslate"><span class="pre">pixel_bytes</span></code> is the memory a pixel holds while it is computed (per pixel
+of the source chunks a dask source reads, per output pixel for a function), when the caller
+knows it better than the default estimate (the source chunk and the pieces cut from it).
+<code class="docutils literal notranslate"><span class="pre">bar</span></code> is a progress bar to advance by one per task block (<code class="docutils literal notranslate"><span class="pre">progress</span></code> and <code class="docutils literal notranslate"><span class="pre">desc</span></code> make one
+otherwise).</p>
+<p>A slab is a box of whole task blocks (cut at the region’s border), written in one dask pass on
+all threads: its source is rechunked to the task blocks, so each dask task assembles one task
+block and writes it. Inside a slab every source chunk is read once and shared by the task
+blocks it feeds; only the chunks crossing a slab border are read again. A region that fits in
+memory is one slab.</p>
+<p>The slab size follows the memory, not the image. One dask pass reads source chunks ahead of the
+task blocks they feed and, when they do not line up with them, holds them until every such task
+block is written: over a whole level of a few TB that outgrows the RAM of a large server. So
+before each slab the free memory is read again (<a class="reference internal" href="#zarrsmith.utils.block_writer.memory_budget" title="zarrsmith.utils.block_writer.memory_budget"><code class="xref py py-func docutils literal notranslate"><span class="pre">memory_budget()</span></code></a>), and a slab whose
+estimated peak (the source it reads, and the task blocks being assembled and encoded) exceeds
+the budget is halved, outer axes first, down to one task block. The first slab gets half of the
+budget, and the peak it measures corrects the estimate for the next ones. A slab that still
+raises <code class="docutils literal notranslate"><span class="pre">MemoryError</span></code> is halved and written again. A NumPy source is already in memory: only
+the task blocks being encoded count. A slab is also halved while it holds more than
+<a class="reference internal" href="#zarrsmith.utils.block_writer.MAX_SLAB_BLOCKS" title="zarrsmith.utils.block_writer.MAX_SLAB_BLOCKS"><code class="xref py py-data docutils literal notranslate"><span class="pre">MAX_SLAB_BLOCKS</span></code></a> task blocks or reads more than <a class="reference internal" href="#zarrsmith.utils.block_writer.MAX_SLAB_CHUNKS" title="zarrsmith.utils.block_writer.MAX_SLAB_CHUNKS"><code class="xref py py-data docutils literal notranslate"><span class="pre">MAX_SLAB_CHUNKS</span></code></a> source chunks,
+so its dask graph stays small with much memory.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.block_writer._write_slabs">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.block_writer.</span></span><span class="sig-name descname"><span class="pre">_write_slabs</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">target</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">source</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">region</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">block</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">workers</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">bar</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">pixel_bytes</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">None</span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/block_writer.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.block_writer._write_slabs" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.block_writer._write_cells">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.block_writer.</span></span><span class="sig-name descname"><span class="pre">_write_cells</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">target</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">data</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">numpy.ndarray</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">slab</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">block</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">threads</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">int</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">progress</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="#zarrsmith.utils.block_writer._SlabProgress" title="zarrsmith.utils.block_writer._SlabProgress"><span class="pre">_SlabProgress</span></a></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">None</span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/block_writer.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.block_writer._write_cells" title="Link to this definition"></a></dt>
+<dd><p>Write <code class="docutils literal notranslate"><span class="pre">data</span></code> (the values of <code class="docutils literal notranslate"><span class="pre">slab</span></code>) one task block at a time, on <code class="docutils literal notranslate"><span class="pre">threads</span></code> threads.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.block_writer.run_tasks">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.block_writer.</span></span><span class="sig-name descname"><span class="pre">run_tasks</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">tasks</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Iterable</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">fn</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Callable</span><span class="p"><span class="pre">[</span></span><span class="p"><span class="pre">[</span></span><span class="pre">Any</span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">Any</span><span class="p"><span class="pre">]</span></span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">task_bytes</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">float</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">num_workers</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">int</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">workers</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">int</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">executor</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">'thread'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">mp_context</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">progress</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">bool</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">desc</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">unit</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">'block'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">total</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">int</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">on_result</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Callable</span><span class="p"><span class="pre">[</span></span><span class="p"><span class="pre">[</span></span><span class="pre">Any</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">Any</span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">None</span><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">None</span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/block_writer.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.block_writer.run_tasks" title="Link to this definition"></a></dt>
+<dd><p>Run <code class="docutils literal notranslate"><span class="pre">fn(task)</span></code> for every task of <code class="docutils literal notranslate"><span class="pre">tasks</span></code> in parallel; each computes and writes its own
+whole write blocks (shards, or chunks without shards), so no two tasks write one file. <code class="docutils literal notranslate"><span class="pre">on_result(task,</span> <span class="pre">result)</span></code> receives what a task returned, as tasks finish.</p>
+<p><code class="docutils literal notranslate"><span class="pre">executor</span></code> is <code class="docutils literal notranslate"><span class="pre">&quot;thread&quot;</span></code> or <code class="docutils literal notranslate"><span class="pre">&quot;process&quot;</span></code> (<code class="docutils literal notranslate"><span class="pre">fn</span></code> and the tasks must then pickle; with
+<code class="docutils literal notranslate"><span class="pre">mp_context</span></code>). At most <code class="docutils literal notranslate"><span class="pre">workers</span></code> (default <a class="reference internal" href="#zarrsmith.utils.block_writer.resolve_workers" title="zarrsmith.utils.block_writer.resolve_workers"><code class="xref py py-func docutils literal notranslate"><span class="pre">resolve_workers()</span></code></a> of <code class="docutils literal notranslate"><span class="pre">num_workers</span></code>) run at
+once, and no more than fit in the memory budget at <code class="docutils literal notranslate"><span class="pre">task_bytes</span></code> each. The budget is the share
+of the free memory (<a class="reference internal" href="#zarrsmith.utils.block_writer.memory_budget" title="zarrsmith.utils.block_writer.memory_budget"><code class="xref py py-func docutils literal notranslate"><span class="pre">memory_budget()</span></code></a>) plus the same share of what the tasks hold already
+(see <a class="reference internal" href="#zarrsmith.utils.block_writer._memory_for_tasks" title="zarrsmith.utils.block_writer._memory_for_tasks"><code class="xref py py-func docutils literal notranslate"><span class="pre">_memory_for_tasks()</span></code></a>), read again every <a class="reference internal" href="#zarrsmith.utils.block_writer.MEMORY_CHECK_INTERVAL" title="zarrsmith.utils.block_writer.MEMORY_CHECK_INTERVAL"><code class="xref py py-data docutils literal notranslate"><span class="pre">MEMORY_CHECK_INTERVAL</span></code></a> seconds. The
+estimate <code class="docutils literal notranslate"><span class="pre">task_bytes</span></code> is corrected by the peak memory measured (of the worker processes too,
+which are started before the measure, so their own start-up memory is not counted). A task that
+raises <code class="docutils literal notranslate"><span class="pre">MemoryError</span></code> is run again later with half as many tasks at once; it raises if it fails
+while it runs alone.</p>
+</dd></dl>
+
+<dl class="py exception">
+<dt class="sig sig-object py" id="zarrsmith.utils.block_writer.WorkersUnavailable">
+<span class="property"><span class="k"><span class="pre">exception</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.block_writer.</span></span><span class="sig-name descname"><span class="pre">WorkersUnavailable</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/block_writer.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.block_writer.WorkersUnavailable" title="Link to this definition"></a></dt>
+<dd><p>Bases: <code class="xref py py-obj docutils literal notranslate"><span class="pre">RuntimeError</span></code></p>
+<p>Worker processes could not be started (e.g. from some GUI launchers): the work can run on
+threads instead, since nothing was written yet.</p>
+</dd></dl>
+
+<dl class="py exception">
+<dt class="sig sig-object py" id="zarrsmith.utils.block_writer.WorkerProcessDied">
+<span class="property"><span class="k"><span class="pre">exception</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.block_writer.</span></span><span class="sig-name descname"><span class="pre">WorkerProcessDied</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/block_writer.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.block_writer.WorkerProcessDied" title="Link to this definition"></a></dt>
+<dd><p>Bases: <code class="xref py py-obj docutils literal notranslate"><span class="pre">RuntimeError</span></code></p>
+<p>A worker process ended while it ran a task, most often killed for using more memory than
+the job may (the kernel or Slurm kills it; no <code class="docutils literal notranslate"><span class="pre">MemoryError</span></code> is raised). Retrying on threads
+would not help, so the run stops: run it again with fewer workers, smaller shards or more
+memory (a pipeline retries the task).</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.block_writer._warm_up">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.block_writer.</span></span><span class="sig-name descname"><span class="pre">_warm_up</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">None</span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/block_writer.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.block_writer._warm_up" title="Link to this definition"></a></dt>
+<dd><p>A task that does nothing, to start a worker process (see <a class="reference internal" href="#zarrsmith.utils.block_writer._start_workers" title="zarrsmith.utils.block_writer._start_workers"><code class="xref py py-func docutils literal notranslate"><span class="pre">_start_workers()</span></code></a>).</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.block_writer._start_workers">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.block_writer.</span></span><span class="sig-name descname"><span class="pre">_start_workers</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">pool</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">concurrent.futures.ProcessPoolExecutor</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">workers</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">int</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">None</span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/block_writer.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.block_writer._start_workers" title="Link to this definition"></a></dt>
+<dd><p>Start the <code class="docutils literal notranslate"><span class="pre">workers</span></code> processes of <code class="docutils literal notranslate"><span class="pre">pool</span></code> before the memory is measured, so the memory a
+worker holds once started (the interpreter and its imports, 100-250 MB) is not counted as
+memory its tasks use. A pool not yet started spawns one process per task submitted.
+<a class="reference internal" href="#zarrsmith.utils.block_writer.WorkersUnavailable" title="zarrsmith.utils.block_writer.WorkersUnavailable"><code class="xref py py-class docutils literal notranslate"><span class="pre">WorkersUnavailable</span></code></a> if they cannot be started.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.block_writer._memory_for_tasks">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.block_writer.</span></span><span class="sig-name descname"><span class="pre">_memory_for_tasks</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">peak</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="#zarrsmith.utils.block_writer.PeakMemory" title="zarrsmith.utils.block_writer.PeakMemory"><span class="pre">PeakMemory</span></a></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">float</span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/block_writer.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.block_writer._memory_for_tasks" title="Link to this definition"></a></dt>
+<dd><p>Bytes the tasks of <a class="reference internal" href="#zarrsmith.utils.block_writer.run_tasks" title="zarrsmith.utils.block_writer.run_tasks"><code class="xref py py-func docutils literal notranslate"><span class="pre">run_tasks()</span></code></a> may hold in all: the budget of the free memory, plus
+the same share of what they hold already. The free memory excludes what the running tasks
+hold, so the budget alone would count it twice. Both are read now, so a task that has not
+allocated its memory yet is still in the free memory, and counted once.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.block_writer._run_parallel">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.block_writer.</span></span><span class="sig-name descname"><span class="pre">_run_parallel</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">tasks</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">fn</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">task_bytes</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">float</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">workers</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">int</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">executor</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">mp_context</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">bar</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">on_result</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">None</span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/block_writer.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.block_writer._run_parallel" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+</section>
+</section>
+
+
+           </div>
+          </div>
+          <footer><div class="rst-footer-buttons" role="navigation" aria-label="Footer">
+        <a href="../axes/index.html" class="btn btn-neutral float-left" title="zarrsmith.utils.axes" accesskey="p" rel="prev"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> Previous</a>
+        <a href="../chromatic_shift/index.html" class="btn btn-neutral float-right" title="zarrsmith.utils.chromatic_shift" accesskey="n" rel="next">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
+    </div>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Copyright 2023, European Molecular Biology Laboratory (EMBL).</p>
+  </div>
+
+  Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    provided by <a href="https://readthedocs.org">Read the Docs</a>.
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>

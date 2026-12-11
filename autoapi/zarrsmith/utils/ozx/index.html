@@ -1,0 +1,401 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" data-content_root="../../../../">
+<head>
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>zarrsmith.utils.ozx &mdash; ZarrSmith 0.7.2.dev18+gc1f43c1da documentation</title>
+      <link rel="stylesheet" type="text/css" href="../../../../_static/pygments.css?v=b86133f3" />
+      <link rel="stylesheet" type="text/css" href="../../../../_static/css/theme.css?v=9edc463e" />
+      <link rel="stylesheet" type="text/css" href="../../../../_static/graphviz.css?v=4ae1632d" />
+
+  
+      <script src="../../../../_static/jquery.js?v=5d32c60e"></script>
+      <script src="../../../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="../../../../_static/documentation_options.js?v=d993b84a"></script>
+      <script src="../../../../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="../../../../_static/js/theme.js"></script>
+    <link rel="index" title="Index" href="../../../../genindex.html" />
+    <link rel="search" title="Search" href="../../../../search.html" />
+    <link rel="next" title="zarrsmith.utils.populate_pyramid" href="../populate_pyramid/index.html" />
+    <link rel="prev" title="zarrsmith.utils.output_path" href="../output_path/index.html" /> 
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="../../../../index.html" class="icon icon-home">
+            ZarrSmith
+              <img src="../../../../_static/zarrsmith-icon.svg" class="logo" alt="Logo"/>
+          </a>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../../../../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <p class="caption" role="heading"><span class="caption-text">Getting started</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../../installation.html">Installation and versioning</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../readers.html">Readers and conventions</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Working with data</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../../python-api.html">Python API</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../mosaic.html">Mosaics: raw tiles and fusion</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../chromatic-shift.html">Chromatic shift correction</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../advanced.html">Advanced writing options</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Interfaces</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../../cli.html">Command line</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../napari-plugin.html">Napari plugin</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Reference</span></p>
+<ul class="current">
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_reference.html">API reference</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../contributing.html">Contributing and extending ZarrSmith</a></li>
+<li class="toctree-l1 current"><a class="reference internal" href="../../../index.html">API Reference</a><ul class="current">
+<li class="toctree-l2 current"><a class="reference internal" href="../../index.html">zarrsmith</a><ul class="current">
+<li class="toctree-l3 current"><a class="reference internal" href="../../index.html#submodules">Submodules</a><ul class="current">
+<li class="toctree-l4"><a class="reference internal" href="../../_version/index.html">zarrsmith._version</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../cli/index.html">zarrsmith.cli</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../microscope_manager/index.html">zarrsmith.microscope_manager</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../mosaic_manager/index.html">zarrsmith.mosaic_manager</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../napari/index.html">zarrsmith.napari</a></li>
+<li class="toctree-l4 current"><a class="reference internal" href="../index.html">zarrsmith.utils</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../index.html#attributes">Attributes</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../index.html#package-contents">Package Contents</a></li>
+</ul>
+</li>
+</ul>
+</li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../../../../index.html">ZarrSmith</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="../../../../index.html" class="icon icon-home" aria-label="Home"></a></li>
+          <li class="breadcrumb-item"><a href="../../../../api_reference.html">API reference</a></li>
+          <li class="breadcrumb-item"><a href="../../index.html">zarrsmith</a></li>
+          <li class="breadcrumb-item"><a href="../index.html">zarrsmith.utils</a></li>
+      <li class="breadcrumb-item active">zarrsmith.utils.ozx</li>
+      <li class="wy-breadcrumbs-aside">
+            <a href="../../../../_sources/autoapi/zarrsmith/utils/ozx/index.rst.txt" rel="nofollow"> View page source</a>
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+             
+  <section id="module-zarrsmith.utils.ozx">
+<span id="zarrsmith-utils-ozx"></span><h1>zarrsmith.utils.ozx<a class="headerlink" href="#module-zarrsmith.utils.ozx" title="Link to this heading"></a></h1>
+<p>Pack an OME-Zarr into one zip file, in two layouts:</p>
+<ul class="simple">
+<li><p><a class="reference internal" href="#zarrsmith.utils.ozx.write_ozx" title="zarrsmith.utils.ozx.write_ozx"><code class="xref py py-func docutils literal notranslate"><span class="pre">write_ozx()</span></code></a>, a zipped OME-Zarr (<code class="docutils literal notranslate"><span class="pre">.ozx</span></code>) following RFC-9 of OME-NGFF (“Zipped OME-Zarr”,
+<a class="reference external" href="https://ngff.openmicroscopy.org/rfc/9/index.html">https://ngff.openmicroscopy.org/rfc/9/index.html</a>; a proposal under review);</p></li>
+<li><p><a class="reference internal" href="#zarrsmith.utils.ozx.write_bia_zip" title="zarrsmith.utils.ozx.write_bia_zip"><code class="xref py py-func docutils literal notranslate"><span class="pre">write_bia_zip()</span></code></a>, the <code class="docutils literal notranslate"><span class="pre">.ome.zarr.zip</span></code> the BioImage Archive (EMBL-EBI) asks submitters for
+(<a class="reference external" href="https://www.ebi.ac.uk/bioimage-archive/help-zarr/">https://www.ebi.ac.uk/bioimage-archive/help-zarr/</a>).</p></li>
+</ul>
+<p>Both write the archive the same way:</p>
+<ul class="simple">
+<li><p>Entries are stored without zip compression: the chunks are already compressed by their codecs,
+and stored entries can be read in place, by byte range.</p></li>
+<li><p>ZIP64 is used for every entry and for the end of the archive, whatever the size. Python’s
+<code class="xref py py-mod docutils literal notranslate"><span class="pre">zipfile</span></code> adds ZIP64 only where it is needed, so the archive is written here.</p></li>
+<li><p>The metadata comes first: the root <code class="docutils literal notranslate"><span class="pre">zarr.json</span></code> (Zarr v2: <code class="docutils literal notranslate"><span class="pre">.zgroup</span></code>/<code class="docutils literal notranslate"><span class="pre">.zattrs</span></code>), then the
+metadata of every group and array breadth-first, then the chunks and shards; the central
+directory lists them in the same order.</p></li>
+<li><p>Files and folders whose name starts with <code class="docutils literal notranslate"><span class="pre">.</span></code> (e.g. <code class="docutils literal notranslate"><span class="pre">.DS_Store</span></code>) are left out, except the
+Zarr v2 metadata files.</p></li>
+<li><p>The archive is written next to the output and moved there once complete, so an interrupted run
+never leaves a partial zip. Outputs are local only.</p></li>
+</ul>
+<p>The layouts differ:</p>
+<ul class="simple">
+<li><p>RFC-9 (<code class="docutils literal notranslate"><span class="pre">.ozx</span></code>): the zip’s root is the OME-Zarr root (no enclosing folder); the store must be
+Zarr v3 (NGFF 0.5 or later); the archive comment is
+<code class="docutils literal notranslate"><span class="pre">{&quot;ome&quot;:</span> <span class="pre">{&quot;version&quot;:</span> <span class="pre">...,</span> <span class="pre">&quot;zipFile&quot;:</span> <span class="pre">{&quot;centralDirectory&quot;:</span> <span class="pre">{&quot;jsonFirst&quot;:</span> <span class="pre">true}}}}</span></code>; arrays
+without shards are warned about (RFC-9 recommends sharding, for fewer entries).</p></li>
+<li><p>BioImage Archive (<code class="docutils literal notranslate"><span class="pre">&lt;name&gt;.ome.zarr.zip</span></code>): the zip holds the <code class="docutils literal notranslate"><span class="pre">&lt;name&gt;.ome.zarr</span></code> folder, so
+unzipping it gives the folder back; Zarr v2 and v3 are both packed; no archive comment. The
+Archive does not accept files larger than 2 TB (refused before anything is written) and
+recommends zips below 100 GB (warned about).</p></li>
+</ul>
+<section id="attributes">
+<h2>Attributes<a class="headerlink" href="#attributes" title="Link to this heading"></a></h2>
+<table class="autosummary longtable docutils align-default">
+<tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.utils.ozx._COPY_BYTES" title="zarrsmith.utils.ozx._COPY_BYTES"><code class="xref py py-obj docutils literal notranslate"><span class="pre">_COPY_BYTES</span></code></a></p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#zarrsmith.utils.ozx._VERSION" title="zarrsmith.utils.ozx._VERSION"><code class="xref py py-obj docutils literal notranslate"><span class="pre">_VERSION</span></code></a></p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.utils.ozx._UTF8" title="zarrsmith.utils.ozx._UTF8"><code class="xref py py-obj docutils literal notranslate"><span class="pre">_UTF8</span></code></a></p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#zarrsmith.utils.ozx._MAX32" title="zarrsmith.utils.ozx._MAX32"><code class="xref py py-obj docutils literal notranslate"><span class="pre">_MAX32</span></code></a></p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.utils.ozx._MAX16" title="zarrsmith.utils.ozx._MAX16"><code class="xref py py-obj docutils literal notranslate"><span class="pre">_MAX16</span></code></a></p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#zarrsmith.utils.ozx._METADATA" title="zarrsmith.utils.ozx._METADATA"><code class="xref py py-obj docutils literal notranslate"><span class="pre">_METADATA</span></code></a></p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.utils.ozx.BIA_MAX_BYTES" title="zarrsmith.utils.ozx.BIA_MAX_BYTES"><code class="xref py py-obj docutils literal notranslate"><span class="pre">BIA_MAX_BYTES</span></code></a></p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#zarrsmith.utils.ozx.BIA_RECOMMENDED_BYTES" title="zarrsmith.utils.ozx.BIA_RECOMMENDED_BYTES"><code class="xref py py-obj docutils literal notranslate"><span class="pre">BIA_RECOMMENDED_BYTES</span></code></a></p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.utils.ozx.BIA_SUFFIX" title="zarrsmith.utils.ozx.BIA_SUFFIX"><code class="xref py py-obj docutils literal notranslate"><span class="pre">BIA_SUFFIX</span></code></a></p></td>
+<td><p></p></td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="functions">
+<h2>Functions<a class="headerlink" href="#functions" title="Link to this heading"></a></h2>
+<table class="autosummary longtable docutils align-default">
+<tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.utils.ozx._dos_time" title="zarrsmith.utils.ozx._dos_time"><code class="xref py py-obj docutils literal notranslate"><span class="pre">_dos_time</span></code></a>(mtime) → Tuple[int, int]</p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#zarrsmith.utils.ozx._is_metadata" title="zarrsmith.utils.ozx._is_metadata"><code class="xref py py-obj docutils literal notranslate"><span class="pre">_is_metadata</span></code></a>(name) → bool</p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.utils.ozx._store_files" title="zarrsmith.utils.ozx._store_files"><code class="xref py py-obj docutils literal notranslate"><span class="pre">_store_files</span></code></a>(root) → List[str]</p></td>
+<td><p>The files of the store under <code class="docutils literal notranslate"><span class="pre">root</span></code> as zip names (<code class="docutils literal notranslate"><span class="pre">/</span></code>-separated, relative to it): the</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#zarrsmith.utils.ozx._ome_version" title="zarrsmith.utils.ozx._ome_version"><code class="xref py py-obj docutils literal notranslate"><span class="pre">_ome_version</span></code></a>(root, *[, v2]) → str</p></td>
+<td><p>The NGFF version of the OME-Zarr at <code class="docutils literal notranslate"><span class="pre">root</span></code>; <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> for a store that is not one.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.utils.ozx._unsharded_arrays" title="zarrsmith.utils.ozx._unsharded_arrays"><code class="xref py py-obj docutils literal notranslate"><span class="pre">_unsharded_arrays</span></code></a>(root, names) → List[str]</p></td>
+<td><p>The Zarr v3 arrays of the store whose chunks are separate files (no sharding codec).</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#zarrsmith.utils.ozx._write_entry" title="zarrsmith.utils.ozx._write_entry"><code class="xref py py-obj docutils literal notranslate"><span class="pre">_write_entry</span></code></a>(out, path, name) → Tuple[int, int, int, int, int]</p></td>
+<td><p>Write one stored entry (local header with ZIP64 sizes, then the data of <code class="docutils literal notranslate"><span class="pre">path</span></code>); return</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.utils.ozx._central_directory" title="zarrsmith.utils.ozx._central_directory"><code class="xref py py-obj docutils literal notranslate"><span class="pre">_central_directory</span></code></a>(entries) → Iterator[bytes]</p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#zarrsmith.utils.ozx._check_paths" title="zarrsmith.utils.ozx._check_paths"><code class="xref py py-obj docutils literal notranslate"><span class="pre">_check_paths</span></code></a>(root, out, overwrite) → None</p></td>
+<td><p>Refuse an input that is not a local folder, and an output that is a folder, exists (without</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.utils.ozx._write_archive" title="zarrsmith.utils.ozx._write_archive"><code class="xref py py-obj docutils literal notranslate"><span class="pre">_write_archive</span></code></a>(root, out, names, *[, prefix, comment]) → None</p></td>
+<td><p>Write the files <code class="docutils literal notranslate"><span class="pre">names</span></code> of <code class="docutils literal notranslate"><span class="pre">root</span></code> to the zip <code class="docutils literal notranslate"><span class="pre">out</span></code>, as <code class="docutils literal notranslate"><span class="pre">prefix</span> <span class="pre">+</span> <span class="pre">name</span></code>.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#zarrsmith.utils.ozx._check_archive" title="zarrsmith.utils.ozx._check_archive"><code class="xref py py-obj docutils literal notranslate"><span class="pre">_check_archive</span></code></a>(out, names, *, verify) → None</p></td>
+<td><p>Read the archive back: its entries and sizes from the central directory; with <code class="docutils literal notranslate"><span class="pre">verify</span></code>,</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.utils.ozx.write_ozx" title="zarrsmith.utils.ozx.write_ozx"><code class="xref py py-obj docutils literal notranslate"><span class="pre">write_ozx</span></code></a>(zarr_path, ozx_path, *[, overwrite, verify]) → pathlib.Path</p></td>
+<td><p>Pack the local OME-Zarr <code class="docutils literal notranslate"><span class="pre">zarr_path</span></code> (Zarr v3, NGFF 0.5 or later) into the zipped OME-Zarr</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#zarrsmith.utils.ozx.default_bia_zip_path" title="zarrsmith.utils.ozx.default_bia_zip_path"><code class="xref py py-obj docutils literal notranslate"><span class="pre">default_bia_zip_path</span></code></a>(zarr_path) → pathlib.Path</p></td>
+<td><p>The BioImage Archive zip of <code class="docutils literal notranslate"><span class="pre">zarr_path</span></code>, next to it: <code class="docutils literal notranslate"><span class="pre">image.ome.zarr</span></code> -&gt; <code class="docutils literal notranslate"><span class="pre">image.ome.zarr.zip</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.utils.ozx.write_bia_zip" title="zarrsmith.utils.ozx.write_bia_zip"><code class="xref py py-obj docutils literal notranslate"><span class="pre">write_bia_zip</span></code></a>(zarr_path[, zip_path, overwrite, verify]) → pathlib.Path</p></td>
+<td><p>Pack the local OME-Zarr <code class="docutils literal notranslate"><span class="pre">zarr_path</span></code> (Zarr v2 or v3) into the <code class="docutils literal notranslate"><span class="pre">.ome.zarr.zip</span></code> the BioImage</p></td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="module-contents">
+<h2>Module Contents<a class="headerlink" href="#module-contents" title="Link to this heading"></a></h2>
+<dl class="py data">
+<dt class="sig sig-object py" id="zarrsmith.utils.ozx._COPY_BYTES">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.ozx.</span></span><span class="sig-name descname"><span class="pre">_COPY_BYTES</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">16777216</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/ozx.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.ozx._COPY_BYTES" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="zarrsmith.utils.ozx._VERSION">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.ozx.</span></span><span class="sig-name descname"><span class="pre">_VERSION</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">45</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/ozx.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.ozx._VERSION" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="zarrsmith.utils.ozx._UTF8">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.ozx.</span></span><span class="sig-name descname"><span class="pre">_UTF8</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">2048</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/ozx.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.ozx._UTF8" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="zarrsmith.utils.ozx._MAX32">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.ozx.</span></span><span class="sig-name descname"><span class="pre">_MAX32</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">4294967295</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/ozx.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.ozx._MAX32" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="zarrsmith.utils.ozx._MAX16">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.ozx.</span></span><span class="sig-name descname"><span class="pre">_MAX16</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">65535</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/ozx.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.ozx._MAX16" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="zarrsmith.utils.ozx._METADATA">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.ozx.</span></span><span class="sig-name descname"><span class="pre">_METADATA</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">('zarr.json',</span> <span class="pre">'.zgroup',</span> <span class="pre">'.zattrs',</span> <span class="pre">'.zarray',</span> <span class="pre">'.zmetadata')</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/ozx.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.ozx._METADATA" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="zarrsmith.utils.ozx.BIA_MAX_BYTES">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.ozx.</span></span><span class="sig-name descname"><span class="pre">BIA_MAX_BYTES</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">2000000000000</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/ozx.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.ozx.BIA_MAX_BYTES" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="zarrsmith.utils.ozx.BIA_RECOMMENDED_BYTES">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.ozx.</span></span><span class="sig-name descname"><span class="pre">BIA_RECOMMENDED_BYTES</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">100000000000</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/ozx.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.ozx.BIA_RECOMMENDED_BYTES" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="zarrsmith.utils.ozx.BIA_SUFFIX">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.ozx.</span></span><span class="sig-name descname"><span class="pre">BIA_SUFFIX</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'.ome.zarr.zip'</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/ozx.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.ozx.BIA_SUFFIX" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.ozx._dos_time">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.ozx.</span></span><span class="sig-name descname"><span class="pre">_dos_time</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">mtime</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">float</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">Tuple</span><span class="p"><span class="pre">[</span></span><span class="pre">int</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">int</span><span class="p"><span class="pre">]</span></span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/ozx.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.ozx._dos_time" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.ozx._is_metadata">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.ozx.</span></span><span class="sig-name descname"><span class="pre">_is_metadata</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">bool</span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/ozx.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.ozx._is_metadata" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.ozx._store_files">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.ozx.</span></span><span class="sig-name descname"><span class="pre">_store_files</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">root</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">pathlib.Path</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">List</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">]</span></span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/ozx.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.ozx._store_files" title="Link to this definition"></a></dt>
+<dd><p>The files of the store under <code class="docutils literal notranslate"><span class="pre">root</span></code> as zip names (<code class="docutils literal notranslate"><span class="pre">/</span></code>-separated, relative to it): the
+metadata first, breadth-first (the root’s first), then the other files in name order.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.ozx._ome_version">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.ozx.</span></span><span class="sig-name descname"><span class="pre">_ome_version</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">root</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">pathlib.Path</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">v2</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">bool</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">str</span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/ozx.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.ozx._ome_version" title="Link to this definition"></a></dt>
+<dd><p>The NGFF version of the OME-Zarr at <code class="docutils literal notranslate"><span class="pre">root</span></code>; <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> for a store that is not one.
+Zarr v2 stores (NGFF 0.4 and earlier) are accepted only with <code class="docutils literal notranslate"><span class="pre">v2</span></code>.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.ozx._unsharded_arrays">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.ozx.</span></span><span class="sig-name descname"><span class="pre">_unsharded_arrays</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">root</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">pathlib.Path</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">names</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">List</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">]</span></span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">List</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">]</span></span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/ozx.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.ozx._unsharded_arrays" title="Link to this definition"></a></dt>
+<dd><p>The Zarr v3 arrays of the store whose chunks are separate files (no sharding codec).</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.ozx._write_entry">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.ozx.</span></span><span class="sig-name descname"><span class="pre">_write_entry</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">out</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">path</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">pathlib.Path</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">name</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">Tuple</span><span class="p"><span class="pre">[</span></span><span class="pre">int</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">int</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">int</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">int</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">int</span><span class="p"><span class="pre">]</span></span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/ozx.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.ozx._write_entry" title="Link to this definition"></a></dt>
+<dd><p>Write one stored entry (local header with ZIP64 sizes, then the data of <code class="docutils literal notranslate"><span class="pre">path</span></code>); return
+<code class="docutils literal notranslate"><span class="pre">(offset,</span> <span class="pre">size,</span> <span class="pre">crc,</span> <span class="pre">dos</span> <span class="pre">time,</span> <span class="pre">dos</span> <span class="pre">date)</span></code>. The CRC is patched into the header afterwards,
+so every file is read once.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.ozx._central_directory">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.ozx.</span></span><span class="sig-name descname"><span class="pre">_central_directory</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">entries</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">Iterator</span><span class="p"><span class="pre">[</span></span><span class="pre">bytes</span><span class="p"><span class="pre">]</span></span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/ozx.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.ozx._central_directory" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.ozx._check_paths">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.ozx.</span></span><span class="sig-name descname"><span class="pre">_check_paths</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">root</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">pathlib.Path</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">out</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">pathlib.Path</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">overwrite</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">bool</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">None</span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/ozx.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.ozx._check_paths" title="Link to this definition"></a></dt>
+<dd><p>Refuse an input that is not a local folder, and an output that is a folder, exists (without
+<code class="docutils literal notranslate"><span class="pre">overwrite</span></code>), is remote or lies inside the input.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.ozx._write_archive">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.ozx.</span></span><span class="sig-name descname"><span class="pre">_write_archive</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">root</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">pathlib.Path</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">out</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">pathlib.Path</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">names</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">List</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">]</span></span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">prefix</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">comment</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">bytes</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">b''</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">None</span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/ozx.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.ozx._write_archive" title="Link to this definition"></a></dt>
+<dd><p>Write the files <code class="docutils literal notranslate"><span class="pre">names</span></code> of <code class="docutils literal notranslate"><span class="pre">root</span></code> to the zip <code class="docutils literal notranslate"><span class="pre">out</span></code>, as <code class="docutils literal notranslate"><span class="pre">prefix</span> <span class="pre">+</span> <span class="pre">name</span></code>.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.ozx._check_archive">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.ozx.</span></span><span class="sig-name descname"><span class="pre">_check_archive</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">out</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">pathlib.Path</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">names</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">List</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">]</span></span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">verify</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">bool</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">None</span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/ozx.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.ozx._check_archive" title="Link to this definition"></a></dt>
+<dd><p>Read the archive back: its entries and sizes from the central directory; with <code class="docutils literal notranslate"><span class="pre">verify</span></code>,
+also every byte against its CRC (reads the whole archive).</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.ozx.write_ozx">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.ozx.</span></span><span class="sig-name descname"><span class="pre">write_ozx</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">zarr_path</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">pathlib.Path</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">ozx_path</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">pathlib.Path</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">overwrite</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">bool</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">verify</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">bool</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">pathlib.Path</span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/ozx.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.ozx.write_ozx" title="Link to this definition"></a></dt>
+<dd><p>Pack the local OME-Zarr <code class="docutils literal notranslate"><span class="pre">zarr_path</span></code> (Zarr v3, NGFF 0.5 or later) into the zipped OME-Zarr
+<code class="docutils literal notranslate"><span class="pre">ozx_path</span></code> following RFC-9 (see the module description), and return its path.</p>
+<p><code class="docutils literal notranslate"><span class="pre">zarr_path</span></code> is left as it is. An existing <code class="docutils literal notranslate"><span class="pre">ozx_path</span></code> is refused unless <code class="docutils literal notranslate"><span class="pre">overwrite</span></code>. The
+archive’s entries are read back once written; <code class="docutils literal notranslate"><span class="pre">verify</span></code> also reads every byte against its CRC.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.ozx.default_bia_zip_path">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.ozx.</span></span><span class="sig-name descname"><span class="pre">default_bia_zip_path</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">zarr_path</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">pathlib.Path</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">pathlib.Path</span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/ozx.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.ozx.default_bia_zip_path" title="Link to this definition"></a></dt>
+<dd><p>The BioImage Archive zip of <code class="docutils literal notranslate"><span class="pre">zarr_path</span></code>, next to it: <code class="docutils literal notranslate"><span class="pre">image.ome.zarr</span></code> -&gt; <code class="docutils literal notranslate"><span class="pre">image.ome.zarr.zip</span></code>
+(<code class="docutils literal notranslate"><span class="pre">image.zarr</span></code> or <code class="docutils literal notranslate"><span class="pre">image</span></code> -&gt; <code class="docutils literal notranslate"><span class="pre">image.ome.zarr.zip</span></code>).</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.ozx.write_bia_zip">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.ozx.</span></span><span class="sig-name descname"><span class="pre">write_bia_zip</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">zarr_path</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">pathlib.Path</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">zip_path</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">pathlib.Path</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">overwrite</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">bool</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">verify</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">bool</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">pathlib.Path</span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/ozx.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.ozx.write_bia_zip" title="Link to this definition"></a></dt>
+<dd><p>Pack the local OME-Zarr <code class="docutils literal notranslate"><span class="pre">zarr_path</span></code> (Zarr v2 or v3) into the <code class="docutils literal notranslate"><span class="pre">.ome.zarr.zip</span></code> the BioImage
+Archive asks for, and return its path (default: <a class="reference internal" href="#zarrsmith.utils.ozx.default_bia_zip_path" title="zarrsmith.utils.ozx.default_bia_zip_path"><code class="xref py py-func docutils literal notranslate"><span class="pre">default_bia_zip_path()</span></code></a>).</p>
+<p>The zip holds one folder, the zip’s name without <code class="docutils literal notranslate"><span class="pre">.zip</span></code> (<code class="docutils literal notranslate"><span class="pre">image.ome.zarr.zip</span></code> holds
+<code class="docutils literal notranslate"><span class="pre">image.ome.zarr/</span></code>), so unzipping it gives the image folder back. The name must end with
+<code class="docutils literal notranslate"><span class="pre">.ome.zarr.zip</span></code> (lower case). An image larger than the Archive accepts (<a class="reference internal" href="#zarrsmith.utils.ozx.BIA_MAX_BYTES" title="zarrsmith.utils.ozx.BIA_MAX_BYTES"><code class="xref py py-data docutils literal notranslate"><span class="pre">BIA_MAX_BYTES</span></code></a>)
+is refused before anything is written; one above <a class="reference internal" href="#zarrsmith.utils.ozx.BIA_RECOMMENDED_BYTES" title="zarrsmith.utils.ozx.BIA_RECOMMENDED_BYTES"><code class="xref py py-data docutils literal notranslate"><span class="pre">BIA_RECOMMENDED_BYTES</span></code></a> is packed with
+a warning. The archive’s entries are read back once written; <code class="docutils literal notranslate"><span class="pre">verify</span></code> also reads every byte
+against its CRC, as the Archive advises checking a zip before uploading it.</p>
+</dd></dl>
+
+</section>
+</section>
+
+
+           </div>
+          </div>
+          <footer><div class="rst-footer-buttons" role="navigation" aria-label="Footer">
+        <a href="../output_path/index.html" class="btn btn-neutral float-left" title="zarrsmith.utils.output_path" accesskey="p" rel="prev"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> Previous</a>
+        <a href="../populate_pyramid/index.html" class="btn btn-neutral float-right" title="zarrsmith.utils.populate_pyramid" accesskey="n" rel="next">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
+    </div>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Copyright 2023, European Molecular Biology Laboratory (EMBL).</p>
+  </div>
+
+  Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    provided by <a href="https://readthedocs.org">Read the Docs</a>.
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>

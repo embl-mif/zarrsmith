@@ -1,0 +1,74 @@
+zarrsmith.napari._batch_csv
+===========================
+
+.. py:module:: zarrsmith.napari._batch_csv
+
+.. autoapi-nested-parse::
+
+   Batch CSV export shared by the napari widgets (no Qt dependency, so unit-testable).
+
+
+
+Functions
+---------
+
+.. autoapisummary::
+
+   zarrsmith.napari._batch_csv._csv_path
+   zarrsmith.napari._batch_csv.append_batch_csv
+   zarrsmith.napari._batch_csv.batch_rows
+   zarrsmith.napari._batch_csv.same_path
+   zarrsmith.napari._batch_csv.split_zarr_name
+   zarrsmith.napari._batch_csv.numbered_output
+   zarrsmith.napari._batch_csv.row_differences
+   zarrsmith.napari._batch_csv.output_reuse
+
+
+Module Contents
+---------------
+
+.. py:function:: _csv_path(csv_path) -> pathlib.Path
+
+.. py:function:: append_batch_csv(csv_path, row: Mapping[str, object], columns: Sequence[str]) -> pathlib.Path
+
+   Append ``row`` to the batch CSV at ``csv_path`` and return the path written.
+
+   The file gets a ``.csv`` suffix if it has none. ``columns`` come first, in that
+   order; columns that an existing file already has are kept after them. An
+   existing file that cannot be read raises instead of being overwritten.
+
+
+.. py:function:: batch_rows(csv_path) -> list[dict]
+
+   The rows of the batch CSV at ``csv_path`` (``.csv`` added as on append), ``[]`` if none.
+
+
+.. py:function:: same_path(a, b) -> bool
+
+   Whether two paths name the same file (case-insensitive on Windows).
+
+
+.. py:function:: split_zarr_name(path) -> tuple[pathlib.Path, str, str]
+
+   ``(parent, stem, suffix)`` of a store path, the suffix being ``.ome.zarr`` or ``.zarr``.
+
+
+.. py:function:: numbered_output(output, taken: Sequence = ()) -> pathlib.Path
+
+   ``<name>_1.zarr``, ``<name>_2.zarr``...: the first one not in ``taken`` and not on disk.
+
+
+.. py:function:: row_differences(old: Mapping, new: Mapping) -> list[str]
+
+   ``"num_levels 3 -> 5"`` for every field but the output that differs between two rows.
+
+
+.. py:function:: output_reuse(csv_path, row: Mapping) -> Optional[tuple[str, pathlib.Path]]
+
+   ``(why, new output)`` when a row of the batch CSV already writes to ``row["output"]``.
+
+   ``why`` names that row and the settings that differ from it; the new output is the
+   next free ``_1``, ``_2``... name, used neither by the CSV nor on disk. ``None`` when
+   no row uses the output (an output on disk is the overwrite check's business).
+
+

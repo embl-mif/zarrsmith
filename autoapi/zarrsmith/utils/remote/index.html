@@ -1,0 +1,358 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" data-content_root="../../../../">
+<head>
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>zarrsmith.utils.remote &mdash; ZarrSmith 0.7.2.dev18+gc1f43c1da documentation</title>
+      <link rel="stylesheet" type="text/css" href="../../../../_static/pygments.css?v=b86133f3" />
+      <link rel="stylesheet" type="text/css" href="../../../../_static/css/theme.css?v=9edc463e" />
+      <link rel="stylesheet" type="text/css" href="../../../../_static/graphviz.css?v=4ae1632d" />
+
+  
+      <script src="../../../../_static/jquery.js?v=5d32c60e"></script>
+      <script src="../../../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="../../../../_static/documentation_options.js?v=d993b84a"></script>
+      <script src="../../../../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="../../../../_static/js/theme.js"></script>
+    <link rel="index" title="Index" href="../../../../genindex.html" />
+    <link rel="search" title="Search" href="../../../../search.html" />
+    <link rel="next" title="zarrsmith.utils.resample" href="../resample/index.html" />
+    <link rel="prev" title="zarrsmith.utils.region" href="../region/index.html" /> 
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="../../../../index.html" class="icon icon-home">
+            ZarrSmith
+              <img src="../../../../_static/zarrsmith-icon.svg" class="logo" alt="Logo"/>
+          </a>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../../../../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <p class="caption" role="heading"><span class="caption-text">Getting started</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../../installation.html">Installation and versioning</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../readers.html">Readers and conventions</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Working with data</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../../python-api.html">Python API</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../mosaic.html">Mosaics: raw tiles and fusion</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../chromatic-shift.html">Chromatic shift correction</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../advanced.html">Advanced writing options</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Interfaces</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../../cli.html">Command line</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../napari-plugin.html">Napari plugin</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Reference</span></p>
+<ul class="current">
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_reference.html">API reference</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../contributing.html">Contributing and extending ZarrSmith</a></li>
+<li class="toctree-l1 current"><a class="reference internal" href="../../../index.html">API Reference</a><ul class="current">
+<li class="toctree-l2 current"><a class="reference internal" href="../../index.html">zarrsmith</a><ul class="current">
+<li class="toctree-l3 current"><a class="reference internal" href="../../index.html#submodules">Submodules</a><ul class="current">
+<li class="toctree-l4"><a class="reference internal" href="../../_version/index.html">zarrsmith._version</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../cli/index.html">zarrsmith.cli</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../microscope_manager/index.html">zarrsmith.microscope_manager</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../mosaic_manager/index.html">zarrsmith.mosaic_manager</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../napari/index.html">zarrsmith.napari</a></li>
+<li class="toctree-l4 current"><a class="reference internal" href="../index.html">zarrsmith.utils</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../index.html#attributes">Attributes</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../index.html#package-contents">Package Contents</a></li>
+</ul>
+</li>
+</ul>
+</li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../../../../index.html">ZarrSmith</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="../../../../index.html" class="icon icon-home" aria-label="Home"></a></li>
+          <li class="breadcrumb-item"><a href="../../../../api_reference.html">API reference</a></li>
+          <li class="breadcrumb-item"><a href="../../index.html">zarrsmith</a></li>
+          <li class="breadcrumb-item"><a href="../index.html">zarrsmith.utils</a></li>
+      <li class="breadcrumb-item active">zarrsmith.utils.remote</li>
+      <li class="wy-breadcrumbs-aside">
+            <a href="../../../../_sources/autoapi/zarrsmith/utils/remote/index.rst.txt" rel="nofollow"> View page source</a>
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+             
+  <section id="module-zarrsmith.utils.remote">
+<span id="zarrsmith-utils-remote"></span><h1>zarrsmith.utils.remote<a class="headerlink" href="#module-zarrsmith.utils.remote" title="Link to this heading"></a></h1>
+<p>Reading OME-Zarr stores at remote addresses (<code class="docutils literal notranslate"><span class="pre">https://</span></code>, <code class="docutils literal notranslate"><span class="pre">s3://</span></code>, <code class="docutils literal notranslate"><span class="pre">gs://</span></code>…) through fsspec.</p>
+<p>Remote stores are read only: every output of ZarrSmith is written to a local path (copy it to
+remote storage afterwards). The core install reads <code class="docutils literal notranslate"><span class="pre">https://</span></code>, <code class="docutils literal notranslate"><span class="pre">s3://</span></code> and <code class="docutils literal notranslate"><span class="pre">gs://</span></code>
+(<code class="docutils literal notranslate"><span class="pre">fsspec</span></code>, <code class="docutils literal notranslate"><span class="pre">aiohttp</span></code> and <code class="docutils literal notranslate"><span class="pre">s3fs</span></code> come with <code class="docutils literal notranslate"><span class="pre">ome-zarr</span></code>; <code class="docutils literal notranslate"><span class="pre">gcsfs</span></code> is a core dependency).</p>
+<section id="attributes">
+<h2>Attributes<a class="headerlink" href="#attributes" title="Link to this heading"></a></h2>
+<table class="autosummary longtable docutils align-default">
+<tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.utils.remote._URL" title="zarrsmith.utils.remote._URL"><code class="xref py py-obj docutils literal notranslate"><span class="pre">_URL</span></code></a></p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#zarrsmith.utils.remote._PROTOCOL_PACKAGES" title="zarrsmith.utils.remote._PROTOCOL_PACKAGES"><code class="xref py py-obj docutils literal notranslate"><span class="pre">_PROTOCOL_PACKAGES</span></code></a></p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.utils.remote._PROCESS_OPTIONS" title="zarrsmith.utils.remote._PROCESS_OPTIONS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">_PROCESS_OPTIONS</span></code></a></p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#zarrsmith.utils.remote._STORE_MARKERS" title="zarrsmith.utils.remote._STORE_MARKERS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">_STORE_MARKERS</span></code></a></p></td>
+<td><p></p></td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="functions">
+<h2>Functions<a class="headerlink" href="#functions" title="Link to this heading"></a></h2>
+<table class="autosummary longtable docutils align-default">
+<tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.utils.remote.remote_scheme" title="zarrsmith.utils.remote.remote_scheme"><code class="xref py py-obj docutils literal notranslate"><span class="pre">remote_scheme</span></code></a>(path) → Optional[str]</p></td>
+<td><p>The scheme of <code class="docutils literal notranslate"><span class="pre">path</span></code> when it is a remote address (<code class="docutils literal notranslate"><span class="pre">&quot;https&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;s3&quot;</span></code>...), else <code class="docutils literal notranslate"><span class="pre">None</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#zarrsmith.utils.remote.is_remote" title="zarrsmith.utils.remote.is_remote"><code class="xref py py-obj docutils literal notranslate"><span class="pre">is_remote</span></code></a>(path) → bool</p></td>
+<td><p>Whether <code class="docutils literal notranslate"><span class="pre">path</span></code> is a remote address such as <code class="docutils literal notranslate"><span class="pre">https://...</span></code>, <code class="docutils literal notranslate"><span class="pre">s3://...</span></code> or <code class="docutils literal notranslate"><span class="pre">gs://...</span></code>.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.utils.remote.local_path" title="zarrsmith.utils.remote.local_path"><code class="xref py py-obj docutils literal notranslate"><span class="pre">local_path</span></code></a>(path) → Any</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">path</span></code> without a <code class="docutils literal notranslate"><span class="pre">file://</span></code> scheme (other values unchanged).</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#zarrsmith.utils.remote.set_storage_options" title="zarrsmith.utils.remote.set_storage_options"><code class="xref py py-obj docutils literal notranslate"><span class="pre">set_storage_options</span></code></a>(storage_options) → None</p></td>
+<td><p>Use <code class="docutils literal notranslate"><span class="pre">storage_options</span></code> for every remote read of this process that is not given its own (what</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.utils.remote.default_storage_options" title="zarrsmith.utils.remote.default_storage_options"><code class="xref py py-obj docutils literal notranslate"><span class="pre">default_storage_options</span></code></a>(url[, storage_options]) → Dict[str, Any]</p></td>
+<td><p>The fsspec options to read <code class="docutils literal notranslate"><span class="pre">url</span></code> with: <code class="docutils literal notranslate"><span class="pre">storage_options</span></code> when given; for <code class="docutils literal notranslate"><span class="pre">s3://</span></code> without</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#zarrsmith.utils.remote._aws_credentials_found" title="zarrsmith.utils.remote._aws_credentials_found"><code class="xref py py-obj docutils literal notranslate"><span class="pre">_aws_credentials_found</span></code></a>() → bool</p></td>
+<td><p>Whether AWS credentials are configured, looked up once per process: the lookup can take</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.utils.remote.remote_store" title="zarrsmith.utils.remote.remote_store"><code class="xref py py-obj docutils literal notranslate"><span class="pre">remote_store</span></code></a>(url, *[, storage_options])</p></td>
+<td><p>A read-only Zarr store for the remote <code class="docutils literal notranslate"><span class="pre">url</span></code> (<code class="docutils literal notranslate"><span class="pre">zarr.storage.FsspecStore</span></code>).</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#zarrsmith.utils.remote.remote_output_refusal" title="zarrsmith.utils.remote.remote_output_refusal"><code class="xref py py-obj docutils literal notranslate"><span class="pre">remote_output_refusal</span></code></a>(path) → Optional[str]</p></td>
+<td><p>Why <code class="docutils literal notranslate"><span class="pre">path</span></code> cannot be written to when it is a remote address, else <code class="docutils literal notranslate"><span class="pre">None</span></code>: ZarrSmith writes</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.utils.remote.refuse_remote_output" title="zarrsmith.utils.remote.refuse_remote_output"><code class="xref py py-obj docutils literal notranslate"><span class="pre">refuse_remote_output</span></code></a>(path) → None</p></td>
+<td><p>Raise <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> when <code class="docutils literal notranslate"><span class="pre">path</span></code> is a remote address (see <a class="reference internal" href="#zarrsmith.utils.remote.remote_output_refusal" title="zarrsmith.utils.remote.remote_output_refusal"><code class="xref py py-func docutils literal notranslate"><span class="pre">remote_output_refusal()</span></code></a>).</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#zarrsmith.utils.remote.group_names" title="zarrsmith.utils.remote.group_names"><code class="xref py py-obj docutils literal notranslate"><span class="pre">group_names</span></code></a>(group) → List[str]</p></td>
+<td><p>The names of the subgroups of <code class="docutils literal notranslate"><span class="pre">group</span></code> its store lists. A remote store served over plain https</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.utils.remote.remote_join" title="zarrsmith.utils.remote.remote_join"><code class="xref py py-obj docutils literal notranslate"><span class="pre">remote_join</span></code></a>(url, *names) → str</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">url</span></code> with <code class="docutils literal notranslate"><span class="pre">names</span></code> appended as path parts (<code class="docutils literal notranslate"><span class="pre">s3://b/f</span></code> + <code class="docutils literal notranslate"><span class="pre">x</span></code> -&gt; <code class="docutils literal notranslate"><span class="pre">s3://b/f/x</span></code>).</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#zarrsmith.utils.remote.remote_name" title="zarrsmith.utils.remote.remote_name"><code class="xref py py-obj docutils literal notranslate"><span class="pre">remote_name</span></code></a>(url) → str</p></td>
+<td><p>The last part of <code class="docutils literal notranslate"><span class="pre">url</span></code> (<code class="docutils literal notranslate"><span class="pre">s3://b/f/tile.ome.zarr/</span></code> -&gt; <code class="docutils literal notranslate"><span class="pre">tile.ome.zarr</span></code>).</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.utils.remote.remote_parent" title="zarrsmith.utils.remote.remote_parent"><code class="xref py py-obj docutils literal notranslate"><span class="pre">remote_parent</span></code></a>(url) → str</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">url</span></code> without its last part.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#zarrsmith.utils.remote._filesystem" title="zarrsmith.utils.remote._filesystem"><code class="xref py py-obj docutils literal notranslate"><span class="pre">_filesystem</span></code></a>(url[, storage_options])</p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.utils.remote.is_remote_store" title="zarrsmith.utils.remote.is_remote_store"><code class="xref py py-obj docutils literal notranslate"><span class="pre">is_remote_store</span></code></a>(url, *[, storage_options, _fs]) → bool</p></td>
+<td><p>Whether a Zarr store starts at <code class="docutils literal notranslate"><span class="pre">url</span></code> (its <code class="docutils literal notranslate"><span class="pre">zarr.json</span></code>, or <code class="docutils literal notranslate"><span class="pre">.zattrs</span></code>/<code class="docutils literal notranslate"><span class="pre">.zgroup</span></code> for v2,</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#zarrsmith.utils.remote.remote_stores" title="zarrsmith.utils.remote.remote_stores"><code class="xref py py-obj docutils literal notranslate"><span class="pre">remote_stores</span></code></a>(url, *[, storage_options]) → List[str]</p></td>
+<td><p>The Zarr stores directly inside the remote folder <code class="docutils literal notranslate"><span class="pre">url</span></code>, as URLs, by name.</p></td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="module-contents">
+<h2>Module Contents<a class="headerlink" href="#module-contents" title="Link to this heading"></a></h2>
+<dl class="py data">
+<dt class="sig sig-object py" id="zarrsmith.utils.remote._URL">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.remote.</span></span><span class="sig-name descname"><span class="pre">_URL</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/remote.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.remote._URL" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="zarrsmith.utils.remote._PROTOCOL_PACKAGES">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.remote.</span></span><span class="sig-name descname"><span class="pre">_PROTOCOL_PACKAGES</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/remote.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.remote._PROTOCOL_PACKAGES" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.remote.remote_scheme">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.remote.</span></span><span class="sig-name descname"><span class="pre">remote_scheme</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">path</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Any</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">str</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/remote.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.remote.remote_scheme" title="Link to this definition"></a></dt>
+<dd><p>The scheme of <code class="docutils literal notranslate"><span class="pre">path</span></code> when it is a remote address (<code class="docutils literal notranslate"><span class="pre">&quot;https&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;s3&quot;</span></code>…), else <code class="docutils literal notranslate"><span class="pre">None</span></code>
+(local paths, <code class="docutils literal notranslate"><span class="pre">file://</span></code> URLs, <code class="docutils literal notranslate"><span class="pre">Path</span></code> objects).</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.remote.is_remote">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.remote.</span></span><span class="sig-name descname"><span class="pre">is_remote</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">path</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Any</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">bool</span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/remote.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.remote.is_remote" title="Link to this definition"></a></dt>
+<dd><p>Whether <code class="docutils literal notranslate"><span class="pre">path</span></code> is a remote address such as <code class="docutils literal notranslate"><span class="pre">https://...</span></code>, <code class="docutils literal notranslate"><span class="pre">s3://...</span></code> or <code class="docutils literal notranslate"><span class="pre">gs://...</span></code>.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.remote.local_path">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.remote.</span></span><span class="sig-name descname"><span class="pre">local_path</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">path</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Any</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">Any</span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/remote.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.remote.local_path" title="Link to this definition"></a></dt>
+<dd><p><code class="docutils literal notranslate"><span class="pre">path</span></code> without a <code class="docutils literal notranslate"><span class="pre">file://</span></code> scheme (other values unchanged).</p>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="zarrsmith.utils.remote._PROCESS_OPTIONS">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.remote.</span></span><span class="sig-name descname"><span class="pre">_PROCESS_OPTIONS</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">Dict</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">Any</span><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/remote.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.remote._PROCESS_OPTIONS" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.remote.set_storage_options">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.remote.</span></span><span class="sig-name descname"><span class="pre">set_storage_options</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">storage_options</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Dict</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">Any</span><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">None</span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/remote.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.remote.set_storage_options" title="Link to this definition"></a></dt>
+<dd><p>Use <code class="docutils literal notranslate"><span class="pre">storage_options</span></code> for every remote read of this process that is not given its own (what
+<code class="docutils literal notranslate"><span class="pre">--storage_options</span></code> sets); <code class="docutils literal notranslate"><span class="pre">None</span></code> goes back to the defaults of <a class="reference internal" href="#zarrsmith.utils.remote.default_storage_options" title="zarrsmith.utils.remote.default_storage_options"><code class="xref py py-func docutils literal notranslate"><span class="pre">default_storage_options()</span></code></a>.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.remote.default_storage_options">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.remote.</span></span><span class="sig-name descname"><span class="pre">default_storage_options</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">url</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">storage_options</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Dict</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">Any</span><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">Dict</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">Any</span><span class="p"><span class="pre">]</span></span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/remote.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.remote.default_storage_options" title="Link to this definition"></a></dt>
+<dd><p>The fsspec options to read <code class="docutils literal notranslate"><span class="pre">url</span></code> with: <code class="docutils literal notranslate"><span class="pre">storage_options</span></code> when given; for <code class="docutils literal notranslate"><span class="pre">s3://</span></code> without
+credentials configured (environment, <code class="docutils literal notranslate"><span class="pre">~/.aws</span></code>), anonymous access, which reads public buckets.
+The endpoint of a non-AWS S3 service is set as for any AWS tool (<code class="docutils literal notranslate"><span class="pre">AWS_ENDPOINT_URL</span></code>), or with
+<code class="docutils literal notranslate"><span class="pre">storage_options={&quot;endpoint_url&quot;:</span> <span class="pre">...}</span></code>.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.remote._aws_credentials_found">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.remote.</span></span><span class="sig-name descname"><span class="pre">_aws_credentials_found</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">bool</span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/remote.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.remote._aws_credentials_found" title="Link to this definition"></a></dt>
+<dd><p>Whether AWS credentials are configured, looked up once per process: the lookup can take
+seconds (botocore also asks the cloud metadata endpoint), and every remote store needs it.
+Without botocore, <code class="docutils literal notranslate"><span class="pre">True</span></code>: s3fs then decides.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.remote.remote_store">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.remote.</span></span><span class="sig-name descname"><span class="pre">remote_store</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">url</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">storage_options</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Dict</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">Any</span><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/remote.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.remote.remote_store" title="Link to this definition"></a></dt>
+<dd><p>A read-only Zarr store for the remote <code class="docutils literal notranslate"><span class="pre">url</span></code> (<code class="docutils literal notranslate"><span class="pre">zarr.storage.FsspecStore</span></code>).</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.remote.remote_output_refusal">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.remote.</span></span><span class="sig-name descname"><span class="pre">remote_output_refusal</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">path</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Any</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">str</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/remote.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.remote.remote_output_refusal" title="Link to this definition"></a></dt>
+<dd><p>Why <code class="docutils literal notranslate"><span class="pre">path</span></code> cannot be written to when it is a remote address, else <code class="docutils literal notranslate"><span class="pre">None</span></code>: ZarrSmith writes
+only to local paths.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.remote.refuse_remote_output">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.remote.</span></span><span class="sig-name descname"><span class="pre">refuse_remote_output</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">path</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Any</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">None</span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/remote.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.remote.refuse_remote_output" title="Link to this definition"></a></dt>
+<dd><p>Raise <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> when <code class="docutils literal notranslate"><span class="pre">path</span></code> is a remote address (see <a class="reference internal" href="#zarrsmith.utils.remote.remote_output_refusal" title="zarrsmith.utils.remote.remote_output_refusal"><code class="xref py py-func docutils literal notranslate"><span class="pre">remote_output_refusal()</span></code></a>).</p>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="zarrsmith.utils.remote._STORE_MARKERS">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.remote.</span></span><span class="sig-name descname"><span class="pre">_STORE_MARKERS</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">('zarr.json',</span> <span class="pre">'.zattrs',</span> <span class="pre">'.zgroup')</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/remote.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.remote._STORE_MARKERS" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.remote.group_names">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.remote.</span></span><span class="sig-name descname"><span class="pre">group_names</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">group</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">List</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">]</span></span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/remote.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.remote.group_names" title="Link to this definition"></a></dt>
+<dd><p>The names of the subgroups of <code class="docutils literal notranslate"><span class="pre">group</span></code> its store lists. A remote store served over plain https
+(an object store) lists nothing: callers add the groups the NGFF metadata names.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.remote.remote_join">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.remote.</span></span><span class="sig-name descname"><span class="pre">remote_join</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">url</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">*</span></span><span class="n"><span class="pre">names</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">str</span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/remote.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.remote.remote_join" title="Link to this definition"></a></dt>
+<dd><p><code class="docutils literal notranslate"><span class="pre">url</span></code> with <code class="docutils literal notranslate"><span class="pre">names</span></code> appended as path parts (<code class="docutils literal notranslate"><span class="pre">s3://b/f</span></code> + <code class="docutils literal notranslate"><span class="pre">x</span></code> -&gt; <code class="docutils literal notranslate"><span class="pre">s3://b/f/x</span></code>).</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.remote.remote_name">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.remote.</span></span><span class="sig-name descname"><span class="pre">remote_name</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">url</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">str</span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/remote.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.remote.remote_name" title="Link to this definition"></a></dt>
+<dd><p>The last part of <code class="docutils literal notranslate"><span class="pre">url</span></code> (<code class="docutils literal notranslate"><span class="pre">s3://b/f/tile.ome.zarr/</span></code> -&gt; <code class="docutils literal notranslate"><span class="pre">tile.ome.zarr</span></code>).</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.remote.remote_parent">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.remote.</span></span><span class="sig-name descname"><span class="pre">remote_parent</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">url</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">str</span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/remote.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.remote.remote_parent" title="Link to this definition"></a></dt>
+<dd><p><code class="docutils literal notranslate"><span class="pre">url</span></code> without its last part.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.remote._filesystem">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.remote.</span></span><span class="sig-name descname"><span class="pre">_filesystem</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">url</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">storage_options</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Dict</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">Any</span><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/remote.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.remote._filesystem" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.remote.is_remote_store">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.remote.</span></span><span class="sig-name descname"><span class="pre">is_remote_store</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">url</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">storage_options</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Dict</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">Any</span><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">_fs</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">bool</span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/remote.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.remote.is_remote_store" title="Link to this definition"></a></dt>
+<dd><p>Whether a Zarr store starts at <code class="docutils literal notranslate"><span class="pre">url</span></code> (its <code class="docutils literal notranslate"><span class="pre">zarr.json</span></code>, or <code class="docutils literal notranslate"><span class="pre">.zattrs</span></code>/<code class="docutils literal notranslate"><span class="pre">.zgroup</span></code> for v2,
+exists). Needs no listing, so it works on any https server.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.remote.remote_stores">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.remote.</span></span><span class="sig-name descname"><span class="pre">remote_stores</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">url</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">storage_options</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Dict</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">Any</span><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">List</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">]</span></span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/remote.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.remote.remote_stores" title="Link to this definition"></a></dt>
+<dd><p>The Zarr stores directly inside the remote folder <code class="docutils literal notranslate"><span class="pre">url</span></code>, as URLs, by name.</p>
+<p>Raises <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> when the folder cannot be listed: object storage served over plain
+https does not list folders. Use its <code class="docutils literal notranslate"><span class="pre">s3://</span></code> (or <code class="docutils literal notranslate"><span class="pre">gs://</span></code>) address, or name the stores
+(e.g. <code class="docutils literal notranslate"><span class="pre">zarrsmith</span> <span class="pre">fuse-labels</span> <span class="pre">--tiles_csv</span></code>).</p>
+</dd></dl>
+
+</section>
+</section>
+
+
+           </div>
+          </div>
+          <footer><div class="rst-footer-buttons" role="navigation" aria-label="Footer">
+        <a href="../region/index.html" class="btn btn-neutral float-left" title="zarrsmith.utils.region" accesskey="p" rel="prev"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> Previous</a>
+        <a href="../resample/index.html" class="btn btn-neutral float-right" title="zarrsmith.utils.resample" accesskey="n" rel="next">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
+    </div>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Copyright 2023, European Molecular Biology Laboratory (EMBL).</p>
+  </div>
+
+  Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    provided by <a href="https://readthedocs.org">Read the Docs</a>.
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>

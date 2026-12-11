@@ -1,0 +1,641 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" data-content_root="../../../../">
+<head>
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>zarrsmith.napari._public_data_widget &mdash; ZarrSmith 0.7.2.dev18+gc1f43c1da documentation</title>
+      <link rel="stylesheet" type="text/css" href="../../../../_static/pygments.css?v=b86133f3" />
+      <link rel="stylesheet" type="text/css" href="../../../../_static/css/theme.css?v=9edc463e" />
+      <link rel="stylesheet" type="text/css" href="../../../../_static/graphviz.css?v=4ae1632d" />
+
+  
+      <script src="../../../../_static/jquery.js?v=5d32c60e"></script>
+      <script src="../../../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="../../../../_static/documentation_options.js?v=d993b84a"></script>
+      <script src="../../../../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="../../../../_static/js/theme.js"></script>
+    <link rel="index" title="Index" href="../../../../genindex.html" />
+    <link rel="search" title="Search" href="../../../../search.html" />
+    <link rel="next" title="zarrsmith.napari._threshold_widget" href="../_threshold_widget/index.html" />
+    <link rel="prev" title="zarrsmith.napari._plate_widget" href="../_plate_widget/index.html" /> 
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="../../../../index.html" class="icon icon-home">
+            ZarrSmith
+              <img src="../../../../_static/zarrsmith-icon.svg" class="logo" alt="Logo"/>
+          </a>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../../../../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <p class="caption" role="heading"><span class="caption-text">Getting started</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../../installation.html">Installation and versioning</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../readers.html">Readers and conventions</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Working with data</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../../python-api.html">Python API</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../mosaic.html">Mosaics: raw tiles and fusion</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../chromatic-shift.html">Chromatic shift correction</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../advanced.html">Advanced writing options</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Interfaces</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../../cli.html">Command line</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../napari-plugin.html">Napari plugin</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Reference</span></p>
+<ul class="current">
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_reference.html">API reference</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../contributing.html">Contributing and extending ZarrSmith</a></li>
+<li class="toctree-l1 current"><a class="reference internal" href="../../../index.html">API Reference</a><ul class="current">
+<li class="toctree-l2 current"><a class="reference internal" href="../../index.html">zarrsmith</a><ul class="current">
+<li class="toctree-l3 current"><a class="reference internal" href="../../index.html#submodules">Submodules</a><ul class="current">
+<li class="toctree-l4"><a class="reference internal" href="../../_version/index.html">zarrsmith._version</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../cli/index.html">zarrsmith.cli</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../microscope_manager/index.html">zarrsmith.microscope_manager</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../mosaic_manager/index.html">zarrsmith.mosaic_manager</a></li>
+<li class="toctree-l4 current"><a class="reference internal" href="../index.html">zarrsmith.napari</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../utils/index.html">zarrsmith.utils</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../index.html#attributes">Attributes</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../index.html#package-contents">Package Contents</a></li>
+</ul>
+</li>
+</ul>
+</li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../../../../index.html">ZarrSmith</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="../../../../index.html" class="icon icon-home" aria-label="Home"></a></li>
+          <li class="breadcrumb-item"><a href="../../../../api_reference.html">API reference</a></li>
+          <li class="breadcrumb-item"><a href="../../index.html">zarrsmith</a></li>
+          <li class="breadcrumb-item"><a href="../index.html">zarrsmith.napari</a></li>
+      <li class="breadcrumb-item active">zarrsmith.napari._public_data_widget</li>
+      <li class="wy-breadcrumbs-aside">
+            <a href="../../../../_sources/autoapi/zarrsmith/napari/_public_data_widget/index.rst.txt" rel="nofollow"> View page source</a>
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+             
+  <section id="module-zarrsmith.napari._public_data_widget">
+<span id="zarrsmith-napari-public-data-widget"></span><h1>zarrsmith.napari._public_data_widget<a class="headerlink" href="#module-zarrsmith.napari._public_data_widget" title="Link to this heading"></a></h1>
+<p>napari widget (MIF Public Datasets) that opens the public OME-Zarr datasets of the EMBL Barcelona
+Mesoscopic Imaging Facility (MIF), from its mesoscopic-imaging bucket.</p>
+<p>The bucket (<a class="reference internal" href="#zarrsmith.napari._public_data_widget.PUBLIC_DATA_URL" title="zarrsmith.napari._public_data_widget.PUBLIC_DATA_URL"><code class="xref py py-data docutils literal notranslate"><span class="pre">PUBLIC_DATA_URL</span></code></a>) is public object storage. The widget reads its list on the spot:</p>
+<ul class="simple">
+<li><p><strong>when the widget opens</strong>, the list is read and the dropdown opens by itself to choose from;</p></li>
+<li><p><strong>every time the dropdown is clicked</strong>, the list is read again, so a dataset added to the bucket shows
+up at once, without a new ZarrSmith release.</p></li>
+</ul>
+<p>The list is read with one small request (an S3 <code class="docutils literal notranslate"><span class="pre">ListObjects</span></code> with <code class="docutils literal notranslate"><span class="pre">delimiter=/</span></code>): every top-level
+folder named <code class="docutils literal notranslate"><span class="pre">*.zarr</span></code> is a dataset. <strong>Choosing a dataset</strong> shows its address and its metadata (read from
+its <code class="docutils literal notranslate"><span class="pre">zarr.json</span></code> files, a few kB). <strong>Open in viewer</strong> adds it to the viewer lazily: napari then reads
+only the tiles of the pyramid level it shows.</p>
+<p>Without an internet connection (or when the bucket cannot be reached), the widget shows a warning and
+reads nothing: no data is downloaded and nothing is cached on disk.</p>
+<section id="attributes">
+<h2>Attributes<a class="headerlink" href="#attributes" title="Link to this heading"></a></h2>
+<table class="autosummary longtable docutils align-default">
+<tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.napari._public_data_widget.PUBLIC_DATA_URL" title="zarrsmith.napari._public_data_widget.PUBLIC_DATA_URL"><code class="xref py py-obj docutils literal notranslate"><span class="pre">PUBLIC_DATA_URL</span></code></a></p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#zarrsmith.napari._public_data_widget.DISCLAIMER" title="zarrsmith.napari._public_data_widget.DISCLAIMER"><code class="xref py py-obj docutils literal notranslate"><span class="pre">DISCLAIMER</span></code></a></p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.napari._public_data_widget.TIMEOUT" title="zarrsmith.napari._public_data_widget.TIMEOUT"><code class="xref py py-obj docutils literal notranslate"><span class="pre">TIMEOUT</span></code></a></p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#zarrsmith.napari._public_data_widget._S3" title="zarrsmith.napari._public_data_widget._S3"><code class="xref py py-obj docutils literal notranslate"><span class="pre">_S3</span></code></a></p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.napari._public_data_widget._MAX_PAGES" title="zarrsmith.napari._public_data_widget._MAX_PAGES"><code class="xref py py-obj docutils literal notranslate"><span class="pre">_MAX_PAGES</span></code></a></p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#zarrsmith.napari._public_data_widget._UNITS" title="zarrsmith.napari._public_data_widget._UNITS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">_UNITS</span></code></a></p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.napari._public_data_widget._ORCID" title="zarrsmith.napari._public_data_widget._ORCID"><code class="xref py py-obj docutils literal notranslate"><span class="pre">_ORCID</span></code></a></p></td>
+<td><p></p></td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="exceptions">
+<h2>Exceptions<a class="headerlink" href="#exceptions" title="Link to this heading"></a></h2>
+<table class="autosummary longtable docutils align-default">
+<tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.napari._public_data_widget.PublicDataUnavailable" title="zarrsmith.napari._public_data_widget.PublicDataUnavailable"><code class="xref py py-obj docutils literal notranslate"><span class="pre">PublicDataUnavailable</span></code></a></p></td>
+<td><p>The bucket cannot be reached (no internet, server down) or its listing cannot be read.</p></td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="classes">
+<h2>Classes<a class="headerlink" href="#classes" title="Link to this heading"></a></h2>
+<table class="autosummary longtable docutils align-default">
+<tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.napari._public_data_widget.PublicDataset" title="zarrsmith.napari._public_data_widget.PublicDataset"><code class="xref py py-obj docutils literal notranslate"><span class="pre">PublicDataset</span></code></a></p></td>
+<td><p>A dataset of the bucket: its display <code class="docutils literal notranslate"><span class="pre">name</span></code> and the <code class="docutils literal notranslate"><span class="pre">url</span></code> of its OME-Zarr store.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#zarrsmith.napari._public_data_widget.DatasetMenu" title="zarrsmith.napari._public_data_widget.DatasetMenu"><code class="xref py py-obj docutils literal notranslate"><span class="pre">DatasetMenu</span></code></a></p></td>
+<td><p>A dropdown that says when the user opens it (<code class="xref py py-attr docutils literal notranslate"><span class="pre">opening</span></code>), so its list can be read again then.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.napari._public_data_widget.PublicDataPanel" title="zarrsmith.napari._public_data_widget.PublicDataPanel"><code class="xref py py-obj docutils literal notranslate"><span class="pre">PublicDataPanel</span></code></a></p></td>
+<td><p>The panel: the datasets of the bucket in a dropdown (read again each time it opens), the address and</p></td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="functions">
+<h2>Functions<a class="headerlink" href="#functions" title="Link to this heading"></a></h2>
+<table class="autosummary longtable docutils align-default">
+<tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.napari._public_data_widget.dataset_name" title="zarrsmith.napari._public_data_widget.dataset_name"><code class="xref py py-obj docutils literal notranslate"><span class="pre">dataset_name</span></code></a>(store) → str</p></td>
+<td><p>The display name of a store (<code class="docutils literal notranslate"><span class="pre">LCS_Coll_mouse.ome.zarr/</span></code> -&gt; <code class="docutils literal notranslate"><span class="pre">LCS_Coll_mouse</span></code>).</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#zarrsmith.napari._public_data_widget.parse_listing" title="zarrsmith.napari._public_data_widget.parse_listing"><code class="xref py py-obj docutils literal notranslate"><span class="pre">parse_listing</span></code></a>(xml_text) → tuple[list[str], str | None]</p></td>
+<td><p>The top-level folders of one page of an S3 listing (<code class="docutils literal notranslate"><span class="pre">delimiter=/</span></code>) and the marker of the next</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.napari._public_data_widget._get" title="zarrsmith.napari._public_data_widget._get"><code class="xref py py-obj docutils literal notranslate"><span class="pre">_get</span></code></a>(url, timeout) → bytes</p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#zarrsmith.napari._public_data_widget.list_public_datasets" title="zarrsmith.napari._public_data_widget.list_public_datasets"><code class="xref py py-obj docutils literal notranslate"><span class="pre">list_public_datasets</span></code></a>([url, timeout, _get]) → list[PublicDataset]</p></td>
+<td><p>The OME-Zarr datasets at the top of the public bucket <code class="docutils literal notranslate"><span class="pre">url</span></code>, by name.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.napari._public_data_widget.read_dataset" title="zarrsmith.napari._public_data_widget.read_dataset"><code class="xref py py-obj docutils literal notranslate"><span class="pre">read_dataset</span></code></a>(url)</p></td>
+<td><p>The OME-Zarr image at <code class="docutils literal notranslate"><span class="pre">url</span></code>, from its metadata only (runs in a background thread): the levels</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#zarrsmith.napari._public_data_widget.dataset_contrast_limits" title="zarrsmith.napari._public_data_widget.dataset_contrast_limits"><code class="xref py py-obj docutils literal notranslate"><span class="pre">dataset_contrast_limits</span></code></a>(image)</p></td>
+<td><p>The contrast of each channel: the display windows stored in the file (no pixel is read), else from</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.napari._public_data_widget._unit" title="zarrsmith.napari._public_data_widget._unit"><code class="xref py py-obj docutils literal notranslate"><span class="pre">_unit</span></code></a>(unit) → str</p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#zarrsmith.napari._public_data_widget._times" title="zarrsmith.napari._public_data_widget._times"><code class="xref py py-obj docutils literal notranslate"><span class="pre">_times</span></code></a>(values) → str</p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.napari._public_data_widget._bytes" title="zarrsmith.napari._public_data_widget._bytes"><code class="xref py py-obj docutils literal notranslate"><span class="pre">_bytes</span></code></a>(n) → str</p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#zarrsmith.napari._public_data_widget._extent" title="zarrsmith.napari._public_data_widget._extent"><code class="xref py py-obj docutils literal notranslate"><span class="pre">_extent</span></code></a>(values, unit) → str</p></td>
+<td><p>A physical size, in mm when its micrometres run into the thousands.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.napari._public_data_widget._person" title="zarrsmith.napari._public_data_widget._person"><code class="xref py py-obj docutils literal notranslate"><span class="pre">_person</span></code></a>(person) → str</p></td>
+<td><p>A person of the credits as rich text: the name (linked to the ORCID record when there is one) and</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#zarrsmith.napari._public_data_widget._people" title="zarrsmith.napari._public_data_widget._people"><code class="xref py py-obj docutils literal notranslate"><span class="pre">_people</span></code></a>(people) → str</p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.napari._public_data_widget._lab" title="zarrsmith.napari._public_data_widget._lab"><code class="xref py py-obj docutils literal notranslate"><span class="pre">_lab</span></code></a>(lab) → str</p></td>
+<td><p>The lab of the credits: its name and institute, and its head.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#zarrsmith.napari._public_data_widget._microscope" title="zarrsmith.napari._public_data_widget._microscope"><code class="xref py py-obj docutils literal notranslate"><span class="pre">_microscope</span></code></a>(microscope) → str</p></td>
+<td><p>The microscope of the credits: its name, then its type and manufacturer.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.napari._public_data_widget._objective" title="zarrsmith.napari._public_data_widget._objective"><code class="xref py py-obj docutils literal notranslate"><span class="pre">_objective</span></code></a>(objective) → str</p></td>
+<td><p>The objective of the credits: magnification, numerical aperture, immersion (<code class="docutils literal notranslate"><span class="pre">4x,</span> <span class="pre">NA</span> <span class="pre">0.28,</span> <span class="pre">air</span></code>).</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#zarrsmith.napari._public_data_widget._sample" title="zarrsmith.napari._public_data_widget._sample"><code class="xref py py-obj docutils literal notranslate"><span class="pre">_sample</span></code></a>(sample) → tuple[str, str]</p></td>
+<td><p>The sample of the credits: its organism (a plain string is the organism) and its preparation.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.napari._public_data_widget.credits_summary" title="zarrsmith.napari._public_data_widget.credits_summary"><code class="xref py py-obj docutils literal notranslate"><span class="pre">credits_summary</span></code></a>(credits) → list[tuple[str, str]]</p></td>
+<td><p>The rows of the <code class="docutils literal notranslate"><span class="pre">credits</span></code> attribute of a dataset (see the documentation of the widget): the lab,</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#zarrsmith.napari._public_data_widget.dataset_summary" title="zarrsmith.napari._public_data_widget.dataset_summary"><code class="xref py py-obj docutils literal notranslate"><span class="pre">dataset_summary</span></code></a>(image) → list[tuple[str, str]]</p></td>
+<td><p>What the metadata panel shows of an image: <code class="docutils literal notranslate"><span class="pre">(label,</span> <span class="pre">value)</span></code> rows, the values in Qt rich text.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.napari._public_data_widget.public_data_widget" title="zarrsmith.napari._public_data_widget.public_data_widget"><code class="xref py py-obj docutils literal notranslate"><span class="pre">public_data_widget</span></code></a>()</p></td>
+<td><p>The MIF Public Datasets dock. It exposes <code class="docutils literal notranslate"><span class="pre">dock.panel</span></code> (<a class="reference internal" href="#zarrsmith.napari._public_data_widget.PublicDataPanel" title="zarrsmith.napari._public_data_widget.PublicDataPanel"><code class="xref py py-class docutils literal notranslate"><span class="pre">PublicDataPanel</span></code></a>).</p></td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="module-contents">
+<h2>Module Contents<a class="headerlink" href="#module-contents" title="Link to this heading"></a></h2>
+<dl class="py data">
+<dt class="sig sig-object py" id="zarrsmith.napari._public_data_widget.PUBLIC_DATA_URL">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.napari._public_data_widget.</span></span><span class="sig-name descname"><span class="pre">PUBLIC_DATA_URL</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'https://mif-hd.buckets.embl.de/mesoscopic-imaging'</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/napari/_public_data_widget.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.napari._public_data_widget.PUBLIC_DATA_URL" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="zarrsmith.napari._public_data_widget.DISCLAIMER">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.napari._public_data_widget.</span></span><span class="sig-name descname"><span class="pre">DISCLAIMER</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'The</span> <span class="pre">datasets</span> <span class="pre">listed</span> <span class="pre">here</span> <span class="pre">come</span> <span class="pre">from</span> <span class="pre">the</span> <span class="pre">EMBL</span> <span class="pre">Barcelona</span> <span class="pre">Mesoscopic</span> <span class="pre">Imaging</span> <span class="pre">Facility</span> <span class="pre">(MIF).</span> <span class="pre">They...</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/napari/_public_data_widget.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.napari._public_data_widget.DISCLAIMER" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="zarrsmith.napari._public_data_widget.TIMEOUT">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.napari._public_data_widget.</span></span><span class="sig-name descname"><span class="pre">TIMEOUT</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">8</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/napari/_public_data_widget.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.napari._public_data_widget.TIMEOUT" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="zarrsmith.napari._public_data_widget._S3">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.napari._public_data_widget.</span></span><span class="sig-name descname"><span class="pre">_S3</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'{http://s3.amazonaws.com/doc/2006-03-01/}'</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/napari/_public_data_widget.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.napari._public_data_widget._S3" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="zarrsmith.napari._public_data_widget._MAX_PAGES">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.napari._public_data_widget.</span></span><span class="sig-name descname"><span class="pre">_MAX_PAGES</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">50</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/napari/_public_data_widget.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.napari._public_data_widget._MAX_PAGES" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py exception">
+<dt class="sig sig-object py" id="zarrsmith.napari._public_data_widget.PublicDataUnavailable">
+<span class="property"><span class="k"><span class="pre">exception</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">zarrsmith.napari._public_data_widget.</span></span><span class="sig-name descname"><span class="pre">PublicDataUnavailable</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/napari/_public_data_widget.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.napari._public_data_widget.PublicDataUnavailable" title="Link to this definition"></a></dt>
+<dd><p>Bases: <code class="xref py py-obj docutils literal notranslate"><span class="pre">RuntimeError</span></code></p>
+<p>The bucket cannot be reached (no internet, server down) or its listing cannot be read.</p>
+</dd></dl>
+
+<dl class="py class">
+<dt class="sig sig-object py" id="zarrsmith.napari._public_data_widget.PublicDataset">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">zarrsmith.napari._public_data_widget.</span></span><span class="sig-name descname"><span class="pre">PublicDataset</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/napari/_public_data_widget.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.napari._public_data_widget.PublicDataset" title="Link to this definition"></a></dt>
+<dd><p>A dataset of the bucket: its display <code class="docutils literal notranslate"><span class="pre">name</span></code> and the <code class="docutils literal notranslate"><span class="pre">url</span></code> of its OME-Zarr store.</p>
+<dl class="py attribute">
+<dt class="sig sig-object py" id="zarrsmith.napari._public_data_widget.PublicDataset.name">
+<span class="sig-name descname"><span class="pre">name</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">str</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/napari/_public_data_widget.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.napari._public_data_widget.PublicDataset.name" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="zarrsmith.napari._public_data_widget.PublicDataset.url">
+<span class="sig-name descname"><span class="pre">url</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">str</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/napari/_public_data_widget.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.napari._public_data_widget.PublicDataset.url" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.napari._public_data_widget.dataset_name">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.napari._public_data_widget.</span></span><span class="sig-name descname"><span class="pre">dataset_name</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">store</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">str</span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/napari/_public_data_widget.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.napari._public_data_widget.dataset_name" title="Link to this definition"></a></dt>
+<dd><p>The display name of a store (<code class="docutils literal notranslate"><span class="pre">LCS_Coll_mouse.ome.zarr/</span></code> -&gt; <code class="docutils literal notranslate"><span class="pre">LCS_Coll_mouse</span></code>).</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.napari._public_data_widget.parse_listing">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.napari._public_data_widget.</span></span><span class="sig-name descname"><span class="pre">parse_listing</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">xml_text</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">bytes</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">tuple</span><span class="p"><span class="pre">[</span></span><span class="pre">list</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">str</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span><span class="p"><span class="pre">]</span></span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/napari/_public_data_widget.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.napari._public_data_widget.parse_listing" title="Link to this definition"></a></dt>
+<dd><p>The top-level folders of one page of an S3 listing (<code class="docutils literal notranslate"><span class="pre">delimiter=/</span></code>) and the marker of the next
+page (<code class="docutils literal notranslate"><span class="pre">None</span></code> on the last one).</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.napari._public_data_widget._get">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.napari._public_data_widget.</span></span><span class="sig-name descname"><span class="pre">_get</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">url</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">timeout</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">float</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">bytes</span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/napari/_public_data_widget.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.napari._public_data_widget._get" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.napari._public_data_widget.list_public_datasets">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.napari._public_data_widget.</span></span><span class="sig-name descname"><span class="pre">list_public_datasets</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">url</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">PUBLIC_DATA_URL</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">timeout</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">float</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">TIMEOUT</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">_get</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">_get</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">list</span><span class="p"><span class="pre">[</span></span><a class="reference internal" href="#zarrsmith.napari._public_data_widget.PublicDataset" title="zarrsmith.napari._public_data_widget.PublicDataset"><span class="pre">PublicDataset</span></a><span class="p"><span class="pre">]</span></span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/napari/_public_data_widget.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.napari._public_data_widget.list_public_datasets" title="Link to this definition"></a></dt>
+<dd><p>The OME-Zarr datasets at the top of the public bucket <code class="docutils literal notranslate"><span class="pre">url</span></code>, by name.</p>
+<p>Reads the bucket listing only (no image data). Raises <a class="reference internal" href="#zarrsmith.napari._public_data_widget.PublicDataUnavailable" title="zarrsmith.napari._public_data_widget.PublicDataUnavailable"><code class="xref py py-class docutils literal notranslate"><span class="pre">PublicDataUnavailable</span></code></a> when the
+bucket cannot be reached (no internet connection, timeout, server error) or answers something
+that is not a bucket listing.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.napari._public_data_widget.read_dataset">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.napari._public_data_widget.</span></span><span class="sig-name descname"><span class="pre">read_dataset</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">url</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em><span class="sig-paren">)</span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/napari/_public_data_widget.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.napari._public_data_widget.read_dataset" title="Link to this definition"></a></dt>
+<dd><p>The OME-Zarr image at <code class="docutils literal notranslate"><span class="pre">url</span></code>, from its metadata only (runs in a background thread): the levels
+are lazy arrays, read when napari shows them.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.napari._public_data_widget.dataset_contrast_limits">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.napari._public_data_widget.</span></span><span class="sig-name descname"><span class="pre">dataset_contrast_limits</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">image</span></span></em><span class="sig-paren">)</span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/napari/_public_data_widget.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.napari._public_data_widget.dataset_contrast_limits" title="Link to this definition"></a></dt>
+<dd><p>The contrast of each channel: the display windows stored in the file (no pixel is read), else from
+the coarsest level (which is then downloaded).</p>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="zarrsmith.napari._public_data_widget._UNITS">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.napari._public_data_widget.</span></span><span class="sig-name descname"><span class="pre">_UNITS</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/napari/_public_data_widget.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.napari._public_data_widget._UNITS" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.napari._public_data_widget._unit">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.napari._public_data_widget.</span></span><span class="sig-name descname"><span class="pre">_unit</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">unit</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">str</span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/napari/_public_data_widget.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.napari._public_data_widget._unit" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.napari._public_data_widget._times">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.napari._public_data_widget.</span></span><span class="sig-name descname"><span class="pre">_times</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">values</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">str</span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/napari/_public_data_widget.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.napari._public_data_widget._times" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.napari._public_data_widget._bytes">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.napari._public_data_widget.</span></span><span class="sig-name descname"><span class="pre">_bytes</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">n</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">float</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">str</span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/napari/_public_data_widget.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.napari._public_data_widget._bytes" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.napari._public_data_widget._extent">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.napari._public_data_widget.</span></span><span class="sig-name descname"><span class="pre">_extent</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">values</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">unit</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">str</span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/napari/_public_data_widget.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.napari._public_data_widget._extent" title="Link to this definition"></a></dt>
+<dd><p>A physical size, in mm when its micrometres run into the thousands.</p>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="zarrsmith.napari._public_data_widget._ORCID">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.napari._public_data_widget.</span></span><span class="sig-name descname"><span class="pre">_ORCID</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/napari/_public_data_widget.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.napari._public_data_widget._ORCID" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.napari._public_data_widget._person">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.napari._public_data_widget.</span></span><span class="sig-name descname"><span class="pre">_person</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">person</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">str</span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/napari/_public_data_widget.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.napari._public_data_widget._person" title="Link to this definition"></a></dt>
+<dd><p>A person of the credits as rich text: the name (linked to the ORCID record when there is one) and
+the role. A plain string is a name.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.napari._public_data_widget._people">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.napari._public_data_widget.</span></span><span class="sig-name descname"><span class="pre">_people</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">people</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">str</span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/napari/_public_data_widget.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.napari._public_data_widget._people" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.napari._public_data_widget._lab">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.napari._public_data_widget.</span></span><span class="sig-name descname"><span class="pre">_lab</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">lab</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">str</span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/napari/_public_data_widget.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.napari._public_data_widget._lab" title="Link to this definition"></a></dt>
+<dd><p>The lab of the credits: its name and institute, and its head.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.napari._public_data_widget._microscope">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.napari._public_data_widget.</span></span><span class="sig-name descname"><span class="pre">_microscope</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">microscope</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">str</span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/napari/_public_data_widget.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.napari._public_data_widget._microscope" title="Link to this definition"></a></dt>
+<dd><p>The microscope of the credits: its name, then its type and manufacturer.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.napari._public_data_widget._objective">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.napari._public_data_widget.</span></span><span class="sig-name descname"><span class="pre">_objective</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">objective</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">str</span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/napari/_public_data_widget.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.napari._public_data_widget._objective" title="Link to this definition"></a></dt>
+<dd><p>The objective of the credits: magnification, numerical aperture, immersion (<code class="docutils literal notranslate"><span class="pre">4x,</span> <span class="pre">NA</span> <span class="pre">0.28,</span> <span class="pre">air</span></code>).</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.napari._public_data_widget._sample">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.napari._public_data_widget.</span></span><span class="sig-name descname"><span class="pre">_sample</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">sample</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">tuple</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">str</span><span class="p"><span class="pre">]</span></span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/napari/_public_data_widget.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.napari._public_data_widget._sample" title="Link to this definition"></a></dt>
+<dd><p>The sample of the credits: its organism (a plain string is the organism) and its preparation.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.napari._public_data_widget.credits_summary">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.napari._public_data_widget.</span></span><span class="sig-name descname"><span class="pre">credits_summary</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">credits</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">list</span><span class="p"><span class="pre">[</span></span><span class="pre">tuple</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">str</span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">]</span></span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/napari/_public_data_widget.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.napari._public_data_widget.credits_summary" title="Link to this definition"></a></dt>
+<dd><p>The rows of the <code class="docutils literal notranslate"><span class="pre">credits</span></code> attribute of a dataset (see the documentation of the widget): the lab,
+the people of the project, who acquired the data and with which microscope and objective, and the
+sample and its preparation. Anything missing or malformed is left out.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.napari._public_data_widget.dataset_summary">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.napari._public_data_widget.</span></span><span class="sig-name descname"><span class="pre">dataset_summary</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">image</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">list</span><span class="p"><span class="pre">[</span></span><span class="pre">tuple</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">str</span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">]</span></span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/napari/_public_data_widget.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.napari._public_data_widget.dataset_summary" title="Link to this definition"></a></dt>
+<dd><p>What the metadata panel shows of an image: <code class="docutils literal notranslate"><span class="pre">(label,</span> <span class="pre">value)</span></code> rows, the values in Qt rich text.</p>
+</dd></dl>
+
+<dl class="py class">
+<dt class="sig sig-object py" id="zarrsmith.napari._public_data_widget.DatasetMenu">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">zarrsmith.napari._public_data_widget.</span></span><span class="sig-name descname"><span class="pre">DatasetMenu</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/napari/_public_data_widget.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.napari._public_data_widget.DatasetMenu" title="Link to this definition"></a></dt>
+<dd><p>Bases: <code class="xref py py-obj docutils literal notranslate"><span class="pre">qtpy.QtWidgets.QComboBox</span></code></p>
+<p>A dropdown that says when the user opens it (<a class="reference internal" href="#zarrsmith.napari._public_data_widget.DatasetMenu.opening" title="zarrsmith.napari._public_data_widget.DatasetMenu.opening"><code class="xref py py-attr docutils literal notranslate"><span class="pre">opening</span></code></a>), so its list can be read again then.
+<a class="reference internal" href="#zarrsmith.napari._public_data_widget.DatasetMenu.show_list" title="zarrsmith.napari._public_data_widget.DatasetMenu.show_list"><code class="xref py py-meth docutils literal notranslate"><span class="pre">show_list()</span></code></a> opens it without saying so.</p>
+<dl class="py attribute">
+<dt class="sig sig-object py" id="zarrsmith.napari._public_data_widget.DatasetMenu.opening">
+<span class="sig-name descname"><span class="pre">opening</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/napari/_public_data_widget.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.napari._public_data_widget.DatasetMenu.opening" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="zarrsmith.napari._public_data_widget.DatasetMenu.showPopup">
+<span class="sig-name descname"><span class="pre">showPopup</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/napari/_public_data_widget.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.napari._public_data_widget.DatasetMenu.showPopup" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="zarrsmith.napari._public_data_widget.DatasetMenu.show_list">
+<span class="sig-name descname"><span class="pre">show_list</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/napari/_public_data_widget.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.napari._public_data_widget.DatasetMenu.show_list" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+</dd></dl>
+
+<dl class="py class">
+<dt class="sig sig-object py" id="zarrsmith.napari._public_data_widget.PublicDataPanel">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">zarrsmith.napari._public_data_widget.</span></span><span class="sig-name descname"><span class="pre">PublicDataPanel</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">viewer</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">url</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">PUBLIC_DATA_URL</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">lister</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">list_public_datasets</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">reader</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">read_dataset</span></span></em><span class="sig-paren">)</span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/napari/_public_data_widget.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.napari._public_data_widget.PublicDataPanel" title="Link to this definition"></a></dt>
+<dd><p>Bases: <code class="xref py py-obj docutils literal notranslate"><span class="pre">qtpy.QtWidgets.QWidget</span></code></p>
+<p>The panel: the datasets of the bucket in a dropdown (read again each time it opens), the address and
+metadata of the chosen one, and a button that opens it in the viewer.</p>
+<dl class="py attribute">
+<dt class="sig sig-object py" id="zarrsmith.napari._public_data_widget.PublicDataPanel._first">
+<span class="sig-name descname"><span class="pre">_first</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">True</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/napari/_public_data_widget.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.napari._public_data_widget.PublicDataPanel._first" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="zarrsmith.napari._public_data_widget.PublicDataPanel.datasets">
+<span class="sig-name descname"><span class="pre">datasets</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">list</span><span class="p"><span class="pre">[</span></span><a class="reference internal" href="#zarrsmith.napari._public_data_widget.PublicDataset" title="zarrsmith.napari._public_data_widget.PublicDataset"><span class="pre">PublicDataset</span></a><span class="p"><span class="pre">]</span></span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">[]</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/napari/_public_data_widget.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.napari._public_data_widget.PublicDataPanel.datasets" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="zarrsmith.napari._public_data_widget.PublicDataPanel._images">
+<span class="sig-name descname"><span class="pre">_images</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">dict</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">object</span><span class="p"><span class="pre">]</span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/napari/_public_data_widget.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.napari._public_data_widget.PublicDataPanel._images" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="zarrsmith.napari._public_data_widget.PublicDataPanel._failed">
+<span class="sig-name descname"><span class="pre">_failed</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">set</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">]</span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/napari/_public_data_widget.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.napari._public_data_widget.PublicDataPanel._failed" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="zarrsmith.napari._public_data_widget.PublicDataPanel.menu">
+<span class="sig-name descname"><span class="pre">menu</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/napari/_public_data_widget.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.napari._public_data_widget.PublicDataPanel.menu" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="zarrsmith.napari._public_data_widget.PublicDataPanel.status">
+<span class="sig-name descname"><span class="pre">status</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/napari/_public_data_widget.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.napari._public_data_widget.PublicDataPanel.status" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="zarrsmith.napari._public_data_widget.PublicDataPanel.address">
+<span class="sig-name descname"><span class="pre">address</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/napari/_public_data_widget.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.napari._public_data_widget.PublicDataPanel.address" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="zarrsmith.napari._public_data_widget.PublicDataPanel.copy_button">
+<span class="sig-name descname"><span class="pre">copy_button</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/napari/_public_data_widget.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.napari._public_data_widget.PublicDataPanel.copy_button" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="zarrsmith.napari._public_data_widget.PublicDataPanel.metadata">
+<span class="sig-name descname"><span class="pre">metadata</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/napari/_public_data_widget.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.napari._public_data_widget.PublicDataPanel.metadata" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="zarrsmith.napari._public_data_widget.PublicDataPanel.metadata_form">
+<span class="sig-name descname"><span class="pre">metadata_form</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/napari/_public_data_widget.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.napari._public_data_widget.PublicDataPanel.metadata_form" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="zarrsmith.napari._public_data_widget.PublicDataPanel.open_button">
+<span class="sig-name descname"><span class="pre">open_button</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/napari/_public_data_widget.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.napari._public_data_widget.PublicDataPanel.open_button" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="zarrsmith.napari._public_data_widget.PublicDataPanel.info">
+<span class="sig-name descname"><span class="pre">info</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/napari/_public_data_widget.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.napari._public_data_widget.PublicDataPanel.info" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="zarrsmith.napari._public_data_widget.PublicDataPanel.current">
+<span class="sig-name descname"><span class="pre">current</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference internal" href="#zarrsmith.napari._public_data_widget.PublicDataset" title="zarrsmith.napari._public_data_widget.PublicDataset"><span class="pre">PublicDataset</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/napari/_public_data_widget.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.napari._public_data_widget.PublicDataPanel.current" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="zarrsmith.napari._public_data_widget.PublicDataPanel._update_buttons">
+<span class="sig-name descname"><span class="pre">_update_buttons</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/napari/_public_data_widget.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.napari._public_data_widget.PublicDataPanel._update_buttons" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="zarrsmith.napari._public_data_widget.PublicDataPanel.refresh">
+<span class="sig-name descname"><span class="pre">refresh</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/napari/_public_data_widget.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.napari._public_data_widget.PublicDataPanel.refresh" title="Link to this definition"></a></dt>
+<dd><p>Read the list of the bucket in the background (nothing is read if it cannot be reached).</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="zarrsmith.napari._public_data_widget.PublicDataPanel._listed">
+<span class="sig-name descname"><span class="pre">_listed</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">datasets</span></span></em><span class="sig-paren">)</span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/napari/_public_data_widget.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.napari._public_data_widget.PublicDataPanel._listed" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="zarrsmith.napari._public_data_widget.PublicDataPanel._show_first_list">
+<span class="sig-name descname"><span class="pre">_show_first_list</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/napari/_public_data_widget.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.napari._public_data_widget.PublicDataPanel._show_first_list" title="Link to this definition"></a></dt>
+<dd><p>Open the dropdown to choose from, when the widget has just opened and is on screen.</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="zarrsmith.napari._public_data_widget.PublicDataPanel._list_failed">
+<span class="sig-name descname"><span class="pre">_list_failed</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">error</span></span></em><span class="sig-paren">)</span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/napari/_public_data_widget.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.napari._public_data_widget.PublicDataPanel._list_failed" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="zarrsmith.napari._public_data_widget.PublicDataPanel._chosen">
+<span class="sig-name descname"><span class="pre">_chosen</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/napari/_public_data_widget.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.napari._public_data_widget.PublicDataPanel._chosen" title="Link to this definition"></a></dt>
+<dd><p>The user picked an item (perhaps the one already shown): read its metadata again if it failed.</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="zarrsmith.napari._public_data_widget.PublicDataPanel._selected">
+<span class="sig-name descname"><span class="pre">_selected</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/napari/_public_data_widget.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.napari._public_data_widget.PublicDataPanel._selected" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="zarrsmith.napari._public_data_widget.PublicDataPanel._read">
+<span class="sig-name descname"><span class="pre">_read</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">dataset</span></span></em><span class="sig-paren">)</span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/napari/_public_data_widget.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.napari._public_data_widget.PublicDataPanel._read" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="zarrsmith.napari._public_data_widget.PublicDataPanel._read_done">
+<span class="sig-name descname"><span class="pre">_read_done</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">dataset</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">image</span></span></em><span class="sig-paren">)</span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/napari/_public_data_widget.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.napari._public_data_widget.PublicDataPanel._read_done" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="zarrsmith.napari._public_data_widget.PublicDataPanel._read_failed">
+<span class="sig-name descname"><span class="pre">_read_failed</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">dataset</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">error</span></span></em><span class="sig-paren">)</span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/napari/_public_data_widget.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.napari._public_data_widget.PublicDataPanel._read_failed" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="zarrsmith.napari._public_data_widget.PublicDataPanel._read_finished">
+<span class="sig-name descname"><span class="pre">_read_finished</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/napari/_public_data_widget.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.napari._public_data_widget.PublicDataPanel._read_finished" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="zarrsmith.napari._public_data_widget.PublicDataPanel._show_metadata">
+<span class="sig-name descname"><span class="pre">_show_metadata</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">rows</span></span></em><span class="sig-paren">)</span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/napari/_public_data_widget.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.napari._public_data_widget.PublicDataPanel._show_metadata" title="Link to this definition"></a></dt>
+<dd><p>Fill the metadata panel: <code class="docutils literal notranslate"><span class="pre">(label,</span> <span class="pre">rich</span> <span class="pre">text)</span></code> rows, a message, or <code class="docutils literal notranslate"><span class="pre">None</span></code> (nothing chosen).</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="zarrsmith.napari._public_data_widget.PublicDataPanel.open">
+<span class="sig-name descname"><span class="pre">open</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">dataset</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="#zarrsmith.napari._public_data_widget.PublicDataset" title="zarrsmith.napari._public_data_widget.PublicDataset"><span class="pre">PublicDataset</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/napari/_public_data_widget.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.napari._public_data_widget.PublicDataPanel.open" title="Link to this definition"></a></dt>
+<dd><p>Add <code class="docutils literal notranslate"><span class="pre">dataset</span></code> (default: the chosen one) to the viewer, in the background.</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="zarrsmith.napari._public_data_widget.PublicDataPanel._opened">
+<span class="sig-name descname"><span class="pre">_opened</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">dataset</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">result</span></span></em><span class="sig-paren">)</span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/napari/_public_data_widget.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.napari._public_data_widget.PublicDataPanel._opened" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="zarrsmith.napari._public_data_widget.PublicDataPanel._open_failed">
+<span class="sig-name descname"><span class="pre">_open_failed</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">dataset</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">error</span></span></em><span class="sig-paren">)</span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/napari/_public_data_widget.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.napari._public_data_widget.PublicDataPanel._open_failed" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="zarrsmith.napari._public_data_widget.PublicDataPanel._open_finished">
+<span class="sig-name descname"><span class="pre">_open_finished</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/napari/_public_data_widget.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.napari._public_data_widget.PublicDataPanel._open_finished" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.napari._public_data_widget.public_data_widget">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.napari._public_data_widget.</span></span><span class="sig-name descname"><span class="pre">public_data_widget</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/napari/_public_data_widget.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.napari._public_data_widget.public_data_widget" title="Link to this definition"></a></dt>
+<dd><p>The MIF Public Datasets dock. It exposes <code class="docutils literal notranslate"><span class="pre">dock.panel</span></code> (<a class="reference internal" href="#zarrsmith.napari._public_data_widget.PublicDataPanel" title="zarrsmith.napari._public_data_widget.PublicDataPanel"><code class="xref py py-class docutils literal notranslate"><span class="pre">PublicDataPanel</span></code></a>).</p>
+</dd></dl>
+
+</section>
+</section>
+
+
+           </div>
+          </div>
+          <footer><div class="rst-footer-buttons" role="navigation" aria-label="Footer">
+        <a href="../_plate_widget/index.html" class="btn btn-neutral float-left" title="zarrsmith.napari._plate_widget" accesskey="p" rel="prev"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> Previous</a>
+        <a href="../_threshold_widget/index.html" class="btn btn-neutral float-right" title="zarrsmith.napari._threshold_widget" accesskey="n" rel="next">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
+    </div>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Copyright 2023, European Molecular Biology Laboratory (EMBL).</p>
+  </div>
+
+  Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    provided by <a href="https://readthedocs.org">Read the Docs</a>.
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>

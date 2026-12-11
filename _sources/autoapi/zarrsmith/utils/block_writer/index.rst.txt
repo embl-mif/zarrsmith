@@ -1,0 +1,373 @@
+zarrsmith.utils.block_writer
+============================
+
+.. py:module:: zarrsmith.utils.block_writer
+
+.. autoapi-nested-parse::
+
+   The write engine of zarrsmith: how every writer fills the arrays of an OME-Zarr image.
+
+   convert / ``to_zarr``, the region writers (``write_image_region``, ``write_label_region``),
+   fuse, fuse-labels, the pyramid (``populate_pyramid``), resample and chromatic shift all write
+   through here, so they follow the same rules.
+
+   Two words for the parts of an array:
+
+   - A **write block** is the part of an array stored as one file: a shard, or a chunk when the
+     array has no shards. Writers that run at the same time are safe when each writes whole write
+     blocks, so no two of them write one file (``aligned=True``, the tiling, the fusion regions and
+     the write records of :mod:`zarrsmith.utils.write_records` all count write blocks).
+   - A **task block** is the part of an array one task of this engine stores: a shard, or, without
+     shards, whole chunks grouped up to the shard target, as ``shards="auto"`` would group them
+     (:func:`task_block`), so a task is neither a tiny chunk nor larger than a shard would be. A
+     task block is one or more whole write blocks.
+
+   The rules:
+
+   - **Whole blocks.** A task stores one task block. A region that is not on the task-block grid is
+     cut along it, so a task writes the part of one task block the region holds. No two tasks write
+     the same file, so no lock is needed. Every write goes through :func:`write_task_block`.
+   - **One memory budget.** The work in flight may hold :func:`zarrsmith.utils.ngff.memory_fraction`
+     (half by default) of the free memory, within the process's cgroup limit (a Slurm job's
+     ``--mem``, a container's limit). The budget is read again as the work goes on, and the
+     estimate of what the work holds is corrected by the peak memory it is measured to use.
+   - **In parallel.** On threads, or on worker processes for work that holds the GIL (fusion).
+
+   Two ways to run, for two kinds of work:
+
+   - :func:`write_slabs`: the source is an array (dask or NumPy) or a function of a region, and
+     neighbouring task blocks may read the same source chunks (planes of a reader, the kernel of a
+     resampling). The region is written in slabs, boxes of whole task blocks as large as the budget
+     allows, each computed in one dask pass, so inside a slab every source chunk is read once.
+   - :func:`run_tasks`: independent tasks that each compute and write their own whole write blocks
+     (a fusion region, a write block of a pyramid level read from the level above on disk). As many
+     run at once as fit in the budget.
+
+
+
+Attributes
+----------
+
+.. autoapisummary::
+
+   zarrsmith.utils.block_writer.MEMORY_CHECK_INTERVAL
+   zarrsmith.utils.block_writer.MAX_SLAB_BLOCKS
+   zarrsmith.utils.block_writer.MAX_SLAB_CHUNKS
+   zarrsmith.utils.block_writer.LOG_PROGRESS_INTERVAL
+
+
+Exceptions
+----------
+
+.. autoapisummary::
+
+   zarrsmith.utils.block_writer.WorkersUnavailable
+   zarrsmith.utils.block_writer.WorkerProcessDied
+
+
+Classes
+-------
+
+.. autoapisummary::
+
+   zarrsmith.utils.block_writer.PeakMemory
+   zarrsmith.utils.block_writer._SlabProgress
+   zarrsmith.utils.block_writer._BlockTarget
+
+
+Functions
+---------
+
+.. autoapisummary::
+
+   zarrsmith.utils.block_writer._ngff
+   zarrsmith.utils.block_writer.memory_budget
+   zarrsmith.utils.block_writer.resolve_workers
+   zarrsmith.utils.block_writer.task_block
+   zarrsmith.utils.block_writer.write_task_block
+   zarrsmith.utils.block_writer.full_region
+   zarrsmith.utils.block_writer.region_pixels
+   zarrsmith.utils.block_writer.count_blocks
+   zarrsmith.utils.block_writer.blocks_of
+   zarrsmith.utils.block_writer._grid_chunks
+   zarrsmith.utils.block_writer.halve
+   zarrsmith.utils.block_writer._local
+   zarrsmith.utils.block_writer._log_interval
+   zarrsmith.utils.block_writer.new_bar
+   zarrsmith.utils.block_writer.write_slabs
+   zarrsmith.utils.block_writer._write_slabs
+   zarrsmith.utils.block_writer._write_cells
+   zarrsmith.utils.block_writer.run_tasks
+   zarrsmith.utils.block_writer._warm_up
+   zarrsmith.utils.block_writer._start_workers
+   zarrsmith.utils.block_writer._memory_for_tasks
+   zarrsmith.utils.block_writer._run_parallel
+
+
+Module Contents
+---------------
+
+.. py:data:: MEMORY_CHECK_INTERVAL
+   :value: 0.5
+
+
+.. py:data:: MAX_SLAB_BLOCKS
+   :value: 2048
+
+
+.. py:data:: MAX_SLAB_CHUNKS
+   :value: 16384
+
+
+.. py:data:: LOG_PROGRESS_INTERVAL
+   :value: 60.0
+
+
+.. py:function:: _ngff()
+
+.. py:function:: memory_budget() -> float
+
+   Bytes the work in flight may hold now: :func:`~zarrsmith.utils.ngff.memory_fraction` of
+   the free memory, within the cgroup limit (:func:`~zarrsmith.utils.ngff._available_memory_mb`).
+
+
+.. py:function:: resolve_workers(num_workers: int | None = None) -> int
+
+   Threads to use: ``num_workers``, or half of the cores, at most 8 (as ``ZarrWriteConfig``).
+
+
+.. py:function:: task_block(target: zarr.Array, axes: Sequence[str] | None = None, cfg: Any = None) -> tuple[int, ...]
+
+   The shape of the task blocks of ``target`` (see the module docstring): its shard, or, without
+   shards, its chunks grouped up to the shard target of ``cfg`` (a
+   :class:`~zarrsmith.utils.ngff.ZarrWriteConfig`, default settings when ``None``).
+
+
+.. py:function:: write_task_block(target: zarr.Array, region: tuple[slice, ...], data: numpy.ndarray) -> None
+
+   Write ``data``, the values of ``region`` of ``target``, in one go. ``region`` is one task
+   block, or the part of one that a region off the grid holds; either way, the write blocks
+   (files) it touches are written by no other task. Every write of the engine goes through here.
+
+
+.. py:function:: full_region(shape: Sequence[int]) -> tuple[slice, ...]
+
+.. py:function:: region_pixels(region: Sequence[slice]) -> int
+
+.. py:function:: count_blocks(region: Sequence[slice], block: Sequence[int]) -> int
+
+   Number of blocks of the grid ``block`` (which starts at 0) that ``region`` touches.
+
+
+.. py:function:: blocks_of(region: Sequence[slice], block: Sequence[int])
+
+   The part of ``region`` in each block of the grid ``block`` it touches, in C order.
+
+
+.. py:function:: _grid_chunks(region: Sequence[slice], block: Sequence[int]) -> tuple[tuple[int, ...], ...]
+
+   Dask chunks of ``region`` that follow the grid ``block``: each is the part of one block.
+
+
+.. py:function:: halve(region: tuple[slice, ...], block: Sequence[int])
+
+   Split ``region`` in two on a line of the grid ``block``, along its outermost axis that
+   crosses one, or ``None`` if it lies in a single block. Cutting the outer axes first keeps a
+   slab whole in the inner ones (planes of z-slabs), so few source chunks straddle two slabs.
+
+
+.. py:function:: _local(region: Sequence[slice], within: Sequence[slice]) -> tuple[slice, ...]
+
+   ``region`` in the coordinates of ``within`` (which holds it).
+
+
+.. py:class:: PeakMemory(interval: float = 0.05, children: bool = False)
+
+   Highest resident memory of this process (and of its worker processes, with ``children``)
+   while the ``with`` block runs, sampled by a thread; :attr:`used` is the growth over the start
+   (``None`` without psutil).
+
+
+   .. py:method:: _rss() -> int
+
+
+   .. py:method:: __enter__()
+
+
+   .. py:method:: __exit__(*exc)
+
+
+   .. py:property:: used
+      :type: int | None
+
+
+
+   .. py:method:: current() -> int | None
+
+      Memory held now over the start (``None`` without psutil): with the free memory read at
+      the same moment, it gives what the work may hold in all, whatever its tasks hold yet.
+
+
+
+.. py:function:: _log_interval(bar_class) -> float | None
+
+   :data:`LOG_PROGRESS_INTERVAL` when the bar goes to a log file, ``None`` (tqdm's default)
+   in a terminal or a notebook (whose widget does not write lines).
+
+
+.. py:function:: new_bar(total: float, desc: str | None, unit: str | None = None)
+
+   A tqdm bar (terminal or notebook), or ``None`` without tqdm. Without ``unit`` it shows the
+   share done, not a count (slabs advance it by fractions). In a log file it writes a line at most
+   every :data:`LOG_PROGRESS_INTERVAL` seconds.
+
+
+.. py:class:: _SlabProgress(bar, share: float)
+
+   Moves ``bar`` by ``share`` over the tasks of the dask computations run inside the ``with``
+   block, or by hand with :meth:`advance` (nothing without a bar).
+
+
+   .. py:attribute:: _callback
+      :value: None
+
+
+
+   .. py:method:: advance(amount: float) -> None
+
+
+   .. py:method:: __enter__()
+
+
+   .. py:method:: __exit__(*exc)
+
+
+   .. py:method:: undo() -> None
+
+      Take back what was shown, for a slab computed again in halves.
+
+
+
+.. py:class:: _BlockTarget(target: zarr.Array, region: tuple[slice, ...])
+
+   Where dask stores a slab: each computed task block goes to :func:`write_task_block`, at its place in
+   ``target`` (the slab is ``region`` of it).
+
+
+   .. py:attribute:: target
+
+
+   .. py:attribute:: offset
+
+
+   .. py:attribute:: shape
+
+
+   .. py:attribute:: dtype
+
+
+   .. py:attribute:: ndim
+
+
+   .. py:method:: __setitem__(index, value) -> None
+
+
+.. py:function:: write_slabs(target: zarr.Array, source, region: Sequence[slice] | None = None, *, block: Sequence[int] | None = None, num_workers: int | None = None, progress: bool = False, desc: str | None = None, bar=None, pixel_bytes: float | None = None) -> None
+
+   Write ``source`` into ``region`` of ``target`` (default: all of it), slab by slab, each slab
+   as large as the free memory allows.
+
+   ``source`` is a dask or NumPy array of the region's shape, or a function returning the data of
+   a part of the region (given in the coordinates of ``target``; a dask or NumPy array of that
+   part's shape). ``block`` is the shape of the task blocks (default :func:`task_block`; see the
+   module docstring). ``pixel_bytes`` is the memory a pixel holds while it is computed (per pixel
+   of the source chunks a dask source reads, per output pixel for a function), when the caller
+   knows it better than the default estimate (the source chunk and the pieces cut from it).
+   ``bar`` is a progress bar to advance by one per task block (``progress`` and ``desc`` make one
+   otherwise).
+
+   A slab is a box of whole task blocks (cut at the region's border), written in one dask pass on
+   all threads: its source is rechunked to the task blocks, so each dask task assembles one task
+   block and writes it. Inside a slab every source chunk is read once and shared by the task
+   blocks it feeds; only the chunks crossing a slab border are read again. A region that fits in
+   memory is one slab.
+
+   The slab size follows the memory, not the image. One dask pass reads source chunks ahead of the
+   task blocks they feed and, when they do not line up with them, holds them until every such task
+   block is written: over a whole level of a few TB that outgrows the RAM of a large server. So
+   before each slab the free memory is read again (:func:`memory_budget`), and a slab whose
+   estimated peak (the source it reads, and the task blocks being assembled and encoded) exceeds
+   the budget is halved, outer axes first, down to one task block. The first slab gets half of the
+   budget, and the peak it measures corrects the estimate for the next ones. A slab that still
+   raises ``MemoryError`` is halved and written again. A NumPy source is already in memory: only
+   the task blocks being encoded count. A slab is also halved while it holds more than
+   :data:`MAX_SLAB_BLOCKS` task blocks or reads more than :data:`MAX_SLAB_CHUNKS` source chunks,
+   so its dask graph stays small with much memory.
+
+
+.. py:function:: _write_slabs(target, source, region, block, workers, bar, pixel_bytes) -> None
+
+.. py:function:: _write_cells(target, data: numpy.ndarray, slab, block, threads: int, progress: _SlabProgress) -> None
+
+   Write ``data`` (the values of ``slab``) one task block at a time, on ``threads`` threads.
+
+
+.. py:function:: run_tasks(tasks: Iterable, fn: Callable[[Any], Any], *, task_bytes: float, num_workers: int | None = None, workers: int | None = None, executor: str = 'thread', mp_context=None, progress: bool = False, desc: str | None = None, unit: str = 'block', total: int | None = None, on_result: Optional[Callable[[Any, Any], None]] = None) -> None
+
+   Run ``fn(task)`` for every task of ``tasks`` in parallel; each computes and writes its own
+   whole write blocks (shards, or chunks without shards), so no two tasks write one file. ``on_result(task, result)`` receives what a task returned, as tasks finish.
+
+   ``executor`` is ``"thread"`` or ``"process"`` (``fn`` and the tasks must then pickle; with
+   ``mp_context``). At most ``workers`` (default :func:`resolve_workers` of ``num_workers``) run at
+   once, and no more than fit in the memory budget at ``task_bytes`` each. The budget is the share
+   of the free memory (:func:`memory_budget`) plus the same share of what the tasks hold already
+   (see :func:`_memory_for_tasks`), read again every :data:`MEMORY_CHECK_INTERVAL` seconds. The
+   estimate ``task_bytes`` is corrected by the peak memory measured (of the worker processes too,
+   which are started before the measure, so their own start-up memory is not counted). A task that
+   raises ``MemoryError`` is run again later with half as many tasks at once; it raises if it fails
+   while it runs alone.
+
+
+.. py:exception:: WorkersUnavailable
+
+   Bases: :py:obj:`RuntimeError`
+
+
+   Worker processes could not be started (e.g. from some GUI launchers): the work can run on
+   threads instead, since nothing was written yet.
+
+
+.. py:exception:: WorkerProcessDied
+
+   Bases: :py:obj:`RuntimeError`
+
+
+   A worker process ended while it ran a task, most often killed for using more memory than
+   the job may (the kernel or Slurm kills it; no ``MemoryError`` is raised). Retrying on threads
+   would not help, so the run stops: run it again with fewer workers, smaller shards or more
+   memory (a pipeline retries the task).
+
+
+.. py:function:: _warm_up() -> None
+
+   A task that does nothing, to start a worker process (see :func:`_start_workers`).
+
+
+.. py:function:: _start_workers(pool: concurrent.futures.ProcessPoolExecutor, workers: int) -> None
+
+   Start the ``workers`` processes of ``pool`` before the memory is measured, so the memory a
+   worker holds once started (the interpreter and its imports, 100-250 MB) is not counted as
+   memory its tasks use. A pool not yet started spawns one process per task submitted.
+   :class:`WorkersUnavailable` if they cannot be started.
+
+
+.. py:function:: _memory_for_tasks(peak: PeakMemory) -> float
+
+   Bytes the tasks of :func:`run_tasks` may hold in all: the budget of the free memory, plus
+   the same share of what they hold already. The free memory excludes what the running tasks
+   hold, so the budget alone would count it twice. Both are read now, so a task that has not
+   allocated its memory yet is still in the free memory, and counted once.
+
+
+.. py:function:: _run_parallel(tasks, fn, task_bytes: float, workers: int, executor: str, mp_context, bar, on_result) -> None
+

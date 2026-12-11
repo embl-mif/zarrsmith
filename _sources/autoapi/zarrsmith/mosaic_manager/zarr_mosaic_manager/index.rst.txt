@@ -1,0 +1,247 @@
+zarrsmith.mosaic_manager.zarr_mosaic_manager
+============================================
+
+.. py:module:: zarrsmith.mosaic_manager.zarr_mosaic_manager
+
+.. autoapi-nested-parse::
+
+   OME-Zarr stores as the tiles of a mosaic, placed at their NGFF ``translation``.
+
+
+
+Attributes
+----------
+
+.. autoapisummary::
+
+   zarrsmith.mosaic_manager.zarr_mosaic_manager.logger
+   zarrsmith.mosaic_manager.zarr_mosaic_manager._REMOTE_ARRAYS
+
+
+Classes
+-------
+
+.. autoapisummary::
+
+   zarrsmith.mosaic_manager.zarr_mosaic_manager.ZarrTileArray
+   zarrsmith.mosaic_manager.zarr_mosaic_manager.RelabeledArray
+   zarrsmith.mosaic_manager.zarr_mosaic_manager.ZarrMosaicManager
+
+
+Functions
+---------
+
+.. autoapisummary::
+
+   zarrsmith.mosaic_manager.zarr_mosaic_manager.zarr_stores
+   zarrsmith.mosaic_manager.zarr_mosaic_manager.store_name
+   zarrsmith.mosaic_manager.zarr_mosaic_manager._same_folder
+   zarrsmith.mosaic_manager.zarr_mosaic_manager._parent
+   zarrsmith.mosaic_manager.zarr_mosaic_manager.store_tiles
+
+
+Module Contents
+---------------
+
+.. py:data:: logger
+
+.. py:function:: zarr_stores(folder: str | pathlib.Path) -> List[str | pathlib.Path]
+
+   The Zarr stores directly inside ``folder``, by name: paths, or URLs for a remote folder
+   (see :func:`~zarrsmith.utils.remote.remote_stores`, which needs a folder that can be listed).
+
+
+.. py:function:: store_name(store: str | pathlib.Path) -> str
+
+   The name of a store: its folder name, or the last part of its URL.
+
+
+.. py:function:: _same_folder(a: str | pathlib.Path, b: str | pathlib.Path) -> bool
+
+.. py:function:: _parent(source: str) -> str | pathlib.Path
+
+.. py:data:: _REMOTE_ARRAYS
+   :type:  Dict[Tuple[str, str], Any]
+
+.. py:class:: ZarrTileArray(store: str | pathlib.Path, array_path: str, axes: str, t: Optional[int], c: Optional[int], shape: Sequence[int], dtype)
+
+   Lazy, picklable ``(z, y, x)`` view of one timepoint and channel of an OME-Zarr level.
+
+   The store is opened on first read in each process (the handle is not pickled), so the
+   view can be sent to worker processes. A store without ``z`` gets a ``z`` axis of size 1.
+   It behaves like a read-only array: ``shape``, ``dtype``, ``ndim`` and numpy-style slicing.
+
+
+   .. py:attribute:: picklable
+      :value: True
+
+
+
+   .. py:attribute:: store
+      :value: ''
+
+
+
+   .. py:attribute:: array_path
+      :value: ''
+
+
+
+   .. py:attribute:: axes
+      :value: ''
+
+
+
+   .. py:attribute:: shape
+      :type:  Tuple[int, int, int]
+
+
+   .. py:attribute:: dtype
+
+
+   .. py:attribute:: storage_options
+
+
+   .. py:attribute:: ndim
+      :value: 3
+
+
+
+   .. py:attribute:: _array
+      :value: None
+
+
+
+   .. py:method:: _open()
+
+
+   .. py:method:: __getitem__(key) -> numpy.ndarray
+
+
+   .. py:method:: __len__() -> int
+
+
+   .. py:method:: __getstate__() -> Dict[str, Any]
+
+
+   .. py:method:: __repr__() -> str
+
+
+.. py:class:: RelabeledArray(data, *, offset: int = 0, mapping: Optional[Dict[int, int]] = None, background: int = 0, dtype='uint32')
+
+   Read-only view of a label array whose ids are changed as they are read.
+
+   Every voxel other than ``background`` first gets ``offset`` added, then the ids found
+   in ``mapping`` are replaced by their value; other ids are kept. This is how the tiles
+   of a segmentation run tile by tile are given one numbering before they are fused:
+   ``offset`` makes the ids of each tile unique (e.g. ``tile_index * step``) and
+   ``mapping`` merges the objects split between tiles. The result has ``dtype``
+   (default ``uint32``); an id that does not fit raises ``ValueError``. It can be sent to
+   worker processes when the wrapped array can (``picklable``).
+
+
+   .. py:attribute:: data
+
+
+   .. py:attribute:: offset
+      :value: 0
+
+
+
+   .. py:attribute:: background
+      :value: 0
+
+
+
+   .. py:attribute:: dtype
+
+
+   .. py:attribute:: _keys
+
+
+   .. py:attribute:: _values
+
+
+   .. py:attribute:: shape
+
+
+   .. py:attribute:: ndim
+
+
+   .. py:attribute:: picklable
+
+
+   .. py:method:: __getitem__(key) -> numpy.ndarray
+
+
+   .. py:method:: __len__() -> int
+
+
+   .. py:method:: __repr__() -> str
+
+
+.. py:class:: ZarrMosaicManager(path: str | pathlib.Path, data_type: Optional[str] = None, stores: Optional[Sequence[str]] = None)
+
+   Bases: :py:obj:`zarrsmith.mosaic_manager.mosaic.MosaicManager`
+
+
+   OME-Zarr stores (any microscope, converted with ZarrSmith or not) as one mosaic.
+
+   Every OME-Zarr store directly inside the folder is a tile per timepoint and channel,
+   placed at its NGFF ``translation`` (``metadata["translations"]``, the stage position
+   of its voxel 0) with its level-0 voxel size. A folder that is itself a store gives the
+   tiles of that store. :meth:`visualize` shows the stores side by side at their
+   positions; stores that touch form one field and can be fused.
+
+   * ``channel``: the channel name of the store (``ch<i>`` without names): stores with the
+     same channel names are fused channel by channel;
+   * ``timepoint``: the ``t`` index of the store;
+   * ``attrs``: ``stack`` (the store name without ``.ome.zarr``), ``path`` and ``store``.
+
+   Label stores (a segmentation, tile by tile) are read when the folder holds nothing
+   else, or with ``data_type="label"``: their tiles are marked as label data
+   (``attrs["data_type"]``), so a fusion writes a label image without blending them (see
+   :func:`~zarrsmith.mosaic_manager.fusion.tile_data_type`). In a folder that mixes
+   images and labels, the images are read and the labels left out, unless
+   ``data_type="label"`` (``"intensity"`` always reads the images).
+
+   Also left out, with a message: stores fused from the stores of the same folder (a
+   previous fusion of this mosaic, found by its ``zarrsmith_sources`` attribute) and stores
+   that cannot be read. A store without a translation is placed at the origin, with a
+   warning. All stores must share the voxel size and units to be fused together.
+
+
+   .. py:attribute:: data_type
+      :value: None
+
+
+
+   .. py:attribute:: stores
+
+
+   .. py:method:: _scan() -> List[zarrsmith.mosaic_manager.tile.Tile]
+
+      Discover the tiles under :attr:`path` (lazy data, positions in the sample frame).
+
+
+
+   .. py:method:: _store_tiles(store: str | pathlib.Path) -> Optional[Tuple[List[zarrsmith.mosaic_manager.tile.Tile], bool]]
+
+      ``(tiles, has a position)`` of one store, or ``None`` when it is left out.
+
+
+
+.. py:function:: store_tiles(store: str | pathlib.Path, *, zm=None) -> Tuple[List[zarrsmith.mosaic_manager.tile.Tile], bool]
+
+   ``(tiles, has a position)`` of one OME-Zarr store: one tile per timepoint and channel.
+
+   Each tile reads level 0 lazily (:class:`ZarrTileArray`) and sits at the store's NGFF
+   ``translation`` with its level-0 voxel size; the second value is ``False`` when the
+   store has no translation (the tiles are then placed at the origin). The tiles of a
+   label store (e.g. a segmentation run tile by tile) are marked as label data
+   (``attrs["data_type"] = "label"``), so :func:`~zarrsmith.mosaic_manager.fuse_tiles`
+   writes a label image without blending them, if need be through
+   :class:`RelabeledArray`. ``zm`` is the store, already opened as a ``ZarrManager``. ``store``
+   is a local path or a remote address.
+
+

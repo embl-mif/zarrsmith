@@ -1,0 +1,598 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" data-content_root="../../../../">
+<head>
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>zarrsmith.utils.embed &mdash; ZarrSmith 0.7.2.dev18+gc1f43c1da documentation</title>
+      <link rel="stylesheet" type="text/css" href="../../../../_static/pygments.css?v=b86133f3" />
+      <link rel="stylesheet" type="text/css" href="../../../../_static/css/theme.css?v=9edc463e" />
+      <link rel="stylesheet" type="text/css" href="../../../../_static/graphviz.css?v=4ae1632d" />
+
+  
+      <script src="../../../../_static/jquery.js?v=5d32c60e"></script>
+      <script src="../../../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="../../../../_static/documentation_options.js?v=d993b84a"></script>
+      <script src="../../../../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="../../../../_static/js/theme.js"></script>
+    <link rel="index" title="Index" href="../../../../genindex.html" />
+    <link rel="search" title="Search" href="../../../../search.html" />
+    <link rel="next" title="zarrsmith.utils.feature_tables" href="../feature_tables/index.html" />
+    <link rel="prev" title="zarrsmith.utils.downsampling" href="../downsampling/index.html" /> 
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="../../../../index.html" class="icon icon-home">
+            ZarrSmith
+              <img src="../../../../_static/zarrsmith-icon.svg" class="logo" alt="Logo"/>
+          </a>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../../../../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <p class="caption" role="heading"><span class="caption-text">Getting started</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../../installation.html">Installation and versioning</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../readers.html">Readers and conventions</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Working with data</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../../python-api.html">Python API</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../mosaic.html">Mosaics: raw tiles and fusion</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../chromatic-shift.html">Chromatic shift correction</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../advanced.html">Advanced writing options</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Interfaces</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../../cli.html">Command line</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../napari-plugin.html">Napari plugin</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Reference</span></p>
+<ul class="current">
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_reference.html">API reference</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../contributing.html">Contributing and extending ZarrSmith</a></li>
+<li class="toctree-l1 current"><a class="reference internal" href="../../../index.html">API Reference</a><ul class="current">
+<li class="toctree-l2 current"><a class="reference internal" href="../../index.html">zarrsmith</a><ul class="current">
+<li class="toctree-l3 current"><a class="reference internal" href="../../index.html#submodules">Submodules</a><ul class="current">
+<li class="toctree-l4"><a class="reference internal" href="../../_version/index.html">zarrsmith._version</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../cli/index.html">zarrsmith.cli</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../microscope_manager/index.html">zarrsmith.microscope_manager</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../mosaic_manager/index.html">zarrsmith.mosaic_manager</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../napari/index.html">zarrsmith.napari</a></li>
+<li class="toctree-l4 current"><a class="reference internal" href="../index.html">zarrsmith.utils</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../index.html#attributes">Attributes</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../index.html#package-contents">Package Contents</a></li>
+</ul>
+</li>
+</ul>
+</li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../../../../index.html">ZarrSmith</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="../../../../index.html" class="icon icon-home" aria-label="Home"></a></li>
+          <li class="breadcrumb-item"><a href="../../../../api_reference.html">API reference</a></li>
+          <li class="breadcrumb-item"><a href="../../index.html">zarrsmith</a></li>
+          <li class="breadcrumb-item"><a href="../index.html">zarrsmith.utils</a></li>
+      <li class="breadcrumb-item active">zarrsmith.utils.embed</li>
+      <li class="wy-breadcrumbs-aside">
+            <a href="../../../../_sources/autoapi/zarrsmith/utils/embed/index.rst.txt" rel="nofollow"> View page source</a>
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+             
+  <section id="module-zarrsmith.utils.embed">
+<span id="zarrsmith-utils-embed"></span><h1>zarrsmith.utils.embed<a class="headerlink" href="#module-zarrsmith.utils.embed" title="Link to this heading"></a></h1>
+<p>PCA + UMAP of the objects of a features table: <code class="docutils literal notranslate"><span class="pre">zarrsmith</span> <span class="pre">embed</span></code> and the Embed section of the Objects Explorer.</p>
+<ol class="arabic simple">
+<li><p><strong>Features</strong>, chosen by name; by default (<a class="reference internal" href="#zarrsmith.utils.embed.is_default_feature" title="zarrsmith.utils.embed.is_default_feature"><code class="xref py py-func docutils literal notranslate"><span class="pre">is_default_feature()</span></code></a>) the shape (area, solidity, extent,
+bg_area, and for 2D tables perimeter, eccentricity, axis lengths, form factor) and per channel the mean,
+std, cv, p25, p75, sbr and snr intensity, plus the derived <code class="docutils literal notranslate"><span class="pre">bgsub_mean_intensity_&lt;channel&gt;</span></code> (mean -
+bg_median). Positions, ids, paths and the outputs of an earlier run are never features.</p></li>
+<li><p><strong>Objects left out</strong>: a non-finite feature, area below <code class="docutils literal notranslate"><span class="pre">min_area</span></code>, area above its <code class="docutils literal notranslate"><span class="pre">max_area_quantile</span></code>,
+fewer than <code class="docutils literal notranslate"><span class="pre">min_z_slices</span></code> (3D tables with <code class="docutils literal notranslate"><span class="pre">bbox-*</span></code> columns).</p></li>
+<li><p><strong>Scaling</strong>: signed log1p of the skewed features (<a class="reference internal" href="#zarrsmith.utils.embed.is_log_feature" title="zarrsmith.utils.embed.is_log_feature"><code class="xref py py-func docutils literal notranslate"><span class="pre">is_log_feature()</span></code></a>), robust scaling (median / IQR),
+clipped to +/- <code class="docutils literal notranslate"><span class="pre">clip</span></code>.</p></li>
+<li><p><strong>PCA</strong> (the components explaining <code class="docutils literal notranslate"><span class="pre">pca_variance</span></code>, or <code class="docutils literal notranslate"><span class="pre">pca_components</span></code>, or none), then <strong>UMAP</strong> on
+its scores.</p></li>
+<li><p><strong>The columns added</strong>: <code class="docutils literal notranslate"><span class="pre">umap_included</span></code> (True for the objects embedded), <code class="docutils literal notranslate"><span class="pre">PC1..PCk</span></code> and
+<code class="docutils literal notranslate"><span class="pre">UMAP1..UMAPn</span></code> (NaN for the objects left out).</p></li>
+</ol>
+<p>Needs scikit-learn and umap-learn, imported when an embedding is made (they come with <code class="docutils literal notranslate"><span class="pre">zarrsmith[napari]</span></code>).</p>
+<section id="attributes">
+<h2>Attributes<a class="headerlink" href="#attributes" title="Link to this heading"></a></h2>
+<table class="autosummary longtable docutils align-default">
+<tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.utils.embed.SHAPE_FEATURES" title="zarrsmith.utils.embed.SHAPE_FEATURES"><code class="xref py py-obj docutils literal notranslate"><span class="pre">SHAPE_FEATURES</span></code></a></p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#zarrsmith.utils.embed.LOG_SHAPE" title="zarrsmith.utils.embed.LOG_SHAPE"><code class="xref py py-obj docutils literal notranslate"><span class="pre">LOG_SHAPE</span></code></a></p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.utils.embed.DEFAULT_INTENSITY" title="zarrsmith.utils.embed.DEFAULT_INTENSITY"><code class="xref py py-obj docutils literal notranslate"><span class="pre">DEFAULT_INTENSITY</span></code></a></p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#zarrsmith.utils.embed.LOG_INTENSITY" title="zarrsmith.utils.embed.LOG_INTENSITY"><code class="xref py py-obj docutils literal notranslate"><span class="pre">LOG_INTENSITY</span></code></a></p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.utils.embed.BGSUB" title="zarrsmith.utils.embed.BGSUB"><code class="xref py py-obj docutils literal notranslate"><span class="pre">BGSUB</span></code></a></p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#zarrsmith.utils.embed.OUTPUT_COLUMN" title="zarrsmith.utils.embed.OUTPUT_COLUMN"><code class="xref py py-obj docutils literal notranslate"><span class="pre">OUTPUT_COLUMN</span></code></a></p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.utils.embed.NOT_FEATURES" title="zarrsmith.utils.embed.NOT_FEATURES"><code class="xref py py-obj docutils literal notranslate"><span class="pre">NOT_FEATURES</span></code></a></p></td>
+<td><p></p></td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="classes">
+<h2>Classes<a class="headerlink" href="#classes" title="Link to this heading"></a></h2>
+<table class="autosummary longtable docutils align-default">
+<tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.utils.embed.EmbedSettings" title="zarrsmith.utils.embed.EmbedSettings"><code class="xref py py-obj docutils literal notranslate"><span class="pre">EmbedSettings</span></code></a></p></td>
+<td><p>What leaves objects out and how they are embedded: the options of <code class="docutils literal notranslate"><span class="pre">zarrsmith</span> <span class="pre">embed</span></code>, same names.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#zarrsmith.utils.embed.Embedding" title="zarrsmith.utils.embed.Embedding"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Embedding</span></code></a></p></td>
+<td><p>An embedding of the rows of a table: the columns to add (one value per row) and what was done.</p></td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="functions">
+<h2>Functions<a class="headerlink" href="#functions" title="Link to this heading"></a></h2>
+<table class="autosummary longtable docutils align-default">
+<tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.utils.embed.derived_features" title="zarrsmith.utils.embed.derived_features"><code class="xref py py-obj docutils literal notranslate"><span class="pre">derived_features</span></code></a>(columns)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">{bgsub_mean_intensity_&lt;channel&gt;:</span> <span class="pre">(mean</span> <span class="pre">column,</span> <span class="pre">bg_median</span> <span class="pre">column)}</span></code> of the channels that have both.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#zarrsmith.utils.embed.candidate_features" title="zarrsmith.utils.embed.candidate_features"><code class="xref py py-obj docutils literal notranslate"><span class="pre">candidate_features</span></code></a>(table[, skip])</p></td>
+<td><p>The features that can be embedded, in the order of the table: its numeric columns that are not ids,</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.utils.embed.is_default_feature" title="zarrsmith.utils.embed.is_default_feature"><code class="xref py py-obj docutils literal notranslate"><span class="pre">is_default_feature</span></code></a>(name) → bool</p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#zarrsmith.utils.embed.is_log_feature" title="zarrsmith.utils.embed.is_log_feature"><code class="xref py py-obj docutils literal notranslate"><span class="pre">is_log_feature</span></code></a>(name) → bool</p></td>
+<td><p>Whether a feature is taken as log by default: sizes and intensities (skewed), and the derived ones.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.utils.embed.matching" title="zarrsmith.utils.embed.matching"><code class="xref py py-obj docutils literal notranslate"><span class="pre">matching</span></code></a>(names, patterns)</p></td>
+<td><p>The <code class="docutils literal notranslate"><span class="pre">names</span></code> that match any of <code class="docutils literal notranslate"><span class="pre">patterns</span></code> (names or glob patterns, e.g. <code class="docutils literal notranslate"><span class="pre">*_ch1_*</span></code>), in order.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#zarrsmith.utils.embed.choose_features" title="zarrsmith.utils.embed.choose_features"><code class="xref py py-obj docutils literal notranslate"><span class="pre">choose_features</span></code></a>(table[, features, exclude, log, ...])</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">(features,</span> <span class="pre">log</span> <span class="pre">features)</span></code> of <code class="docutils literal notranslate"><span class="pre">table</span></code> from the options of <code class="docutils literal notranslate"><span class="pre">zarrsmith</span> <span class="pre">embed</span></code>: <code class="docutils literal notranslate"><span class="pre">features</span></code> (default:</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.utils.embed.feature_options" title="zarrsmith.utils.embed.feature_options"><code class="xref py py-obj docutils literal notranslate"><span class="pre">feature_options</span></code></a>(candidates, features, log)</p></td>
+<td><p>The <code class="docutils literal notranslate"><span class="pre">--features</span></code> / <code class="docutils literal notranslate"><span class="pre">--log</span></code> / <code class="docutils literal notranslate"><span class="pre">--no_log</span></code> options of <code class="docutils literal notranslate"><span class="pre">zarrsmith</span> <span class="pre">embed</span></code> choosing <code class="docutils literal notranslate"><span class="pre">features</span></code> (and</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#zarrsmith.utils.embed.feature_matrix" title="zarrsmith.utils.embed.feature_matrix"><code class="xref py py-obj docutils literal notranslate"><span class="pre">feature_matrix</span></code></a>(table, features)</p></td>
+<td><p>The <code class="docutils literal notranslate"><span class="pre">features</span></code> of every row of <code class="docutils literal notranslate"><span class="pre">table</span></code> as floats (the derived ones computed).</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.utils.embed.left_out" title="zarrsmith.utils.embed.left_out"><code class="xref py py-obj docutils literal notranslate"><span class="pre">left_out</span></code></a>(table, values, settings)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">(kept,</span> <span class="pre">{reason:</span> <span class="pre">number</span> <span class="pre">of</span> <span class="pre">objects})</span></code>: the rows of <code class="docutils literal notranslate"><span class="pre">table</span></code> to embed (<code class="docutils literal notranslate"><span class="pre">values</span></code>: their features),</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#zarrsmith.utils.embed.scaled" title="zarrsmith.utils.embed.scaled"><code class="xref py py-obj docutils literal notranslate"><span class="pre">scaled</span></code></a>(values, log, clip)</p></td>
+<td><p>The features (a DataFrame) for PCA: signed log1p of those in <code class="docutils literal notranslate"><span class="pre">log</span></code>, robust scaling (median / IQR),</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.utils.embed.principal_components" title="zarrsmith.utils.embed.principal_components"><code class="xref py py-obj docutils literal notranslate"><span class="pre">principal_components</span></code></a>(array, settings)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">(scores,</span> <span class="pre">explained</span> <span class="pre">variance)</span></code> of the PCA of <code class="docutils literal notranslate"><span class="pre">array</span></code>.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#zarrsmith.utils.embed.umap_coordinates" title="zarrsmith.utils.embed.umap_coordinates"><code class="xref py py-obj docutils literal notranslate"><span class="pre">umap_coordinates</span></code></a>(array, settings)</p></td>
+<td><p>The UMAP embedding of <code class="docutils literal notranslate"><span class="pre">array</span></code>. A <code class="docutils literal notranslate"><span class="pre">random_state</span></code> makes it reproducible, on one thread.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.utils.embed.embed" title="zarrsmith.utils.embed.embed"><code class="xref py py-obj docutils literal notranslate"><span class="pre">embed</span></code></a>(table, features[, log, settings, among, progress])</p></td>
+<td><p>PCA + UMAP of the rows of <code class="docutils literal notranslate"><span class="pre">table</span></code> (those of the mask <code class="docutils literal notranslate"><span class="pre">among</span></code>, default all) with these <code class="docutils literal notranslate"><span class="pre">features</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#zarrsmith.utils.embed.with_columns" title="zarrsmith.utils.embed.with_columns"><code class="xref py py-obj docutils literal notranslate"><span class="pre">with_columns</span></code></a>(table, columns)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">table</span></code> with the <code class="docutils literal notranslate"><span class="pre">columns</span></code> of an embedding, after its own (those of an earlier one replaced).</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.utils.embed.output_path" title="zarrsmith.utils.embed.output_path"><code class="xref py py-obj docutils literal notranslate"><span class="pre">output_path</span></code></a>(table_path[, suffix, folder])</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">&lt;table</span> <span class="pre">name&gt;&lt;suffix&gt;.csv</span></code>, beside the table or in <code class="docutils literal notranslate"><span class="pre">folder</span></code>.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#zarrsmith.utils.embed.combined_output_path" title="zarrsmith.utils.embed.combined_output_path"><code class="xref py py-obj docutils literal notranslate"><span class="pre">combined_output_path</span></code></a>(table_paths[, suffix])</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">combined&lt;suffix&gt;.csv</span></code> in the folder that holds all the tables (else the folder of the first one).</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.utils.embed.settings_path" title="zarrsmith.utils.embed.settings_path"><code class="xref py py-obj docutils literal notranslate"><span class="pre">settings_path</span></code></a>(csv_path)</p></td>
+<td><p>The JSON file of what was done, beside the CSV: <code class="docutils literal notranslate"><span class="pre">&lt;name&gt;.json</span></code>.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#zarrsmith.utils.embed.write_table" title="zarrsmith.utils.embed.write_table"><code class="xref py py-obj docutils literal notranslate"><span class="pre">write_table</span></code></a>(table, path[, record])</p></td>
+<td><p>Write <code class="docutils literal notranslate"><span class="pre">table</span></code> to <code class="docutils literal notranslate"><span class="pre">path</span></code> (through a temporary file, so a failed write leaves no half table), and</p></td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="module-contents">
+<h2>Module Contents<a class="headerlink" href="#module-contents" title="Link to this heading"></a></h2>
+<dl class="py data">
+<dt class="sig sig-object py" id="zarrsmith.utils.embed.SHAPE_FEATURES">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.embed.</span></span><span class="sig-name descname"><span class="pre">SHAPE_FEATURES</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">('area',</span> <span class="pre">'solidity',</span> <span class="pre">'extent',</span> <span class="pre">'bg_area',</span> <span class="pre">'perimeter',</span> <span class="pre">'eccentricity',</span> <span class="pre">'major_axis_length',...</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/embed.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.embed.SHAPE_FEATURES" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="zarrsmith.utils.embed.LOG_SHAPE">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.embed.</span></span><span class="sig-name descname"><span class="pre">LOG_SHAPE</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/embed.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.embed.LOG_SHAPE" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="zarrsmith.utils.embed.DEFAULT_INTENSITY">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.embed.</span></span><span class="sig-name descname"><span class="pre">DEFAULT_INTENSITY</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/embed.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.embed.DEFAULT_INTENSITY" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="zarrsmith.utils.embed.LOG_INTENSITY">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.embed.</span></span><span class="sig-name descname"><span class="pre">LOG_INTENSITY</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/embed.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.embed.LOG_INTENSITY" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="zarrsmith.utils.embed.BGSUB">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.embed.</span></span><span class="sig-name descname"><span class="pre">BGSUB</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'bgsub_'</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/embed.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.embed.BGSUB" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="zarrsmith.utils.embed.OUTPUT_COLUMN">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.embed.</span></span><span class="sig-name descname"><span class="pre">OUTPUT_COLUMN</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/embed.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.embed.OUTPUT_COLUMN" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="zarrsmith.utils.embed.NOT_FEATURES">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.embed.</span></span><span class="sig-name descname"><span class="pre">NOT_FEATURES</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/embed.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.embed.NOT_FEATURES" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py class">
+<dt class="sig sig-object py" id="zarrsmith.utils.embed.EmbedSettings">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.embed.</span></span><span class="sig-name descname"><span class="pre">EmbedSettings</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/embed.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.embed.EmbedSettings" title="Link to this definition"></a></dt>
+<dd><p>What leaves objects out and how they are embedded: the options of <code class="docutils literal notranslate"><span class="pre">zarrsmith</span> <span class="pre">embed</span></code>, same names.</p>
+<dl class="py attribute">
+<dt class="sig sig-object py" id="zarrsmith.utils.embed.EmbedSettings.min_area">
+<span class="sig-name descname"><span class="pre">min_area</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">float</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">100.0</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/embed.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.embed.EmbedSettings.min_area" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="zarrsmith.utils.embed.EmbedSettings.max_area_quantile">
+<span class="sig-name descname"><span class="pre">max_area_quantile</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">float</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">0.995</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/embed.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.embed.EmbedSettings.max_area_quantile" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="zarrsmith.utils.embed.EmbedSettings.min_z_slices">
+<span class="sig-name descname"><span class="pre">min_z_slices</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">int</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">3</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/embed.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.embed.EmbedSettings.min_z_slices" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="zarrsmith.utils.embed.EmbedSettings.clip">
+<span class="sig-name descname"><span class="pre">clip</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">float</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">10.0</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/embed.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.embed.EmbedSettings.clip" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="zarrsmith.utils.embed.EmbedSettings.pca">
+<span class="sig-name descname"><span class="pre">pca</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">bool</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">True</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/embed.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.embed.EmbedSettings.pca" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="zarrsmith.utils.embed.EmbedSettings.pca_variance">
+<span class="sig-name descname"><span class="pre">pca_variance</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">float</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">0.99</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/embed.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.embed.EmbedSettings.pca_variance" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="zarrsmith.utils.embed.EmbedSettings.pca_components">
+<span class="sig-name descname"><span class="pre">pca_components</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">int</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/embed.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.embed.EmbedSettings.pca_components" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="zarrsmith.utils.embed.EmbedSettings.n_neighbors">
+<span class="sig-name descname"><span class="pre">n_neighbors</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">int</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">15</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/embed.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.embed.EmbedSettings.n_neighbors" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="zarrsmith.utils.embed.EmbedSettings.min_dist">
+<span class="sig-name descname"><span class="pre">min_dist</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">float</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">0.01</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/embed.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.embed.EmbedSettings.min_dist" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="zarrsmith.utils.embed.EmbedSettings.spread">
+<span class="sig-name descname"><span class="pre">spread</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">float</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">2.0</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/embed.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.embed.EmbedSettings.spread" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="zarrsmith.utils.embed.EmbedSettings.n_components">
+<span class="sig-name descname"><span class="pre">n_components</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">int</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">2</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/embed.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.embed.EmbedSettings.n_components" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="zarrsmith.utils.embed.EmbedSettings.metric">
+<span class="sig-name descname"><span class="pre">metric</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">str</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'euclidean'</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/embed.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.embed.EmbedSettings.metric" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="zarrsmith.utils.embed.EmbedSettings.n_epochs">
+<span class="sig-name descname"><span class="pre">n_epochs</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">int</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/embed.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.embed.EmbedSettings.n_epochs" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="zarrsmith.utils.embed.EmbedSettings.learning_rate">
+<span class="sig-name descname"><span class="pre">learning_rate</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">float</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">1.0</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/embed.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.embed.EmbedSettings.learning_rate" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="zarrsmith.utils.embed.EmbedSettings.init">
+<span class="sig-name descname"><span class="pre">init</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">str</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'spectral'</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/embed.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.embed.EmbedSettings.init" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="zarrsmith.utils.embed.EmbedSettings.densmap">
+<span class="sig-name descname"><span class="pre">densmap</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">bool</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">False</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/embed.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.embed.EmbedSettings.densmap" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="zarrsmith.utils.embed.EmbedSettings.random_state">
+<span class="sig-name descname"><span class="pre">random_state</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">int</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/embed.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.embed.EmbedSettings.random_state" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="zarrsmith.utils.embed.EmbedSettings.n_jobs">
+<span class="sig-name descname"><span class="pre">n_jobs</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">int</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">-1</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/embed.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.embed.EmbedSettings.n_jobs" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="zarrsmith.utils.embed.EmbedSettings.low_memory">
+<span class="sig-name descname"><span class="pre">low_memory</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">bool</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">True</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/embed.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.embed.EmbedSettings.low_memory" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="zarrsmith.utils.embed.EmbedSettings.from_options">
+<span class="property"><span class="k"><span class="pre">classmethod</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">from_options</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">options</span></span></em><span class="sig-paren">)</span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/embed.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.embed.EmbedSettings.from_options" title="Link to this definition"></a></dt>
+<dd><p>The settings from an object with them as attributes (the parsed command line).</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="zarrsmith.utils.embed.EmbedSettings.command_options">
+<span class="sig-name descname"><span class="pre">command_options</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/embed.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.embed.EmbedSettings.command_options" title="Link to this definition"></a></dt>
+<dd><p>The options of <code class="docutils literal notranslate"><span class="pre">zarrsmith</span> <span class="pre">embed</span></code> that differ from the defaults, as a list of words.</p>
+</dd></dl>
+
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.embed.derived_features">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.embed.</span></span><span class="sig-name descname"><span class="pre">derived_features</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">columns</span></span></em><span class="sig-paren">)</span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/embed.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.embed.derived_features" title="Link to this definition"></a></dt>
+<dd><p><code class="docutils literal notranslate"><span class="pre">{bgsub_mean_intensity_&lt;channel&gt;:</span> <span class="pre">(mean</span> <span class="pre">column,</span> <span class="pre">bg_median</span> <span class="pre">column)}</span></code> of the channels that have both.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.embed.candidate_features">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.embed.</span></span><span class="sig-name descname"><span class="pre">candidate_features</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">table</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">skip</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em><span class="sig-paren">)</span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/embed.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.embed.candidate_features" title="Link to this definition"></a></dt>
+<dd><p>The features that can be embedded, in the order of the table: its numeric columns that are not ids,
+positions, paths or outputs (<a class="reference internal" href="#zarrsmith.utils.embed.NOT_FEATURES" title="zarrsmith.utils.embed.NOT_FEATURES"><code class="xref py py-data docutils literal notranslate"><span class="pre">NOT_FEATURES</span></code></a>) or in <code class="docutils literal notranslate"><span class="pre">skip</span></code>, each derived one after its mean.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.embed.is_default_feature">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.embed.</span></span><span class="sig-name descname"><span class="pre">is_default_feature</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">bool</span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/embed.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.embed.is_default_feature" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.embed.is_log_feature">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.embed.</span></span><span class="sig-name descname"><span class="pre">is_log_feature</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">bool</span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/embed.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.embed.is_log_feature" title="Link to this definition"></a></dt>
+<dd><p>Whether a feature is taken as log by default: sizes and intensities (skewed), and the derived ones.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.embed.matching">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.embed.</span></span><span class="sig-name descname"><span class="pre">matching</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">names</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">patterns</span></span></em><span class="sig-paren">)</span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/embed.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.embed.matching" title="Link to this definition"></a></dt>
+<dd><p>The <code class="docutils literal notranslate"><span class="pre">names</span></code> that match any of <code class="docutils literal notranslate"><span class="pre">patterns</span></code> (names or glob patterns, e.g. <code class="docutils literal notranslate"><span class="pre">*_ch1_*</span></code>), in order.
+A ValueError names the patterns that match none.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.embed.choose_features">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.embed.</span></span><span class="sig-name descname"><span class="pre">choose_features</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">table</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">features</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">exclude</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">log</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">no_log</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">skip</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em><span class="sig-paren">)</span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/embed.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.embed.choose_features" title="Link to this definition"></a></dt>
+<dd><p><code class="docutils literal notranslate"><span class="pre">(features,</span> <span class="pre">log</span> <span class="pre">features)</span></code> of <code class="docutils literal notranslate"><span class="pre">table</span></code> from the options of <code class="docutils literal notranslate"><span class="pre">zarrsmith</span> <span class="pre">embed</span></code>: <code class="docutils literal notranslate"><span class="pre">features</span></code> (default:
+<a class="reference internal" href="#zarrsmith.utils.embed.is_default_feature" title="zarrsmith.utils.embed.is_default_feature"><code class="xref py py-func docutils literal notranslate"><span class="pre">is_default_feature()</span></code></a>) without <code class="docutils literal notranslate"><span class="pre">exclude</span></code>, log by <a class="reference internal" href="#zarrsmith.utils.embed.is_log_feature" title="zarrsmith.utils.embed.is_log_feature"><code class="xref py py-func docutils literal notranslate"><span class="pre">is_log_feature()</span></code></a>, plus <code class="docutils literal notranslate"><span class="pre">log</span></code>, without
+<code class="docutils literal notranslate"><span class="pre">no_log</span></code> (all names or glob patterns of features of the table, chosen or not).</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.embed.feature_options">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.embed.</span></span><span class="sig-name descname"><span class="pre">feature_options</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">candidates</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">features</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">log</span></span></em><span class="sig-paren">)</span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/embed.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.embed.feature_options" title="Link to this definition"></a></dt>
+<dd><p>The <code class="docutils literal notranslate"><span class="pre">--features</span></code> / <code class="docutils literal notranslate"><span class="pre">--log</span></code> / <code class="docutils literal notranslate"><span class="pre">--no_log</span></code> options of <code class="docutils literal notranslate"><span class="pre">zarrsmith</span> <span class="pre">embed</span></code> choosing <code class="docutils literal notranslate"><span class="pre">features</span></code> (and
+taking <code class="docutils literal notranslate"><span class="pre">log</span></code> of them) among <code class="docutils literal notranslate"><span class="pre">candidates</span></code>: none for the defaults.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.embed.feature_matrix">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.embed.</span></span><span class="sig-name descname"><span class="pre">feature_matrix</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">table</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">features</span></span></em><span class="sig-paren">)</span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/embed.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.embed.feature_matrix" title="Link to this definition"></a></dt>
+<dd><p>The <code class="docutils literal notranslate"><span class="pre">features</span></code> of every row of <code class="docutils literal notranslate"><span class="pre">table</span></code> as floats (the derived ones computed).</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.embed.left_out">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.embed.</span></span><span class="sig-name descname"><span class="pre">left_out</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">table</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">values</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">settings</span></span></em><span class="sig-paren">)</span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/embed.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.embed.left_out" title="Link to this definition"></a></dt>
+<dd><p><code class="docutils literal notranslate"><span class="pre">(kept,</span> <span class="pre">{reason:</span> <span class="pre">number</span> <span class="pre">of</span> <span class="pre">objects})</span></code>: the rows of <code class="docutils literal notranslate"><span class="pre">table</span></code> to embed (<code class="docutils literal notranslate"><span class="pre">values</span></code>: their features),
+and how many each reason leaves out (an object can have several).</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.embed.scaled">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.embed.</span></span><span class="sig-name descname"><span class="pre">scaled</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">values</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">log</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">clip</span></span></em><span class="sig-paren">)</span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/embed.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.embed.scaled" title="Link to this definition"></a></dt>
+<dd><p>The features (a DataFrame) for PCA: signed log1p of those in <code class="docutils literal notranslate"><span class="pre">log</span></code>, robust scaling (median / IQR),
+clipped to +/- <code class="docutils literal notranslate"><span class="pre">clip</span></code> (0: not clipped).</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.embed.principal_components">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.embed.</span></span><span class="sig-name descname"><span class="pre">principal_components</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">array</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">settings</span></span></em><span class="sig-paren">)</span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/embed.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.embed.principal_components" title="Link to this definition"></a></dt>
+<dd><p><code class="docutils literal notranslate"><span class="pre">(scores,</span> <span class="pre">explained</span> <span class="pre">variance)</span></code> of the PCA of <code class="docutils literal notranslate"><span class="pre">array</span></code>.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.embed.umap_coordinates">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.embed.</span></span><span class="sig-name descname"><span class="pre">umap_coordinates</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">array</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">settings</span></span></em><span class="sig-paren">)</span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/embed.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.embed.umap_coordinates" title="Link to this definition"></a></dt>
+<dd><p>The UMAP embedding of <code class="docutils literal notranslate"><span class="pre">array</span></code>. A <code class="docutils literal notranslate"><span class="pre">random_state</span></code> makes it reproducible, on one thread.</p>
+</dd></dl>
+
+<dl class="py class">
+<dt class="sig sig-object py" id="zarrsmith.utils.embed.Embedding">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.embed.</span></span><span class="sig-name descname"><span class="pre">Embedding</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/embed.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.embed.Embedding" title="Link to this definition"></a></dt>
+<dd><p>An embedding of the rows of a table: the columns to add (one value per row) and what was done.</p>
+<dl class="py attribute">
+<dt class="sig sig-object py" id="zarrsmith.utils.embed.Embedding.columns">
+<span class="sig-name descname"><span class="pre">columns</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">dict</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/embed.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.embed.Embedding.columns" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="zarrsmith.utils.embed.Embedding.features">
+<span class="sig-name descname"><span class="pre">features</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">list</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/embed.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.embed.Embedding.features" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="zarrsmith.utils.embed.Embedding.log">
+<span class="sig-name descname"><span class="pre">log</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">list</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/embed.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.embed.Embedding.log" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="zarrsmith.utils.embed.Embedding.objects">
+<span class="sig-name descname"><span class="pre">objects</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">int</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/embed.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.embed.Embedding.objects" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="zarrsmith.utils.embed.Embedding.embedded">
+<span class="sig-name descname"><span class="pre">embedded</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">int</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/embed.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.embed.Embedding.embedded" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="zarrsmith.utils.embed.Embedding.left_out">
+<span class="sig-name descname"><span class="pre">left_out</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">dict</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/embed.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.embed.Embedding.left_out" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="zarrsmith.utils.embed.Embedding.pca_components">
+<span class="sig-name descname"><span class="pre">pca_components</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">int</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">0</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/embed.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.embed.Embedding.pca_components" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="zarrsmith.utils.embed.Embedding.pca_variance">
+<span class="sig-name descname"><span class="pre">pca_variance</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">float</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/embed.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.embed.Embedding.pca_variance" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="zarrsmith.utils.embed.Embedding.seconds">
+<span class="sig-name descname"><span class="pre">seconds</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">dict</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/embed.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.embed.Embedding.seconds" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="zarrsmith.utils.embed.Embedding.summary">
+<span class="sig-name descname"><span class="pre">summary</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/embed.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.embed.Embedding.summary" title="Link to this definition"></a></dt>
+<dd><p>What was done, in a few lines.</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="zarrsmith.utils.embed.Embedding.record">
+<span class="sig-name descname"><span class="pre">record</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">settings</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">tables</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em><span class="sig-paren">)</span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/embed.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.embed.Embedding.record" title="Link to this definition"></a></dt>
+<dd><p>What was done, with the settings and the versions, for the JSON file written beside the table.</p>
+</dd></dl>
+
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.embed.embed">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.embed.</span></span><span class="sig-name descname"><span class="pre">embed</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">table</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">features</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">log</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">settings</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">among</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">progress</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/embed.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.embed.embed" title="Link to this definition"></a></dt>
+<dd><p>PCA + UMAP of the rows of <code class="docutils literal notranslate"><span class="pre">table</span></code> (those of the mask <code class="docutils literal notranslate"><span class="pre">among</span></code>, default all) with these <code class="docutils literal notranslate"><span class="pre">features</span></code>
+(<code class="docutils literal notranslate"><span class="pre">log</span></code>: those taken as log, default <a class="reference internal" href="#zarrsmith.utils.embed.is_log_feature" title="zarrsmith.utils.embed.is_log_feature"><code class="xref py py-func docutils literal notranslate"><span class="pre">is_log_feature()</span></code></a>), see the module. <code class="docutils literal notranslate"><span class="pre">progress</span></code>: called with
+a message at every step. Returns an <a class="reference internal" href="#zarrsmith.utils.embed.Embedding" title="zarrsmith.utils.embed.Embedding"><code class="xref py py-class docutils literal notranslate"><span class="pre">Embedding</span></code></a>.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.embed.with_columns">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.embed.</span></span><span class="sig-name descname"><span class="pre">with_columns</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">table</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">columns</span></span></em><span class="sig-paren">)</span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/embed.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.embed.with_columns" title="Link to this definition"></a></dt>
+<dd><p><code class="docutils literal notranslate"><span class="pre">table</span></code> with the <code class="docutils literal notranslate"><span class="pre">columns</span></code> of an embedding, after its own (those of an earlier one replaced).</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.embed.output_path">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.embed.</span></span><span class="sig-name descname"><span class="pre">output_path</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">table_path</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">suffix</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'_umap'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">folder</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/embed.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.embed.output_path" title="Link to this definition"></a></dt>
+<dd><p><code class="docutils literal notranslate"><span class="pre">&lt;table</span> <span class="pre">name&gt;&lt;suffix&gt;.csv</span></code>, beside the table or in <code class="docutils literal notranslate"><span class="pre">folder</span></code>.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.embed.combined_output_path">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.embed.</span></span><span class="sig-name descname"><span class="pre">combined_output_path</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">table_paths</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">suffix</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'_umap'</span></span></em><span class="sig-paren">)</span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/embed.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.embed.combined_output_path" title="Link to this definition"></a></dt>
+<dd><p><code class="docutils literal notranslate"><span class="pre">combined&lt;suffix&gt;.csv</span></code> in the folder that holds all the tables (else the folder of the first one).</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.embed.settings_path">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.embed.</span></span><span class="sig-name descname"><span class="pre">settings_path</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">csv_path</span></span></em><span class="sig-paren">)</span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/embed.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.embed.settings_path" title="Link to this definition"></a></dt>
+<dd><p>The JSON file of what was done, beside the CSV: <code class="docutils literal notranslate"><span class="pre">&lt;name&gt;.json</span></code>.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.utils.embed.write_table">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.utils.embed.</span></span><span class="sig-name descname"><span class="pre">write_table</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">table</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">path</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">record</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/utils/embed.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.utils.embed.write_table" title="Link to this definition"></a></dt>
+<dd><p>Write <code class="docutils literal notranslate"><span class="pre">table</span></code> to <code class="docutils literal notranslate"><span class="pre">path</span></code> (through a temporary file, so a failed write leaves no half table), and
+<code class="docutils literal notranslate"><span class="pre">record</span></code> (<a class="reference internal" href="#zarrsmith.utils.embed.Embedding.record" title="zarrsmith.utils.embed.Embedding.record"><code class="xref py py-meth docutils literal notranslate"><span class="pre">Embedding.record()</span></code></a>) to <a class="reference internal" href="#zarrsmith.utils.embed.settings_path" title="zarrsmith.utils.embed.settings_path"><code class="xref py py-func docutils literal notranslate"><span class="pre">settings_path()</span></code></a>.</p>
+</dd></dl>
+
+</section>
+</section>
+
+
+           </div>
+          </div>
+          <footer><div class="rst-footer-buttons" role="navigation" aria-label="Footer">
+        <a href="../downsampling/index.html" class="btn btn-neutral float-left" title="zarrsmith.utils.downsampling" accesskey="p" rel="prev"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> Previous</a>
+        <a href="../feature_tables/index.html" class="btn btn-neutral float-right" title="zarrsmith.utils.feature_tables" accesskey="n" rel="next">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
+    </div>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Copyright 2023, European Molecular Biology Laboratory (EMBL).</p>
+  </div>
+
+  Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    provided by <a href="https://readthedocs.org">Read the Docs</a>.
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>
