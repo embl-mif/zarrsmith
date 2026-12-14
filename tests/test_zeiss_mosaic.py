@@ -164,6 +164,47 @@ def test_missing_plane_is_read_as_zeros(tmp_path):
     assert tile.data[1].max() == 0
 
 
+@pytest.mark.parametrize("read_at_once", [4096, 1])  # the XML in the first read, or longer than it
+def test_subblock_metadata_is_read_directly(czi_path, monkeypatch, read_at_once):
+    """The metadata XML of every plane, as aicspylibczi gives it, without reading the pixels."""
+    from aicspylibczi import CziFile
+
+    from zarrsmith.utils import czi
+
+    monkeypatch.setattr(czi, "_METADATA_READ", read_at_once)
+    subblocks = read_directory(czi_path)
+    direct = {tuple(sorted(s.coords.items())): xml
+              for s, xml in zip(subblocks, read_subblock_metadata(czi_path, subblocks, threads=4))}
+    with open(czi_path, "rb") as f:
+        library = {tuple(sorted((k, v) for k, v in dict(d).items() if k not in ("X", "Y"))): xml
+                   for d, xml in CziFile(f).read_subblock_metadata()}
+    assert len(direct) == len(subblocks)
+    assert direct == {k: library[k] for k in direct}
+
+
+def test_focus_positions_do_not_read_whole_subblocks(czi_path, monkeypatch):
+    """aicspylibczi reads a whole subblock to give its metadata: 20 minutes for an 81-timepoint mosaic
+    on a network drive. The planes are read directly; their FocusPosition places the tiles in z."""
+    from aicspylibczi import CziFile
+
+    def refuse(*args, **kwargs):
+        raise AssertionError("read through aicspylibczi")
+
+    monkeypatch.setattr(CziFile, "read_subblock_metadata", refuse)
+    real = zeiss.read_subblock_metadata
+    calls = []
+
+    def with_focus(path, subblocks, *a, **k):
+        calls.append(len(subblocks))
+        return [f"<METADATA><Tags><FocusPosition>{10.0 + i}</FocusPosition></Tags></METADATA>{xml}"
+                for i, xml in enumerate(real(path, subblocks, *a, **k))]
+
+    monkeypatch.setattr(zeiss, "read_subblock_metadata", with_focus)
+    mosaic = ZeissMosaicManager(czi_path)
+    assert calls == [3 * 2]  # plane 0 of channel 0 of every tile and timepoint, in one call
+    assert sorted({t.origin[0] for t in mosaic.tiles}) == [10.0 + i for i in range(6)]
+
+
 def _write_scan(path, dtype=np.uint16, compression=None):
     """Two tiles of one scene, 2 channels, 2 planes, in which both bytes of a 16-bit pixel
     vary (so that hi-lo packing matters); returns ``{(m, c, z): plane}``."""
@@ -512,7 +553,7 @@ def test_converter_follows_the_scene(converter, czi_path, tmp_path):
     assert Path(convert.output_path.value) == typed
 
     load()
-    layer = next(l for l in converter.viewer.layers if l.name not in ("ROI", "Zrange"))
+    layer = next(l for l in converter.viewer.layers if l.name not in ("XY-ROI", "Zrange"))
     assert layer.data.shape[-1] == SIZE
     assert np.asarray(layer.data[0][0, 0]).max() == plane_value(1, 0, 0, 0, 0)
 

@@ -4,6 +4,8 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Dict, Optional, Tuple, Type
 
+from ..utils.remote import is_remote
+
 from .evident_manager import EvidentManager
 from .luxendo_manager import LuxendoManager
 from .micro_reader_manager import MicroReaderManager
@@ -43,6 +45,8 @@ def detect_reader(path: str | Path) -> Optional[Tuple[Type[MicroscopeManager], s
     store without ``zarr.json``). Files of other formats micro-reader reads
     (:data:`MICRO_READER_SUFFIXES`) go to :class:`MicroReaderManager`.
     """
+    if is_remote(path):  # an OME-Zarr store at a remote address (only Zarr stores are read remotely)
+        return ZarrManager, "zarr"
     path = Path(path)
     if path.is_dir():
         if (path / "zarr.json").exists():

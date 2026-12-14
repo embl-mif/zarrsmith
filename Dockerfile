@@ -19,9 +19,10 @@ WORKDIR /app
 # Copy project files
 COPY . /app
 
-# Optional: choose extras at build time (default = base)
+# Extras at build time (default: the core, which reads https://, s3:// and gs://; e.g. "readers")
 ARG ZARRSMITH_EXTRAS=""
-# Package version (set by CI); the image has no git, so setuptools-scm cannot read tags
+# Package version (set by CI for releases). Without it, setuptools-scm reads it from the .git
+# folder of the build context (e.g. 0.7.2.dev10+g9d837b0 for a commit after 0.7.1).
 ARG ZARRSMITH_VERSION=""
 
 # Upgrade pip and install package

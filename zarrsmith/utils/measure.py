@@ -9,7 +9,7 @@ from typing import Sequence
 import numpy as np
 
 from .axes import metadata_axes
-from .labels import _plane as plane, fit_shape, resolve_channel
+from .labels import _plane as plane, fit_shape, grid_mismatch, resolve_channel
 
 #: Shape properties measured for every label (2D labels: also perimeter, orientation,
 #: eccentricity, axis lengths, and the form factor 4 pi area / perimeter^2).
@@ -44,6 +44,30 @@ def _shape_table(labels: np.ndarray, extra: Sequence[str]):
     return table
 
 
+def _spatial_shape(array, axes: str) -> tuple:
+    """The shape of ``array`` along its axes other than ``t`` and ``c``."""
+    return tuple(int(n) for ax, n in zip(axes, array.shape) if ax not in "tc")
+
+
+def _check_same_grid(image, labels, level: int, labels_level: int) -> None:
+    """Refuse labels at ``labels_level`` that are not on the grid of ``image`` at ``level`` (e.g. a
+    level of a labels pyramid that starts at a coarser resolution than the image's), from the
+    shapes alone, before reading any data; the message names the labels level that matches."""
+    axes, label_axes = metadata_axes(image.metadata), metadata_axes(labels.metadata)
+    spatial = "".join(ax for ax in label_axes if ax not in "tc")
+    target = _spatial_shape(image.data[level], axes)
+    mismatch = grid_mismatch(_spatial_shape(labels.data[labels_level], label_axes), target, spatial)
+    if mismatch is None:
+        return
+    matching = [i for i, lab in enumerate(labels.data)
+                if grid_mismatch(_spatial_shape(lab, label_axes), target, spatial) is None]
+    hint = (f" Labels level {matching[0]} matches image level {level}: use labels_level={matching[0]} "
+            f"(--labels_level {matching[0]})." if matching else " No labels level matches image level "
+            f"{level}: choose the image level (--level) whose shape the labels have.")
+    raise ValueError(f"Image level {level} and labels level {labels_level} are not the same grid: {mismatch}."
+                     + hint)
+
+
 def measure_labels(image, labels, *, channels: Sequence | None = None, level: int = 0, labels_level: int = 0,
                    properties: Sequence[str] = (), intensity_properties: Sequence[str] = (),
                    dataset_id: str | None = None):
@@ -55,8 +79,9 @@ def measure_labels(image, labels, *, channels: Sequence | None = None, level: in
     the shape properties (:data:`BASE_PROPERTIES_2D` / :data:`BASE_PROPERTIES_ND`, plus
     ``properties``) and, per channel, :data:`BASE_INTENSITY_PROPERTIES` plus
     ``intensity_properties`` as ``<property>_ch<i>_<name>``. Labels whose level was rounded
-    differently from the image's are cropped or zero-padded to it. ``dataset_id`` adds a first
-    column with that value."""
+    differently from the image's (by up to :data:`~zarrsmith.utils.labels.ROUNDING_VOXELS`) are
+    cropped or zero-padded to it; labels of another resolution are refused, with the labels level
+    that matches, before any data is read. ``dataset_id`` adds a first column with that value."""
     import pandas as pd
     from skimage.measure import regionprops_table
 
@@ -80,6 +105,7 @@ def measure_labels(image, labels, *, channels: Sequence | None = None, level: in
     if has_t and lab_t and data.shape[axes.index("t")] != lab_data.shape[label_axes.index("t")]:
         raise ValueError("The image and the labels have a different number of timepoints.")
     timepoints = list(range(int(lab_data.shape[label_axes.index("t")]))) if lab_t else [None]
+    _check_same_grid(image, labels, level, labels_level)
 
     tables = []
     for t in timepoints:

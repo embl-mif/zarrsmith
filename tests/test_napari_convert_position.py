@@ -1,4 +1,4 @@
-"""The converter's ROI / Zrange / CropBox layers sit on the image when the dataset has a
+"""The converter's ROI / Zrange / Crop volume layers sit on the image when the dataset has a
 stage position (NGFF translation), so a ROI drawn on the image crops those voxels."""
 from __future__ import annotations
 
@@ -49,18 +49,18 @@ def test_helper_layers_take_the_image_position(loaded):
     viewer, _ = loaded
     image = next(layer for layer in viewer.layers if isinstance(layer, Image))
     assert tuple(image.translate[-2:]) == pytest.approx((POSITION["y"], POSITION["x"]))
-    assert tuple(viewer.layers["ROI"].translate) == pytest.approx(tuple(image.translate[-2:]))
+    assert tuple(viewer.layers["XY-ROI"].translate) == pytest.approx(tuple(image.translate[-3:]))
     assert tuple(viewer.layers["Zrange"].translate) == pytest.approx(tuple(image.translate[-3:]))
-    assert tuple(viewer.layers["CropBox"].translate) == pytest.approx(tuple(image.translate[-3:]))
+    assert tuple(viewer.layers["Crop volume"].translate) == pytest.approx(tuple(image.translate[-3:]))
 
 
 def test_roi_drawn_on_the_image_crops_its_voxels(loaded):
     viewer, dock = loaded
     image = next(layer for layer in viewer.layers if isinstance(layer, Image))
-    roi = viewer.layers["ROI"]
+    roi = viewer.layers["XY-ROI"]
     # the user draws over voxels y 10..40, x 20..50 of the image, in world coordinates
     corners = [(3, 10, 20), (3, 10, 50), (3, 40, 50), (3, 40, 20)]
-    world = [np.asarray(image.data_to_world(c))[-2:] for c in corners]
+    world = [np.asarray(image.data_to_world(c))[-3:] for c in corners]
     roi.data = [np.array([roi.world_to_data(w) for w in world])]
     assert dock.convert_widget.y_range.value == (10, 40)
     assert dock.convert_widget.x_range.value == (20, 50)

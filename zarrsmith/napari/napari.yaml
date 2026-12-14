@@ -11,30 +11,42 @@ contributions:
     - id: zarrsmith.mosaic
       python_name: zarrsmith.napari._mosaic_widget:mosaic_widget
       title: Mosaic Fusion
+    - id: zarrsmith.plate
+      python_name: zarrsmith.napari._plate_widget:plate_widget
+      title: Plate View
     - id: zarrsmith.explorer
       python_name: zarrsmith.napari._explorer_widget:explorer_widget
       title: Objects Explorer
     - id: zarrsmith.threshold
       python_name: zarrsmith.napari._threshold_widget:threshold_widget
       title: Threshold Preview
+    - id: zarrsmith.public_data
+      python_name: zarrsmith.napari._public_data_widget:public_data_widget
+      title: MIF Public Datasets
   # napari lists the widgets in this order in Plugins > ZarrSmith
   widgets:
     - command: zarrsmith.convert
       display_name: Converter Plugin
     - command: zarrsmith.mosaic
       display_name: Mosaic Fusion
+    - command: zarrsmith.plate
+      display_name: Plate View
     - command: zarrsmith.explorer
       display_name: Objects Explorer
     - command: zarrsmith.threshold
       display_name: Threshold Preview
     - command: zarrsmith.export_widget
       display_name: Export Viewer
+    - command: zarrsmith.public_data
+      display_name: MIF Public Datasets
   menus:
     "napari/menu/plugins":
       - submenu: ZarrSmith
         items:
           - command: zarrsmith.convert
           - command: zarrsmith.mosaic
+          - command: zarrsmith.plate
           - command: zarrsmith.explorer
           - command: zarrsmith.threshold
           - command: zarrsmith.export_widget
+          - command: zarrsmith.public_data

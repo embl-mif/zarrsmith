@@ -22,6 +22,15 @@ from zarrsmith.utils.labels import otsu_thresholds
 CUBES = ((10, 10, 8), (30, 60, 12), (50, 20, 8), (40, 80, 16))
 
 
+def _threshold_record(path):
+    """What threshold did: the result of the image's last provenance step."""
+    from zarrsmith.utils.provenance import steps_of
+
+    step = steps_of(path)[-1]
+    assert step["name"] == "Threshold"
+    return step["parameters"]["result"]
+
+
 @pytest.fixture(scope="module")
 def app():
     return QApplication.instance() or QApplication([])
@@ -116,14 +125,14 @@ def test_widget_mask_view_labels_and_writing(app, image_path, tmp_path):
     panel.output.value = out_view
     panel.write(view=True)
     _wait(app, lambda: panel._writer is None)
-    record = zarr.open_group(str(out_view), mode="r").attrs["zarrsmith_threshold"]
+    record = _threshold_record(str(out_view))
     assert record["objects"] == 1 and record["roi"]["y"] == list(panel._view_roi["y"])
     panel.output.value = out_all
     panel.write(view=False)
     _wait(app, lambda: panel._writer is None)
     labels = mm.ZarrManager(str(out_all), mode="r")
     assert len(labels.data) == 3 and set(np.unique(np.asarray(labels.data[0]))) == {0, 1, 2, 3, 4}
-    assert zarr.open_group(str(out_all), mode="r").attrs["zarrsmith_threshold"]["otsu_level"] == 0
+    assert _threshold_record(str(out_all))["otsu_level"] == 0
 
 
 def test_an_image_without_a_channel_axis(tmp_path):

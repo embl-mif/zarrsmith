@@ -24,6 +24,9 @@ classifiers = [
 # The microscope readers are extras: see [project.optional-dependencies].
 dependencies = [
     "dask>=2026.3.0",
+    # gs:// stores (https:// and s3:// come with ome-zarr). Not pinned: pip picks the gcsfs release
+    # of the fsspec and s3fs versions that ome-zarr brings (they are released together).
+    "gcsfs",
     "matplotlib>=3.10.8",  # channel colour names (parse_color)
     "numcodecs>=0.16.5",
     "numpy>=2.4.3",
@@ -52,6 +55,7 @@ zarrsmith = "zarrsmith.napari:napari.yaml"
 # pip install zarrsmith          the core (same as zarrsmith[core])
 # pip install zarrsmith[readers] + every microscope reader (convert, and fuse of raw tiles)
 # pip install zarrsmith[napari]  + the napari widgets, with every reader
+# zarrsmith[remote] is kept so older install commands work: gs:// is in the core now
 core = []
 readers = [
     "aicspylibczi>=4.0.1",      # Zeiss CZI tiles
@@ -65,6 +69,7 @@ readers = [
     "slideio>=2.10.0",          # Evident/Olympus VSI
     "tifffile>=2026.3.3",       # Opera, Viventis, Scape
 ]
+remote = []
 napari = [
     "zarrsmith[readers]",
     "magicgui>=0.10.1",
@@ -76,6 +81,8 @@ napari = [
     "pyconify>=0.2.1",
     "PyQt6",
     "QtPy>=2.4.3",
+    "scikit-learn>=1.0",        # PCA of the Objects Explorer's Embed (also zarrsmith embed)
+    "umap-learn>=0.5",          # UMAP of the Objects Explorer's Embed (also zarrsmith embed)
 ]
 notebooks = [
     "notebook>=7.5.5",
@@ -87,6 +94,7 @@ dev = [
     # ome-zarr-models (up to 1.9.0) calls GroupSpec.from_zarr(group, depth=0): pydantic-zarr 0.11
     # dropped ``depth`` and 0.12 removed the method, which breaks every NGFF validation test
     "pydantic-zarr>=0.8.2,<0.11",
+    "scikit-learn>=1.0",   # zarrsmith embed (its tests replace UMAP, which needs umap-learn and numba)
     "build>=1.4.1",
     "wheel>=0.46.3",
 ]
@@ -98,7 +106,7 @@ docs = [
     "myst-parser>=5.0.0",
 ]
 all = [
-    "zarrsmith[readers,napari,notebooks,dev,docs]",
+    "zarrsmith[readers,remote,napari,notebooks,dev,docs]",
 ]
 
 [tool.setuptools]

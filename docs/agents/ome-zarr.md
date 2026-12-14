@@ -22,7 +22,7 @@ None beyond the target version. RFC-2 (zarr v3, adopted in 0.5) and RFC-5 (coord
 - units: micrometer (space), second (time)
 - dtypes: uint16 raw (default); uint32 labels (inferred); float32 probability maps (inferred)
 - typical_size: unknown
-- extras: omero, labels (no plate/well, no bioformats2raw.layout)
+- extras: omero, labels; plate and well (`zarrsmith plate`, from fused fields; no bioformats2raw.layout)
 - storage: local filesystem; chunks up to about 100 MB with one timepoint and one channel per chunk; `shards="auto"` targets about 1 GB and never groups timepoints or channels; Blosc zstd level 1
 
 ## Notes

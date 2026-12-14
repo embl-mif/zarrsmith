@@ -21,6 +21,7 @@ from .colors import default_channel_color
 from .downsampling import normalize_spatial_factor_for_axes, resolve_downsampling_method
 from .translation import pyramid_translations
 from .ngff import DEFAULT_COMPRESSOR, DEFAULT_COMPRESSOR_LEVEL, DEFAULT_SHARD_TARGET_MB
+from .provenance import records
 
 Crop = Mapping[str, tuple[int | None, int | None] | slice]
 
@@ -324,6 +325,8 @@ def build_allocation_metadata(
     return metadata, out_format, shards
 
 
+@records("Allocate empty image", "Allocation", output="out",
+         inputs=(("template", "template"),), inherit="template")
 def allocate_zarr(
     out: str | Path,
     *,
@@ -332,6 +335,7 @@ def allocate_zarr(
     compressor: str | None = DEFAULT_COMPRESSOR,
     compressor_level: int = DEFAULT_COMPRESSOR_LEVEL,
     shard_target_mb: float = DEFAULT_SHARD_TARGET_MB,
+    track_writes: bool | Sequence[int] = False,
     **kwargs: Any,
 ) -> zarr.Group:
     """Create an empty OME-Zarr image at ``out``, from a template or explicit geometry.
@@ -393,6 +397,11 @@ def allocate_zarr(
         ``"nearest"`` or ``"mode"``): it sets their translation and is recorded in the
         store. ``None`` (default): ``"nearest"`` for labels, ``"mean"`` otherwise, as
         ``zarrsmith pyramid`` picks by default.
+    track_writes
+        ``True`` (every timepoint) or the timepoints (indices along ``t``) that parallel jobs
+        will write: the jobs record each region of level 0 they write
+        (:mod:`zarrsmith.utils.write_records`), and ``zarrsmith pyramid`` refuses to build the
+        pyramid until every write block of every one of these timepoints is recorded.
     """
     from .create_empty_dataset import create_empty_dataset
     from .ngff import _check_compressor
@@ -415,4 +424,10 @@ def allocate_zarr(
         shards=shards,
         shard_target_mb=shard_target_mb,
     )
+    if track_writes is not False:
+        # parallel writers record their regions; the pyramid waits for every block of level 0
+        from .write_records import track_writes as _track
+
+        _track(out, timepoints=None if track_writes is True else track_writes)
+        root = zarr.open_group(str(Path(out)), mode="r+")
     return root

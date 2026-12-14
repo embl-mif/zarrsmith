@@ -36,7 +36,24 @@ The rendered documentation is at **[embl-mif.github.io/zarrsmith](https://embl-m
 - **Napari widgets**: conversion with ROI selection, mosaic fusion, exploration of segmented objects (features plot linked with the viewer, measuring and filtering them), and a threshold preview. → [Napari plugin](https://embl-mif.github.io/zarrsmith/napari-plugin.html)
 - **Output tuning**: sharding, singleton axes, parallel writing, progress bars. → [Advanced writing options](https://embl-mif.github.io/zarrsmith/advanced.html)
 
-**Not supported yet:** reading or writing OME-Zarr at remote addresses such as `s3://…`, `gs://…` or `https://…`. Inputs and outputs must be paths on a local or mounted filesystem (e.g. the cluster filesystem); copy or mount remote data first.
+**Remote OME-Zarr:** inputs can be read at remote addresses (`https://…`, `s3://…`, `gs://…`): an image for every command that reads OME-Zarr, and a folder of tile stores for `fuse` and `fuse-labels`. Public S3 buckets are read anonymously when no AWS credentials are configured. Outputs are always local: write them locally, then copy them up. Raw microscope acquisitions are read from local or mounted folders only. `zarrsmith zip` packs an OME-Zarr into one zipped `.ozx` file (RFC-9) to share or upload.
+
+<!-- demo-start: GitHub-hosted videos, which GitHub plays inline. documentation/index.md skips this block,
+since they play only on github.com. -->
+## In napari
+
+**Converter**: a region of interest cropped out of a 2.2 TB stitched whole brain (2 channels, 2820 x 16304 x 12055 px). Draw a box, set the Z range, and the region is written in the background as an OME-Zarr of its own.
+
+https://github.com/user-attachments/assets/55b62e77-b099-4424-962e-32818ce37d59
+
+**Mosaic Fusion**: the 1925 tiles of an Opera plate (25 wells, 4 channels) at their stage positions; four tiles picked on the tile map and fused into a 3D OME-Zarr at full resolution.
+
+https://github.com/user-attachments/assets/e5e32dd4-0537-4aca-929f-1a90d77eacb0
+
+**Objects Explorer**: hovering a point shows a thumbnail of its object, clicking a point goes to the object, and clicking an object in the image marks it on the plot, in 2D and in 3D.
+
+https://github.com/user-attachments/assets/95ce640e-eb68-47ed-b2e4-cca2a37c7ada
+<!-- demo-end -->
 
 ## Installation
 

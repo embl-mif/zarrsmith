@@ -1,0 +1,14 @@
+# Text files are stored and checked out with LF line endings on every platform, so a checkout
+# from Windows (e.g. GitHub Desktop with core.autocrlf) does not turn every file into a change.
+* text=auto eol=lf
+
+# Binary files: never converted.
+*.png binary
+*.jpg binary
+*.gif binary
+*.tif binary
+*.tiff binary
+*.czi binary
+*.h5 binary
+*.ozx binary
+*.zip binary

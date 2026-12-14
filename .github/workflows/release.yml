@@ -7,7 +7,7 @@ name: release
 # pull_request_target is used so merges of PRs from forks also get a write token; the
 # job only checks out the merge commit, i.e. code that is already on main.
 on:
-  pull_request_target:
+  pull_request:
     types: [closed]
     branches: [main]
 

@@ -11,20 +11,40 @@ import zarr
 
 from ..utils.axes import UNRECORDED_SCALE_KEY, normalize_axes, spatial_axes_in_order
 from ..utils.output_path import is_zarr_store
+from ..utils.remote import (default_storage_options, is_remote, is_remote_store, remote_join, remote_name,
+                            remote_parent, remote_store, remote_stores)
 from ..utils.units import normalize_unit
 from .mosaic import MosaicManager
 from .tile import Tile
 
 logger = logging.getLogger("zarrsmith")
 
-def zarr_stores(folder: str | Path) -> List[Path]:
-    """The Zarr stores directly inside ``folder``, by name."""
+def zarr_stores(folder: str | Path) -> List[str | Path]:
+    """The Zarr stores directly inside ``folder``, by name: paths, or URLs for a remote folder
+    (see :func:`~zarrsmith.utils.remote.remote_stores`, which needs a folder that can be listed)."""
+    if is_remote(folder):
+        return remote_stores(str(folder))
     folder = Path(folder)
     return sorted((p for p in folder.iterdir() if is_zarr_store(p)), key=lambda p: p.name) if folder.is_dir() else []
 
 
+def store_name(store: str | Path) -> str:
+    """The name of a store: its folder name, or the last part of its URL."""
+    return remote_name(str(store)) if is_remote(store) else Path(store).name
+
+
 def _same_folder(a: str | Path, b: str | Path) -> bool:
+    if is_remote(a) or is_remote(b):
+        return str(a).rstrip("/") == str(b).rstrip("/")
     return os.path.normcase(os.path.abspath(a)) == os.path.normcase(os.path.abspath(b))
+
+
+def _parent(source: str) -> str | Path:
+    return remote_parent(source) if is_remote(source) else Path(source).parent
+
+
+#: Remote arrays opened in this process, so worker processes reopen each tile's store once, not per region.
+_REMOTE_ARRAYS: Dict[Tuple[str, str], Any] = {}
 
 
 class ZarrTileArray:
@@ -40,21 +60,31 @@ class ZarrTileArray:
 
     def __init__(self, store: str | Path, array_path: str, axes: str, t: Optional[int], c: Optional[int],
                  shape: Sequence[int], dtype):
-        """``axes`` are the axes of the stored array; ``t`` and ``c`` the fixed indices of its
-        ``t`` and ``c`` axes (``None`` without them); ``shape`` the ``(z, y, x)`` shape of the view."""
+        """``store`` is a local path or a remote address (``s3://``, ``https://``...); ``axes`` are the
+        axes of the stored array; ``t`` and ``c`` the fixed indices of its ``t`` and ``c`` axes
+        (``None`` without them); ``shape`` the ``(z, y, x)`` shape of the view."""
         self.store = str(store)
         self.array_path = str(array_path)
         self.axes = "".join(normalize_axes(axes))
         self.t, self.c = t, c
         self.shape: Tuple[int, int, int] = tuple(int(s) for s in shape)
         self.dtype = np.dtype(dtype)
+        # resolved now, so worker processes (started fresh) read with the options of this one
+        self.storage_options = default_storage_options(self.store) if is_remote(self.store) else None
         self.ndim = 3
         self._array = None
 
     def _open(self):
         if self._array is None:
-            root = zarr.open_group(zarr.storage.LocalStore(self.store, read_only=True), mode="r")
-            self._array = root[self.array_path]
+            if is_remote(self.store):
+                key = (self.store, self.array_path)
+                if key not in _REMOTE_ARRAYS:
+                    store = remote_store(self.store, storage_options=self.storage_options)
+                    _REMOTE_ARRAYS[key] = zarr.open_group(store, mode="r")[self.array_path]
+                self._array = _REMOTE_ARRAYS[key]
+            else:
+                root = zarr.open_group(zarr.storage.LocalStore(self.store, read_only=True), mode="r")
+                self._array = root[self.array_path]
         return self._array
 
     def __getitem__(self, key) -> np.ndarray:
@@ -157,16 +187,26 @@ class ZarrMosaicManager(MosaicManager):
     warning. All stores must share the voxel size and units to be fused together.
     """
 
-    def __init__(self, path: str | Path, data_type: Optional[str] = None):
+    def __init__(self, path: str | Path, data_type: Optional[str] = None, stores: Optional[Sequence[str]] = None):
+        """``path`` is a local folder (or store), or a remote one (``s3://``, ``gs://``, ``https://``...).
+        ``stores`` names the stores of the folder to read instead of listing it (names, or paths
+        relative to ``path``): a remote folder served over plain https cannot be listed."""
         if data_type not in (None, "intensity", "label"):
             raise ValueError(f"data_type must be None, 'intensity' or 'label', got {data_type!r}.")
         self.data_type = data_type
+        self.stores = list(stores) if stores else None
         super().__init__(path)
 
     def _scan(self) -> List[Tile]:
-        if not self.path.is_dir():
-            raise FileNotFoundError(f"{self.path} is not a folder of OME-Zarr stores.")
-        stores = [self.path] if is_zarr_store(self.path) else zarr_stores(self.path)
+        remote = is_remote(self.path)
+        if self.stores is not None:
+            stores = [remote_join(self.path, s) if remote else Path(self.path) / s for s in self.stores]
+        elif remote:
+            stores = [self.path] if is_remote_store(self.path) else zarr_stores(self.path)
+        else:
+            if not self.path.is_dir():
+                raise FileNotFoundError(f"{self.path} is not a folder of OME-Zarr stores.")
+            stores = [self.path] if is_zarr_store(self.path) else zarr_stores(self.path)
         found = {}
         for store in stores:
             result = self._store_tiles(store)
@@ -176,16 +216,17 @@ class ZarrMosaicManager(MosaicManager):
                  for store, (ts, _) in found.items()}
         wanted = self.data_type or ("intensity" if "intensity" in kinds.values() else "label")
         if self.data_type is None and wanted == "label" and found:
-            logger.info("Only label stores in %s: reading them as label tiles.", self.path.name)
+            logger.info("Only label stores in %s: reading them as label tiles.", store_name(self.path))
         tiles: List[Tile] = []
         unplaced = []
         for store, (store_tiles, placed) in found.items():
             if kinds[store] != wanted:
-                logger.info("Skipping %s: %s data (read with data_type=%r).", store.name, kinds[store], kinds[store])
+                logger.info("Skipping %s: %s data (read with data_type=%r).", store_name(store), kinds[store],
+                            kinds[store])
                 continue
             tiles.extend(store_tiles)
             if not placed:
-                unplaced.append(store.name)
+                unplaced.append(store_name(store))
         if unplaced:
             logger.warning("%d store(s) have no position (NGFF translation) and are placed at the origin: %s",
                            len(unplaced), ", ".join(unplaced))
@@ -195,7 +236,7 @@ class ZarrMosaicManager(MosaicManager):
                            sorted(voxels))
         return tiles
 
-    def _store_tiles(self, store: Path) -> Optional[Tuple[List[Tile], bool]]:
+    def _store_tiles(self, store: str | Path) -> Optional[Tuple[List[Tile], bool]]:
         """``(tiles, has a position)`` of one store, or ``None`` when it is left out."""
         from ..microscope_manager.zarr_manager import ZarrManager
         from .fusion import SOURCES_KEY
@@ -204,11 +245,11 @@ class ZarrMosaicManager(MosaicManager):
             zm = ZarrManager(str(store), mode="r")
             datasets = zm._get_multiscales(zm.root)[0]["datasets"]
         except Exception as e:  # noqa: BLE001 - one unreadable store must not stop the mosaic
-            logger.warning("Skipping %s: %s", store.name, e)
+            logger.warning("Skipping %s: %s", store_name(store), e)
             return None
         sources = zm.root.attrs.asdict().get(SOURCES_KEY) or []
-        if store != self.path and sources and all(_same_folder(Path(s).parent, self.path) for s in sources):
-            logger.info("Skipping %s: fused from the stores of this folder.", store.name)
+        if str(store) != str(self.path) and sources and all(_same_folder(_parent(s), self.path) for s in sources):
+            logger.info("Skipping %s: fused from the stores of this folder.", store_name(store))
             return None
 
         return store_tiles(store, zm=zm)
@@ -223,11 +264,13 @@ def store_tiles(store: str | Path, *, zm=None) -> Tuple[List[Tile], bool]:
     label store (e.g. a segmentation run tile by tile) are marked as label data
     (``attrs["data_type"] = "label"``), so :func:`~zarrsmith.mosaic_manager.fuse_tiles`
     writes a label image without blending them, if need be through
-    :class:`RelabeledArray`. ``zm`` is the store, already opened as a ``ZarrManager``.
+    :class:`RelabeledArray`. ``zm`` is the store, already opened as a ``ZarrManager``. ``store``
+    is a local path or a remote address.
     """
     from ..microscope_manager.zarr_manager import ZarrManager
 
-    store = Path(store)
+    remote = is_remote(store)
+    store = str(store).rstrip("/") if remote else Path(store)
     if zm is None:
         zm = ZarrManager(str(store), mode="r")
     datasets = zm._get_multiscales(zm.root)[0]["datasets"]
@@ -245,7 +288,8 @@ def store_tiles(store: str | Path, *, zm=None) -> Tuple[List[Tile], bool]:
     names = list(md.get("channel_names") or [])
     n_c = shape.get("c", 1)
     names = names if len(names) == n_c else [f"ch{i}" for i in range(n_c)]
-    stack = store.name[:-len(".ome.zarr")] if store.name.endswith(".ome.zarr") else store.stem
+    name = store_name(store)
+    stack = name[:-len(".ome.zarr")] if name.endswith(".ome.zarr") else (name if remote else store.stem)
 
     tiles = []
     for t in range(shape.get("t", 1)):
@@ -259,7 +303,7 @@ def store_tiles(store: str | Path, *, zm=None) -> Tuple[List[Tile], bool]:
                 voxel_size=tuple(float(scale.get(ax, 1.0)) for ax in "zyx"),
                 channel=names[c],
                 timepoint=t,
-                attrs={"stack": stack, "path": os.path.abspath(store), "store": store.name,
+                attrs={"stack": stack, "path": store if remote else os.path.abspath(store), "store": name,
                        **({UNRECORDED_SCALE_KEY: unrecorded} if unrecorded else {}),
                        **({"data_type": "label"} if md.get("data_type") == "label" else {})},
                 units=unit,

@@ -5,12 +5,23 @@ import warnings
 from pathlib import Path
 from typing import Any, Iterable
 
+from .remote import is_remote, remote_output_refusal
+
 ZARR_METADATA_FILES = ("zarr.json", ".zgroup", ".zarray", ".zattrs")
 
 
 def has_zarr_name(path: str | Path) -> bool:
     """Whether the name of ``path`` ends in ``.zarr`` (so also ``.ome.zarr``)."""
     return Path(path).name.lower().endswith(".zarr")
+
+
+def store_stem(path: str | Path) -> str:
+    """Name of a store without ``.ome.zarr`` / ``.zarr`` (any case): ``a/b.ome.zarr/`` -> ``b``."""
+    name = Path(str(path).rstrip("/\\")).name
+    for suffix in (".ome.zarr", ".zarr"):
+        if name.lower().endswith(suffix):
+            return name[: -len(suffix)]
+    return name
 
 
 def is_zarr_store(path: str | Path) -> bool:
@@ -42,11 +53,15 @@ def output_refusal(
     ``sources`` are the paths the data is read from (``None`` entries are ignored):
     the output cannot be one of them or contain one, and cannot be inside a source
     that is a Zarr store. Reading is lazy, so replacing a source loses the data.
-    ``hint`` says how to allow overwriting, in the terms of the caller.
+    ``hint`` says how to allow overwriting, in the terms of the caller. A remote
+    address (``https://``, ``s3://``...) is always refused: remote stores are only read.
     """
+    refusal = remote_output_refusal(path)
+    if refusal is not None:
+        return refusal
     out = Path(path).resolve()
     for source in sources:
-        if source is None:
+        if source is None or is_remote(source):  # a remote input cannot be overwritten from here
             continue
         src = Path(source).resolve()
         if out == src or out in src.parents:

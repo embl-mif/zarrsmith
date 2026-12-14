@@ -24,6 +24,14 @@ def datasets_on_disk(datasets: Sequence[Tuple[str, Any]]) -> List[Tuple[str, Any
     return datasets
 
 
+def _history(attrs: dict) -> dict:
+    """``attrs`` without ZarrSmith's working state, which belongs to the source image only (its history,
+    ``provenance:steps``, is kept)."""
+    from .provenance import STATE_KEYS
+
+    return {k: v for k, v in attrs.items() if k not in STATE_KEYS}
+
+
 def open_store_copy(source_root: zarr.Group, path: str | Path, datasets: Sequence[Tuple[str, Any]], *,
                     overwrite: bool = False) -> zarr.Group:
     """Create the output store at ``path`` (refused if it would replace data or the source) in
@@ -34,7 +42,7 @@ def open_store_copy(source_root: zarr.Group, path: str | Path, datasets: Sequenc
     check_output_path(path, overwrite=overwrite, sources=[getattr(source_root.store, "root", None)])
     root = zarr.open_group(str(Path(path)), mode="w" if overwrite else "w-",
                            zarr_format=source_root.metadata.zarr_format)
-    root.attrs.update(source_root.attrs.asdict())
+    root.attrs.update(_history(source_root.attrs.asdict()))
     if any(name.startswith("labels/") for name, _ in datasets) and "labels" in source_root:
         root.require_group("labels").attrs.update(source_root["labels"].attrs.asdict())
     return root
@@ -46,5 +54,5 @@ def copy_group(root: zarr.Group, source_root: zarr.Group, dataset: Any) -> zarr.
     if not group_path:
         return root
     group = root.require_group(group_path)
-    group.attrs.update(source_root[group_path].attrs.asdict())
+    group.attrs.update(_history(source_root[group_path].attrs.asdict()))
     return group
