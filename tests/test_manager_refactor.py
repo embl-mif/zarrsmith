@@ -2,6 +2,7 @@
 """Tests for the shared manager helpers and the vendor readers (synthetic data)."""
 from __future__ import annotations
 
+import pickle
 import warnings
 
 import dask.array as da
@@ -324,6 +325,58 @@ def test_opera_manager_places_binned_levels_without_a_position(tmp_path):
     assert np.array_equal(o.data[1].compute(), level1)
     assert o.metadata["translations"] == [{"z": 0.0, "y": 0.0, "x": 0.0}, {"z": 0.0, "y": 0.25, "x": 0.25}]
     assert o.metadata["downsampling_method"] == "mean"
+
+
+def _harmony_tiff(path, data):
+    """``c z y x`` data as Harmony writes it: one page per plane, each with its binned level as a sub-IFD."""
+    c, z, y, x = data.shape
+    ome = (f'<OME xmlns="http://www.openmicroscopy.org/Schemas/OME/2016-06" UUID="urn:uuid:1"><Image ID="Image:0">'
+           f'<Pixels ID="Pixels:0" DimensionOrder="XYZCT" Type="uint16" SizeT="1" SizeC="{c}" SizeZ="{z}" '
+           f'SizeY="{y}" SizeX="{x}" PhysicalSizeX="0.5" PhysicalSizeY="0.5" PhysicalSizeZ="3">'
+           f'<TiffData IFD="0" PlaneCount="{c * z}"><UUID FileName="A1_F1.ome.tiff">urn:uuid:1</UUID></TiffData>'
+           f'</Pixels></Image></OME>')
+    with tifffile.TiffWriter(path) as tif:
+        for n, plane in enumerate(data.reshape(-1, y, x)):
+            tif.write(plane, subifds=1, description=ome if n == 0 else None, metadata=None, photometric="minisblack")
+            tif.write(plane[::2, ::2], subfiletype=1, metadata=None, photometric="minisblack")
+    return path
+
+
+def test_opera_lists_the_pages_with_the_first_pixels_only(tmp_path, monkeypatch):
+    """Opening reads the first page; listing every page takes minutes on a slow file server."""
+    from zarrsmith.microscope_manager import opera_manager
+
+    data = np.arange(2 * 4 * 8 * 8, dtype=np.uint16).reshape(2, 4, 8, 8)
+    path = _harmony_tiff(tmp_path / "opera.ome.tiff", data)
+    opened = []
+    open_levels = opera_manager._open_levels
+    monkeypatch.setattr(opera_manager, "_open_levels", lambda p: opened.append(p) or open_levels(p))
+    o = mm.OperaManager(path, chunks=(1, 1, 2, 8, 8))
+    assert [a.shape for a in o.data] == [(1, 2, 4, 8, 8), (1, 2, 4, 4, 4)]
+    assert o.data[0].chunks == ((1,), (1, 1), (2, 2), (8,), (8,))
+    assert opened == []
+    levels = pickle.loads(pickle.dumps(o.data))
+    for level, expected in zip(levels, (data[None], data[None, ..., ::2, ::2])):
+        for key in (np.s_[:], np.s_[0, 1, -1], np.s_[:, 0, 1:, ::2, 3], np.s_[0, :, 2:3]):
+            assert np.array_equal(level[key].compute(), expected[key])
+    assert len(opened) == 1  # once for all the levels
+
+
+def test_opera_files_the_first_page_does_not_describe(tmp_path):
+    """Several images, or planes in other files: every page is listed, as tifffile finds them."""
+    from zarrsmith.microscope_manager.opera_manager import _declared_levels
+
+    data = np.arange(3 * 8 * 8, dtype=np.uint16).reshape(3, 8, 8)
+    two = tmp_path / "two.ome.tiff"
+    with tifffile.TiffWriter(two, ome=True) as tif:
+        tif.write(data, metadata={"axes": "ZYX"})
+        tif.write(data[:2], metadata={"axes": "ZYX"})
+    rgb = tmp_path / "rgb.ome.tiff"
+    tifffile.imwrite(rgb, np.zeros((8, 8, 3), np.uint8), ome=True, photometric="rgb")
+    assert _declared_levels(two) is None and _declared_levels(rgb) is None
+    with pytest.warns(UserWarning, match="PhysicalSize"):
+        o = mm.OperaManager(two)
+    assert np.array_equal(o.data[0].compute()[0, 0], data)
 
 
 def test_scape_manager(tmp_path):

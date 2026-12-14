@@ -279,7 +279,7 @@ class HarmonyStitchedDetails(FormatDetails):
         from .opera_manager import tiff_levels
 
         try:
-            stored = tiff_levels(m.path)
+            stored = tiff_levels(m.path, m.chunks)
         except ValueError as e:  # axes that are not t c z y x
             logger.info("%s: stored levels not read (%s).", m.path.name, e)
             return []
