@@ -1,0 +1,358 @@
+zarrsmith.napari._public_data_widget
+====================================
+
+.. py:module:: zarrsmith.napari._public_data_widget
+
+.. autoapi-nested-parse::
+
+   napari widget (MIF Public Datasets) that opens the public OME-Zarr datasets of the EMBL Barcelona
+   Mesoscopic Imaging Facility (MIF), from its mesoscopic-imaging bucket.
+
+   The bucket (:data:`PUBLIC_DATA_URL`) is public object storage. The widget reads its list on the spot:
+
+   * **when the widget opens**, the list is read and the dropdown opens by itself to choose from;
+   * **every time the dropdown is clicked**, the list is read again, so a dataset added to the bucket shows
+     up at once, without a new ZarrSmith release.
+
+   The list is read with one small request (an S3 ``ListObjects`` with ``delimiter=/``): every top-level
+   folder named ``*.zarr`` is a dataset. **Choosing a dataset** shows its address and its metadata (read from
+   its ``zarr.json`` files, a few kB). **Open in viewer** adds it to the viewer lazily: napari then reads
+   only the tiles of the pyramid level it shows.
+
+   Without an internet connection (or when the bucket cannot be reached), the widget shows a warning and
+   reads nothing: no data is downloaded and nothing is cached on disk.
+
+
+
+Attributes
+----------
+
+.. autoapisummary::
+
+   zarrsmith.napari._public_data_widget.PUBLIC_DATA_URL
+   zarrsmith.napari._public_data_widget.DISCLAIMER
+   zarrsmith.napari._public_data_widget.TIMEOUT
+   zarrsmith.napari._public_data_widget._S3
+   zarrsmith.napari._public_data_widget._MAX_PAGES
+   zarrsmith.napari._public_data_widget._UNITS
+   zarrsmith.napari._public_data_widget._ORCID
+
+
+Exceptions
+----------
+
+.. autoapisummary::
+
+   zarrsmith.napari._public_data_widget.PublicDataUnavailable
+
+
+Classes
+-------
+
+.. autoapisummary::
+
+   zarrsmith.napari._public_data_widget.PublicDataset
+   zarrsmith.napari._public_data_widget.DatasetMenu
+   zarrsmith.napari._public_data_widget.PublicDataPanel
+
+
+Functions
+---------
+
+.. autoapisummary::
+
+   zarrsmith.napari._public_data_widget.dataset_name
+   zarrsmith.napari._public_data_widget.parse_listing
+   zarrsmith.napari._public_data_widget._get
+   zarrsmith.napari._public_data_widget.list_public_datasets
+   zarrsmith.napari._public_data_widget.read_dataset
+   zarrsmith.napari._public_data_widget.dataset_contrast_limits
+   zarrsmith.napari._public_data_widget._unit
+   zarrsmith.napari._public_data_widget._times
+   zarrsmith.napari._public_data_widget._bytes
+   zarrsmith.napari._public_data_widget._extent
+   zarrsmith.napari._public_data_widget._person
+   zarrsmith.napari._public_data_widget._people
+   zarrsmith.napari._public_data_widget._lab
+   zarrsmith.napari._public_data_widget._microscope
+   zarrsmith.napari._public_data_widget._objective
+   zarrsmith.napari._public_data_widget._sample
+   zarrsmith.napari._public_data_widget.credits_summary
+   zarrsmith.napari._public_data_widget.dataset_summary
+   zarrsmith.napari._public_data_widget.public_data_widget
+
+
+Module Contents
+---------------
+
+.. py:data:: PUBLIC_DATA_URL
+   :value: 'https://mif-hd.buckets.embl.de/mesoscopic-imaging'
+
+
+.. py:data:: DISCLAIMER
+   :value: 'The datasets listed here come from the EMBL Barcelona Mesoscopic Imaging Facility (MIF). They...
+
+
+.. py:data:: TIMEOUT
+   :value: 8
+
+
+.. py:data:: _S3
+   :value: '{http://s3.amazonaws.com/doc/2006-03-01/}'
+
+
+.. py:data:: _MAX_PAGES
+   :value: 50
+
+
+.. py:exception:: PublicDataUnavailable
+
+   Bases: :py:obj:`RuntimeError`
+
+
+   The bucket cannot be reached (no internet, server down) or its listing cannot be read.
+
+
+.. py:class:: PublicDataset
+
+   A dataset of the bucket: its display ``name`` and the ``url`` of its OME-Zarr store.
+
+
+   .. py:attribute:: name
+      :type:  str
+
+
+   .. py:attribute:: url
+      :type:  str
+
+
+.. py:function:: dataset_name(store: str) -> str
+
+   The display name of a store (``LCS_Coll_mouse.ome.zarr/`` -> ``LCS_Coll_mouse``).
+
+
+.. py:function:: parse_listing(xml_text: str | bytes) -> tuple[list[str], str | None]
+
+   The top-level folders of one page of an S3 listing (``delimiter=/``) and the marker of the next
+   page (``None`` on the last one).
+
+
+.. py:function:: _get(url: str, timeout: float) -> bytes
+
+.. py:function:: list_public_datasets(url: str = PUBLIC_DATA_URL, *, timeout: float = TIMEOUT, _get=_get) -> list[PublicDataset]
+
+   The OME-Zarr datasets at the top of the public bucket ``url``, by name.
+
+   Reads the bucket listing only (no image data). Raises :class:`PublicDataUnavailable` when the
+   bucket cannot be reached (no internet connection, timeout, server error) or answers something
+   that is not a bucket listing.
+
+
+.. py:function:: read_dataset(url: str)
+
+   The OME-Zarr image at ``url``, from its metadata only (runs in a background thread): the levels
+   are lazy arrays, read when napari shows them.
+
+
+.. py:function:: dataset_contrast_limits(image)
+
+   The contrast of each channel: the display windows stored in the file (no pixel is read), else from
+   the coarsest level (which is then downloaded).
+
+
+.. py:data:: _UNITS
+
+.. py:function:: _unit(unit) -> str
+
+.. py:function:: _times(values) -> str
+
+.. py:function:: _bytes(n: float) -> str
+
+.. py:function:: _extent(values, unit) -> str
+
+   A physical size, in mm when its micrometres run into the thousands.
+
+
+.. py:data:: _ORCID
+
+.. py:function:: _person(person) -> str
+
+   A person of the credits as rich text: the name (linked to the ORCID record when there is one) and
+   the role. A plain string is a name.
+
+
+.. py:function:: _people(people) -> str
+
+.. py:function:: _lab(lab) -> str
+
+   The lab of the credits: its name and institute, and its head.
+
+
+.. py:function:: _microscope(microscope) -> str
+
+   The microscope of the credits: its name, then its type and manufacturer.
+
+
+.. py:function:: _objective(objective) -> str
+
+   The objective of the credits: magnification, numerical aperture, immersion (``4x, NA 0.28, air``).
+
+
+.. py:function:: _sample(sample) -> tuple[str, str]
+
+   The sample of the credits: its organism (a plain string is the organism) and its preparation.
+
+
+.. py:function:: credits_summary(credits) -> list[tuple[str, str]]
+
+   The rows of the ``credits`` attribute of a dataset (see the documentation of the widget): the lab,
+   the people of the project, who acquired the data and with which microscope and objective, and the
+   sample and its preparation. Anything missing or malformed is left out.
+
+
+.. py:function:: dataset_summary(image) -> list[tuple[str, str]]
+
+   What the metadata panel shows of an image: ``(label, value)`` rows, the values in Qt rich text.
+
+
+.. py:class:: DatasetMenu
+
+   Bases: :py:obj:`qtpy.QtWidgets.QComboBox`
+
+
+   A dropdown that says when the user opens it (:attr:`opening`), so its list can be read again then.
+   :meth:`show_list` opens it without saying so.
+
+
+   .. py:attribute:: opening
+
+
+   .. py:method:: showPopup()
+
+
+   .. py:method:: show_list()
+
+
+.. py:class:: PublicDataPanel(viewer, url: str = PUBLIC_DATA_URL, lister=list_public_datasets, reader=read_dataset)
+
+   Bases: :py:obj:`qtpy.QtWidgets.QWidget`
+
+
+   The panel: the datasets of the bucket in a dropdown (read again each time it opens), the address and
+   metadata of the chosen one, and a button that opens it in the viewer.
+
+
+   .. py:attribute:: _first
+      :value: True
+
+
+
+   .. py:attribute:: datasets
+      :type:  list[PublicDataset]
+      :value: []
+
+
+
+   .. py:attribute:: _images
+      :type:  dict[str, object]
+
+
+   .. py:attribute:: _failed
+      :type:  set[str]
+
+
+   .. py:attribute:: menu
+
+
+   .. py:attribute:: status
+
+
+   .. py:attribute:: address
+
+
+   .. py:attribute:: copy_button
+
+
+   .. py:attribute:: metadata
+
+
+   .. py:attribute:: metadata_form
+
+
+   .. py:attribute:: open_button
+
+
+   .. py:attribute:: info
+
+
+   .. py:method:: current() -> PublicDataset | None
+
+
+   .. py:method:: _update_buttons()
+
+
+   .. py:method:: refresh()
+
+      Read the list of the bucket in the background (nothing is read if it cannot be reached).
+
+
+
+   .. py:method:: _listed(datasets)
+
+
+   .. py:method:: _show_first_list()
+
+      Open the dropdown to choose from, when the widget has just opened and is on screen.
+
+
+
+   .. py:method:: _list_failed(error)
+
+
+   .. py:method:: _chosen()
+
+      The user picked an item (perhaps the one already shown): read its metadata again if it failed.
+
+
+
+   .. py:method:: _selected()
+
+
+   .. py:method:: _read(dataset)
+
+
+   .. py:method:: _read_done(dataset, image)
+
+
+   .. py:method:: _read_failed(dataset, error)
+
+
+   .. py:method:: _read_finished()
+
+
+   .. py:method:: _show_metadata(rows)
+
+      Fill the metadata panel: ``(label, rich text)`` rows, a message, or ``None`` (nothing chosen).
+
+
+
+   .. py:method:: open(dataset: PublicDataset | None = None)
+
+      Add ``dataset`` (default: the chosen one) to the viewer, in the background.
+
+
+
+   .. py:method:: _opened(dataset, result)
+
+
+   .. py:method:: _open_failed(dataset, error)
+
+
+   .. py:method:: _open_finished()
+
+
+.. py:function:: public_data_widget()
+
+   The MIF Public Datasets dock. It exposes ``dock.panel`` (:class:`PublicDataPanel`).
+
+

@@ -1,0 +1,135 @@
+zarrsmith.utils.dataset_ops
+===========================
+
+.. py:module:: zarrsmith.utils.dataset_ops
+
+.. autoapi-nested-parse::
+
+   Dataset-level operations shared by ``MicroscopeManager`` and ``ZarrManager``.
+
+   Each function works on a single ``(data, metadata)`` pair (a list of dask arrays
+   plus the ZarrSmith metadata dictionary) so that the single-dataset managers and the
+   multi-dataset ``ZarrManager`` (raw + groups + labels) run exactly the same
+   validation code.
+
+
+
+Attributes
+----------
+
+.. autoapisummary::
+
+   zarrsmith.utils.dataset_ops.logger
+   zarrsmith.utils.dataset_ops._VALIDATORS
+   zarrsmith.utils.dataset_ops.VALID_UPDATE_KEYS
+
+
+Functions
+---------
+
+.. autoapisummary::
+
+   zarrsmith.utils.dataset_ops._n_spatial
+   zarrsmith.utils.dataset_ops.channel_count
+   zarrsmith.utils.dataset_ops._check_channel_values
+   zarrsmith.utils.dataset_ops._check_channel_windows
+   zarrsmith.utils.dataset_ops._check_scales
+   zarrsmith.utils.dataset_ops._check_translations
+   zarrsmith.utils.dataset_ops._check_extra_attributes
+   zarrsmith.utils.dataset_ops._check_time_increment
+   zarrsmith.utils.dataset_ops._check_time_unit
+   zarrsmith.utils.dataset_ops._check_units
+   zarrsmith.utils.dataset_ops._check_data_type
+   zarrsmith.utils.dataset_ops.known_updates
+   zarrsmith.utils.dataset_ops.apply_metadata_updates
+   zarrsmith.utils.dataset_ops.reorder_channels
+   zarrsmith.utils.dataset_ops.infer_downscale_factors
+   zarrsmith.utils.dataset_ops.subset_levels
+
+
+Module Contents
+---------------
+
+.. py:data:: logger
+
+.. py:function:: _n_spatial(metadata: dict[str, Any]) -> int
+
+.. py:function:: channel_count(data: collections.abc.Sequence[dask.array.Array], metadata: dict[str, Any]) -> Optional[int]
+
+   Number of channels of the base level, or ``None`` without a channel axis.
+
+
+.. py:function:: _check_channel_values(key, value, *, data, metadata, label)
+
+.. py:function:: _check_channel_windows(key, value, *, data, metadata, label)
+
+   One ``(start, end)`` display window per channel (``None``: from the data); ``None``
+   alone sets every channel from the data. Intensity data only.
+
+
+.. py:function:: _check_scales(key, value, *, data, metadata, label)
+
+.. py:function:: _check_translations(key, value, *, data, metadata, label)
+
+   A position (dict or numbers, for every level) or one per level; ``None`` clears it.
+
+
+.. py:function:: _check_extra_attributes(key, value, **_)
+
+.. py:function:: _check_time_increment(key, value, **_)
+
+.. py:function:: _check_time_unit(key, value, **_)
+
+.. py:function:: _check_units(key, value, *, metadata, label, **_)
+
+.. py:function:: _check_data_type(key, value, **_)
+
+.. py:data:: _VALIDATORS
+   :type:  dict[str, Callable[..., tuple[Any, Optional[str]]]]
+
+.. py:data:: VALID_UPDATE_KEYS
+   :type:  tuple[str, ...]
+   :value: ('channel_names', 'channel_colors', 'channel_windows', 'scales', 'translations',...
+
+
+.. py:function:: known_updates(updates: dict[str, Any]) -> dict[str, Any]
+
+   Return only the supported entries of ``updates``, warning about the rest.
+
+
+.. py:function:: apply_metadata_updates(data: collections.abc.Sequence[dask.array.Array], metadata: dict[str, Any], updates: dict[str, Any], *, label: str = 'dataset', warn_no_channel_axis: bool = True) -> list[str]
+
+   Validate ``updates`` against ``(data, metadata)`` and apply them in place.
+
+   Invalid values raise ``ValueError``/``TypeError``. Channel updates that do
+   not fit the dataset are skipped with a warning (silently when
+   ``warn_no_channel_axis`` is false and the dataset has no channel axis).
+   ``updates`` must already be filtered with :func:`known_updates`.
+   Returns the keys that were applied.
+
+
+.. py:function:: reorder_channels(data: collections.abc.Sequence[dask.array.Array], metadata: dict[str, Any], new_order: collections.abc.Sequence[int], *, label: str = 'dataset', skip_if_no_channel_axis: bool = False) -> list[dask.array.Array]
+
+   Return ``data`` with channels permuted; ``metadata`` is updated in place.
+
+
+.. py:function:: infer_downscale_factors(metadata: dict[str, Any], start_level: int = 0) -> tuple[int, tuple[int, int, int]]
+
+   The pyramid of an image from ``start_level`` on: ``(levels, (z, y, x) factor)``.
+
+   ``levels`` counts ``start_level`` and every level below it; the factor is the one between
+   ``start_level`` and the next level, from their voxel sizes (1 on an axis the image does not
+   have). A pyramid built with them over data matching ``start_level`` (e.g. labels of an image
+   segmented at a coarser level) has level ``k`` matching level ``start_level + k`` of the image.
+   Without a voxel size per level, the factor comes from the array sizes instead. With a single
+   level from ``start_level`` on, the factor is ``(2, 2, 2)`` (unused).
+
+
+.. py:function:: subset_levels(data: collections.abc.Sequence[dask.array.Array], metadata: dict[str, Any], *, T=None, C=None, Z=None, Y=None, X=None, rebuild_pyramid: bool = True, label: str = 'dataset') -> tuple[list[dask.array.Array], dict[str, Any]]
+
+   Subset the base level by axis selections and optionally rebuild the pyramid.
+
+   Selections on axes the dataset does not have are ignored. Indices are
+   validated against the dataset shape.
+
+

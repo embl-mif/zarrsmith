@@ -1,0 +1,124 @@
+zarrsmith.utils.write_records
+=============================
+
+.. py:module:: zarrsmith.utils.write_records
+
+.. autoapi-nested-parse::
+
+   Records of the regions parallel jobs write into one OME-Zarr image, so its pyramid is built only
+   once level 0 is complete.
+
+   An image allocated for parallel writers is *tracked* (:func:`track_writes`, ``zarrsmith allocate
+   --track_writes``): it records which timepoints are expected and the shape of the write blocks of
+   level 0 (a write block is the part of an array stored as one file: a shard, or a chunk when the array
+   has no shards). Every writer then records each region of level 0 it wrote
+   (:func:`record_region`; ZarrSmith's own region writers do it themselves), one small JSON file per
+   region in a folder next to the image (``img.ome.zarr`` -> ``img.write_regions/``, the folder the
+   records of ``zarrsmith fuse-labels --write_regions`` also use). :func:`write_status` lists what is
+   still missing; ``zarrsmith pyramid`` builds a tracked image anyway, but warns about what is missing
+   and keeps the records until level 0 is complete.
+
+   A region counts for the write blocks it covers whole (a write block cut at the image's edge counts
+   whole when the region reaches the edge), so jobs must write whole write blocks, as they must anyway so
+   that they never share a file. Writing a region again replaces its record: a retried job leaves the same record.
+
+
+
+Attributes
+----------
+
+.. autoapisummary::
+
+   zarrsmith.utils.write_records.TRACK_KEY
+   zarrsmith.utils.write_records.Region
+
+
+Functions
+---------
+
+.. autoapisummary::
+
+   zarrsmith.utils.write_records.records_folder
+   zarrsmith.utils.write_records._level0
+   zarrsmith.utils.write_records._write_block
+   zarrsmith.utils.write_records.track_writes
+   zarrsmith.utils.write_records.tracking
+   zarrsmith.utils.write_records._bounds
+   zarrsmith.utils.write_records.record_region
+   zarrsmith.utils.write_records._covered_blocks
+   zarrsmith.utils.write_records.write_status
+   zarrsmith.utils.write_records.finish_tracking
+
+
+Module Contents
+---------------
+
+.. py:data:: TRACK_KEY
+   :value: 'zarrsmith_write_records'
+
+
+.. py:data:: Region
+
+.. py:function:: records_folder(image: Union[str, pathlib.Path], group: Optional[str] = None) -> pathlib.Path
+
+   Folder of the write records of ``image`` (``img.ome.zarr`` -> ``img.write_regions`` next to it),
+   or of its image ``group`` (a sub-folder named after the group).
+
+
+.. py:function:: _level0(root: zarr.Group, group: Optional[str]) -> Tuple[zarr.Group, zarr.Array, List[str]]
+
+   ``(image group, its level-0 array, the array's axis names)``.
+
+
+.. py:function:: _write_block(array: zarr.Array) -> List[int]
+
+   The shape of a write block of ``array``: its shard, or its chunk without shards.
+
+
+.. py:function:: track_writes(image: Union[str, pathlib.Path], timepoints: Optional[Sequence[int]] = None, group: Optional[str] = None) -> Dict[str, Any]
+
+   Mark ``image`` (or its image ``group``) as written by parallel jobs that record their regions
+   (:func:`record_region`): its pyramid is then built only once every write block of level 0 is
+   recorded for every expected timepoint, ``timepoints`` (indices along ``t``; default every one).
+   Earlier records are removed. Returns the tracking record.
+
+
+.. py:function:: tracking(image: Union[str, pathlib.Path, zarr.Group], group: Optional[str] = None) -> Optional[Dict[str, Any]]
+
+   The tracking record of ``image`` (:func:`track_writes`), or ``None`` when it is not tracked.
+
+
+.. py:function:: _bounds(region: Region, axes: Sequence[str], shape: Sequence[int]) -> Dict[str, List[int]]
+
+   ``{axis: [start, stop)}`` of every axis of level 0; an axis not in ``region`` is whole.
+
+
+.. py:function:: record_region(image: Union[str, pathlib.Path], region: Region, group: Optional[str] = None, _root: Optional[zarr.Group] = None) -> Optional[pathlib.Path]
+
+   Record that ``region`` of level 0 of ``image`` (or of its image ``group``) is written:
+   ``{axis: slice | index | (start, stop)}``, an axis left out meaning all of it, e.g.
+   ``{"t": (10, 20), "y": (0, 2048), "x": (2048, 4096)}``. Call it once the data is on disk. Does
+   nothing (``None``) when the image is not tracked; else returns the record file. Each region has
+   its own file, written whole: writing the same region again (a retried job) replaces its record.
+
+
+.. py:function:: _covered_blocks(start: int, stop: int, block: int, size: int) -> range
+
+   Indices of the write blocks along one axis that ``[start, stop)`` covers whole (the last one, cut by
+   the edge, is whole when the region reaches the edge).
+
+
+.. py:function:: write_status(image: Union[str, pathlib.Path], group: Optional[str] = None, max_listed: int = 5) -> List[str]
+
+   What is still to be written into the tracked ``image`` (:func:`track_writes`): one line per
+   expected timepoint whose level 0 has write blocks no record covers, ``[]`` when every one is
+   complete. ``ValueError`` for an image that is not tracked.
+
+
+.. py:function:: finish_tracking(image: Union[str, pathlib.Path], group: Optional[str] = None) -> Dict[str, Any]
+
+   Once level 0 of the tracked ``image`` is complete: remove the tracking (its attribute and the
+   region records, which were only needed until now) and return a summary for its provenance (the
+   expected timepoints, the write blocks and how many regions the jobs recorded).
+
+

@@ -1,0 +1,140 @@
+zarrsmith.utils.display_window
+==============================
+
+.. py:module:: zarrsmith.utils.display_window
+
+.. autoapi-nested-parse::
+
+   Display window of the channels of an image (OMERO ``window`` ``start``/``end``).
+
+   Viewers open a channel with ``start``/``end`` as its contrast. The writer's default is
+   the whole range of the data type, so an image opens nearly black: after writing,
+   :func:`write_display_windows` stores the 0.5th-99.9th percentile of the values instead,
+   estimated by :func:`sample_display_windows` from the coarsest level (a small read).
+   ``min``/``max`` (the range of the data type) are left as they are.
+
+
+
+Attributes
+----------
+
+.. autoapisummary::
+
+   zarrsmith.utils.display_window.DISPLAY_PERCENTILES
+   zarrsmith.utils.display_window.MAX_SAMPLE_VOXELS
+   zarrsmith.utils.display_window.MAX_SAMPLE_TIMEPOINTS
+   zarrsmith.utils.display_window.Window
+
+
+Functions
+---------
+
+.. autoapisummary::
+
+   zarrsmith.utils.display_window.window_from_values
+   zarrsmith.utils.display_window._central_box
+   zarrsmith.utils.display_window.sample_display_windows
+   zarrsmith.utils.display_window._omero
+   zarrsmith.utils.display_window.write_display_windows
+   zarrsmith.utils.display_window.read_display_windows
+   zarrsmith.utils.display_window.recorded_windows
+   zarrsmith.utils.display_window.update_display_windows
+   zarrsmith.utils.display_window.widen_contrast_ranges
+   zarrsmith.utils.display_window.apply_display_windows
+
+
+Module Contents
+---------------
+
+.. py:data:: DISPLAY_PERCENTILES
+   :type:  Tuple[float, float]
+   :value: (0.5, 99.9)
+
+
+.. py:data:: MAX_SAMPLE_VOXELS
+   :value: 4194304
+
+
+.. py:data:: MAX_SAMPLE_TIMEPOINTS
+   :value: 3
+
+
+.. py:data:: Window
+
+.. py:function:: window_from_values(values: numpy.ndarray, percentiles: Sequence[float] = DISPLAY_PERCENTILES) -> Window
+
+   ``(start, end)``: the ``percentiles`` of the non-zero, finite ``values``; ``(0, 1)`` if none.
+
+
+.. py:function:: _central_box(shape: dict, max_voxels: int, n_timepoints: int, chunks: Optional[dict] = None) -> dict
+
+   ``{axis: slice}`` of a box at the centre of the spatial axes, of about
+   ``max_voxels / n_timepoints`` voxels, shrunk by the same factor on every axis.
+
+   With ``chunks`` (``{axis: chunk size}``) the box is made of whole chunks, at least one
+   per axis: a read decompresses every chunk it touches, so a box across chunk borders
+   would cost several times its size. The read is then at most about ``max_voxels``,
+   or one chunk per axis when a chunk is bigger.
+
+
+.. py:function:: sample_display_windows(level: Any, axes: Sequence[str] | str, *, percentiles: Sequence[float] = DISPLAY_PERCENTILES, max_voxels: int = MAX_SAMPLE_VOXELS) -> List[Window]
+
+   Display window of every channel of ``level`` (a zarr or dask array), one per channel
+   (a single one without a ``c`` axis).
+
+   Reads about ``max_voxels`` voxels per channel (whole chunks, at least one): the centre
+   of the spatial axes, at up to :data:`MAX_SAMPLE_TIMEPOINTS` timepoints spread over the
+   ``t`` axis. The cost does not grow with the image, so a single full-resolution level is
+   fine too; pass the coarsest pyramid level, usually read whole, for a better estimate.
+
+
+.. py:function:: _omero(group: zarr.Group) -> Tuple[dict, Optional[dict], bool]
+
+   ``(attributes, omero block or None, nested in "ome")`` of ``group``.
+
+
+.. py:function:: write_display_windows(group: zarr.Group, windows: Sequence[Optional[Window]]) -> None
+
+   Store ``windows`` as the ``start``/``end`` of the OMERO channels of ``group``, in order
+   (a ``None`` entry leaves that channel as it is).
+
+   A group without OMERO channels (e.g. labels) is left as it is.
+
+
+.. py:function:: read_display_windows(group: zarr.Group) -> List[Window]
+
+   ``(start, end)`` of every OMERO channel of ``group`` that has a window (``[]`` without).
+
+
+.. py:function:: recorded_windows(group: zarr.Group, dtype) -> Optional[List[Optional[Window]]]
+
+   The display windows of ``group`` someone chose: ``None`` for a channel whose window
+   is the whole range of the data type (the writer's default) or is missing, and ``None``
+   altogether when no channel has one.
+
+
+.. py:function:: update_display_windows(group: zarr.Group, axes: Sequence[str] | str, windows: Optional[Sequence[Optional[Window]]] = None, *, from_data: bool = True) -> List[Optional[Window]]
+
+   Write the display windows of ``group``: ``windows`` (one per channel), and for the
+   channels without one (``None``, or every channel when ``windows`` is ``None``) the
+   estimate from the coarsest stored level, unless ``from_data`` is false.
+
+   Returns the windows written, ``None`` for a channel left as it is (``[]`` for a group
+   without OMERO channels or levels).
+
+
+.. py:function:: widen_contrast_ranges(layers) -> None
+
+   Put the contrast slider of napari image ``layers`` of an integer type over the whole
+   range of the type, keeping their contrast (napari limits the slider to the contrast
+   a layer is opened with, e.g. a stored display window).
+
+
+.. py:function:: apply_display_windows(layers, windows: Sequence[Optional[Window]]) -> None
+
+   Give napari image ``layers`` (one per channel, in order) the contrast ``windows``
+   (``None``: left as it is), with the slider over the whole range of an integer data
+   type, so the contrast can still be widened (napari would otherwise limit the slider
+   to the window).
+
+

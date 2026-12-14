@@ -1,0 +1,72 @@
+zarrsmith.utils.update_metadata
+===============================
+
+.. py:module:: zarrsmith.utils.update_metadata
+
+.. autoapi-nested-parse::
+
+   Write metadata updates into the NGFF attributes of an existing image group.
+
+   Used by :meth:`zarrsmith.microscope_manager.zarr_manager.ZarrManager.update_metadata`
+   with ``in_place=True``. Only the NGFF entries tied to the updated keys are rewritten:
+   dataset paths, OMERO display windows, the downsampling record and any other key of
+   the group are kept as they are.
+
+
+
+Attributes
+----------
+
+.. autoapisummary::
+
+   zarrsmith.utils.update_metadata._TRANSFORM_KEYS
+   zarrsmith.utils.update_metadata._AXES_KEYS
+   zarrsmith.utils.update_metadata._CHANNEL_KEYS
+
+
+Functions
+---------
+
+.. autoapisummary::
+
+   zarrsmith.utils.update_metadata.check_metadata_writable
+   zarrsmith.utils.update_metadata.write_metadata_updates
+
+
+Module Contents
+---------------
+
+.. py:data:: _TRANSFORM_KEYS
+
+.. py:data:: _AXES_KEYS
+
+.. py:data:: _CHANNEL_KEYS
+
+.. py:function:: check_metadata_writable(group: zarr.Group, metadata: dict[str, Any], keys: Iterable[str], *, label: str = 'dataset') -> None
+
+   Raise if ``metadata`` (already updated in memory) cannot be written to ``group``.
+
+   Checked before anything is written, so a refused update leaves the store as it was.
+
+
+.. py:function:: write_metadata_updates(group: zarr.Group, metadata: dict[str, Any], keys: Iterable[str], *, label_source: dict[str, Any] | None = None) -> None
+
+   Write the entries ``keys`` of ``metadata`` into the NGFF attributes of ``group``.
+
+   ``metadata`` is the normalized ZarrSmith metadata of the image stored in ``group``,
+   with the updates already applied (see
+   :func:`zarrsmith.utils.dataset_ops.apply_metadata_updates`); call
+   :func:`check_metadata_writable` first. ``label_source`` is the ``image-label``
+   ``source`` entry written when ``data_type`` turns the image into a label, e.g.
+   ``{"source": {"image": "../../"}}`` for a label under ``<image>/labels/<name>``.
+
+   - ``scales``, ``translations``, ``time_increment``: every level's
+     ``coordinateTransformations`` (a multiscale-level one is folded into them);
+   - ``units``, ``time_increment_unit``: the ``axes`` entries;
+   - ``channel_names``, ``channel_colors``: label and color of the OMERO channels;
+   - ``channel_windows``: the display window (``start``/``end``) of the OMERO channels,
+     estimated from the coarsest stored level for a channel given ``None``;
+   - ``data_type``: the ``image-label`` block, or OMERO channels for intensity data;
+   - ``extra_attributes``: the group attributes that are not NGFF metadata.
+
+

@@ -1,0 +1,345 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" data-content_root="../../../../">
+<head>
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>zarrsmith.microscope_manager.opera_manager &mdash; ZarrSmith 0.7.2.dev20+g1ffcea3ea documentation</title>
+      <link rel="stylesheet" type="text/css" href="../../../../_static/pygments.css?v=b86133f3" />
+      <link rel="stylesheet" type="text/css" href="../../../../_static/css/theme.css?v=9edc463e" />
+      <link rel="stylesheet" type="text/css" href="../../../../_static/graphviz.css?v=4ae1632d" />
+
+  
+      <script src="../../../../_static/jquery.js?v=5d32c60e"></script>
+      <script src="../../../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="../../../../_static/documentation_options.js?v=76c8c9e4"></script>
+      <script src="../../../../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="../../../../_static/js/theme.js"></script>
+    <link rel="index" title="Index" href="../../../../genindex.html" />
+    <link rel="search" title="Search" href="../../../../search.html" />
+    <link rel="next" title="zarrsmith.microscope_manager.readers" href="../readers/index.html" />
+    <link rel="prev" title="zarrsmith.microscope_manager.microscope_manager" href="../microscope_manager/index.html" /> 
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="../../../../index.html" class="icon icon-home">
+            ZarrSmith
+              <img src="../../../../_static/zarrsmith-icon.svg" class="logo" alt="Logo"/>
+          </a>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../../../../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <p class="caption" role="heading"><span class="caption-text">Getting started</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../../installation.html">Installation and versioning</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../readers.html">Readers and conventions</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Working with data</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../../python-api.html">Python API</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../mosaic.html">Mosaics: raw tiles and fusion</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../chromatic-shift.html">Chromatic shift correction</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../advanced.html">Advanced writing options</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Interfaces</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../../cli.html">Command line</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../napari-plugin.html">Napari plugin</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Reference</span></p>
+<ul class="current">
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_reference.html">API reference</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../contributing.html">Contributing and extending ZarrSmith</a></li>
+<li class="toctree-l1 current"><a class="reference internal" href="../../../index.html">API Reference</a><ul class="current">
+<li class="toctree-l2 current"><a class="reference internal" href="../../index.html">zarrsmith</a><ul class="current">
+<li class="toctree-l3 current"><a class="reference internal" href="../../index.html#submodules">Submodules</a><ul class="current">
+<li class="toctree-l4"><a class="reference internal" href="../../_version/index.html">zarrsmith._version</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../cli/index.html">zarrsmith.cli</a></li>
+<li class="toctree-l4 current"><a class="reference internal" href="../index.html">zarrsmith.microscope_manager</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../mosaic_manager/index.html">zarrsmith.mosaic_manager</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../napari/index.html">zarrsmith.napari</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../utils/index.html">zarrsmith.utils</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../index.html#attributes">Attributes</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../index.html#package-contents">Package Contents</a></li>
+</ul>
+</li>
+</ul>
+</li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../../../../index.html">ZarrSmith</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="../../../../index.html" class="icon icon-home" aria-label="Home"></a></li>
+          <li class="breadcrumb-item"><a href="../../../../api_reference.html">API reference</a></li>
+          <li class="breadcrumb-item"><a href="../../index.html">zarrsmith</a></li>
+          <li class="breadcrumb-item"><a href="../index.html">zarrsmith.microscope_manager</a></li>
+      <li class="breadcrumb-item active">zarrsmith.microscope_manager.opera_manager</li>
+      <li class="wy-breadcrumbs-aside">
+            <a href="../../../../_sources/autoapi/zarrsmith/microscope_manager/opera_manager/index.rst.txt" rel="nofollow"> View page source</a>
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+             
+  <section id="module-zarrsmith.microscope_manager.opera_manager">
+<span id="zarrsmith-microscope-manager-opera-manager"></span><h1>zarrsmith.microscope_manager.opera_manager<a class="headerlink" href="#module-zarrsmith.microscope_manager.opera_manager" title="Link to this heading"></a></h1>
+<section id="classes">
+<h2>Classes<a class="headerlink" href="#classes" title="Link to this heading"></a></h2>
+<table class="autosummary longtable docutils align-default">
+<tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.microscope_manager.opera_manager._StoredLevels" title="zarrsmith.microscope_manager.opera_manager._StoredLevels"><code class="xref py py-obj docutils literal notranslate"><span class="pre">_StoredLevels</span></code></a></p></td>
+<td><p>The levels of the TIFF at <code class="docutils literal notranslate"><span class="pre">path</span></code>, opened once, when the first pixels are read. Picklable:</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#zarrsmith.microscope_manager.opera_manager.TiffLevelArray" title="zarrsmith.microscope_manager.opera_manager.TiffLevelArray"><code class="xref py py-obj docutils literal notranslate"><span class="pre">TiffLevelArray</span></code></a></p></td>
+<td><p>Lazy, picklable <code class="docutils literal notranslate"><span class="pre">t</span> <span class="pre">c</span> <span class="pre">z</span> <span class="pre">y</span> <span class="pre">x</span></code> view of one level of a TIFF (<code class="docutils literal notranslate"><span class="pre">dask.array.from_array</span></code> accepts it).</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.microscope_manager.opera_manager.OperaManager" title="zarrsmith.microscope_manager.opera_manager.OperaManager"><code class="xref py py-obj docutils literal notranslate"><span class="pre">OperaManager</span></code></a></p></td>
+<td><p>Manager for reading Opera (PerkinElmer Opera Phenix) pyramidal OME-TIFF datasets.</p></td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="functions">
+<h2>Functions<a class="headerlink" href="#functions" title="Link to this heading"></a></h2>
+<table class="autosummary longtable docutils align-default">
+<tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.microscope_manager.opera_manager.tiff_levels" title="zarrsmith.microscope_manager.opera_manager.tiff_levels"><code class="xref py py-obj docutils literal notranslate"><span class="pre">tiff_levels</span></code></a>(path[, chunks]) → List[dask.array.Array]</p></td>
+<td><p>Every resolution level stored in the TIFF at <code class="docutils literal notranslate"><span class="pre">path</span></code> (its first series), as lazy <code class="docutils literal notranslate"><span class="pre">t</span> <span class="pre">c</span> <span class="pre">z</span> <span class="pre">y</span> <span class="pre">x</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#zarrsmith.microscope_manager.opera_manager._open_levels" title="zarrsmith.microscope_manager.opera_manager._open_levels"><code class="xref py py-obj docutils literal notranslate"><span class="pre">_open_levels</span></code></a>(path) → List[Tuple[zarr.Array, str]]</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">(array,</span> <span class="pre">axes)</span></code> of every level of the first series of the TIFF at <code class="docutils literal notranslate"><span class="pre">path</span></code> (reads every page header).</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.microscope_manager.opera_manager._declared_levels" title="zarrsmith.microscope_manager.opera_manager._declared_levels"><code class="xref py py-obj docutils literal notranslate"><span class="pre">_declared_levels</span></code></a>(path) → Optional[List[Tuple[Tuple[int, ...], numpy.dtype]]]</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">(t</span> <span class="pre">c</span> <span class="pre">z</span> <span class="pre">y</span> <span class="pre">x</span> <span class="pre">shape,</span> <span class="pre">dtype)</span></code> of every level of the OME-TIFF at <code class="docutils literal notranslate"><span class="pre">path</span></code>, from its OME-XML and its</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#zarrsmith.microscope_manager.opera_manager._index_colors" title="zarrsmith.microscope_manager.opera_manager._index_colors"><code class="xref py py-obj docutils literal notranslate"><span class="pre">_index_colors</span></code></a>(path) → Dict[str, str]</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">{channel</span> <span class="pre">name:</span> <span class="pre">&quot;#RRGGBB&quot;}</span></code> of Harmony's <code class="docutils literal notranslate"><span class="pre">index.xml</span></code> next to the stitched TIFF at <code class="docutils literal notranslate"><span class="pre">path</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#zarrsmith.microscope_manager.opera_manager.harmony_channels" title="zarrsmith.microscope_manager.opera_manager.harmony_channels"><code class="xref py py-obj docutils literal notranslate"><span class="pre">harmony_channels</span></code></a>(path, xml, channels) → List[zarrsmith.utils.metadata.ChannelInfo]</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">channels</span></code>, read from the OME-XML <code class="docutils literal notranslate"><span class="pre">xml</span></code> of the TIFF at <code class="docutils literal notranslate"><span class="pre">path</span></code>, with the colors shown in Harmony.</p></td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="module-contents">
+<h2>Module Contents<a class="headerlink" href="#module-contents" title="Link to this heading"></a></h2>
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.microscope_manager.opera_manager.tiff_levels">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.microscope_manager.opera_manager.</span></span><span class="sig-name descname"><span class="pre">tiff_levels</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">path</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">chunks</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">List</span><span class="p"><span class="pre">[</span></span><span class="pre">dask.array.Array</span><span class="p"><span class="pre">]</span></span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/microscope_manager/opera_manager.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.microscope_manager.opera_manager.tiff_levels" title="Link to this definition"></a></dt>
+<dd><p>Every resolution level stored in the TIFF at <code class="docutils literal notranslate"><span class="pre">path</span></code> (its first series), as lazy <code class="docutils literal notranslate"><span class="pre">t</span> <span class="pre">c</span> <span class="pre">z</span> <span class="pre">y</span> <span class="pre">x</span></code>
+dask arrays, full resolution first: e.g. the binned levels of a Harmony stitched OME-TIFF.</p>
+<p>tifffile reads the header of every page to list them, thousands of small reads spread over
+the file: minutes on a slow connection to a file server. The levels an OME-TIFF declares
+(<a class="reference internal" href="#zarrsmith.microscope_manager.opera_manager._declared_levels" title="zarrsmith.microscope_manager.opera_manager._declared_levels"><code class="xref py py-func docutils literal notranslate"><span class="pre">_declared_levels()</span></code></a>) need its first page only; the others are then listed with the
+first pixels read. <code class="docutils literal notranslate"><span class="pre">chunks</span></code> is the <code class="docutils literal notranslate"><span class="pre">(t,</span> <span class="pre">c,</span> <span class="pre">z,</span> <span class="pre">y,</span> <span class="pre">x)</span></code> chunk shape.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.microscope_manager.opera_manager._open_levels">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.microscope_manager.opera_manager.</span></span><span class="sig-name descname"><span class="pre">_open_levels</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">path</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">List</span><span class="p"><span class="pre">[</span></span><span class="pre">Tuple</span><span class="p"><span class="pre">[</span></span><span class="pre">zarr.Array</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">str</span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">]</span></span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/microscope_manager/opera_manager.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.microscope_manager.opera_manager._open_levels" title="Link to this definition"></a></dt>
+<dd><p><code class="docutils literal notranslate"><span class="pre">(array,</span> <span class="pre">axes)</span></code> of every level of the first series of the TIFF at <code class="docutils literal notranslate"><span class="pre">path</span></code> (reads every page header).</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.microscope_manager.opera_manager._declared_levels">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.microscope_manager.opera_manager.</span></span><span class="sig-name descname"><span class="pre">_declared_levels</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">path</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">List</span><span class="p"><span class="pre">[</span></span><span class="pre">Tuple</span><span class="p"><span class="pre">[</span></span><span class="pre">Tuple</span><span class="p"><span class="pre">[</span></span><span class="pre">int</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="p"><span class="pre">...</span></span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">numpy.dtype</span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/microscope_manager/opera_manager.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.microscope_manager.opera_manager._declared_levels" title="Link to this definition"></a></dt>
+<dd><p><code class="docutils literal notranslate"><span class="pre">(t</span> <span class="pre">c</span> <span class="pre">z</span> <span class="pre">y</span> <span class="pre">x</span> <span class="pre">shape,</span> <span class="pre">dtype)</span></code> of every level of the OME-TIFF at <code class="docutils literal notranslate"><span class="pre">path</span></code>, from its OME-XML and its
+first page. <code class="docutils literal notranslate"><span class="pre">None</span></code> when these may not tell what tifffile finds: no OME-XML, several images,
+planes in other files, several samples per pixel, split dimensions (<code class="docutils literal notranslate"><span class="pre">Modulo</span></code>).</p>
+</dd></dl>
+
+<dl class="py class">
+<dt class="sig sig-object py" id="zarrsmith.microscope_manager.opera_manager._StoredLevels">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">zarrsmith.microscope_manager.opera_manager.</span></span><span class="sig-name descname"><span class="pre">_StoredLevels</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">path</span></span></em><span class="sig-paren">)</span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/microscope_manager/opera_manager.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.microscope_manager.opera_manager._StoredLevels" title="Link to this definition"></a></dt>
+<dd><p>The levels of the TIFF at <code class="docutils literal notranslate"><span class="pre">path</span></code>, opened once, when the first pixels are read. Picklable:
+a worker process opens them again.</p>
+<dl class="py attribute">
+<dt class="sig sig-object py" id="zarrsmith.microscope_manager.opera_manager._StoredLevels.path">
+<span class="sig-name descname"><span class="pre">path</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">''</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/microscope_manager/opera_manager.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.microscope_manager.opera_manager._StoredLevels.path" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="zarrsmith.microscope_manager.opera_manager._StoredLevels._lock">
+<span class="sig-name descname"><span class="pre">_lock</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/microscope_manager/opera_manager.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.microscope_manager.opera_manager._StoredLevels._lock" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="zarrsmith.microscope_manager.opera_manager._StoredLevels._levels">
+<span class="sig-name descname"><span class="pre">_levels</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">List</span><span class="p"><span class="pre">[</span></span><span class="pre">Tuple</span><span class="p"><span class="pre">[</span></span><span class="pre">zarr.Array</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">str</span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/microscope_manager/opera_manager.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.microscope_manager.opera_manager._StoredLevels._levels" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="zarrsmith.microscope_manager.opera_manager._StoredLevels.__reduce__">
+<span class="sig-name descname"><span class="pre">__reduce__</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/microscope_manager/opera_manager.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.microscope_manager.opera_manager._StoredLevels.__reduce__" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="zarrsmith.microscope_manager.opera_manager._StoredLevels.__getitem__">
+<span class="sig-name descname"><span class="pre">__getitem__</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">level</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">int</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">Tuple</span><span class="p"><span class="pre">[</span></span><span class="pre">zarr.Array</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">str</span><span class="p"><span class="pre">]</span></span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/microscope_manager/opera_manager.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.microscope_manager.opera_manager._StoredLevels.__getitem__" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+</dd></dl>
+
+<dl class="py class">
+<dt class="sig sig-object py" id="zarrsmith.microscope_manager.opera_manager.TiffLevelArray">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">zarrsmith.microscope_manager.opera_manager.</span></span><span class="sig-name descname"><span class="pre">TiffLevelArray</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">stored</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="#zarrsmith.microscope_manager.opera_manager._StoredLevels" title="zarrsmith.microscope_manager.opera_manager._StoredLevels"><span class="pre">_StoredLevels</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">level</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">int</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">shape</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">dtype</span></span></em><span class="sig-paren">)</span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/microscope_manager/opera_manager.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.microscope_manager.opera_manager.TiffLevelArray" title="Link to this definition"></a></dt>
+<dd><p>Lazy, picklable <code class="docutils literal notranslate"><span class="pre">t</span> <span class="pre">c</span> <span class="pre">z</span> <span class="pre">y</span> <span class="pre">x</span></code> view of one level of a TIFF (<code class="docutils literal notranslate"><span class="pre">dask.array.from_array</span></code> accepts it).</p>
+<dl class="py attribute">
+<dt class="sig sig-object py" id="zarrsmith.microscope_manager.opera_manager.TiffLevelArray.ndim">
+<span class="sig-name descname"><span class="pre">ndim</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">5</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/microscope_manager/opera_manager.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.microscope_manager.opera_manager.TiffLevelArray.ndim" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="zarrsmith.microscope_manager.opera_manager.TiffLevelArray.stored">
+<span class="sig-name descname"><span class="pre">stored</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/microscope_manager/opera_manager.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.microscope_manager.opera_manager.TiffLevelArray.stored" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="zarrsmith.microscope_manager.opera_manager.TiffLevelArray.level">
+<span class="sig-name descname"><span class="pre">level</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/microscope_manager/opera_manager.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.microscope_manager.opera_manager.TiffLevelArray.level" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="zarrsmith.microscope_manager.opera_manager.TiffLevelArray.shape">
+<span class="sig-name descname"><span class="pre">shape</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">Tuple</span><span class="p"><span class="pre">[</span></span><span class="pre">int</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="p"><span class="pre">...</span></span><span class="p"><span class="pre">]</span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/microscope_manager/opera_manager.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.microscope_manager.opera_manager.TiffLevelArray.shape" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="zarrsmith.microscope_manager.opera_manager.TiffLevelArray.dtype">
+<span class="sig-name descname"><span class="pre">dtype</span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/microscope_manager/opera_manager.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.microscope_manager.opera_manager.TiffLevelArray.dtype" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="zarrsmith.microscope_manager.opera_manager.TiffLevelArray.__getitem__">
+<span class="sig-name descname"><span class="pre">__getitem__</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">key</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">numpy.ndarray</span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/microscope_manager/opera_manager.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.microscope_manager.opera_manager.TiffLevelArray.__getitem__" title="Link to this definition"></a></dt>
+<dd><p><code class="docutils literal notranslate"><span class="pre">key</span></code>: one integer or slice per axis, as dask asks for.</p>
+</dd></dl>
+
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.microscope_manager.opera_manager._index_colors">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.microscope_manager.opera_manager.</span></span><span class="sig-name descname"><span class="pre">_index_colors</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">path</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">Dict</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">str</span><span class="p"><span class="pre">]</span></span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/microscope_manager/opera_manager.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.microscope_manager.opera_manager._index_colors" title="Link to this definition"></a></dt>
+<dd><p><code class="docutils literal notranslate"><span class="pre">{channel</span> <span class="pre">name:</span> <span class="pre">&quot;#RRGGBB&quot;}</span></code> of Harmony’s <code class="docutils literal notranslate"><span class="pre">index.xml</span></code> next to the stitched TIFF at <code class="docutils literal notranslate"><span class="pre">path</span></code>
+(empty without it). Only its start is read: the list of every image follows the channels.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="zarrsmith.microscope_manager.opera_manager.harmony_channels">
+<span class="sig-prename descclassname"><span class="pre">zarrsmith.microscope_manager.opera_manager.</span></span><span class="sig-name descname"><span class="pre">harmony_channels</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">path</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">xml</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">channels</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">List</span><span class="p"><span class="pre">[</span></span><a class="reference internal" href="../../utils/metadata/index.html#zarrsmith.utils.metadata.ChannelInfo" title="zarrsmith.utils.metadata.ChannelInfo"><span class="pre">zarrsmith.utils.metadata.ChannelInfo</span></a><span class="p"><span class="pre">]</span></span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">List</span><span class="p"><span class="pre">[</span></span><a class="reference internal" href="../../utils/metadata/index.html#zarrsmith.utils.metadata.ChannelInfo" title="zarrsmith.utils.metadata.ChannelInfo"><span class="pre">zarrsmith.utils.metadata.ChannelInfo</span></a><span class="p"><span class="pre">]</span></span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/microscope_manager/opera_manager.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.microscope_manager.opera_manager.harmony_channels" title="Link to this definition"></a></dt>
+<dd><p><code class="docutils literal notranslate"><span class="pre">channels</span></code>, read from the OME-XML <code class="docutils literal notranslate"><span class="pre">xml</span></code> of the TIFF at <code class="docutils literal notranslate"><span class="pre">path</span></code>, with the colors shown in Harmony.</p>
+<p>Harmony writes the red of every color as 0 in the OME-XML of its stitched images (orange
+becomes green). The right colors are in the <code class="docutils literal notranslate"><span class="pre">index.xml</span></code> it writes next to them. Without it,
+the OME-XML’s are kept, but for black: a color that only had red.</p>
+</dd></dl>
+
+<dl class="py class">
+<dt class="sig sig-object py" id="zarrsmith.microscope_manager.opera_manager.OperaManager">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">zarrsmith.microscope_manager.opera_manager.</span></span><span class="sig-name descname"><span class="pre">OperaManager</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">path</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">chunks</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Tuple</span><span class="p"><span class="pre">[</span></span><span class="pre">int</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="p"><span class="pre">...</span></span><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/microscope_manager/opera_manager.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.microscope_manager.opera_manager.OperaManager" title="Link to this definition"></a></dt>
+<dd><p>Bases: <a class="reference internal" href="../microscope_manager/index.html#zarrsmith.microscope_manager.microscope_manager.MicroscopeManager" title="zarrsmith.microscope_manager.microscope_manager.MicroscopeManager"><code class="xref py py-obj docutils literal notranslate"><span class="pre">zarrsmith.microscope_manager.microscope_manager.MicroscopeManager</span></code></a></p>
+<p>Manager for reading Opera (PerkinElmer Opera Phenix) pyramidal OME-TIFF datasets.</p>
+<p>This class reads and parses OME-XML metadata embedded in the TIFF file.</p>
+<dl class="py method">
+<dt class="sig sig-object py" id="zarrsmith.microscope_manager.opera_manager.OperaManager._parse_metadata">
+<span class="sig-name descname"><span class="pre">_parse_metadata</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">Dict</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">Any</span><span class="p"><span class="pre">]</span></span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/microscope_manager/opera_manager.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.microscope_manager.opera_manager.OperaManager._parse_metadata" title="Link to this definition"></a></dt>
+<dd><p>Parse OME-XML metadata embedded in the pyramidal OME-TIFF file.</p>
+<section id="returns">
+<h3>Returns<a class="headerlink" href="#returns" title="Link to this heading"></a></h3>
+<dl class="simple">
+<dt>dict</dt><dd><p>Metadata dictionary containing size, scales, units, channel info, dtype, and axes.</p>
+</dd>
+</dl>
+</section>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="zarrsmith.microscope_manager.opera_manager.OperaManager._stage_position">
+<span class="sig-name descname"><span class="pre">_stage_position</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">units</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">Dict</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">float</span><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/microscope_manager/opera_manager.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.microscope_manager.opera_manager.OperaManager._stage_position" title="Link to this definition"></a></dt>
+<dd><p>Position of the stitched image in µm, from the export’s raw <code class="docutils literal notranslate"><span class="pre">Images/Index.xml</span></code>.</p>
+<p>The stitched OME-TIFF records no stage position. See
+<a class="reference internal" href="../../mosaic_manager/opera_mosaic_manager/index.html#zarrsmith.mosaic_manager.opera_mosaic_manager.stitched_position" title="zarrsmith.mosaic_manager.opera_mosaic_manager.stitched_position"><code class="xref py py-func docutils literal notranslate"><span class="pre">stitched_position()</span></code></a>;
+<code class="docutils literal notranslate"><span class="pre">None</span></code> (no position) when the index is not where Harmony puts it.</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="zarrsmith.microscope_manager.opera_manager.OperaManager._build_dask_array">
+<span class="sig-name descname"><span class="pre">_build_dask_array</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">List</span><span class="p"><span class="pre">[</span></span><span class="pre">dask.array.Array</span><span class="p"><span class="pre">]</span></span></span></span><a class="reference external" href="https://github.com/embl-mif/zarrsmith/blob/main/zarrsmith/microscope_manager/opera_manager.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#zarrsmith.microscope_manager.opera_manager.OperaManager._build_dask_array" title="Link to this definition"></a></dt>
+<dd><p>Load pyramid levels from the pyramidal OME-TIFF and convert them to Dask arrays.</p>
+<p>The per-level <code class="docutils literal notranslate"><span class="pre">size</span></code> and <code class="docutils literal notranslate"><span class="pre">scales</span></code> entries of <code class="xref py py-attr docutils literal notranslate"><span class="pre">metadata</span></code> are
+updated to match the levels found in the file.</p>
+<section id="id1">
+<h3>Returns<a class="headerlink" href="#id1" title="Link to this heading"></a></h3>
+<dl class="simple">
+<dt>list of dask.array.Array</dt><dd><p>List of Dask arrays, each corresponding to a pyramid level, normalized to TCZYX axes order.</p>
+</dd>
+</dl>
+</section>
+</dd></dl>
+
+</dd></dl>
+
+</section>
+</section>
+
+
+           </div>
+          </div>
+          <footer><div class="rst-footer-buttons" role="navigation" aria-label="Footer">
+        <a href="../microscope_manager/index.html" class="btn btn-neutral float-left" title="zarrsmith.microscope_manager.microscope_manager" accesskey="p" rel="prev"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> Previous</a>
+        <a href="../readers/index.html" class="btn btn-neutral float-right" title="zarrsmith.microscope_manager.readers" accesskey="n" rel="next">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
+    </div>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Copyright 2023, European Molecular Biology Laboratory (EMBL).</p>
+  </div>
+
+  Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    provided by <a href="https://readthedocs.org">Read the Docs</a>.
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>

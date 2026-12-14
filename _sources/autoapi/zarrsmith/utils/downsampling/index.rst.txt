@@ -1,0 +1,217 @@
+zarrsmith.utils.downsampling
+============================
+
+.. py:module:: zarrsmith.utils.downsampling
+
+
+Attributes
+----------
+
+.. autoapisummary::
+
+   zarrsmith.utils.downsampling.SpatialFactor
+   zarrsmith.utils.downsampling.SpatialScale
+   zarrsmith.utils.downsampling.SpatialIntFactor
+   zarrsmith.utils.downsampling.SPATIAL_AXES
+   zarrsmith.utils.downsampling.DOWNSAMPLING_METHODS
+
+
+Exceptions
+----------
+
+.. autoapisummary::
+
+   zarrsmith.utils.downsampling.UnmarkedLabelsWarning
+
+
+Functions
+---------
+
+.. autoapisummary::
+
+   zarrsmith.utils.downsampling.normalize_spatial_factor
+   zarrsmith.utils.downsampling.normalize_spatial_factor_for_axes
+   zarrsmith.utils.downsampling.spatial_factor_power_for_axes
+   zarrsmith.utils.downsampling.relative_level_factors_for_axes
+   zarrsmith.utils.downsampling.iter_dataset_transforms
+   zarrsmith.utils.downsampling.dataset_transform_vector
+   zarrsmith.utils.downsampling.multiscales_axes
+   zarrsmith.utils.downsampling.axis_names_from_multiscales
+   zarrsmith.utils.downsampling._dataset_scale_vector
+   zarrsmith.utils.downsampling.level_scale_ratios_from_multiscales
+   zarrsmith.utils.downsampling.downsample_nearest
+   zarrsmith.utils.downsampling.downsampling_record
+   zarrsmith.utils.downsampling.recorded_downsampling_method
+   zarrsmith.utils.downsampling.warn_if_unmarked_labels
+   zarrsmith.utils.downsampling.default_downsampling_method
+   zarrsmith.utils.downsampling.resolve_downsampling_method
+   zarrsmith.utils.downsampling.mean_accumulator_dtype
+   zarrsmith.utils.downsampling._block_mode
+   zarrsmith.utils.downsampling.downsample_numpy
+   zarrsmith.utils.downsampling.downsample
+
+
+Module Contents
+---------------
+
+.. py:type:: SpatialFactor
+   :canonical: int | float | Sequence[int | float]
+
+
+.. py:type:: SpatialScale
+   :canonical: tuple[float, ...]
+
+
+.. py:type:: SpatialIntFactor
+   :canonical: tuple[int, ...]
+
+
+.. py:data:: SPATIAL_AXES
+
+.. py:function:: normalize_spatial_factor(value: SpatialFactor, *, name: str = 'downscale_factor', allow_float: bool = True) -> SpatialScale | SpatialIntFactor
+
+   Normalize scalar or ZYX factor to a 3-tuple.
+
+   This helper keeps the old public behavior.  Axis-aware code should use
+   :func:`normalize_spatial_factor_for_axes`.
+
+   Scalar 2      -> (2, 2, 2)
+   Tuple (1,2,2) -> (1, 2, 2)
+
+
+.. py:function:: normalize_spatial_factor_for_axes(value: SpatialFactor, axes: str | collections.abc.Sequence[str], *, name: str = 'downscale_factor', allow_float: bool = True) -> SpatialScale | SpatialIntFactor
+
+   Normalize a factor to the spatial axes present in ``axes``.
+
+
+.. py:function:: spatial_factor_power_for_axes(factor: SpatialFactor, axes: str | collections.abc.Sequence[str], exponent: int) -> SpatialScale
+
+.. py:function:: relative_level_factors_for_axes(total_levels: int, ref_level: int, axes: str | collections.abc.Sequence[str], downscale_factor: SpatialFactor = 2) -> list[SpatialScale]
+
+   Return axis-aware level scale ratios relative to ``ref_level``.
+
+
+.. py:function:: iter_dataset_transforms(dataset: dict[str, Any]) -> collections.abc.Iterator[dict[str, Any]]
+
+   The transformations of one multiscales dataset, in order.
+
+   NGFF 0.4/0.5 list ``[scale, translation]`` directly; NGFF 0.6 may wrap them
+   in one ``{"type": "sequence", "transformations": [...]}``, which is unpacked.
+
+
+.. py:function:: dataset_transform_vector(dataset: dict[str, Any], kind: str) -> list[float] | None
+
+   The ``scale`` or ``translation`` vector of a dataset, or ``None`` if it has none.
+
+
+.. py:function:: multiscales_axes(multiscales: dict[str, Any]) -> list[Any]
+
+   The axes entries of a multiscales block, whatever the NGFF version.
+
+   NGFF 0.4/0.5 store them in ``axes``. NGFF 0.6 moves them into
+   ``coordinateSystems``: the one the level transforms output to (the
+   image's intrinsic system) is used, else the first one.
+
+
+.. py:function:: axis_names_from_multiscales(multiscales: dict[str, Any]) -> list[str]
+
+.. py:function:: _dataset_scale_vector(dataset: dict[str, Any]) -> collections.abc.Sequence[int | float] | None
+
+.. py:function:: level_scale_ratios_from_multiscales(multiscales: dict[str, Any], datasets: collections.abc.Sequence[dict[str, Any]], ref_level: int) -> list[SpatialScale] | None
+
+   Infer relative spatial level factors from NGFF multiscales metadata.
+
+   Returned tuples are ordered like the spatial axes in the metadata, not
+   necessarily legacy ZYX.
+
+
+.. py:function:: downsample_nearest(arr, factors: collections.abc.Sequence[int], spatial_axes: collections.abc.Sequence[int])
+
+   Nearest-neighbour downsampling by striding the spatial axes.
+
+   Works on NumPy and Dask arrays. Axes whose length is not divisible by the
+   factor are edge-padded first, so the output length is ``ceil(n / factor)``.
+   A factor of 1 leaves an axis untouched.
+
+
+.. py:data:: DOWNSAMPLING_METHODS
+   :type:  tuple[str, ...]
+   :value: ('mean', 'nearest', 'mode')
+
+
+.. py:function:: downsampling_record(method: str, factors: collections.abc.Sequence[int | float] | None = None) -> dict[str, Any]
+
+   The ``multiscales`` ``type`` and ``metadata`` entries naming how a pyramid was built.
+
+   NGFF 0.4-0.6: ``type`` SHOULD name the downscaling method and ``metadata`` SHOULD
+   describe it. ``factors`` (spatial, between consecutive levels) is left out when
+   unknown. :func:`recorded_downsampling_method` reads it back.
+
+
+.. py:function:: recorded_downsampling_method(multiscales: dict[str, Any] | None) -> str | None
+
+   The downsampling method a ``multiscales`` block records, or ``None``.
+
+   Read from ``type`` (see :func:`downsampling_record`), else from the
+   ``metadata`` ``kwargs`` that zarrsmith writes next to it.
+
+
+.. py:exception:: UnmarkedLabelsWarning
+
+   Bases: :py:obj:`UserWarning`
+
+
+   An integer image of 32 bits or more, not marked as labels, is averaged or interpolated.
+
+
+.. py:function:: warn_if_unmarked_labels(dtype, data_type: str | None, doing: str = "averaged ('mean')") -> bool
+
+   Warn when data that looks like labels (an integer type of 32 bits or more) is not marked as
+   label data, so it is about to be ``doing``, which would mix the ids of a label image.
+
+   zarrsmith tells labels from images by their metadata alone (``data_type``, the NGFF
+   ``image-label`` field, the ``multiscales`` type), never by their dtype: a label image written
+   by another tool without that metadata is treated as an image. Nothing is changed; returns
+   whether it warned.
+
+
+.. py:function:: default_downsampling_method(data_type: str | None) -> str
+
+   ``"nearest"`` for label data, ``"mean"`` for intensity (and probability) data.
+
+
+.. py:function:: resolve_downsampling_method(method: str | None, data_type: str | None, dtype=None) -> str
+
+   Validate ``method`` for data of ``data_type``; ``None`` picks the default.
+
+   ``"mean"`` invents label values that are in neither neighbour, so it is
+   refused for label data. With ``dtype``, ``"mean"`` on an integer type of 32 bits
+   or more that is not marked as labels warns (:func:`warn_if_unmarked_labels`).
+
+
+.. py:function:: mean_accumulator_dtype(dtype) -> numpy.dtype
+
+   Float type ``"mean"`` averages in: float32 for 8/16-bit integers, bool and
+   float16/32 (exact enough, half the memory of float64), float64 otherwise.
+
+
+.. py:function:: _block_mode(windows: numpy.ndarray) -> numpy.ndarray
+
+   Most frequent value along the last axis (ties: the smallest value).
+
+
+.. py:function:: downsample_numpy(arr: numpy.ndarray, factors: collections.abc.Sequence[int], spatial_axes: collections.abc.Sequence[int], method: str = 'nearest') -> numpy.ndarray
+
+   Downsample a NumPy array along ``spatial_axes`` by integer ``factors``.
+
+   ``"nearest"`` keeps the first pixel of every block, ``"mean"`` averages the
+   block (rounded back to the input dtype for integers) and ``"mode"`` keeps its
+   most frequent value. Axes that do not divide by their factor are edge-padded
+   first, so the output length is always ``ceil(n / factor)``.
+
+
+.. py:function:: downsample(arr, factors: collections.abc.Sequence[int], spatial_axes: collections.abc.Sequence[int], method: str = 'nearest')
+
+   Downsample a NumPy or Dask array (see :func:`downsample_numpy` for ``method``).
+
+

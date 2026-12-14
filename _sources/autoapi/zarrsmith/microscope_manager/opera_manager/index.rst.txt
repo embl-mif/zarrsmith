@@ -1,0 +1,169 @@
+zarrsmith.microscope_manager.opera_manager
+==========================================
+
+.. py:module:: zarrsmith.microscope_manager.opera_manager
+
+
+Classes
+-------
+
+.. autoapisummary::
+
+   zarrsmith.microscope_manager.opera_manager._StoredLevels
+   zarrsmith.microscope_manager.opera_manager.TiffLevelArray
+   zarrsmith.microscope_manager.opera_manager.OperaManager
+
+
+Functions
+---------
+
+.. autoapisummary::
+
+   zarrsmith.microscope_manager.opera_manager.tiff_levels
+   zarrsmith.microscope_manager.opera_manager._open_levels
+   zarrsmith.microscope_manager.opera_manager._declared_levels
+   zarrsmith.microscope_manager.opera_manager._index_colors
+   zarrsmith.microscope_manager.opera_manager.harmony_channels
+
+
+Module Contents
+---------------
+
+.. py:function:: tiff_levels(path, chunks=None) -> List[dask.array.Array]
+
+   Every resolution level stored in the TIFF at ``path`` (its first series), as lazy ``t c z y x``
+   dask arrays, full resolution first: e.g. the binned levels of a Harmony stitched OME-TIFF.
+
+   tifffile reads the header of every page to list them, thousands of small reads spread over
+   the file: minutes on a slow connection to a file server. The levels an OME-TIFF declares
+   (:func:`_declared_levels`) need its first page only; the others are then listed with the
+   first pixels read. ``chunks`` is the ``(t, c, z, y, x)`` chunk shape.
+
+
+.. py:function:: _open_levels(path) -> List[Tuple[zarr.Array, str]]
+
+   ``(array, axes)`` of every level of the first series of the TIFF at ``path`` (reads every page header).
+
+
+.. py:function:: _declared_levels(path) -> Optional[List[Tuple[Tuple[int, ...], numpy.dtype]]]
+
+   ``(t c z y x shape, dtype)`` of every level of the OME-TIFF at ``path``, from its OME-XML and its
+   first page. ``None`` when these may not tell what tifffile finds: no OME-XML, several images,
+   planes in other files, several samples per pixel, split dimensions (``Modulo``).
+
+
+.. py:class:: _StoredLevels(path)
+
+   The levels of the TIFF at ``path``, opened once, when the first pixels are read. Picklable:
+   a worker process opens them again.
+
+
+   .. py:attribute:: path
+      :value: ''
+
+
+
+   .. py:attribute:: _lock
+
+
+   .. py:attribute:: _levels
+      :type:  Optional[List[Tuple[zarr.Array, str]]]
+      :value: None
+
+
+
+   .. py:method:: __reduce__()
+
+
+   .. py:method:: __getitem__(level: int) -> Tuple[zarr.Array, str]
+
+
+.. py:class:: TiffLevelArray(stored: _StoredLevels, level: int, shape, dtype)
+
+   Lazy, picklable ``t c z y x`` view of one level of a TIFF (``dask.array.from_array`` accepts it).
+
+
+   .. py:attribute:: ndim
+      :value: 5
+
+
+
+   .. py:attribute:: stored
+
+
+   .. py:attribute:: level
+
+
+   .. py:attribute:: shape
+      :type:  Tuple[int, ...]
+
+
+   .. py:attribute:: dtype
+
+
+   .. py:method:: __getitem__(key) -> numpy.ndarray
+
+      ``key``: one integer or slice per axis, as dask asks for.
+
+
+
+.. py:function:: _index_colors(path) -> Dict[str, str]
+
+   ``{channel name: "#RRGGBB"}`` of Harmony's ``index.xml`` next to the stitched TIFF at ``path``
+   (empty without it). Only its start is read: the list of every image follows the channels.
+
+
+.. py:function:: harmony_channels(path, xml: str, channels: List[zarrsmith.utils.metadata.ChannelInfo]) -> List[zarrsmith.utils.metadata.ChannelInfo]
+
+   ``channels``, read from the OME-XML ``xml`` of the TIFF at ``path``, with the colors shown in Harmony.
+
+   Harmony writes the red of every color as 0 in the OME-XML of its stitched images (orange
+   becomes green). The right colors are in the ``index.xml`` it writes next to them. Without it,
+   the OME-XML's are kept, but for black: a color that only had red.
+
+
+.. py:class:: OperaManager(path: str, chunks: Optional[Tuple[int, ...]] = None)
+
+   Bases: :py:obj:`zarrsmith.microscope_manager.microscope_manager.MicroscopeManager`
+
+
+   Manager for reading Opera (PerkinElmer Opera Phenix) pyramidal OME-TIFF datasets.
+
+   This class reads and parses OME-XML metadata embedded in the TIFF file.
+
+
+   .. py:method:: _parse_metadata() -> Dict[str, Any]
+
+      Parse OME-XML metadata embedded in the pyramidal OME-TIFF file.
+
+      Returns
+      -------
+      dict
+          Metadata dictionary containing size, scales, units, channel info, dtype, and axes.
+
+
+
+   .. py:method:: _stage_position(units) -> Optional[Dict[str, float]]
+
+      Position of the stitched image in µm, from the export's raw ``Images/Index.xml``.
+
+      The stitched OME-TIFF records no stage position. See
+      :func:`~zarrsmith.mosaic_manager.opera_mosaic_manager.stitched_position`;
+      ``None`` (no position) when the index is not where Harmony puts it.
+
+
+
+   .. py:method:: _build_dask_array() -> List[dask.array.Array]
+
+      Load pyramid levels from the pyramidal OME-TIFF and convert them to Dask arrays.
+
+      The per-level ``size`` and ``scales`` entries of :attr:`metadata` are
+      updated to match the levels found in the file.
+
+      Returns
+      -------
+      list of dask.array.Array
+          List of Dask arrays, each corresponding to a pyramid level, normalized to TCZYX axes order.
+
+
+

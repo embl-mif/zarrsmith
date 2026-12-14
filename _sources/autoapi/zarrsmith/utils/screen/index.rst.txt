@@ -1,0 +1,385 @@
+zarrsmith.utils.screen
+======================
+
+.. py:module:: zarrsmith.utils.screen
+
+.. autoapi-nested-parse::
+
+   A screen (plate) of OME-Zarr field images, whatever its layout, and a low-resolution overview of it.
+
+   :func:`open_screen` reads one of:
+
+   - an OME-Zarr plate (``expt.ome.zarr``, from ``zarrsmith plate`` or another tool, e.g. IDR, Fractal);
+   - an OME-Zarr well (``expt_A01.ome.zarr``), or a folder of them;
+   - a folder of field images fused by ZarrSmith (``expt_A1_field0.ome.zarr``, ...), or one of them,
+
+   and returns a :class:`Screen`: every field image with its well, its label images (inside it, or
+   in a label store named after its store, see :mod:`zarrsmith.utils.hcs`) and where it is shown. Fields are
+   shown at their own position (NGFF ``translation``) when they have one and the wells do not
+   overlap (fields fused by ZarrSmith are placed on their plate by the reader); else wells are laid
+   out in a grid by row and column, and the fields of a well side by side.
+
+   :func:`screen_overview` reads the coarse pyramid levels of every field into one image per channel
+   (``max_size`` pixels along its longer side), and their label images into one per label name, so
+   a whole plate is shown without reading full resolution. Only metadata is read by :func:`open_screen`.
+
+
+
+Attributes
+----------
+
+.. autoapisummary::
+
+   zarrsmith.utils.screen.logger
+   zarrsmith.utils.screen.DEFAULT_OVERVIEW_SIZE
+   zarrsmith.utils.screen.GRID_GAP
+   zarrsmith.utils.screen.LABEL_POOL
+
+
+Classes
+-------
+
+.. autoapisummary::
+
+   zarrsmith.utils.screen.ScreenField
+   zarrsmith.utils.screen.Screen
+   zarrsmith.utils.screen.Overview
+
+
+Functions
+---------
+
+.. autoapisummary::
+
+   zarrsmith.utils.screen._open_group
+   zarrsmith.utils.screen._join
+   zarrsmith.utils.screen.read_field
+   zarrsmith.utils.screen._plate_fields
+   zarrsmith.utils.screen._well_fields
+   zarrsmith.utils.screen._well_of_store
+   zarrsmith.utils.screen._entry_fields
+   zarrsmith.utils.screen._exist
+   zarrsmith.utils.screen._remote_label_stores
+   zarrsmith.utils.screen.open_screen
+   zarrsmith.utils.screen._boxes_overlap
+   zarrsmith.utils.screen._place
+   zarrsmith.utils.screen._place_grid
+   zarrsmith.utils.screen._level_for
+   zarrsmith.utils.screen.read_field_plane
+   zarrsmith.utils.screen._cell
+   zarrsmith.utils.screen._sample
+   zarrsmith.utils.screen._field_labels
+   zarrsmith.utils.screen.screen_overview
+
+
+Module Contents
+---------------
+
+.. py:data:: logger
+
+.. py:data:: DEFAULT_OVERVIEW_SIZE
+   :value: 4096
+
+
+.. py:data:: GRID_GAP
+   :value: 0.1
+
+
+.. py:class:: ScreenField
+
+   One field image of a screen.
+
+
+   .. py:attribute:: path
+      :type:  str
+
+
+   .. py:attribute:: row
+      :type:  int
+
+
+   .. py:attribute:: column
+      :type:  int
+
+
+   .. py:attribute:: index
+      :type:  int
+
+
+   .. py:attribute:: axes
+      :type:  Tuple[str, ...]
+
+
+   .. py:attribute:: levels
+      :type:  List[str]
+
+
+   .. py:attribute:: scales
+      :type:  List[Tuple[float, ...]]
+
+
+   .. py:attribute:: shapes
+      :type:  List[Tuple[int, ...]]
+
+
+   .. py:attribute:: translation
+      :type:  Optional[Tuple[float, ...]]
+
+
+   .. py:attribute:: channels
+      :type:  List[str]
+
+
+   .. py:attribute:: colors
+      :type:  List[Optional[str]]
+
+
+   .. py:attribute:: windows
+      :type:  List[Optional[Tuple[float, float]]]
+
+
+   .. py:attribute:: dtype
+      :type:  str
+
+
+   .. py:attribute:: units
+      :type:  Optional[str]
+      :value: None
+
+
+
+   .. py:attribute:: origin
+      :type:  Tuple[float, float]
+      :value: (0.0, 0.0)
+
+
+
+   .. py:attribute:: labels
+      :type:  Dict[str, str]
+
+
+   .. py:attribute:: _group
+      :type:  Any
+      :value: None
+
+
+
+   .. py:property:: well
+      :type: str
+
+
+
+   .. py:property:: name
+      :type: str
+
+
+
+   .. py:method:: _yx(values) -> Tuple[float, float]
+
+
+   .. py:property:: pixel
+      :type: Tuple[float, float]
+
+
+      ``(y, x)`` pixel size of level 0.
+
+
+
+   .. py:property:: size
+      :type: Tuple[float, float]
+
+
+      ``(y, x)`` extent of the field, in its units.
+
+
+
+   .. py:property:: shift
+      :type: Tuple[float, float]
+
+
+      ``(dy, dx)`` from the field's own position (its translation, else 0) to where it is shown.
+
+
+
+   .. py:property:: box
+      :type: Tuple[float, float, float, float]
+
+
+      ``(y0, x0, y1, x1)`` where the field is shown.
+
+
+
+   .. py:method:: array(level: int)
+
+
+.. py:class:: Screen
+
+   The fields of a screen, and how they are placed (``"position"`` or ``"grid"``).
+
+
+   .. py:attribute:: name
+      :type:  str
+
+
+   .. py:attribute:: fields
+      :type:  List[ScreenField]
+
+
+   .. py:attribute:: placement
+      :type:  str
+
+
+   .. py:property:: wells
+      :type: Dict[str, List[ScreenField]]
+
+
+
+   .. py:method:: well_box(well: str) -> Tuple[float, float, float, float]
+
+
+   .. py:method:: well_at(y: float, x: float) -> Optional[str]
+
+      The well shown at ``(y, x)``, or ``None``.
+
+
+
+   .. py:property:: channels
+      :type: List[str]
+
+
+
+.. py:function:: _open_group(path: str) -> zarr.Group
+
+.. py:function:: _join(path: str, *names: str) -> str
+
+.. py:function:: read_field(path: str, row: int, column: int, index: int, group: Optional[zarr.Group] = None) -> ScreenField
+
+   The geometry and channels of the field image at ``path`` (the ``row``, ``column`` and ``index``
+   of the field in its well), from its metadata.
+
+
+.. py:function:: _plate_fields(path: str, group: zarr.Group) -> List[ScreenField]
+
+.. py:function:: _well_fields(path: str, group: zarr.Group, row: Optional[int] = None, column: Optional[int] = None) -> List[ScreenField]
+
+.. py:function:: _well_of_store(path: str, group: zarr.Group) -> Tuple[int, int]
+
+   Row and column of a well store: its ``zarrsmith_hcs`` attribute, else a name ending in the well
+   (``expt_A01.ome.zarr``).
+
+
+.. py:function:: _entry_fields(path: str, label_stores: Optional[Dict[str, str]] = None) -> List[ScreenField]
+
+   The fields of one store (a plate, a well, or a field image), with their labels: those inside each
+   field, and those of the ``label_stores`` of the same layout (``{suffix: store}``), at the same place.
+
+
+.. py:function:: _exist(paths: Sequence[str]) -> List[bool]
+
+   Whether each of ``paths`` (local or remote) is a Zarr group; remote ones are checked in parallel,
+   one small request each.
+
+
+.. py:function:: _remote_label_stores(url: str) -> Dict[str, str]
+
+   The label stores next to the remote store ``url`` (``<name>_<suffix>.ome.zarr``), by suffix. They
+   are found by listing the folder, which object storage over plain https does not allow: then none
+   are found (use the ``s3://`` or ``gs://`` address).
+
+
+.. py:function:: open_screen(path: str | pathlib.Path, *, placement: str = 'auto') -> Screen
+
+   The fields of the screen at ``path`` (see the module docstring), placed for display.
+
+   ``placement``: ``"position"`` (the fields' own translations), ``"grid"`` (by row and column),
+   or ``"auto"``: by position when every field has one and no two wells overlap, else grid.
+
+
+.. py:function:: _boxes_overlap(a, b) -> bool
+
+.. py:function:: _place(screen: Screen, placement: str) -> None
+
+.. py:function:: _place_grid(screen: Screen) -> None
+
+   Wells at their row and column, the fields of a well side by side in a near-square grid.
+
+
+.. py:class:: Overview
+
+   One low-resolution image per channel of a whole screen, and one per label name.
+
+
+   .. py:attribute:: data
+      :type:  numpy.ndarray
+
+
+   .. py:attribute:: pixel
+      :type:  float
+
+
+   .. py:attribute:: origin
+      :type:  Tuple[float, float]
+
+
+   .. py:attribute:: channels
+      :type:  List[str]
+
+
+   .. py:attribute:: colors
+      :type:  List[Optional[str]]
+
+
+   .. py:attribute:: windows
+      :type:  List[Optional[Tuple[float, float]]]
+
+
+   .. py:attribute:: labels
+      :type:  Dict[str, numpy.ndarray]
+
+
+.. py:function:: _level_for(f: ScreenField, pixel: float) -> int
+
+   The coarsest level of ``f`` whose pixels are no larger than ``pixel``.
+
+
+.. py:function:: read_field_plane(f: ScreenField, level: int, step: int = 1) -> numpy.ndarray
+
+   ``(channel, y, x)`` of one level of ``f``: the first timepoint, the maximum along z (read one
+   plane at a time, so a stack is never held whole), every ``step``-th pixel along y and x.
+
+
+.. py:function:: _cell(value: float, start: float, pixel: float) -> int
+
+   The overview pixel (row or column) holding position ``value``: the one it falls in, so a field
+   never starts past the last pixel.
+
+
+.. py:data:: LABEL_POOL
+   :value: 4
+
+
+.. py:function:: _sample(f: ScreenField, pixel: float, origin: Tuple[float, float], shape: Tuple[int, int], pool: bool = False)
+
+   ``f`` read from its coarsest level fine enough for the overview grid (``pixel``, ``origin``,
+   ``shape``) and sampled onto it: ``(rows, cols, sampled)``, with ``rows`` and ``cols`` the slices it
+   covers and ``sampled`` ``(channel, y, x)``, or ``None`` if it falls outside.
+
+   Each overview pixel takes the nearest pixel of ``f``; with ``pool`` (labels), the largest value of
+   the pixels it covers, read at most :data:`LABEL_POOL` times finer than the overview, so objects
+   smaller than an overview pixel still show.
+
+
+.. py:function:: _field_labels(f: ScreenField) -> Dict[str, ScreenField]
+
+   The label images of ``f``, placed where ``f`` is shown: each at its own position (else that of
+   ``f``'s pixel [0, 0]) moved as ``f`` was moved.
+
+
+.. py:function:: screen_overview(screen: Screen, max_size: int = DEFAULT_OVERVIEW_SIZE, progress=None, labels: bool = True) -> Overview
+
+   The whole screen at about ``max_size`` pixels along its longer side, one image per channel
+   (fields matched by channel name) and, with ``labels``, one label image per label name. Each image
+   is read from its coarsest level that is still at least as fine as the overview, so a plate is
+   shown without reading full resolution. ``progress(done, total)`` is called after each field.
+
+

@@ -1,0 +1,149 @@
+zarrsmith.utils.chunks
+======================
+
+.. py:module:: zarrsmith.utils.chunks
+
+.. autoapi-nested-parse::
+
+   Chunk / shape helpers shared by the pyramid builder, the Zarr writer, the CLI and napari.
+
+
+
+Attributes
+----------
+
+.. autoapisummary::
+
+   zarrsmith.utils.chunks.MAX_COARSEST_SIZE
+   zarrsmith.utils.chunks.DEFAULT_CHUNK_MB
+   zarrsmith.utils.chunks.DEFAULT_MAX_CHUNK_PLANES
+
+
+Functions
+---------
+
+.. autoapisummary::
+
+   zarrsmith.utils.chunks.shape_tuple
+   zarrsmith.utils.chunks.get_chunks
+   zarrsmith.utils.chunks.rechunk_to_shape
+   zarrsmith.utils.chunks._physical_size
+   zarrsmith.utils.chunks.auto_chunk_shape
+   zarrsmith.utils.chunks.default_chunk_size
+   zarrsmith.utils.chunks.default_num_levels
+   zarrsmith.utils.chunks.manual_chunks
+   zarrsmith.utils.chunks.block_count
+   zarrsmith.utils.chunks.level0_layout
+   zarrsmith.utils.chunks.chunk_shard_layout
+   zarrsmith.utils.chunks.layout_summary
+   zarrsmith.utils.chunks.output_summary_line
+
+
+Module Contents
+---------------
+
+.. py:data:: MAX_COARSEST_SIZE
+   :value: 2048
+
+
+.. py:function:: shape_tuple(value: Any, ndim: int) -> tuple[int, ...] | None
+
+   Return a positive shape tuple of length ``ndim`` from ``value``, or ``None``.
+
+
+.. py:function:: get_chunks(arr: dask.array.Array) -> tuple[int, ...]
+
+   Return one normalized chunk tuple for a dask array.
+
+
+.. py:function:: rechunk_to_shape(arr: dask.array.Array, chunks: collections.abc.Sequence[int]) -> dask.array.Array
+
+   Rechunk ``arr`` to ``chunks``, clipped so no axis exceeds the array's extent.
+
+
+.. py:data:: DEFAULT_CHUNK_MB
+   :value: 4.0
+
+
+.. py:data:: DEFAULT_MAX_CHUNK_PLANES
+   :value: 32
+
+
+.. py:function:: _physical_size(axes: str, voxel_size) -> dict[str, float]
+
+   Voxel size of each spatial axis of ``axes`` from ``voxel_size`` (a mapping axis -> size,
+   or the sizes of the spatial axes in order), 1.0 where it is unknown (``None``) or unusable.
+   With an unknown size, chunks are counted in voxels along that axis.
+
+
+.. py:function:: auto_chunk_shape(axes: str, shape: collections.abc.Sequence[int], dtype, target_mb: float | None = None, voxel_size=None) -> tuple[int, ...]
+
+   Chunk shape of about ``target_mb`` (default :data:`DEFAULT_CHUNK_MB`) uncompressed, in ``axes`` order.
+
+   Chunks are 1 along ``t`` and ``c`` and about cubic in physical units: the spatial size
+   that is smallest in micrometers (``voxel_size``, a mapping axis -> size or the sizes of
+   the spatial axes in order; ``None`` for an unknown size, the chunk is then cubic in voxels)
+   is doubled, one at a time, while the chunk stays within ``target_mb``. Z holds at most
+   :data:`DEFAULT_MAX_CHUNK_PLANES` planes, so a viewer showing one plane does not read many.
+   For uint16 at 4 MB: ``32 x 256 x 256`` (z steps up to 8 times the pixel size, or unknown),
+   ``16 x 256 x 512`` (z steps 16 times the pixel size); ``1024 x 2048`` in 2D. An axis
+   smaller than the chunk would be takes the whole image, and the others grow instead.
+
+
+.. py:function:: default_chunk_size(metadata: dict[str, Any], max_size_mb: float | None = None)
+
+   Default chunk shape of a dataset (``metadata['axes']``, ``['size']``, ``['dtype']`` and,
+   when present, ``['scales']``): :func:`auto_chunk_shape` of level 0, about ``max_size_mb``
+   (default :data:`DEFAULT_CHUNK_MB`, 4 MB) uncompressed, with the level-0 voxel sizes the
+   file recorded (:func:`~zarrsmith.utils.axes.recorded_voxel_size`).
+   Returns ``(chunks, chunk size in MB, number of chunks along z, y, x)``.
+
+
+.. py:function:: default_num_levels(metadata: dict[str, Any], downscale_factor: Any = 2) -> int
+
+   Default number of pyramid levels: until no spatial axis of the coarsest level is above
+   MAX_COARSEST_SIZE voxels. ``downscale_factor``: one value, or one per spatial axis (or Z, Y, X).
+
+
+.. py:function:: manual_chunks(axes: str, shape: collections.abc.Sequence[int], zyx: collections.abc.Sequence[int]) -> tuple[int, ...]
+
+   Chunk shape in ``axes`` order from a ``(z, y, x)`` chunk: 1 along ``t`` and ``c``,
+   clipped to the image (z is ignored without a z axis).
+
+
+.. py:function:: block_count(shape: collections.abc.Sequence[int], block: collections.abc.Sequence[int]) -> int
+
+   Number of ``block``-shaped pieces that tile ``shape``.
+
+
+.. py:function:: level0_layout(axes: str, shape: collections.abc.Sequence[int], dtype, chunks: collections.abc.Sequence[int], *, zarr_format: int = 3, shards: Any = 'auto', shard_mb: float | None = None, shard_exclude_axes: collections.abc.Sequence[str] | None = None) -> dict
+
+   Level-0 chunks and shards that the OME-Zarr writer makes for ``chunks`` and the sharding
+   options (``shards``: ``"auto"``, a shard shape in ``axes`` order, or ``None``; ``shard_mb``
+   and ``shard_exclude_axes`` default to the writer's), computed with the writer's functions.
+
+   Returns ``chunks``, ``shards`` (``None`` without shards, or for zarr v2), ``exclude`` (axes
+   shards never merge), ``block_bytes`` and ``n_blocks`` (size and number of the write blocks:
+   shards, or chunks without shards).
+
+
+.. py:function:: chunk_shard_layout(axes: str, shape: collections.abc.Sequence[int], dtype, *, chunk_auto: bool = True, chunk_mb: float = DEFAULT_CHUNK_MB, chunk_zyx: collections.abc.Sequence[int] = (32, 256, 256), zarr_format: int = 3, shards: str = 'auto', shard_mb: float | None = None, shard_exclude_axes: collections.abc.Sequence[str] = ('t', 'c'), voxel_size=None) -> dict
+
+   :func:`level0_layout` with the chunks chosen as the napari widgets do: automatic
+   (:func:`auto_chunk_shape` of ``chunk_mb`` and ``voxel_size``) or ``chunk_zyx``.
+
+
+.. py:function:: layout_summary(axes: str, dtype, layout: dict) -> str
+
+   ``chunks 32x256x256 (4.0 MB), shards 160x1280x1280 (500 MB, 24 shards)``, followed by
+   ``, 8 fusion workers (auto)`` when ``layout`` has ``workers``.
+
+
+.. py:function:: output_summary_line(axes: str, sizes: dict, dtype, voxel_size: collections.abc.Sequence[float], units: collections.abc.Sequence[str] = (), drop_singleton: bool = True) -> str
+
+   One line such as ``2 ch x 301 x 1880 x 2566 px (czyx), 2.90 GB, voxel 2 x 0.325 x 0.325
+   micrometer`` (MB below 0.1 GB), in the format of the mosaic fusion plan: ``sizes`` maps every
+   axis of ``axes`` to its size, ``voxel_size`` and ``units`` are those of the spatial axes, and
+   with ``drop_singleton`` the t/c/z axes of size 1 are left out as the writer does.
+
+

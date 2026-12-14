@@ -1,0 +1,156 @@
+zarrsmith.utils.remote
+======================
+
+.. py:module:: zarrsmith.utils.remote
+
+.. autoapi-nested-parse::
+
+   Reading OME-Zarr stores at remote addresses (``https://``, ``s3://``, ``gs://``...) through fsspec.
+
+   Remote stores are read only: every output of ZarrSmith is written to a local path (copy it to
+   remote storage afterwards). The core install reads ``https://``, ``s3://`` and ``gs://``
+   (``fsspec``, ``aiohttp`` and ``s3fs`` come with ``ome-zarr``; ``gcsfs`` is a core dependency).
+
+
+
+Attributes
+----------
+
+.. autoapisummary::
+
+   zarrsmith.utils.remote._URL
+   zarrsmith.utils.remote._PROTOCOL_PACKAGES
+   zarrsmith.utils.remote._PROCESS_OPTIONS
+   zarrsmith.utils.remote._STORE_MARKERS
+
+
+Functions
+---------
+
+.. autoapisummary::
+
+   zarrsmith.utils.remote.remote_scheme
+   zarrsmith.utils.remote.is_remote
+   zarrsmith.utils.remote.local_path
+   zarrsmith.utils.remote.set_storage_options
+   zarrsmith.utils.remote.default_storage_options
+   zarrsmith.utils.remote._aws_credentials_found
+   zarrsmith.utils.remote.remote_store
+   zarrsmith.utils.remote.remote_output_refusal
+   zarrsmith.utils.remote.refuse_remote_output
+   zarrsmith.utils.remote.group_names
+   zarrsmith.utils.remote.remote_join
+   zarrsmith.utils.remote.remote_name
+   zarrsmith.utils.remote.remote_parent
+   zarrsmith.utils.remote._filesystem
+   zarrsmith.utils.remote.is_remote_store
+   zarrsmith.utils.remote.remote_stores
+
+
+Module Contents
+---------------
+
+.. py:data:: _URL
+
+.. py:data:: _PROTOCOL_PACKAGES
+
+.. py:function:: remote_scheme(path: Any) -> Optional[str]
+
+   The scheme of ``path`` when it is a remote address (``"https"``, ``"s3"``...), else ``None``
+   (local paths, ``file://`` URLs, ``Path`` objects).
+
+
+.. py:function:: is_remote(path: Any) -> bool
+
+   Whether ``path`` is a remote address such as ``https://...``, ``s3://...`` or ``gs://...``.
+
+
+.. py:function:: local_path(path: Any) -> Any
+
+   ``path`` without a ``file://`` scheme (other values unchanged).
+
+
+.. py:data:: _PROCESS_OPTIONS
+   :type:  Optional[Dict[str, Any]]
+   :value: None
+
+
+.. py:function:: set_storage_options(storage_options: Optional[Dict[str, Any]]) -> None
+
+   Use ``storage_options`` for every remote read of this process that is not given its own (what
+   ``--storage_options`` sets); ``None`` goes back to the defaults of :func:`default_storage_options`.
+
+
+.. py:function:: default_storage_options(url: str, storage_options: Optional[Dict[str, Any]] = None) -> Dict[str, Any]
+
+   The fsspec options to read ``url`` with: ``storage_options`` when given; for ``s3://`` without
+   credentials configured (environment, ``~/.aws``), anonymous access, which reads public buckets.
+   The endpoint of a non-AWS S3 service is set as for any AWS tool (``AWS_ENDPOINT_URL``), or with
+   ``storage_options={"endpoint_url": ...}``.
+
+
+.. py:function:: _aws_credentials_found() -> bool
+
+   Whether AWS credentials are configured, looked up once per process: the lookup can take
+   seconds (botocore also asks the cloud metadata endpoint), and every remote store needs it.
+   Without botocore, ``True``: s3fs then decides.
+
+
+.. py:function:: remote_store(url: str, *, storage_options: Optional[Dict[str, Any]] = None)
+
+   A read-only Zarr store for the remote ``url`` (``zarr.storage.FsspecStore``).
+
+
+.. py:function:: remote_output_refusal(path: Any) -> Optional[str]
+
+   Why ``path`` cannot be written to when it is a remote address, else ``None``: ZarrSmith writes
+   only to local paths.
+
+
+.. py:function:: refuse_remote_output(path: Any) -> None
+
+   Raise ``ValueError`` when ``path`` is a remote address (see :func:`remote_output_refusal`).
+
+
+.. py:data:: _STORE_MARKERS
+   :value: ('zarr.json', '.zattrs', '.zgroup')
+
+
+.. py:function:: group_names(group) -> List[str]
+
+   The names of the subgroups of ``group`` its store lists. A remote store served over plain https
+   (an object store) lists nothing: callers add the groups the NGFF metadata names.
+
+
+.. py:function:: remote_join(url: str, *names: str) -> str
+
+   ``url`` with ``names`` appended as path parts (``s3://b/f`` + ``x`` -> ``s3://b/f/x``).
+
+
+.. py:function:: remote_name(url: str) -> str
+
+   The last part of ``url`` (``s3://b/f/tile.ome.zarr/`` -> ``tile.ome.zarr``).
+
+
+.. py:function:: remote_parent(url: str) -> str
+
+   ``url`` without its last part.
+
+
+.. py:function:: _filesystem(url: str, storage_options: Optional[Dict[str, Any]] = None)
+
+.. py:function:: is_remote_store(url: str, *, storage_options: Optional[Dict[str, Any]] = None, _fs=None) -> bool
+
+   Whether a Zarr store starts at ``url`` (its ``zarr.json``, or ``.zattrs``/``.zgroup`` for v2,
+   exists). Needs no listing, so it works on any https server.
+
+
+.. py:function:: remote_stores(url: str, *, storage_options: Optional[Dict[str, Any]] = None) -> List[str]
+
+   The Zarr stores directly inside the remote folder ``url``, as URLs, by name.
+
+   Raises ``ValueError`` when the folder cannot be listed: object storage served over plain
+   https does not list folders. Use its ``s3://`` (or ``gs://``) address, or name the stores
+   (e.g. ``zarrsmith fuse-labels --tiles_csv``).
+
+

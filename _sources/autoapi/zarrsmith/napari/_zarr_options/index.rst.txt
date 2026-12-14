@@ -1,0 +1,112 @@
+zarrsmith.napari._zarr_options
+==============================
+
+.. py:module:: zarrsmith.napari._zarr_options
+
+.. autoapi-nested-parse::
+
+   OME-Zarr output options shared by the napari widgets: chunks, shards, channel names and colours.
+
+   No Qt here, so everything is unit-testable; the widgets only read their controls and show
+   the results.
+
+
+
+Attributes
+----------
+
+.. autoapisummary::
+
+   zarrsmith.napari._zarr_options.NGFF_FORMATS
+   zarrsmith.napari._zarr_options.PYRAMID_METHODS
+   zarrsmith.napari._zarr_options.DEFAULT_SHARD_MB
+   zarrsmith.napari._zarr_options.FUSION_SHARD_MB
+
+
+Functions
+---------
+
+.. autoapisummary::
+
+   zarrsmith.napari._zarr_options.auto_chunks
+   zarrsmith.napari._zarr_options.auto_channel_names
+   zarrsmith.napari._zarr_options.follow_auto_value
+   zarrsmith.napari._zarr_options.parse_channel_names
+   zarrsmith.napari._zarr_options.parse_channel_colors
+   zarrsmith.napari._zarr_options.channel_option_problems
+   zarrsmith.napari._zarr_options.channel_warning_text
+   zarrsmith.napari._zarr_options.channel_error
+
+
+Module Contents
+---------------
+
+.. py:data:: NGFF_FORMATS
+
+.. py:data:: PYRAMID_METHODS
+   :value: ('auto', 'mean', 'nearest', 'mode')
+
+
+.. py:data:: DEFAULT_SHARD_MB
+   :value: 512.0
+
+
+.. py:data:: FUSION_SHARD_MB
+   :value: 256.0
+
+
+.. py:function:: auto_chunks(axes: str, shape: Sequence[int], dtype, target_mb: float = DEFAULT_CHUNK_MB, voxel_size: Optional[Sequence[float]] = None) -> tuple
+
+   Output chunk shape of about ``target_mb`` (uncompressed), in ``axes`` order: the same
+   chunks as the CLI and Python API (:func:`zarrsmith.utils.chunks.auto_chunk_shape`).
+
+   Chunks are 1 along ``t`` and ``c``, about cubic in micrometers (``voxel_size``, of the
+   spatial axes; ``None`` where unknown) and at most 32 planes deep: 4 MB gives
+   ``32 x 256 x 256`` for uint16, ``32 x 128 x 256`` for float32 and ``1024 x 2048`` for a
+   uint16 2D image.
+
+
+.. py:function:: auto_channel_names(channels: Sequence[str]) -> str
+
+   The channel names field filled in from the detected ``channels``: spaces (which separate
+   the names in the field and in batch CSV cells) become underscores, ``Alexa 488`` -> ``Alexa_488``.
+
+
+.. py:function:: follow_auto_value(field, new: str, state: dict, key: str) -> None
+
+   Set the text ``field`` (a magicgui widget) to ``new`` unless the user typed a value of
+   their own: the field follows while it is empty or still holds the value set last time
+   (kept in ``state[key]``).
+
+
+.. py:function:: parse_channel_names(text: str) -> list[str]
+
+   Output channel names typed in the widget, separated by spaces (empty: the defaults).
+
+
+.. py:function:: parse_channel_colors(text: str) -> list[str]
+
+   Output channel colours typed in the widget (6-digit hex codes or matplotlib names, separated
+   by spaces; empty: the defaults), as ``RRGGBB``. Raises ``ValueError`` on an unknown colour.
+
+
+.. py:function:: channel_option_problems(names_text: str, colors_text: str, channels: Sequence[str]) -> dict
+
+   What is wrong with the channel names and colours typed in a widget for the output ``channels``.
+
+   Returns ``{"channel_names": [...], "channel_colors": [...]}``, one message per problem (empty
+   lists: both can be used). Names: one per output channel, all different. Colours: one per
+   output channel, each a 6-digit hex code or a matplotlib colour name. An empty field (the
+   defaults) is always fine.
+
+
+.. py:function:: channel_warning_text(problems: dict) -> str
+
+   The warning shown under the output estimate for :func:`channel_option_problems` (empty: none).
+
+
+.. py:function:: channel_error(problems: dict) -> Optional[str]
+
+   :func:`channel_option_problems` as one line for the log, or ``None`` when there are none.
+
+

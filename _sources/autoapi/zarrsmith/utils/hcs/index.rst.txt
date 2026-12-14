@@ -1,0 +1,353 @@
+zarrsmith.utils.hcs
+===================
+
+.. py:module:: zarrsmith.utils.hcs
+
+.. autoapi-nested-parse::
+
+   High-content screening (HCS) layouts: where a fused field sits on its plate, and OME-Zarr plates.
+
+   ZarrSmith writes one OME-Zarr image per field (``expt_A1_field0.ome.zarr``). Each such image
+   records where it belongs on its plate under the root attribute :data:`HCS_KEY`::
+
+       "zarrsmith_hcs": {"plate": "expt", "plate_format": [8, 12], "well": "A1", "row": 1,
+                         "column": 1, "field": "A1_field0", "field_index": 0}
+
+   (``row`` and ``column`` count from 1, as Harmony does). :func:`arrange_fields` then puts those
+   images, unchanged, into the layouts other tools read:
+
+   - ``"plate"``: one OME-Zarr plate (``expt.ome.zarr/A/01/0``), as napari-ome-zarr, vizarr and
+     OMERO show it;
+   - ``"well"``: one OME-Zarr well per store (``expt_A01.ome.zarr/0``), each field an image.
+
+   A field image is the same group in every layout, so arranging copies (or moves) folders and
+   writes the well and plate metadata; no pixel data is rewritten. Column names are zero-padded
+   (``01`` ... ``12``, so wells sort in order), rows are letters (``A`` ... ``Z``, ``AA`` ...).
+
+   Label images are found in both places they are kept: inside an image (``<image>/labels/<name>``,
+   as many tools write them) and in their own store named after the image
+   (``expt_A1_field0_labels.ome.zarr``: suffix ``labels``), as ZarrSmith pipelines write them so an
+   image is never edited in place. The same naming holds for wells and plates
+   (``expt_A01_labels.ome.zarr``, ``expt_labels.ome.zarr``), whose fields match the image's.
+
+
+
+Attributes
+----------
+
+.. autoapisummary::
+
+   zarrsmith.utils.hcs.logger
+   zarrsmith.utils.hcs.HCS_KEY
+   zarrsmith.utils.hcs.LAYOUTS
+   zarrsmith.utils.hcs.LABEL_MODES
+   zarrsmith.utils.hcs._WELL
+   zarrsmith.utils.hcs._FIELD_NAME
+
+
+Classes
+-------
+
+.. autoapisummary::
+
+   zarrsmith.utils.hcs.FieldStore
+
+
+Functions
+---------
+
+.. autoapisummary::
+
+   zarrsmith.utils.hcs.row_name
+   zarrsmith.utils.hcs.row_number
+   zarrsmith.utils.hcs.column_name
+   zarrsmith.utils.hcs.well_name
+   zarrsmith.utils.hcs.parse_well
+   zarrsmith.utils.hcs.refuse_duplicate_fields
+   zarrsmith.utils.hcs.field_identity
+   zarrsmith.utils.hcs.write_field_identity
+   zarrsmith.utils.hcs.read_field_store
+   zarrsmith.utils.hcs._ome_of
+   zarrsmith.utils.hcs.first_image
+   zarrsmith.utils.hcs.is_label_store
+   zarrsmith.utils.hcs.nested_label_names
+   zarrsmith.utils.hcs.match_label_stores
+   zarrsmith.utils.hcs.collect_stores
+   zarrsmith.utils.hcs._format
+   zarrsmith.utils.hcs.plate_shape
+   zarrsmith.utils.hcs.write_well_metadata
+   zarrsmith.utils.hcs.write_plate_metadata
+   zarrsmith.utils.hcs._check_fields
+   zarrsmith.utils.hcs._warn_uneven_shapes
+   zarrsmith.utils.hcs._place
+   zarrsmith.utils.hcs._nest_label
+   zarrsmith.utils.hcs._record
+   zarrsmith.utils.hcs.arrange_fields
+
+
+Module Contents
+---------------
+
+.. py:data:: logger
+
+.. py:data:: HCS_KEY
+   :value: 'zarrsmith_hcs'
+
+
+.. py:data:: LAYOUTS
+   :value: ('plate', 'well')
+
+
+.. py:data:: LABEL_MODES
+   :value: ('separate', 'nested')
+
+
+.. py:data:: _WELL
+   :value: '(?P<row>[A-Za-z]+)(?P<col>\\d+)'
+
+
+.. py:data:: _FIELD_NAME
+
+.. py:function:: row_name(row: int) -> str
+
+   Name of a plate row counted from 1: ``1`` -> ``"A"``, ``27`` -> ``"AA"``.
+
+
+.. py:function:: row_number(name: str) -> int
+
+   Inverse of :func:`row_name`: ``"A"`` -> ``1``, ``"AA"`` -> ``27``.
+
+
+.. py:function:: column_name(column: int, n_columns: int) -> str
+
+   Name of a plate column counted from 1, zero-padded to the widest column of the plate
+   (at least 2 digits): ``(1, 12)`` -> ``"01"``, ``(7, 1536 // 32)`` -> ``"07"``.
+
+
+.. py:function:: well_name(row: int, column: int) -> str
+
+   The well's name as microscopes write it: ``(1, 3)`` -> ``"A3"``.
+
+
+.. py:function:: parse_well(name: str, *, at_end: bool = False) -> Optional[Tuple[int, int]]
+
+   ``(row, column)``, from 1, of a well name: ``"C9"`` -> ``(3, 9)``, ``"AA01"`` -> ``(27, 1)``;
+   ``None`` if ``name`` is not one. With ``at_end``, the well that ends ``name``
+   (``"expt_A01"`` -> ``(1, 1)``).
+
+
+.. py:function:: refuse_duplicate_fields(fields: Iterable[Any]) -> None
+
+   Refuse two fields (with ``row``, ``column``, ``index`` and ``path``) at one place on the plate.
+
+
+.. py:function:: field_identity(tiles: Sequence[Any]) -> Optional[Dict[str, Any]]
+
+   The :data:`HCS_KEY` record of a field fused from ``tiles``, or ``None`` when the tiles
+   come from no well (their reader records none) or from several wells.
+
+   Readers that know the plate (Opera) give each tile ``attrs["row"]``, ``attrs["col"]``
+   (from 1), and may give ``attrs["plate"]``, ``attrs["plate_format"]`` and
+   ``attrs["well_field"]`` (index of the field within its well).
+
+
+.. py:function:: write_field_identity(group: zarr.Group | str | pathlib.Path, record: Optional[Dict[str, Any]]) -> None
+
+   Store ``record`` (see :func:`field_identity`) on an image; nothing when it is ``None``.
+
+
+.. py:class:: FieldStore
+
+   A field image and where it sits on its plate.
+
+
+   .. py:attribute:: path
+      :type:  pathlib.Path
+
+
+   .. py:attribute:: plate
+      :type:  str
+
+
+   .. py:attribute:: stem
+      :type:  str
+
+
+   .. py:attribute:: row
+      :type:  int
+
+
+   .. py:attribute:: column
+      :type:  int
+
+
+   .. py:attribute:: index
+      :type:  int
+
+
+   .. py:attribute:: plate_format
+      :type:  Optional[Tuple[int, int]]
+
+
+   .. py:attribute:: zarr_format
+      :type:  int
+
+
+   .. py:attribute:: ngff_version
+      :type:  str
+
+
+   .. py:attribute:: identity
+      :type:  Dict[str, Any]
+
+
+   .. py:attribute:: image
+      :type:  Any
+
+
+   .. py:attribute:: labels
+      :type:  Dict[str, pathlib.Path]
+
+
+   .. py:property:: well
+      :type: Tuple[int, int]
+
+
+
+   .. py:property:: channels
+      :type: Tuple[str, ...]
+
+
+
+   .. py:property:: scale
+      :type: Tuple[float, ...]
+
+
+
+   .. py:property:: shape
+      :type: Tuple[int, ...]
+
+
+      Of the full-resolution level.
+
+
+
+.. py:function:: read_field_store(path: str | pathlib.Path) -> FieldStore
+
+   Open the field image at ``path`` and find where it sits on its plate: from its
+   :data:`HCS_KEY` attribute, else (stores fused by older ZarrSmith versions) from a name
+   ending in ``_<well>_field<k>``, e.g. ``expt_A1_field0.ome.zarr``.
+
+
+.. py:function:: _ome_of(group: zarr.Group) -> Dict[str, Any]
+
+.. py:function:: first_image(group: zarr.Group) -> Optional[zarr.Group]
+
+   The first image of a plate (its first well's first field), of a well, or the image itself.
+
+
+.. py:function:: is_label_store(path: str | pathlib.Path) -> bool
+
+   Whether the store at ``path`` (local or remote) holds label images (an image, or the fields of a
+   well or plate).
+
+
+.. py:function:: nested_label_names(image: zarr.Group) -> List[str]
+
+   Names of the label images inside an image (``<image>/labels/<name>``): those its ``labels``
+   metadata names, in that order, then any other group the store lists, sorted (a store's listing
+   order depends on its filesystem; a store that cannot list shows the named ones only).
+
+
+.. py:function:: match_label_stores(images: Sequence[pathlib.Path], labels: Sequence[pathlib.Path]) -> Tuple[Dict[pathlib.Path, Dict[str, pathlib.Path]], List[pathlib.Path]]
+
+   Each label store matched to its image, by name: ``<image>_<suffix>.ome.zarr`` holds labels of
+   ``<image>.ome.zarr`` (the longest image name that fits); ``({image: {suffix: label store}}, unmatched)``.
+
+
+.. py:function:: collect_stores(paths: Iterable[str | pathlib.Path]) -> Tuple[List[pathlib.Path], Dict[pathlib.Path, Dict[str, pathlib.Path]]]
+
+   The image stores among ``paths``, and the label stores of each by suffix.
+
+   Each path is a store, or a folder whose ``*.zarr`` / ``*.ome.zarr`` entries are taken (not
+   recursively). Label stores are those whose (first) image is label data; each belongs to the image
+   it is named after (see :func:`match_label_stores`). A store given on its own also brings the
+   label stores next to it. Label stores that match no image are left out, with a warning.
+
+
+.. py:function:: _format(ngff_version: str)
+
+.. py:function:: plate_shape(fields: Sequence[FieldStore]) -> Tuple[int, int]
+
+   ``(rows, columns)`` of the plate: its format when the fields record one (the largest,
+   and never fewer than the wells used), else just enough for the wells used.
+
+
+.. py:function:: write_well_metadata(group: zarr.Group, field_paths: Sequence[str], ngff_version: str) -> None
+
+   NGFF ``well`` metadata of ``group``, listing its field images.
+
+
+.. py:function:: write_plate_metadata(group: zarr.Group, shape: Tuple[int, int], wells: Sequence[Tuple[int, int]], field_count: int, name: str, ngff_version: str) -> None
+
+   NGFF ``plate`` metadata of ``group``: every row and column of a ``shape`` plate, and the
+   ``wells`` (row, column from 1) it holds, at ``<row>/<column>``.
+
+
+.. py:function:: _check_fields(fields: Sequence[FieldStore]) -> None
+
+   Refuse fields that cannot share a plate; warn about ones viewers will show unevenly.
+
+
+.. py:function:: _warn_uneven_shapes(by_well: Dict[Tuple[int, int], List[FieldStore]], layout: str) -> None
+
+   Warn when viewers that tile fields side by side will not open the result: napari-ome-zarr
+   (and ome-zarr-py) show a plate from the first field of every well, and ome-zarr-py a well
+   from all its fields, and both need those fields to have one shape.
+
+
+.. py:function:: _place(src: pathlib.Path, dst: pathlib.Path, move: bool) -> None
+
+.. py:function:: _nest_label(image: zarr.Group, name: str, ngff_version: str) -> None
+
+   Register ``<image>/labels/<name>`` (copied there from its own store) in the image's ``labels``, with
+   its ``image-label`` pointing back to the image (``source: ../../``).
+
+
+.. py:function:: _record(path: pathlib.Path, layout: str, sources: Sequence[pathlib.Path], move: bool, labels: Optional[str]) -> None
+
+.. py:function:: arrange_fields(inputs: Iterable[str | pathlib.Path], output: str | pathlib.Path, layout: str = 'plate', *, labels: str = 'separate', move: bool = False, overwrite: bool = False, name: Optional[str] = None) -> List[pathlib.Path]
+
+   Arrange field images fused by ZarrSmith into an OME-Zarr plate, or one OME-Zarr well per store.
+
+   Parameters
+   ----------
+   inputs
+       Field images, or folders of them (see :func:`collect_stores`). Each says where it sits on
+       its plate (see :func:`read_field_store`). They must come from one plate and share one
+       OME-Zarr version. Label stores named after a field (``expt_A1_field0_labels.ome.zarr``)
+       go with it; labels inside a field (``<field>/labels/``) are copied with it.
+   output
+       ``layout="plate"``: the plate store (``expt.ome.zarr``). ``layout="well"``: the folder the
+       well stores are written to, as ``<name>_<row><column>.ome.zarr`` (``expt_A01.ome.zarr``).
+   layout
+       ``"plate"`` or ``"well"`` (see the module docstring).
+   labels
+       Where label stores go. ``"separate"``: into parallel stores of the same layout, one per
+       suffix (``expt_labels.ome.zarr/A/01/0``, or ``expt_A01_labels.ome.zarr/0``).
+       ``"nested"``: inside their field (``expt.ome.zarr/A/01/0/labels/labels``), as other tools
+       expect. Either way the label stores themselves are left as they are (unless ``move``).
+   move
+       Move the field images (and label stores) instead of copying them: instant on one
+       filesystem, but they are then gone from where they were. ``.transforms.json`` files stay.
+   overwrite
+       Replace outputs that exist.
+   name
+       Name of the plate, in its metadata and the well store names. Default: in the metadata, the
+       plate the fields record (Opera: the Harmony export folder); for the well stores, the name
+       the fields were fused under (``expt_A1_field0.ome.zarr`` -> ``expt_A01.ome.zarr``).
+
+   Returns the stores written: the plate (then its label plates), or the well stores (then their
+   label stores).
+
+

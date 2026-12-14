@@ -1,0 +1,190 @@
+zarrsmith.utils.provenance
+==========================
+
+.. py:module:: zarrsmith.utils.provenance
+
+.. autoapi-nested-parse::
+
+   Provenance of OME-Zarr images ZarrSmith writes or modifies, following the Zarr provenance convention
+   (https://github.com/BioImageTools/zarr-convention-provenance, v0.1.0).
+
+   Every command or function that writes or changes an image appends one *step* to the image group's
+   ``provenance:steps`` attribute: the software (ZarrSmith, its version and what ran), the parameters it ran
+   with, its inputs, the outputs other than the image itself, and when it was done (``ended``). An image made
+   from one other image starts with that image's steps, so it carries its whole history. Only history goes
+   there: ZarrSmith's working state (e.g. an allocation for parallel jobs) stays in its own attributes, is
+   never copied to other images (:data:`STATE_KEYS`), and is removed once the work it serves is complete.
+
+   Each step has a ``zarrsmith:step_id``, so a workflow manager can add its own details to the step that
+   ran in it (e.g. ``nextflow:container``) instead of adding a second step for the same work.
+
+
+
+Attributes
+----------
+
+.. autoapisummary::
+
+   zarrsmith.utils.provenance.CONVENTION
+   zarrsmith.utils.provenance.STEPS_KEY
+   zarrsmith.utils.provenance.EXTRA_ENV
+   zarrsmith.utils.provenance.CONVENTIONS_KEY
+   zarrsmith.utils.provenance.SOFTWARE_URI
+   zarrsmith.utils.provenance.STATE_KEYS
+   zarrsmith.utils.provenance._ENTRY_POINT
+
+
+Classes
+-------
+
+.. autoapisummary::
+
+   zarrsmith.utils.provenance._Step
+
+
+Functions
+---------
+
+.. autoapisummary::
+
+   zarrsmith.utils.provenance.running_as
+   zarrsmith.utils.provenance.run_as
+   zarrsmith.utils.provenance.software
+   zarrsmith.utils.provenance.now
+   zarrsmith.utils.provenance.data_reference
+   zarrsmith.utils.provenance.plain
+   zarrsmith.utils.provenance.parameters_of
+   zarrsmith.utils.provenance._group
+   zarrsmith.utils.provenance.steps_of
+   zarrsmith.utils.provenance.extra_keys
+   zarrsmith.utils.provenance.append_step
+   zarrsmith.utils.provenance.recording
+   zarrsmith.utils.provenance._value
+   zarrsmith.utils.provenance.records
+
+
+Module Contents
+---------------
+
+.. py:data:: CONVENTION
+
+.. py:data:: STEPS_KEY
+   :value: 'provenance:steps'
+
+
+.. py:data:: EXTRA_ENV
+   :value: 'ZARRSMITH_PROVENANCE_EXTRA'
+
+
+.. py:data:: CONVENTIONS_KEY
+   :value: 'zarr_conventions'
+
+
+.. py:data:: SOFTWARE_URI
+   :value: 'https://github.com/embl-mif/zarrsmith'
+
+
+.. py:data:: STATE_KEYS
+
+.. py:data:: _ENTRY_POINT
+   :type:  contextvars.ContextVar[Optional[str]]
+
+.. py:function:: running_as(entry_point: str) -> Iterator[None]
+
+   Record ``entry_point`` (e.g. ``zarrsmith resample``, ``napari: Mosaic Fusion``) as what ran, in every
+   step written inside the ``with`` block, instead of the function that wrote it.
+
+
+.. py:function:: run_as(entry_point: str, func, *args, **kwargs)
+
+   ``func(*args, **kwargs)`` with ``entry_point`` as what ran (:func:`running_as`): for work started in
+   another thread (e.g. a napari worker), which does not see what the caller set.
+
+
+.. py:function:: software(entry_point: str) -> Dict[str, str]
+
+   The ``software`` object of a ZarrSmith step: name, version (with the commit for an unreleased
+   build, e.g. ``0.7.1.dev12+g09d8f4e``), what ran (the command or widget set by :func:`running_as`,
+   else ``entry_point``) and where ZarrSmith is.
+
+
+.. py:function:: now() -> str
+
+   The current time as the convention writes it: ISO 8601 with the time zone.
+
+
+.. py:function:: data_reference(location: Any, name: Optional[str] = None) -> Dict[str, str]
+
+   A data reference for ``location``: a remote address as it is, a local path as an absolute
+   ``file://`` URI.
+
+
+.. py:function:: plain(value: Any) -> Any
+
+   ``value`` as JSON: paths as strings, tuples and sets as lists, numpy scalars and arrays as numbers
+   and lists; anything else as its text.
+
+
+.. py:function:: parameters_of(source: Any, drop: Sequence[str] = ()) -> Dict[str, Any]
+
+   The parameters of a run: an ``argparse.Namespace`` or a mapping, without private names, the
+   command bookkeeping and ``drop``, as JSON.
+
+
+.. py:function:: _group(target: Union[str, pathlib.Path, zarr.Group], group: Optional[str] = None) -> zarr.Group
+
+.. py:function:: steps_of(image: Union[str, pathlib.Path, zarr.Group], group: Optional[str] = None) -> List[Dict[str, Any]]
+
+   The ``provenance:steps`` of ``image`` (or of its image ``group``), ``[]`` without any. Reads a
+   remote image too.
+
+
+.. py:function:: extra_keys() -> Dict[str, Any]
+
+   The extra step keys of :data:`EXTRA_ENV`: only prefixed ones (``nextflow:task``), which the convention
+   allows; ``{}`` when unset. A value that is not a JSON object is refused, so a broken setting is noticed.
+
+
+.. py:function:: append_step(image: Union[str, pathlib.Path, zarr.Group], step: Mapping[str, Any], *, group: Optional[str] = None, inherit_from: Union[str, pathlib.Path, zarr.Group, None] = None) -> Dict[str, Any]
+
+   Append ``step`` to the ``provenance:steps`` of ``image`` (or of its image ``group``) and register
+   the convention. An image without steps yet starts with those of ``inherit_from``, the one image it
+   was made from. The step gets the extra keys of :data:`EXTRA_ENV` (e.g. a workflow manager's), without
+   replacing its own. Returns the step written.
+
+
+.. py:class:: _Step
+
+   Bases: :py:obj:`dict`
+
+
+   A step being recorded (see :func:`recording`): a dict, so the work can add to it (e.g. a result
+   under ``parameters``) before it is written.
+
+
+.. py:function:: recording(image: Union[str, pathlib.Path], name: str, category: str, entry_point: str, *, parameters: Optional[Mapping[str, Any]] = None, inputs: Sequence[Mapping[str, Any]] = (), outputs: Sequence[Mapping[str, Any]] = (), group: Optional[str] = None, inherit_from: Union[str, pathlib.Path, None] = None) -> Iterator[_Step]
+
+   Record the work done in the ``with`` block as one step of ``image``, once it succeeded::
+
+       with recording(out, "Resample", "Resampling", "zarrsmith resample", parameters=..., inputs=...):
+           ...  # write out
+
+   Nothing is recorded when the block raises. The step can be completed in the block (it is a dict).
+
+
+.. py:function:: _value(bound: Mapping[str, Any], name: str) -> Any
+
+.. py:function:: records(name: str, category: str, entry_point: Optional[str] = None, *, output: str = 'zarr_path', inputs: Sequence[tuple] = (('input_path', 'image'), ), outputs: Sequence[tuple] = (), inherit: Optional[str] = 'input_path', drop: Sequence[str] = (), result_key: Optional[str] = None, skip: Optional[str] = 'dry_run')
+
+   Decorate a function (or a command runner taking parsed arguments) that writes one image, so every
+   successful call records one step on it (see :func:`recording`):
+
+   - ``output``, ``inputs`` and ``outputs`` (``(argument, role)`` pairs), ``inherit``: the arguments naming
+     the image written, the data read, the other files written (e.g. a table) and the one image whose
+     history the output starts with;
+   - the parameters are the call's arguments with their defaults, without ``drop``;
+   - ``result_key``: also record what the function returns, under that name in ``parameters``;
+   - ``skip``: an argument that, when true, means nothing is written (e.g. ``dry_run``);
+   - ``entry_point``: what ran, when nothing set it (:func:`running_as`); default the function's name.
+
+

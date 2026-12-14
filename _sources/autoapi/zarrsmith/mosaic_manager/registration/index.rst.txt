@@ -1,0 +1,439 @@
+zarrsmith.mosaic_manager.registration
+=====================================
+
+.. py:module:: zarrsmith.mosaic_manager.registration
+
+.. autoapi-nested-parse::
+
+   Image-based registration of the opposing camera views of a MuVi SPIM.
+
+   The two cameras of a MuVi SPIM image the same sample position, but through two
+   detection paths (objective, tube lens, camera) that never match exactly: placed at the
+   stage position, the views are offset by a few micrometres and slightly rotated with
+   respect to each other, so the fused image jumps where one camera hands over to the other.
+
+   The fusion switches from one camera to the other around the middle of their overlap
+   along z (``blend="midline"``/``"sigmoid"``), so only the alignment there matters:
+   :func:`estimate_camera_registration` measures the transform between two views in a z
+   band centred on that handover plane, and :func:`register_cameras` applies it to the
+   tiles of the other cameras, so the fusion and its transforms file use it.
+
+   How the transform is measured:
+
+   1. both views are read downsampled in the band and placed in the stage frame (the moving
+      view mirrored back along ``Tile.flip``, then resampled with the current estimate);
+   2. the band is cut into overlapping 3D blocks; in every block where both views hold
+      structure, the residual shift is measured by phase correlation of band-passed images
+      and kept when the blocks correlate well once shifted;
+   3. a rigid transform (translation and rotation, ``model="rigid"``) or a translation is
+      fitted to the block shifts, weighted by their correlation, iteratively discarding
+      outliers; the steps repeat on the corrected views.
+
+   How it is applied: a translation moves the tile (``Tile.origin``), the data is not
+   touched. A rotation cannot be expressed by a tile position: the tile's data is replaced
+   by an :class:`AffineArray`, a lazy view of it resampled on the reference camera's grid,
+   which every reader of ``Tile.data`` (fusion, napari) uses unchanged.
+
+   Transforms are 4 x 4 matrices on ``(z, y, x, 1)`` positions in the tile frame (the frame
+   of ``Tile.origin``, the stage frame for Luxendo tiles), mapping a position in the
+   reference view to the matching position in the moving view placed at the stage.
+
+
+
+Attributes
+----------
+
+.. autoapisummary::
+
+   zarrsmith.mosaic_manager.registration.logger
+   zarrsmith.mosaic_manager.registration.MODELS
+   zarrsmith.mosaic_manager.registration._READ_PLANES
+   zarrsmith.mosaic_manager.registration.ALL
+
+
+Classes
+-------
+
+.. autoapisummary::
+
+   zarrsmith.mosaic_manager.registration.BlockMatches
+   zarrsmith.mosaic_manager.registration.CameraRegistration
+   zarrsmith.mosaic_manager.registration.AffineArray
+
+
+Functions
+---------
+
+.. autoapisummary::
+
+   zarrsmith.mosaic_manager.registration.voxel_to_frame
+   zarrsmith.mosaic_manager.registration.tile_voxel_to_frame
+   zarrsmith.mosaic_manager.registration.rotation_angle
+   zarrsmith.mosaic_manager.registration.placed_view
+   zarrsmith.mosaic_manager.registration.handover_z
+   zarrsmith.mosaic_manager.registration._bandpass
+   zarrsmith.mosaic_manager.registration._ncc
+   zarrsmith.mosaic_manager.registration.match_blocks
+   zarrsmith.mosaic_manager.registration._weighted_median
+   zarrsmith.mosaic_manager.registration._fit
+   zarrsmith.mosaic_manager.registration.fit_transform
+   zarrsmith.mosaic_manager.registration._views
+   zarrsmith.mosaic_manager.registration.estimate_camera_registration
+   zarrsmith.mosaic_manager.registration._is_translation
+   zarrsmith.mosaic_manager.registration.registered_tile
+   zarrsmith.mosaic_manager.registration.tile_grid
+   zarrsmith.mosaic_manager.registration._reference
+   zarrsmith.mosaic_manager.registration.register_cameras
+
+
+Module Contents
+---------------
+
+.. py:data:: logger
+
+.. py:data:: MODELS
+   :value: ('rigid', 'translation')
+
+
+.. py:data:: _READ_PLANES
+   :value: 32
+
+
+.. py:function:: voxel_to_frame(origin, voxel_size, shape, flip) -> numpy.ndarray
+
+   4 x 4 matrix mapping a raw voxel index ``(z, y, x, 1)`` of a tile's data to its
+   position in the tile frame, with the flips (as the transforms file writes it).
+
+
+.. py:function:: tile_voxel_to_frame(tile: zarrsmith.mosaic_manager.tile.Tile) -> numpy.ndarray
+
+   :func:`voxel_to_frame` of a tile as it is placed now.
+
+
+.. py:function:: rotation_angle(matrix: numpy.ndarray) -> Tuple[float, numpy.ndarray]
+
+   Angle (degrees) and unit ``(z, y, x)`` axis of the rotation part of ``matrix``.
+
+
+.. py:function:: placed_view(tile: zarrsmith.mosaic_manager.tile.Tile, factors: Sequence[int] = (1, 4, 4), z_range: Optional[Tuple[float, float]] = None) -> Tuple[numpy.ndarray, numpy.ndarray]
+
+   The data of ``tile`` flipped back along ``Tile.flip`` (as fused) and block-mean
+   downsampled by ``factors`` (float32), and the 4 x 4 matrix from its voxels (block
+   centres) to the tile frame.
+
+   ``z_range`` (tile frame units) limits the planes read to those inside it. Trailing
+   voxels that do not fill a block are dropped.
+
+
+.. py:function:: handover_z(reference: zarrsmith.mosaic_manager.tile.Tile, moving: zarrsmith.mosaic_manager.tile.Tile) -> float
+
+   Position along z where the fusion hands over from one view to the other: the
+   middle of the overlap of their z extents (as ``blend="midline"`` cuts).
+
+
+.. py:class:: BlockMatches
+
+   Shifts measured between two views, block by block.
+
+   ``centres`` are block centres in the tile frame (``(n, 3)``, ``z, y, x``), ``shifts``
+   the displacement from a structure in the reference view to the same structure in the
+   (current) moving view, tile frame units, ``ncc`` the normalised correlation of the
+   blocks once shifted.
+
+
+   .. py:attribute:: centres
+      :type:  numpy.ndarray
+
+
+   .. py:attribute:: shifts
+      :type:  numpy.ndarray
+
+
+   .. py:attribute:: ncc
+      :type:  numpy.ndarray
+
+
+   .. py:method:: __len__() -> int
+
+
+   .. py:method:: subset(keep: numpy.ndarray) -> BlockMatches
+
+
+.. py:function:: _bandpass(vol: numpy.ndarray, sigma_vox: numpy.ndarray) -> numpy.ndarray
+
+   Difference of Gaussians: keeps structures around the given size (e.g. nuclei),
+   drops background and haze, which differ between the two cameras.
+
+
+.. py:function:: _ncc(a: numpy.ndarray, b: numpy.ndarray) -> float
+
+.. py:function:: match_blocks(reference: numpy.ndarray, moving: numpy.ndarray, grid: numpy.ndarray, block_um: Sequence[float], *, structure_um: float = 8.0, min_content: float = 0.25, max_shift_um: float = 30.0, workers: int = 8) -> BlockMatches
+
+   Shifts between two views on the same grid (``grid``: voxel -> tile frame, diagonal).
+
+   The views are band-passed (structures around ``structure_um``) and cut into blocks
+   of about ``block_um`` (``z, y, x``) with 50% overlap. Blocks where either view's
+   structure (band-pass standard deviation) is below ``min_content`` times its 99th
+   percentile over blocks (blank, or blurred out) are skipped, as are shifts larger
+   than ``max_shift_um``.
+
+
+.. py:function:: _weighted_median(values: numpy.ndarray, weights: numpy.ndarray) -> float
+
+.. py:function:: _fit(src: numpy.ndarray, dst: numpy.ndarray, w: numpy.ndarray, model: str) -> numpy.ndarray
+
+   4 x 4 transform taking ``src`` to ``dst``: weighted median translation, or weighted
+   least-squares rigid transform (Kabsch).
+
+
+.. py:function:: fit_transform(matches: BlockMatches, model: str = 'rigid', outlier_um: float = 2.0, iterations: int = 10) -> Tuple[numpy.ndarray, numpy.ndarray]
+
+   Fit ``model`` to block matches: the 4 x 4 transform taking a reference position to
+   the matching moving position, and the boolean mask of the inliers.
+
+   Matches are weighted by their correlation; those whose residual exceeds
+   ``max(outlier_um, 3 x median absolute residual)`` are dropped, iteratively.
+
+
+.. py:class:: CameraRegistration
+
+   Result of :func:`estimate_camera_registration`.
+
+   ``matrix`` maps a position in the reference view to the matching position in the
+   moving view placed at the stage (tile frame, ``z, y, x``). ``initial`` are the block
+   matches at the stage placement, ``matches`` those measured once registered (their
+   shifts are what is left), ``z_range`` the band that was matched.
+
+
+   .. py:attribute:: matrix
+      :type:  numpy.ndarray
+
+
+   .. py:attribute:: model
+      :type:  str
+
+
+   .. py:attribute:: reference
+      :type:  str
+
+
+   .. py:attribute:: moving
+      :type:  str
+
+
+   .. py:attribute:: z_range
+      :type:  Tuple[float, float]
+
+
+   .. py:attribute:: initial
+      :type:  BlockMatches
+
+
+   .. py:attribute:: matches
+      :type:  BlockMatches
+
+
+   .. py:attribute:: factors
+      :type:  Tuple[int, int, int]
+
+
+   .. py:attribute:: channel
+      :type:  Optional[str]
+      :value: None
+
+
+
+   .. py:property:: centre
+      :type: numpy.ndarray
+
+
+      Centre of the matched blocks (tile frame).
+
+
+
+   .. py:property:: shift
+      :type: numpy.ndarray
+
+
+      Displacement of the centre of the matched blocks, reference -> moving view.
+
+
+
+   .. py:property:: rotation
+      :type: Tuple[float, numpy.ndarray]
+
+
+      Angle (degrees) and ``(z, y, x)`` axis of the rotation, see :func:`rotation_angle`.
+
+
+
+   .. py:method:: misalignment(registered: bool = True) -> float
+
+      Median norm of the block shifts once registered (or at the stage placement).
+
+
+
+   .. py:method:: summary() -> str
+
+
+   .. py:method:: to_dict() -> Dict
+
+
+.. py:function:: _views(tiles: Sequence[zarrsmith.mosaic_manager.tile.Tile], factors, z_range) -> Tuple[numpy.ndarray, numpy.ndarray]
+
+   Downsampled placed views of tiles of one camera, summed over channels after
+   normalising each to its 99.9th percentile (one transform holds for all channels).
+
+
+.. py:function:: estimate_camera_registration(reference: Sequence[zarrsmith.mosaic_manager.tile.Tile] | zarrsmith.mosaic_manager.tile.Tile, moving: Sequence[zarrsmith.mosaic_manager.tile.Tile] | zarrsmith.mosaic_manager.tile.Tile, *, model: str = 'rigid', band_um: float = 200.0, factors: Sequence[int] = (1, 4, 4), block_um: Sequence[float] = (40.0, 150.0, 150.0), structure_um: float = 8.0, min_content: float = 0.25, min_ncc: float = 0.3, max_shift_um: float = 30.0, outlier_um: float = 2.0, rounds: int = 3, workers: int = 8) -> CameraRegistration
+
+   Measure the transform between two camera views of one stack, around the plane
+   where the fusion hands over from one camera to the other (:func:`handover_z`).
+
+   Parameters
+   ----------
+   reference, moving
+       Tiles of the reference and of the moving camera (one tile each, or one per
+       channel: the channels are combined, as one transform holds for all of them).
+   model
+       ``"rigid"`` (default: translation and rotation) or ``"translation"``.
+   band_um
+       Thickness of the z band, centred on the handover plane, that is matched.
+   factors
+       ``(z, y, x)`` downsampling of the views that are matched.
+   block_um
+       Size of the matched blocks (``z, y, x``), in tile units.
+   structure_um
+       Size of the structures matched (band-pass), e.g. nuclei.
+   min_content
+       Blocks with less structure than this fraction of the 99th percentile over blocks,
+       in either view, are skipped.
+   min_ncc
+       Block matches whose correlation, once shifted, is lower are discarded.
+   max_shift_um
+       Largest shift accepted for a block.
+   outlier_um
+       Residual (after the fit) above which a block is an outlier (or 3 median absolute
+       deviations, if larger).
+   rounds
+       Measure-and-fit rounds, each on the views corrected by the previous ones.
+   workers
+       Blocks matched in parallel.
+
+
+.. py:class:: AffineArray(source, matrix: numpy.ndarray, shape: Sequence[int], order: int = 1)
+
+   Lazy view of a tile's data resampled on another grid through an affine transform.
+
+   Behaves like a read-only ``(z, y, x)`` array of ``shape``: reading a block reads only
+   the source voxels it maps to and interpolates them (``order`` 1, linear; 0 keeps the
+   values, for labels). Voxels mapped outside the source take the value of the nearest
+   source voxel, so no dark seam appears along the borders. Picklable when the source
+   is, so fusion can read it in worker processes.
+
+   ``matrix`` (4 x 4) maps an index of this array to a (fractional) index of ``source``.
+
+
+   .. py:attribute:: source
+
+
+   .. py:attribute:: matrix
+
+
+   .. py:attribute:: shape
+
+
+   .. py:attribute:: dtype
+
+
+   .. py:attribute:: ndim
+      :value: 3
+
+
+
+   .. py:attribute:: order
+      :value: 1
+
+
+
+   .. py:attribute:: picklable
+
+
+   .. py:method:: __len__() -> int
+
+
+   .. py:method:: __repr__() -> str
+
+
+   .. py:method:: __getitem__(key)
+
+
+   .. py:method:: _read(start: numpy.ndarray, size: Tuple[int, int, int]) -> numpy.ndarray
+
+
+.. py:function:: _is_translation(matrix: numpy.ndarray, tol: float = 1e-09) -> bool
+
+.. py:function:: registered_tile(tile: zarrsmith.mosaic_manager.tile.Tile, matrix: numpy.ndarray, grid: Optional[Dict[str, Any]] = None, method: str = 'registration', order: int = 1) -> zarrsmith.mosaic_manager.tile.Tile
+
+   A copy of ``tile`` (at its stage placement) registered by ``matrix`` (reference
+   position -> position in ``tile``, tile frame).
+
+   A translation moves the tile by ``-translation``; the data is not touched. Otherwise
+   the data is resampled (:class:`AffineArray`, interpolation ``order``) on ``grid``,
+   ``{"origin", "voxel_size", "shape", "flip"}``, usually the reference camera's tile.
+   ``attrs["registration"]`` keeps ``matrix`` (and ``grid``), which the transforms file
+   records; ``attrs`` also keeps the stage placement (``stage_origin``, ``stage_flip``,
+   ``stage_data``) for :meth:`MosaicManager.reset_transforms
+   <zarrsmith.mosaic_manager.MosaicManager.reset_transforms>`.
+
+
+.. py:function:: tile_grid(tile: zarrsmith.mosaic_manager.tile.Tile) -> Dict[str, Any]
+
+   The grid of ``tile`` as :func:`registered_tile` takes it.
+
+
+.. py:data:: ALL
+   :value: 'all'
+
+
+.. py:function:: _reference(value, available: Sequence, label: str)
+
+   The reference among ``available`` (``None``: the first; ``ALL``: ``None``, each its own).
+
+
+.. py:function:: register_cameras(tiles: Sequence[zarrsmith.mosaic_manager.tile.Tile], *, reference_camera: Optional[str] = None, reference_channel: Optional[str] = None, reference_timepoint=None, model: str = 'rigid', transforms: Optional[Dict[tuple, numpy.ndarray]] = None, **options) -> Tuple[List[zarrsmith.mosaic_manager.tile.Tile], Dict[tuple, CameraRegistration]]
+
+   Register the views of every camera onto a reference camera, stack by stack.
+
+   Returns ``(tiles, results)``: ``tiles`` in the same order, with the tiles of the other
+   cameras replaced by :func:`registered_tile` copies (the input tiles are not changed),
+   and the :class:`CameraRegistration` measured for every
+   ``(stack, timepoint, group, camera, channel)``.
+
+   Parameters
+   ----------
+   tiles
+       Tiles of several cameras (``Tile.camera``), at their stage placement; tiles of
+       one camera alone are returned unchanged.
+   reference_camera
+       Camera the others are registered onto. Default: the first camera of ``tiles``.
+   reference_channel
+       Channel the transform is measured on (e.g. a nuclear stain), then applied to every
+       channel. Default: the first channel of ``tiles``. ``"all"``: every channel is
+       registered on its own images (this also corrects a chromatic difference between the
+       cameras); a channel that cannot be registered (too little structure) gets the
+       transform of the channel with the most matched blocks, with a warning.
+   reference_timepoint
+       Timepoint the transform is measured at, then applied to every timepoint (as the
+       fusion places every timepoint with the geometry of its reference timepoint).
+       Default: the first timepoint of ``tiles``. ``"all"``: every timepoint is registered.
+   model
+       ``"rigid"`` (translation and rotation) or ``"translation"``.
+   transforms
+       Known 4 x 4 transforms, by ``(stack, timepoint, group, camera, channel)`` or by
+       ``(stack, timepoint, group, camera)`` for every channel (``timepoint`` is the one
+       measured, see ``reference_timepoint``); those are not measured.
+   **options
+       Passed to :func:`estimate_camera_registration`.
+
+

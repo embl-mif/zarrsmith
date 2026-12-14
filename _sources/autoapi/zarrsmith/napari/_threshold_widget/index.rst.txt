@@ -1,0 +1,276 @@
+zarrsmith.napari._threshold_widget
+==================================
+
+.. py:module:: zarrsmith.napari._threshold_widget
+
+.. autoapi-nested-parse::
+
+   napari widget to choose the settings of ``zarrsmith threshold`` while seeing them, on images of any size.
+
+   Otsu thresholding has two steps that are kept apart here, as in :mod:`zarrsmith.utils.labels`:
+
+   * **the threshold** is global: the Otsu value of the whole channel (at an ``Otsu level``, computed chunk by
+     chunk in the background, once per channel and level) times a factor;
+   * **the objects** are local: connected components of the voxels above it.
+
+   So the widget shows
+
+   * **the mask** of the whole image, on every pyramid level, computed lazily by napari for the tiles in view
+     only: it follows a change of the factor at once, at any zoom, on any size of image;
+   * **the labels of the view**: the objects of the visible region at the ``labelling level``, with the threshold
+     of the whole image (so as the whole image would be segmented; objects are cut at the border of the view),
+     updated as the view moves while it holds at most :data:`MAX_VIEW_VOXELS` voxels.
+
+   Then **Write whole image** or **Write the view** writes the labels exactly as ``zarrsmith threshold`` does
+   (the threshold used is recorded in the output), and the matching command can be copied.
+
+
+
+Attributes
+----------
+
+.. autoapisummary::
+
+   zarrsmith.napari._threshold_widget.OTSU_VOXELS
+   zarrsmith.napari._threshold_widget.MAX_VIEW_VOXELS
+   zarrsmith.napari._threshold_widget.DELAY_MS
+
+
+Classes
+-------
+
+.. autoapisummary::
+
+   zarrsmith.napari._threshold_widget.ThresholdPreview
+
+
+Functions
+---------
+
+.. autoapisummary::
+
+   zarrsmith.napari._threshold_widget.open_image
+   zarrsmith.napari._threshold_widget.coarse_level
+   zarrsmith.napari._threshold_widget.mask_levels
+   zarrsmith.napari._threshold_widget.level_geometry
+   zarrsmith.napari._threshold_widget.view_roi
+   zarrsmith.napari._threshold_widget.roi_voxels
+   zarrsmith.napari._threshold_widget.label_view
+   zarrsmith.napari._threshold_widget.threshold_command
+   zarrsmith.napari._threshold_widget.threshold_widget
+
+
+Module Contents
+---------------
+
+.. py:data:: OTSU_VOXELS
+   :value: 20000000.0
+
+
+.. py:data:: MAX_VIEW_VOXELS
+   :value: 30000000.0
+
+
+.. py:data:: DELAY_MS
+   :value: 300
+
+
+.. py:function:: open_image(path)
+
+   The intensity OME-Zarr (runs in a background thread): the image and the contrast limits of its channels.
+   An image without a channel axis is one channel.
+
+
+.. py:function:: coarse_level(image, max_voxels=OTSU_VOXELS) -> int
+
+   The finest level with at most ``max_voxels`` voxels per channel and timepoint (else the coarsest).
+
+
+.. py:function:: mask_levels(image, channel, cutoffs)
+
+   The mask (1 above the threshold) of one channel on every level, lazily: dask arrays without the channel
+   axis, the threshold of each timepoint applied to it.
+
+
+.. py:function:: level_geometry(image, level)
+
+   ``scale`` (and ``units``, ``translate``) of a layer of ``level`` over the image layers, which show level 0
+   at the origin: the level is placed by its NGFF translation relative to level 0's. Axes without ``c``.
+
+
+.. py:function:: view_roi(image, level, center, size)
+
+   The region of ``level`` (``{"y": (start, stop), "x": (start, stop)}``, voxels) under a 2D view of the
+   image layers centred on ``center`` (world y, x) and ``size`` (world height, width) wide; every voxel that
+   the view touches, clipped to the image.
+
+
+.. py:function:: roi_voxels(image, level, roi)
+
+   Voxels of ``roi`` at ``level``, over every z (and timepoint).
+
+
+.. py:function:: label_view(image, channel, level, roi, cutoffs)
+
+   The labels of the view (runs in a background thread): ``(labels, start of the region per axis, objects)``.
+
+
+.. py:function:: threshold_command(image_path, output, channel, level, factor, otsu_level=None, roi=None) -> str
+
+   The ``zarrsmith threshold`` command with these settings.
+
+
+.. py:class:: ThresholdPreview(viewer)
+
+   Bases: :py:obj:`qtpy.QtWidgets.QWidget`
+
+
+   The panel: the threshold, its mask and the labels of the view, and what to do with them.
+
+
+   .. py:attribute:: viewer
+
+
+   .. py:attribute:: image
+      :value: None
+
+
+
+   .. py:attribute:: _otsu
+
+
+   .. py:attribute:: _again
+      :value: False
+
+
+
+   .. py:attribute:: _view_roi
+      :value: None
+
+
+
+   .. py:attribute:: _timer
+
+
+   .. py:attribute:: image_field
+
+
+   .. py:attribute:: channel
+
+
+   .. py:attribute:: otsu_level
+
+
+   .. py:attribute:: factor
+
+
+   .. py:attribute:: threshold_info
+
+
+   .. py:attribute:: show_mask
+
+
+   .. py:attribute:: level
+
+
+   .. py:attribute:: live
+
+
+   .. py:attribute:: label_button
+
+
+   .. py:attribute:: view_info
+
+
+   .. py:attribute:: output
+
+
+   .. py:attribute:: overwrite
+
+
+   .. py:attribute:: write_all
+
+
+   .. py:attribute:: write_view
+
+
+   .. py:attribute:: command
+
+
+   .. py:attribute:: for_view
+
+
+   .. py:method:: _enable(on)
+
+
+   .. py:method:: open()
+
+
+   .. py:method:: _opened(result)
+
+
+   .. py:method:: cutoffs()
+
+      The threshold per timepoint (``None`` while the Otsu value is being computed).
+
+
+
+   .. py:method:: update_threshold()
+
+      The settings changed: the threshold (computing the Otsu value when needed), the mask, the view.
+
+
+
+   .. py:method:: _otsu_done(key, values)
+
+
+   .. py:method:: _otsu_finished()
+
+
+   .. py:method:: _show_mask()
+
+
+   .. py:method:: current_view()
+
+      The region of the labelling level in view (``None`` in a 3D view).
+
+
+
+   .. py:method:: _view_changed(*_)
+
+
+   .. py:method:: label_view()
+
+
+   .. py:method:: _labelled(result, level, roi)
+
+
+   .. py:method:: _labelling_finished()
+
+
+   .. py:method:: _command_roi()
+
+
+   .. py:method:: _update_command()
+
+
+   .. py:method:: copy()
+
+
+   .. py:method:: write(view=False)
+
+
+   .. py:method:: _written(record, output)
+
+
+   .. py:method:: _write_finished()
+
+
+   .. py:method:: _failed(what, label)
+
+
+.. py:function:: threshold_widget()
+
+   The Threshold Preview dock. It exposes ``dock.panel`` (:class:`ThresholdPreview`).
+
+
