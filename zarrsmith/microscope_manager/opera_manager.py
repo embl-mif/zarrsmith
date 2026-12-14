@@ -1,6 +1,9 @@
+import threading
+import xml.etree.ElementTree as ET
 from typing import Any, Dict, List, Optional, Tuple
 
 import dask.array as da
+import numpy as np
 import zarr
 
 from .microscope_manager import MicroscopeManager
@@ -10,6 +13,108 @@ from ..utils.metadata import build_metadata, scale_for_level
 from ..utils.ome import parse_ome_xml
 from ..utils.translation import pyramid_translations
 from ..utils.units import normalize_unit
+
+
+def tiff_levels(path, chunks=None) -> List[da.Array]:
+    """Every resolution level stored in the TIFF at ``path`` (its first series), as lazy ``t c z y x``
+    dask arrays, full resolution first: e.g. the binned levels of a Harmony stitched OME-TIFF.
+
+    tifffile reads the header of every page to list them, thousands of small reads spread over
+    the file: minutes on a slow connection to a file server. The levels an OME-TIFF declares
+    (:func:`_declared_levels`) need its first page only; the others are then listed with the
+    first pixels read. ``chunks`` is the ``(t, c, z, y, x)`` chunk shape."""
+    declared = _declared_levels(path)
+    if declared:
+        stored = _StoredLevels(path)
+        levels = [TiffLevelArray(stored, n, shape, dtype) for n, (shape, dtype) in enumerate(declared)]
+        # with meta, as dask otherwise reads an empty block to know the kind of array
+        return [da.from_array(level, chunks=MicroscopeManager._normalize_chunks(chunks, level.shape),
+                              asarray=False, fancy=False, meta=np.empty((0,) * level.ndim, level.dtype))
+                for level in levels]
+    levels = [to_tczyx(da.from_zarr(arr), axes) for arr, axes in _open_levels(path)]
+    return [arr.rechunk(MicroscopeManager._normalize_chunks(chunks, arr.shape), method="tasks") for arr in levels]
+
+
+def _open_levels(path) -> List[Tuple[zarr.Array, str]]:
+    """``(array, axes)`` of every level of the first series of the TIFF at ``path`` (reads every page header)."""
+    with require("tifffile").TiffFile(path) as tif:
+        zgroup = zarr.open(tif.aszarr(), mode="r")
+        if isinstance(zgroup, zarr.Array):
+            return [(zgroup, tif.series[0].axes.lower())]
+        return [(zgroup[str(i)], tif.series[0].levels[i].axes.lower()) for i in range(len(zgroup))]
+
+
+def _declared_levels(path) -> Optional[List[Tuple[Tuple[int, ...], np.dtype]]]:
+    """``(t c z y x shape, dtype)`` of every level of the OME-TIFF at ``path``, from its OME-XML and its
+    first page. ``None`` when these may not tell what tifffile finds: no OME-XML, several images,
+    planes in other files, several samples per pixel, split dimensions (``Modulo``)."""
+    with require("tifffile").TiffFile(path) as tif:
+        xml = tif.ome_metadata
+        if not xml or "modulo" in xml.lower():
+            return None
+        root = ET.fromstring(xml)
+        pixels = root.findall("{*}Image/{*}Pixels")
+        if len(pixels) != 1 or pixels[0].find("{*}TiffData") is None:
+            return None
+        files = {uuid.text for uuid in pixels[0].findall("{*}TiffData/{*}UUID")}
+        if files - {root.get("UUID")}:
+            return None
+        t, c, z, y, x = (int(pixels[0].get(f"Size{axis}", 0)) for axis in "TCZYX")
+        first = tif.pages[0]
+        if first.shape != (y, x) or not t * c * z:  # a page is one y x plane
+            return None
+        pages = [first, *(first.pages or ())]  # the sub-IFDs of a page are its coarser levels
+        if any(page.ndim != 2 for page in pages):
+            return None
+        return [((t, c, z, *page.shape), page.dtype) for page in pages]
+
+
+class _StoredLevels:
+    """The levels of the TIFF at ``path``, opened once, when the first pixels are read. Picklable:
+    a worker process opens them again."""
+
+    def __init__(self, path):
+        self.path = str(path)
+        self._lock = threading.Lock()
+        self._levels: Optional[List[Tuple[zarr.Array, str]]] = None
+
+    def __reduce__(self):
+        return type(self), (self.path,)
+
+    def __getitem__(self, level: int) -> Tuple[zarr.Array, str]:
+        with self._lock:
+            if self._levels is None:
+                self._levels = _open_levels(self.path)
+        return self._levels[level]
+
+
+class TiffLevelArray:
+    """Lazy, picklable ``t c z y x`` view of one level of a TIFF (``dask.array.from_array`` accepts it)."""
+
+    ndim = 5
+
+    def __init__(self, stored: _StoredLevels, level: int, shape, dtype):
+        self.stored = stored
+        self.level = int(level)
+        self.shape: Tuple[int, ...] = tuple(int(s) for s in shape)
+        self.dtype = np.dtype(dtype)
+
+    def __getitem__(self, key) -> np.ndarray:
+        """``key``: one integer or slice per axis, as dask asks for."""
+        array, axes = self.stored[self.level]
+        sizes = dict(zip(axes, array.shape))
+        if tuple(sizes.get(axis, 1) for axis in "tczyx") != self.shape:
+            raise ValueError(f"{self.stored.path}: level {self.level} is stored as {axes} {array.shape}, "
+                             f"its OME-XML says tczyx {self.shape}.")
+        # axes of size 1 are not stored: read the others, put all five in order, then index those of size 1
+        key = dict(zip("tczyx", key))
+        integers = [axis for axis, k in key.items() if isinstance(k, (int, np.integer))]
+        block = np.asarray(array[tuple(slice(key[a], key[a] + 1) if a in integers else key[a] for a in axes)])
+        kept = [axis for axis in "tczyx" if axis in axes]
+        block = block.transpose([axes.index(axis) for axis in kept])
+        block = block[tuple(slice(None) if axis in axes else None for axis in "tczyx")]
+        block = block[tuple(0 if axis in integers else slice(None) if axis in axes else k for axis, k in key.items())]
+        return block.astype(self.dtype, copy=False)
 
 
 class OperaManager(MicroscopeManager):
@@ -88,27 +193,15 @@ class OperaManager(MicroscopeManager):
         list of dask.array.Array
             List of Dask arrays, each corresponding to a pyramid level, normalized to TCZYX axes order.
         """
-        with require("tifffile").TiffFile(self.path) as tif:
-            zgroup = zarr.open(tif.aszarr(), mode="r")
-
-            if isinstance(zgroup, zarr.Array):
-                pyramid = [(da.from_zarr(zgroup), tif.series[0].axes.lower())]
-            else:
-                pyramid = [
-                    (da.from_zarr(zgroup[str(i)]), tif.series[0].levels[i].axes.lower())
-                    for i in range(len(zgroup))
-                ]
-
         base_scale = self.metadata["scales"][0]
         base_tc, base_zyx = self.metadata["size"][0][:2], self.metadata["size"][0][2:]
 
         data_levels, sizes, scales = [], [], []
-        for arr, axes in pyramid:
-            arr = to_tczyx(arr, axes)
+        for arr in tiff_levels(self.path, self.chunks):
             level_zyx = arr.shape[2:]
             scales.append(scale_for_level(base_scale, base_zyx, level_zyx))
             sizes.append(tuple(base_tc) + tuple(level_zyx))
-            data_levels.append(arr.rechunk(chunks=self.chunks, method="tasks"))
+            data_levels.append(arr)
 
         self.metadata["scales"] = scales
         self.metadata["size"] = sizes
