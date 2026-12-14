@@ -51,13 +51,14 @@ class OmePixels:
 
 def _ome_channel_color(raw: str | None, color_format: str) -> str | None:
     """Convert a ``<Channel Color=...>`` attribute according to ``color_format``."""
-    if color_format == "ome":
-        # Spec-compliant: signed 32-bit RGBA integer, -1 (opaque white) if absent.
-        try:
-            return ome_color_to_hex(raw if raw is not None else -1)
-        except ValueError:
-            return raw  # not an integer: a name or hex code
-    return raw  # "auto": resolved later by parse_channel_color
+    if raw is None:
+        if color_format == "auto":
+            return None  # the default palette, see parse_channel_color
+        raw = "-1"  # the default of the schema: opaque white
+    try:
+        return ome_color_to_hex(raw)
+    except ValueError:
+        return raw  # not an integer: a name or hex code
 
 
 def parse_ome_xml(xml: str | bytes | ET.Element, color_format: str = "ome") -> OmePixels:
@@ -72,10 +73,9 @@ def parse_ome_xml(xml: str | bytes | ET.Element, color_format: str = "ome") -> O
     xml : str, bytes or Element
         OME-XML document (or its root element).
     color_format : {"ome", "auto"}
-        ``"ome"`` (default) reads integer channel colors as signed 32-bit RGBA
-        as the OME schema prescribes. ``"auto"`` additionally accepts plain
-        24-bit RGB integers, which some writers (Opera) use, and leaves absent
-        colors to the default palette.
+        Integer channel colors are signed 32-bit RGBA, as the OME schema
+        prescribes. An absent color is white with ``"ome"`` (default), as in the
+        schema, and left to the default palette with ``"auto"``.
     """
     if color_format not in ("ome", "auto"):
         raise ValueError("color_format must be 'ome' or 'auto'.")

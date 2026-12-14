@@ -37,12 +37,14 @@ from zarrsmith.utils.units import normalize_unit, to_micrometers
         (None, 0, "FFFFFF"),
         ("", 1, "FF0000"),
         (None, 7, "FFFFFF"),  # palette cycles
-        (255, 0, "0000FF"),  # 24-bit RGB (Opera)
+        (255, 0, "0000FF"),  # 24-bit RGB
         ("16711680", 0, "FF0000"),
         (-1, 0, "FFFFFF"),  # signed RGBA
         (-16776961, 0, "FF0000"),
         ("#80FF0000", 0, "FF0000"),  # Zeiss #AARRGGBB
         ("#00ff00", 0, "00FF00"),
+        ("808080", 0, "808080"),  # hex, not the integer 808080
+        ("008080", 0, "008080"),
         ("magenta", 0, "FF00FF"),
     ],
 )
@@ -108,8 +110,8 @@ def test_parse_ome_xml_colors_and_defaults():
     assert px.scale_zyx == (2.0, 0.5, 0.5)
     assert px.channels[0].color == "00FF00"
     assert px.channels[1].name == "Channel 1" and px.channels[1].color == "FFFFFF"
-    # Opera-style 24-bit RGB: 0x00FF00FF is magenta
-    assert parse_channel_color(parse_ome_xml(OME, color_format="auto").channels[0].color) == "FF00FF"
+    # "auto" differs for an absent color only: left to the default palette
+    assert [ch.color for ch in parse_ome_xml(OME, color_format="auto").channels] == ["00FF00", None]
 
 
 def test_parse_ome_xml_errors_and_warnings():
@@ -288,6 +290,30 @@ def test_opera_manager(tmp_path):
     assert o.metadata["channel_names"] == ["a", "b", "c"]
     assert len(o.metadata["channel_colors"]) == 3
     assert o.metadata["units"] == ("micrometer",) * 3
+
+
+def test_opera_channel_colors(tmp_path):
+    """Harmony's stitched OME-XML loses the red of every color; the index.xml next to it has them."""
+    names = ["Alexa 568", "DAPI", "Brightfield", "Alexa 647"]
+    ome = ('<OME xmlns="http://www.openmicroscopy.org/Schemas/OME/2016-06"><Instrument ID="Instrument:0">'
+           '<Microscope Manufacturer="Revvity" Model="Phenix"/></Instrument><Image ID="Image:0"><Pixels ID="Pixels:0" '
+           'DimensionOrder="XYZCT" Type="uint16" SizeT="1" SizeC="4" SizeZ="1" SizeY="8" SizeX="8" PhysicalSizeX="1" '
+           'PhysicalSizeY="1" PhysicalSizeZ="1">'
+           + "".join(f'<Channel ID="Channel:0:{n}" Name="{name}" Color="{color}"/>'
+                     for n, (name, color) in enumerate(zip(names, (0x00C100FF, 0x0066FFFF, 0x008080FF, 0x000000FF))))
+           + '<TiffData IFD="0" PlaneCount="4"/></Pixels></Image></OME>')
+    path = tmp_path / "F5_F1.ome.tiff"
+    tifffile.imwrite(path, np.zeros((4, 8, 8), np.uint16), description=ome, metadata=None, photometric="minisblack")
+    assert mm.OperaManager(path).metadata["channel_colors"] == ["00C100", "0066FF", "008080", "FF0000"]
+
+    entries = "".join(f'<Entry ChannelID="{n}"><ChannelName>{name}</ChannelName><ChannelColor>{color}</ChannelColor></Entry>'
+                      for n, (name, color) in enumerate(zip(names, ("#FFC100", "#0066FF", "#808080", "none")), 1))
+    (tmp_path / "index.xml").write_text(
+        '<EvaluationInputData xmlns="http://www.perkinelmer.com/Operette/OperetteV6"><Maps><Map>'
+        f'{entries}</Map></Maps><Images><Image/></Images></EvaluationInputData>')
+    o = mm.OperaManager(path)
+    assert o.metadata["channel_names"] == names
+    assert o.metadata["channel_colors"] == ["FFC100", "0066FF", "808080", "FF0000"]
 
 
 def test_opera_pyramid_levels_are_placed_as_binned(tmp_path, monkeypatch):

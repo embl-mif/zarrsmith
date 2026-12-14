@@ -55,11 +55,12 @@ def parse_channel_color(raw: Any, index: int = 0) -> str:
     writer and the napari viewer. It accepts:
 
     * ``None`` / empty values -> the default palette color for ``index``;
-    * integers or integer strings: 24-bit RGB (``0 <= v <= 0xFFFFFF``, as written
-      by Opera) or signed 32-bit OME ``RGBA`` (see :func:`ome_color_to_hex`);
+    * integers or integer strings: 24-bit RGB (``0 <= v <= 0xFFFFFF``) or signed
+      32-bit OME ``RGBA`` (see :func:`ome_color_to_hex`);
     * ``0x``-prefixed hex strings;
     * ``#AARRGGBB`` / ``AARRGGBB`` (Zeiss) -> alpha dropped;
-    * 6-digit hex codes and matplotlib color names (see :func:`parse_color`).
+    * 6-digit hex codes, also all-digit ones (``"808080"`` is grey, not an integer),
+      and matplotlib color names (see :func:`parse_color`).
     """
     if raw is None or (isinstance(raw, str) and not raw.strip()):
         return default_channel_color(index)
@@ -68,6 +69,8 @@ def parse_channel_color(raw: Any, index: int = 0) -> str:
         value = int(raw)
     elif isinstance(raw, str):
         text = raw.strip()
+        if _HEX_COLOR_PATTERN.match(text):
+            return parse_color(text)
         try:
             value = int(text, 16) if text.lower().startswith("0x") else int(text)
         except ValueError:
