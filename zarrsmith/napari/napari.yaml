@@ -17,9 +17,9 @@ contributions:
     - id: zarrsmith.explorer
       python_name: zarrsmith.napari._explorer_widget:explorer_widget
       title: Objects Explorer
-    - id: zarrsmith.threshold
-      python_name: zarrsmith.napari._threshold_widget:threshold_widget
-      title: Threshold Preview
+    - id: zarrsmith.object_mask
+      python_name: zarrsmith.napari._object_mask_widget:object_mask_widget
+      title: Object Mask
     - id: zarrsmith.public_data
       python_name: zarrsmith.napari._public_data_widget:public_data_widget
       title: MIF Public Datasets
@@ -33,8 +33,8 @@ contributions:
       display_name: Plate View
     - command: zarrsmith.explorer
       display_name: Objects Explorer
-    - command: zarrsmith.threshold
-      display_name: Threshold Preview
+    - command: zarrsmith.object_mask
+      display_name: Object Mask
     - command: zarrsmith.export_widget
       display_name: Export Viewer
     - command: zarrsmith.public_data
@@ -47,6 +47,6 @@ contributions:
           - command: zarrsmith.mosaic
           - command: zarrsmith.plate
           - command: zarrsmith.explorer
-          - command: zarrsmith.threshold
+          - command: zarrsmith.object_mask
           - command: zarrsmith.export_widget
           - command: zarrsmith.public_data

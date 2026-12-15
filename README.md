@@ -33,7 +33,8 @@ The rendered documentation is at **[embl-mif.github.io/zarrsmith](https://embl-m
 - **Mosaics**: raw tiles shown at their stage position and fused into one OME-Zarr image (3D or projection, one timepoint or a timelapse). → [Mosaics](https://embl-mif.github.io/zarrsmith/mosaic.html)
 - **Chromatic shift correction**: the Z offset between channels measured on the sample itself, on the reference channel and timepoint you choose and applied to every timepoint, and a corrected copy with the same layout as the input. → [Chromatic shift correction](https://embl-mif.github.io/zarrsmith/chromatic-shift.html)
 - **Command line**: one-off and CSV-batch conversion, mosaic fusion, chromatic shift correction and pixel size changes. → [Command line](https://embl-mif.github.io/zarrsmith/cli.html)
-- **Napari widgets**: conversion with ROI selection, mosaic fusion, exploration of segmented objects (features plot linked with the viewer, measuring and filtering them), and a threshold preview. → [Napari plugin](https://embl-mif.github.io/zarrsmith/napari-plugin.html)
+- **Tiles only where the objects are**: `zarrsmith object-mask` finds the objects of an image in a moment (every channel scaled to its noise, added up, blurred and split by Otsu on a coarse level, per timepoint; an empty field gives none), and `zarrsmith plan-tiles --objects` then tiles only the box around them and leaves out the tiles without objects, so a segmentation on GPU tiles (e.g. Cellpose on a screen) skips the empty background. A mask of the objects made with another tool works too (a label OME-Zarr or a TIFF), and `--per_object` gives each object its own tile, sized to it. → [Tile only where the objects are](https://embl-mif.github.io/zarrsmith/cli.html#tile-only-where-the-objects-are)
+- **Napari widgets**: conversion with ROI selection, mosaic fusion, exploration of segmented objects (features plot linked with the viewer, measuring and filtering them), and an object mask (where the objects are, and the tiles a segmentation would run on). → [Napari plugin](https://embl-mif.github.io/zarrsmith/napari-plugin.html)
 - **Output tuning**: sharding, singleton axes, parallel writing, progress bars. → [Advanced writing options](https://embl-mif.github.io/zarrsmith/advanced.html)
 
 **Remote OME-Zarr:** inputs can be read at remote addresses (`https://…`, `s3://…`, `gs://…`): an image for every command that reads OME-Zarr, and a folder of tile stores for `fuse` and `fuse-labels`. Public S3 buckets are read anonymously when no AWS credentials are configured. Outputs are always local: write them locally, then copy them up. Raw microscope acquisitions are read from local or mounted folders only. `zarrsmith zip` packs an OME-Zarr into one zipped `.ozx` file (RFC-9) to share or upload.
@@ -130,8 +131,8 @@ zarrsmith resample -i INPUT_ZARR -z OUTPUT_ZARR -ps 1 0.5 0.5          # change 
 
 | Page | Contents |
 |---|---|
-| [Command line](https://embl-mif.github.io/zarrsmith/cli.html) | `zarrsmith convert`, `zarrsmith fuse`, `zarrsmith chromatic-shift`, `zarrsmith resample` (one dataset or a CSV batch) |
-| [Napari plugin](https://embl-mif.github.io/zarrsmith/napari-plugin.html) | converter, mosaic fusion, objects explorer and threshold preview widgets |
+| [Command line](https://embl-mif.github.io/zarrsmith/cli.html) | `zarrsmith convert`, `zarrsmith fuse`, `zarrsmith chromatic-shift`, `zarrsmith resample` (one dataset or a CSV batch), `zarrsmith plan-tiles` and `zarrsmith object-mask` (tiling only where the objects are) |
+| [Napari plugin](https://embl-mif.github.io/zarrsmith/napari-plugin.html) | converter, mosaic fusion, objects explorer and object mask widgets |
 
 **Reference**
 

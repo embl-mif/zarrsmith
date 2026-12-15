@@ -316,20 +316,28 @@ def threshold_labels(image, channel, *, level: int = 0, method: str = "otsu", fa
     The Otsu threshold is computed chunk by chunk over the whole level (or at ``otsu_level``, e.g. a coarser
     one for speed); ``threshold`` (one value or one per timepoint) replaces Otsu x ``factor``. Only the
     labelling needs ``level`` in memory: for a big image, use a coarser level or :func:`threshold_region`."""
-    from skimage.transform import resize
-
     if method != "otsu":
         raise ValueError(f"Only the otsu threshold is available, got {method!r}.")
     if levels not in ("all", "from_level"):
         raise ValueError(f"levels must be 'all' or 'from_level', got {levels!r}.")
     axes, c = _channel_axes(image, channel, level)
-    metadata = copy.deepcopy(image.metadata)
-    out_axes = axes.replace("c", "")
-
     cutoffs = threshold_cutoffs(image, c, level=level, factor=factor, otsu_level=otsu_level, threshold=threshold)
     channel_data = da.asarray(image.data[level])[tuple(c if ax == "c" else slice(None) for ax in axes)]
-    canonical = _label_above(channel_data, out_axes, cutoffs, dtype)
+    return label_pyramid(image, _label_above(channel_data, axes.replace("c", ""), cutoffs, dtype), level, levels)
 
+
+def label_pyramid(image, canonical: np.ndarray, level: int, levels: str = "all"):
+    """The label image (``ArrayManager``, no channel axis) of ``canonical``, labels made at pyramid ``level`` of
+    ``image``: the other levels are it resized with nearest neighbour to their exact shapes, so an object keeps
+    its id on every level. ``levels="all"`` keeps every level of the image, ``"from_level"`` ``level`` and the
+    coarser ones; the metadata (scales, translations) is the image's, without its channels."""
+    from skimage.transform import resize
+
+    if levels not in ("all", "from_level"):
+        raise ValueError(f"levels must be 'all' or 'from_level', got {levels!r}.")
+    axes = metadata_axes(image.metadata)
+    metadata = copy.deepcopy(image.metadata)
+    out_axes = axes.replace("c", "")
     c_index = axes.index("c") if "c" in axes else None
     keep = range(len(image.data)) if levels == "all" else range(level, len(image.data))
     out_levels = []

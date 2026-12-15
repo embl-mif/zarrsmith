@@ -922,6 +922,16 @@ PLAN_TILES_HELP = """\
     x_min ... z_max, resolution_level, tile_overlap_<ax>, tile_size_<ax> (the planned size; an axis
     left whole reports its ROI length and overlap 0) and the forward neighbours right_* (next along x),
     bottom_* (along y), behind_* (along z): their dataset_id and tile_index, blank at the end of an axis.
+
+    --objects auto (or a mask from `zarrsmith object-mask`) tiles only where the objects are: the
+    tiled region is cut down to the box around the objects of every timepoint, and the tiles whose
+    core holds no objects are left out (their neighbours' columns are blank; a fused output keeps 0
+    there). object_timepoints lists the timepoints with objects of each tile, so the timepoints of a
+    time-lapse without objects can be skipped too. An image without objects gives a CSV without rows.
+    A mask made with another tool works too (a label OME-Zarr covering the image, or a TIFF of it);
+    --per_object then tiles each object in its own box, and object_ids says which.
+      zarrsmith plan-tiles -i field.ome.zarr -oc tiles.csv -mtv 300000000 -ov 16 -ha 20 --objects auto
+      zarrsmith plan-tiles -i well.ome.zarr -oc tiles.csv -mtv 300000000 -ov 32 --objects objects.ome.zarr --per_object
 """
 
 
@@ -991,6 +1001,17 @@ def _add_plan_tiles_arguments(parser):
     _add(tiles, '-pu', '--physical', action='store_true',
          help='--tile_size, --overlap, --halo and --roi are in physical units (the NGFF translation is the centre '
               'of the first voxel). Default: voxels of --level.')
+    _add(tiles, '--objects',
+         help='Tile only where the objects are: "auto" finds them (as zarrsmith object-mask with its defaults), '
+              'or a mask: a label OME-Zarr (from zarrsmith object-mask, or any tool) or a '
+              'TIFF of the image, every non-zero voxel an object. Default: tile everything.')
+    _add(tiles, '--per_object', action='store_true',
+         help='With --objects: tile each object on its own, in the box around it (objects closer than the overlap '
+              'together), so the background between them is not tiled; object_ids names the objects of each tile.')
+    _add(tiles, '--object_margin', type=int,
+         help='With a --objects mask: voxels of the level it is read at by which it is widened, so the cells at '
+              'the edge of an object stay inside. Default: 1 (0 for a mask from zarrsmith object-mask, already '
+              'widened).')
     _run_section(parser, overwrite=False, dry_run_help='Print the plan (tile counts, sizes, largest read) and '
                                                        'write nothing.')
 
@@ -1352,6 +1373,26 @@ THRESHOLD_HELP = """\
       zarrsmith threshold -i image.ome.zarr -z x.ome.zarr -c DAPI -lv 1 -dr     (only print the threshold)
 """
 
+OBJECT_MASK_HELP = """\
+    Find where the objects of an OME-Zarr image are, on a coarse pyramid level, and write that
+    mask (1 for objects) as a label image with the image's pyramid from that level on: to look at
+    in napari, and for `zarrsmith plan-tiles --objects`, which then tiles only there (so Cellpose,
+    for example, does not run on the empty background).
+
+    Per timepoint: every channel (or --channels) is scaled to its background noise, the channels
+    are added up and blurred (--sigma voxels), and Otsu splits the sum. The split counts only when
+    the objects stand --min_contrast noise widths above the background; otherwise the objects are
+    the voxels --outlier_contrast noise widths above the median (a few small objects in a large
+    field), and pure noise gives no objects. The mask is then widened by --margin voxels. How each
+    timepoint was found, and how much of it the objects cover, is printed and recorded in the
+    output's provenance.
+
+    Examples:
+      zarrsmith object-mask -i field.ome.zarr -z field_objects.ome.zarr
+      zarrsmith object-mask -i field.ome.zarr -z objects.ome.zarr -ch DAPI GFP -lv 2
+      zarrsmith object-mask -i field.ome.zarr -z objects.ome.zarr -dr     (only print what it finds)
+"""
+
 MASK_HELP = """\
     Zero one channel of an OME-Zarr image outside the objects of a label image (e.g. from
     `zarrsmith threshold` or `filter-labels`), on every pyramid level, and add it to the image
@@ -1467,6 +1508,28 @@ def _add_threshold_arguments(parser):
               'with it; from_level: --level and the coarser levels only. With --roi: always from_level.')
     _derived_storage(parser)
     _run_section(parser, dry_run_help='Print the threshold (and the region) and stop, writing nothing.')
+
+
+def _add_object_mask_arguments(parser):
+    from zarrsmith.utils.masks import MARGIN, MIN_CONTRAST, MIN_MASK_SIZE, OUTLIER_CONTRAST, SIGMA
+
+    _derived_io(parser, input_help='OME-Zarr intensity image.', output_help='Path to the mask .ome.zarr.')
+    read = _section(parser, 'What to read')
+    _add(read, '-lv', '--level', type=int,
+         help=f'Pyramid level the mask is made at. Default: the coarsest with at least {MIN_MASK_SIZE} voxels '
+              'along y and x.')
+    _add(read, '-ch', '--channels', nargs='+',
+         help='Channels to add up, by index or name. Default: every channel.')
+    find = _section(parser, 'Finding the objects')
+    _add(find, '--sigma', type=float, default=SIGMA,
+         help='Gaussian blur of the sum, in voxels of the level along y and x (the same length along z).')
+    _add(find, '--min_contrast', type=float, default=MIN_CONTRAST,
+         help='Noise widths the objects must stand above the background for the Otsu split to count.')
+    _add(find, '--outlier_contrast', type=float, default=OUTLIER_CONTRAST,
+         help='Without a clear Otsu split: noise widths above the median that make a voxel an object.')
+    _add(find, '--margin', type=int, default=MARGIN, help='Voxels of the level the mask is widened by.')
+    _derived_storage(parser)
+    _run_section(parser, dry_run_help='Print what is found per timepoint and write nothing.')
 
 
 def _add_mask_arguments(parser):
@@ -1748,6 +1811,8 @@ STAGES = [
     ('Segment and measure', [
         ('project', 'project', 'max (or sum, mean) projection along an axis, on every level',
          PROJECT_HELP, _add_project_arguments),
+        ('object-mask', 'object_mask', 'where the objects are (all channels, coarse level): a mask to tile on',
+         OBJECT_MASK_HELP, _add_object_mask_arguments),
         ('threshold', 'threshold', 'label the objects of one channel (Otsu threshold, connected components)',
          THRESHOLD_HELP, _add_threshold_arguments),
         ('mask', 'mask', 'zero one channel outside the objects of a label image, as a new channel',

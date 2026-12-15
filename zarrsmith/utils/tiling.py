@@ -55,6 +55,13 @@ class TilePlan:
     halo: dict[str, int]
     tiles: list[Tile]
     counts: dict[str, int] = field(default_factory=dict)
+    #: With an object mask (``plan_tiles(objects=...)``): the timepoints with objects in the core of each
+    #: tile, by tile index; the tiles without any were left out of :attr:`tiles`.
+    object_timepoints: dict[int, list[int]] | None = None
+    #: Tiles of the grid left out because their core holds no objects.
+    empty_tiles: int = 0
+    #: With ``plan_tiles(per_object=True)``: the ids of the objects this plan (one of several) tiles.
+    object_ids: list[int] | None = None
 
     @property
     def axes(self) -> tuple[str, ...]:
@@ -185,7 +192,7 @@ class TilePlan:
     @property
     def max_load_voxels(self) -> int:
         """Largest number of voxels read for one tile (halo included), over every tiled axis."""
-        return max(_volume(self.load_bounds(t)) for t in self.tiles)
+        return max((_volume(self.load_bounds(t)) for t in self.tiles), default=0)
 
     def rows(self) -> list[dict[str, Any]]:
         """One dict per tile: ``tile_index``, ``tile_id``, ``level`` and, per tiled
@@ -379,7 +386,11 @@ def plan_tiles(
     level: int = 0,
     max_tile_voxels: int | None = None,
     resize: float = 1.0,
-) -> TilePlan:
+    objects=None,
+    per_object: bool = False,
+    first_index: int = 1,
+    pixel_roi: Mapping[str, tuple[int, int]] | None = None,
+) -> TilePlan | list[TilePlan]:
     """Cut the spatial axes of one level of an image into overlapping tiles.
 
     Parameters
@@ -425,6 +436,20 @@ def plan_tiles(
         overlaps (see :func:`zarrsmith.utils.region.physical_to_pixel_bounds`).
     level
         Pyramid level the pixels refer to (recorded in the plan).
+    objects
+        An :class:`zarrsmith.utils.masks.ObjectMask` of the image: the ROI is cut down to the box around its
+        objects (of every timepoint), and the tiles whose core holds none are left out (the output keeps 0
+        there). The plan records the timepoints with objects of each tile (:attr:`TilePlan.object_timepoints`).
+        With no objects at all, the plan has no tiles.
+    per_object
+        With ``objects``: tile each object on its own, in the box around it (objects whose boxes come closer
+        than the overlap are tiled together), so the background between objects is not tiled either.
+        Returns one plan per box (:attr:`TilePlan.object_ids` names its objects), numbered on from one
+        another (the tile numbers stay unique); an image without objects gives ``[]``.
+    first_index
+        Number of the first tile.
+    pixel_roi
+        The ROI in voxels of ``level``, whatever ``physical`` (used by ``per_object``).
     """
     shape = {str(k).lower(): int(v) for k, v in shape.items()}
     axes = tuple(ax for ax in TILED_AXES if ax in shape)
@@ -443,7 +468,9 @@ def plan_tiles(
         return {ax: int(v) for ax, v in values.items()}
 
     roi_in = _values_for_given_axes(roi, axes, "roi")
-    if physical:
+    if pixel_roi is not None:
+        bounds = {ax: (int(lo), int(hi)) for ax, (lo, hi) in pixel_roi.items()}
+    elif physical:
         bounds = physical_to_pixel_bounds(roi_in, scale, translation, shape)
     else:
         bounds = {}
@@ -454,6 +481,31 @@ def plan_tiles(
                 raise ValueError(f"roi along {ax!r} [{lo}, {hi}) is empty or outside the image (size {shape[ax]}).")
             bounds[ax] = (lo, hi)
     roi_px = {ax: bounds.get(ax, (0, shape[ax])) for ax in axes}
+    if per_object:
+        if objects is None:
+            raise ValueError("per_object needs objects (an object mask).")
+        gap = max([0, *to_pixels(overlap, "overlap").values()])
+        plans, index = [], int(first_index)
+        for ids, found in objects.object_boxes(shape, gap=gap):
+            cut = {ax: (max(lo, found[ax][0]), min(hi, found[ax][1])) for ax, (lo, hi) in roi_px.items()}
+            if any(lo >= hi for lo, hi in cut.values()):
+                continue  # outside the ROI
+            plan = plan_tiles(shape, tile_size=tile_size, overlap=overlap, halo=halo, scale=scale,
+                              translation=translation, physical=physical, level=level, max_tile_voxels=max_tile_voxels,
+                              resize=resize, objects=objects, first_index=index, pixel_roi=cut)
+            if plan.tiles:
+                plan.object_ids = list(ids)
+                plans.append(plan)
+                index = max(t.index for t in plan.tiles) + 1
+        return plans
+    box = objects.box(shape) if objects is not None else None
+    if objects is not None and box is not None:
+        cut = {ax: (max(lo, box[ax][0]), min(hi, box[ax][1])) if ax in box else (lo, hi)
+               for ax, (lo, hi) in roi_px.items()}
+        if all(lo < hi for lo, hi in cut.values()):
+            roi_px, box = cut, cut
+        else:
+            box = None  # the objects are all outside the ROI
 
     sizes = to_pixels(tile_size, "tile_size")
     overlaps = to_pixels(overlap, "overlap")
@@ -476,7 +528,8 @@ def plan_tiles(
             size_out[ax], overlap_out[ax] = sizes[ax], overlaps.get(ax, 0)
 
         tiles = []
-        for index, combo in enumerate(itertools.product(*(enumerate(per_axis_tiles[ax]) for ax in axes)), start=1):
+        combos = itertools.product(*(enumerate(per_axis_tiles[ax]) for ax in axes))
+        for index, combo in enumerate(combos, start=int(first_index)):
             tiles.append(Tile(
                 index=index,
                 grid={ax: i for ax, (i, _) in zip(axes, combo)},
@@ -488,14 +541,29 @@ def plan_tiles(
             counts={ax: len(per_axis_tiles[ax]) for ax in axes},
         )
 
+    if objects is not None and box is None:  # nothing to process
+        return TilePlan(level=level, shape=shape, roi=roi_px, tile_size={ax: 0 for ax in axes},
+                        overlap={ax: 0 for ax in axes}, halo={ax: halos.get(ax, 0) for ax in axes}, tiles=[],
+                        counts={ax: 0 for ax in axes}, object_timepoints={})
+
+    def keep_objects(plan: TilePlan) -> TilePlan:
+        if objects is None:
+            return plan
+        found = {tile.index: objects.timepoints_in(plan.core(tile), shape) for tile in plan.tiles}
+        kept = [tile for tile in plan.tiles if found[tile.index]]
+        plan.empty_tiles = len(plan.tiles) - len(kept)
+        plan.tiles = kept
+        plan.object_timepoints = {tile.index: found[tile.index] for tile in kept}
+        return plan
+
     if max_tile_voxels is None:
-        return build(sizes)
+        return keep_objects(build(sizes))
     if not float(resize) > 0:
         raise ValueError(f"resize must be > 0, got {resize!r}.")
     limit = float(max_tile_voxels) / float(resize) ** len(axes)  # in source voxels
     plan = build(sizes)
     if plan.max_load_voxels <= limit:
-        return plan  # fits as asked (one tile on every axis without a tile size)
+        return keep_objects(plan)  # fits as asked (one tile on every axis without a tile size)
     free = [ax for ax in axes if ax not in sizes]
     if not free:
         raise ValueError(
@@ -512,7 +580,7 @@ def plan_tiles(
     plan = build({**sizes, **{ax: s + ov[ax] for ax, s in strides.items()}})
     if plan.max_load_voxels > limit:  # the search computes the loads exactly: should not happen
         raise RuntimeError(f"Tiles read {plan.max_load_voxels} voxels, more than the limit {limit:.0f}.")
-    return plan
+    return keep_objects(plan)
 
 
 #: Columns of :func:`write_tiles_csv` (and ``zarrsmith plan-tiles``).
@@ -524,13 +592,14 @@ TILES_CSV_COLUMNS = [
     "right_dataset_id", "right_tile_index",
     "bottom_dataset_id", "bottom_tile_index",
     "behind_dataset_id", "behind_tile_index",
+    "object_timepoints", "object_ids",
 ]
 
 #: Forward neighbour of a tile along each axis, as the tile CSV names it.
 NEIGHBOR_DIRECTIONS = {"x": "right", "y": "bottom", "z": "behind"}
 
 
-def tiles_table(plan: TilePlan, source_id: str, input_uri: str = "") -> list[dict[str, Any]]:
+def tiles_table(plan: TilePlan | list[TilePlan], source_id: str, input_uri: str = "") -> list[dict[str, Any]]:
     """One row per tile of ``plan`` (the columns of :data:`TILES_CSV_COLUMNS`).
 
     ``dataset_id`` is ``<source_id>__<tile_id>``. Bounds are pixels of the plan's level,
@@ -538,8 +607,15 @@ def tiles_table(plan: TilePlan, source_id: str, input_uri: str = "") -> list[dic
     whole reports its ROI length and overlap 0). Each row also names its forward neighbours:
     ``right_*`` (next tile along x), ``bottom_*`` (along y), ``behind_*`` (along z), blank at
     the end of an axis, so every pair of touching tiles is listed once, from the lower tile.
-    Columns of an axis the image does not have are blank.
+    Columns of an axis the image does not have are blank. A plan made with an object mask leaves out the
+    tiles without objects (a neighbour left out is blank) and lists, in ``object_timepoints``, the
+    timepoints with objects of each tile (space separated; blank without a mask or a t axis). Several plans
+    (``plan_tiles(per_object=True)``) give their rows one after another, ``object_ids`` naming the objects of
+    each tile's plan (space separated).
     """
+    if isinstance(plan, list):
+        return [row for one in plan for row in tiles_table(one, source_id, input_uri)]
+
     def dataset_id(tile: Tile) -> str:
         return f"{source_id}__{tile.tile_id}"
 
@@ -556,11 +632,15 @@ def tiles_table(plan: TilePlan, source_id: str, input_uri: str = "") -> list[dic
             if neighbor is not None:
                 row[f"{NEIGHBOR_DIRECTIONS[ax]}_dataset_id"] = dataset_id(neighbor)
                 row[f"{NEIGHBOR_DIRECTIONS[ax]}_tile_index"] = neighbor.index
+        if plan.object_timepoints is not None and "t" in plan.shape:
+            row["object_timepoints"] = " ".join(str(t) for t in plan.object_timepoints[tile.index])
+        if plan.object_ids is not None:
+            row["object_ids"] = " ".join(str(i) for i in plan.object_ids)
         rows.append(row)
     return rows
 
 
-def write_tiles_csv(plan: TilePlan, path, source_id: str, input_uri: str = "") -> int:
+def write_tiles_csv(plan: TilePlan | list[TilePlan], path, source_id: str, input_uri: str = "") -> int:
     """Write :func:`tiles_table` to the CSV ``path``; returns the number of tiles."""
     import csv
 

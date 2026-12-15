@@ -782,6 +782,8 @@ class ZarrManager(MicroscopeManager):
         physical: bool = False,
         max_tile_voxels: Optional[int] = None,
         resize: float = 1.0,
+        objects=None,
+        per_object: bool = False,
     ):
         """Cut one level of an image into overlapping tiles for parallel processing.
 
@@ -792,17 +794,29 @@ class ZarrManager(MicroscopeManager):
         converted with the level's scale and translation. Returns a
         :class:`zarrsmith.utils.tiling.TilePlan`: its ``tiles``, each tile's
         ``core`` and ``write_region`` in the output, and ``allocate_kwargs`` for
-        an output whose write blocks match the tiles. See
+        an output whose write blocks match the tiles. With ``objects`` (an
+        :class:`zarrsmith.utils.masks.ObjectMask`; ``"auto"`` to make it; or the path of a mask
+        made by any tool, read with :func:`zarrsmith.utils.masks.read_object_mask`), only the box
+        around the objects is tiled and the tiles without objects are left out; with
+        ``per_object``, each object is tiled on its own (a list of plans). See
         :func:`zarrsmith.utils.tiling.plan_tiles`.
         """
         from ..utils.tiling import plan_tiles as _plan_tiles
 
         dataset, axes, scale, translation = self._level_geometry(group, level)
         shape = dict(zip(axes, (int(n) for n in dataset.data[level].shape)))
+        if isinstance(objects, str) and objects == "auto":
+            from ..utils.masks import object_mask
+
+            objects = object_mask(dataset)
+        elif isinstance(objects, (str, os.PathLike)):
+            from ..utils.masks import read_object_mask
+
+            objects = read_object_mask(objects, image=dataset)
         return _plan_tiles(
             shape, tile_size=tile_size, overlap=overlap, halo=halo, roi=roi,
             scale=scale, translation=translation, physical=physical, level=level,
-            max_tile_voxels=max_tile_voxels, resize=resize,
+            max_tile_voxels=max_tile_voxels, resize=resize, objects=objects, per_object=per_object,
         )
 
     def write_image_region(

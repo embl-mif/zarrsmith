@@ -9,11 +9,12 @@ The `zarrsmith` commands, grouped by the stage of a pipeline they belong to (`za
 | | `zarrsmith fuse` | fuse the raw tiles of a microscope mosaic into one OME-Zarr image, or every mosaic listed in a CSV file with `--batch` |
 | Correct an OME-Zarr | `zarrsmith resample` | change the pixel size of an OME-Zarr image, or of every image listed in a CSV file with `--batch` |
 | | `zarrsmith chromatic-shift` | measure and correct the Z chromatic shift between the channels of an OME-Zarr image, or of every image listed in a CSV file with `--batch` |
-| Process an OME-Zarr in tiles | `zarrsmith plan-tiles` | cut one level of an image into overlapping tiles: a CSV of tile bounds and neighbours, for parallel jobs |
+| Process an OME-Zarr in tiles | `zarrsmith plan-tiles` | cut one level of an image into overlapping tiles: a CSV of tile bounds and neighbours, for parallel jobs (with `--objects`, only where the objects are) |
 | | `zarrsmith allocate` | create an empty OME-Zarr image from a template image, or from an explicit size, to fill tile by tile |
 | | `zarrsmith fuse-labels` | stitch the label stores of a segmentation run tile by tile into one label image |
 | | `zarrsmith pyramid` | build or rebuild the pyramid levels of an OME-Zarr image in place, from level 0 |
 | Segment and measure | `zarrsmith project` | max (or sum, mean) projection along a spatial axis, on every pyramid level |
+| | `zarrsmith object-mask` | where the objects are (all channels, a coarse level, per timepoint): a mask to tile a segmentation on |
 | | `zarrsmith threshold` | label the objects of one channel: Otsu threshold and connected components |
 | | `zarrsmith mask` | zero one channel outside the objects of a label image, and add it as a new channel |
 | | `zarrsmith measure` | regionprops of every label against the channels of an image, to a CSV |
@@ -290,9 +291,48 @@ zarrsmith plan-tiles -i image.ome.zarr -oc tiles.csv -mtv 300000000 -ov 16 -ha 2
 | `-rs`, `--resize` | linear factor by which the job enlarges each tile (e.g. `30 / diameter` for Cellpose): the budget is checked on `voxels * resize ** ndim` | 1 |
 | `-roi`, `--roi` | part of the level to tile, e.g. `"z=0:40;y=100:900"` | the whole level |
 | `-pu`, `--physical` | sizes, overlap, halo and ROI in physical units (the NGFF translation is the centre of the first voxel) | voxels of `--level` |
+| `--objects` | tile only where the objects are: `auto` finds them (as [`object-mask`](#find-the-objects) with its defaults), or give a mask: one written by `object-mask`, or [made with another tool](#a-mask-made-with-another-tool) | everything is tiled |
+| `--per_object` | with `--objects`: tile each object in its own box | one box around all objects |
+| `--object_margin` | with a `--objects` mask: voxels of the level it is read at by which it is widened | 1 (0 for a mask from `object-mask`, already widened) |
 | `-dr`, `--dry_run` | print the plan, write nothing | off |
 
 A last tile smaller than the halo (at least 2 voxels) is merged into the one before it. Tiles are numbered from 1, `x` fastest, then `y`, then `z`. The CSV has the columns `dataset_id`, `source_dataset_id`, `tile_id`, `tile_index`, `input_uri`, `x_min` ... `z_max` (half-open), `resolution_level`, `tile_overlap_<ax>` and `tile_size_<ax>` (the planned values: an axis left whole reports its ROI length and overlap 0), and the forward neighbours of each tile, `right_*` (next along `x`), `bottom_*` (along `y`) and `behind_*` (along `z`), as `dataset_id` and `tile_index`, blank at the end of an axis, so each pair of touching tiles is listed once.
+
+### Tile only where the objects are
+
+In a screen most of a field is often empty background, and a segmentation run on every tile spends most of its GPU time there. With `--objects`, the tiled region is cut down to the box around the objects (of every timepoint), and the tiles whose core holds no objects are left out:
+
+```console
+zarrsmith object-mask -i field.ome.zarr -z field_objects.ome.zarr      # look at it in napari, then
+zarrsmith plan-tiles -i field.ome.zarr -oc tiles.csv -ts 1024 -ov 32 --objects field_objects.ome.zarr
+zarrsmith plan-tiles -i field.ome.zarr -oc tiles.csv -ts 1024 -ov 32 --objects auto   # in one step
+```
+
+The tiles keep their number in the grid (`tile_index`), so the label offsets of `fuse-labels` stay apart; a neighbour left out is blank in `right_*`, `bottom_*` and `behind_*`, and the fused labels are 0 where no tile ran. The column `object_timepoints` lists the timepoints with objects of each tile (space separated; blank without `--objects` or a `t` axis), so the timepoints of a time-lapse without objects can be skipped too. An image without any objects gives a CSV without rows. The mask is made on a coarse level and widened by a voxel of it, so an object finer than that level may be missed: check the mask in napari (`Plugins > ZarrSmith > Object Mask`) on a few images first.
+
+#### A mask made with another tool
+
+A mask of the objects detected with any tool works as `--objects`, e.g. large objects found first, whose cells are segmented next; every non-zero voxel is an object. It may be:
+
+- **a label OME-Zarr** (local or remote), read at its coarsest level with at least 128 voxels along y and x. It must cover the image: the physical extent of its level 0 (from the NGFF scales and translations) must match the image's within a voxel, otherwise it is refused (a mask of another image, or of a crop of it, would put the tiles in the wrong place). Convert a mask from another format with `zarrsmith convert`, giving it the image's voxel size;
+- **a TIFF** (`.tif`, `.tiff`) of the whole image, with its spatial axes (and its `t` axis first, when it has one), at any size: read whole, so keep it small.
+
+It is widened by `--object_margin` voxels of the level read (default 1), so what lies at the edge of an object stays inside the tiles. Its label ids are kept:
+
+```console
+# each object in its own box: the background between objects is not tiled either
+zarrsmith plan-tiles -i well.ome.zarr -oc tiles.csv -ts 1024 -ov 32 --objects objects.ome.zarr --per_object
+```
+
+For one tile per object (e.g. many objects spread over a well), give the GPU budget instead of a tile size: each box stays one tile, the size of the object, and only an object too large for the budget is cut:
+
+```console
+zarrsmith plan-tiles -i well.ome.zarr -oc tiles.csv -mtv 300000000 -ov 32 --objects objects.ome.zarr --per_object
+```
+
+With `--per_object`, each object is tiled on its own in the box around it, and objects whose boxes come closer than the overlap are tiled together (so no two boxes overlap, and the cells between them are not cut). The tiles are numbered on from one box to the next (`tile_index` stays unique); neighbours are listed within a box only, and `object_ids` names the objects (the label ids of the mask, or the connected components of a mask found with `auto`) of each tile, to link what is segmented there back to the object it lies in.
+
+From Python, `ObjectMask.region(bounds, shape)` gives the mask of a tile at the voxels of its level, e.g. to set a tile to 0 outside the objects before segmenting it, or to drop the labels found outside them.
 
 ## Create an empty image and build its pyramid
 
@@ -415,6 +455,36 @@ zarrsmith pyramid -z merged.ome.zarr
 Every job reads the metadata of every store, so all of them compute the same grid; each reads the pixels of its own timepoints only.
 
 The storage, performance and run options of `fuse` apply too (`--help-all`). Labels are never blended: every voxel is copied from one tile, overlaps are cut in their middle, and the pyramid levels sample voxels instead of averaging them. Each tile is given only the mapping entries between its offset and the next larger one, so the ids of a tile must stay below the next tile's offset (see [Renumbering label tiles](mosaic.md#renumbering-label-tiles)). Without `--label_offsets` and `--label_mapping` the ids must already agree across tiles, and only stores marked as labels are read.
+
+## Find the objects
+
+`object-mask` finds where the objects of an image are, on a coarse pyramid level, so fast on an image of any size, and writes that mask (1 for objects) as a label image with the image's pyramid from that level on: to look at in napari, and for [`plan-tiles --objects`](#tile-only-where-the-objects-are).
+
+```console
+zarrsmith object-mask -i field.ome.zarr -z field_objects.ome.zarr
+zarrsmith object-mask -i field.ome.zarr -z objects.ome.zarr -ch DAPI GFP -lv 2
+zarrsmith object-mask -i field.ome.zarr -z objects.ome.zarr -dr      # only print what it finds
+```
+
+Per timepoint:
+
+1. every channel is scaled to its background noise (`(x - median) / (1.4826 MAD)`), so a bright channel does not outweigh a dim one, and a channel without objects adds only noise;
+2. the channels are added up and blurred (Gaussian, `--sigma` voxels of the level along y and x, the same physical length along z);
+3. Otsu splits the sum into objects and background. Otsu always splits, even pure noise, so the split counts only when the objects stand `--min_contrast` noise widths above the background (the *contrast* printed). Otherwise the objects are the voxels `--outlier_contrast` noise widths above the median, which finds a few small objects in a large empty field and nothing in noise alone (the timepoint is then `empty`);
+4. the mask is widened by `--margin` voxels of the level.
+
+| Option | Does | Default |
+|---|---|---|
+| `-i`, `--input_path` / `-z`, `--zarr_path` | the intensity image, and the mask | required |
+| `-lv`, `--level` | pyramid level the mask is made at (read in memory, at most 100 M voxels per timepoint) | the coarsest with at least 128 voxels along y and x |
+| `-ch`, `--channels` | channels to add up, by index or name | every channel |
+| `--sigma` | blur, in voxels of the level | 1 |
+| `--min_contrast` | noise widths the objects must stand above the background for the Otsu split to count; lower it for dim objects | 4 |
+| `--outlier_contrast` | without a clear split, noise widths above the median that make a voxel an object | 6 |
+| `--margin` | voxels of the level the mask is widened by | 1 |
+| `-zf`, `--zarr_format` / `-ow`, `--overwrite` / `-dr`, `--dry_run` | as for the other commands | as the input / off / off |
+
+How each timepoint was found (`otsu`, `outliers` or `empty`), its contrast, threshold and the part of it the objects cover are printed and recorded in the output's provenance.
 
 ## Segment and measure
 
@@ -597,7 +667,7 @@ One step per command:
 
 - **When:** `ended` is the date and time the step was done.
 - **What ran:** `software.entry_point` is the command (`zarrsmith fuse-labels`), the napari widget
-  (`napari: Mosaic Fusion`, `napari: Converter Plugin`, `napari: Threshold Preview`, `napari: Objects
+  (`napari: Mosaic Fusion`, `napari: Converter Plugin`, `napari: Object Mask`, `napari: Objects
   Explorer`) or, from Python, the function (`zarrsmith.mosaic_manager.fuse_tiles`).
 - **Parameters** are those the command ran with, defaults included. Other files a command writes (e.g.
   the kept rows of `filter-labels`) are listed as `outputs`; what a command found (e.g. the threshold of

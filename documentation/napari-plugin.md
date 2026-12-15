@@ -127,18 +127,17 @@ It runs in the background; the panel then says how many objects were embedded, w
 
 The same widget opens from a script, with the files given on the command line: `python examples/label_features_explorer.py image.ome.zarr labels.ome.zarr features.csv`.
 
-## Threshold Preview
+## Object Mask
 
-`Plugins > ZarrSmith > Threshold Preview` chooses the settings of `zarrsmith threshold` (Otsu threshold x a factor, then connected components) while seeing them, on images of any size. Otsu thresholding has a global step and a local one, and the widget keeps them apart:
+`Plugins > ZarrSmith > Object Mask` shows where the objects of an image are, found automatically as [`zarrsmith object-mask`](cli.md#find-the-objects) does, and the tiles a tiled segmentation would then run on ([`plan-tiles --objects`](cli.md#tile-only-where-the-objects-are)), so it can be checked before a run on a screen.
 
-- **The threshold** is the Otsu value of the whole channel at the **Otsu level**, computed in the background chunk by chunk (once per channel and level; it starts at the finest level of at most 20 million voxels per channel and timepoint, a coarser one being faster and nearly the same), times the **Factor**. The panel shows both.
-- **The mask** of the whole image, on every pyramid level, is computed by napari for the tiles in view only: it follows a change of the factor at once, at any zoom, whatever the size of the image. Untick *Show the mask* to hide it.
-- **The objects of the view** are the connected components of the visible region at the **Labelling level**, with the threshold of the whole image, so as the whole image would be segmented (objects are cut at the border of the view). With *Label the view as it moves* they follow every pan, zoom and setting while the view holds at most 30 million voxels; otherwise press **Label the view**. The panel gives their number.
+- **The objects** are found from every ticked **Channel** (all by default) on a coarse **Level** (by default the coarsest with at least 128 voxels along y and x), in a moment on an image of any size, and again after every change. The *object mask* layer shows them over the image, and the panel says per timepoint how they were found (`otsu`, `outliers` or `empty`), their contrast and how much of the image they cover. *Finding the objects* holds the blur, the contrast the objects need (lower it for dim objects) and the margin.
+- **Or a mask** of the objects made with another tool (a label OME-Zarr covering the image) is used instead of finding them; *Margin* widens it.
+- **The tiles** are those of the **Tiling level** (the level the segmentation runs at), of **Tile size** along y and x and **Overlap**, that hold objects, shown as yellow rectangles: the panel gives how many of the tiles of the whole image would run, and the box they are in. *Tile each object on its own* puts each object (or group of close objects) in its own box, as `plan-tiles --per_object`.
 
-Then:
+Then **Write mask** writes the mask to **Output** (to give `plan-tiles --objects`), and **Mask** and **Tiles** are the `zarrsmith object-mask` and `zarrsmith plan-tiles --objects` commands with these settings; **Copy** puts one on the clipboard.
 
-- **Write whole image** writes the labels of every level of the image, and **Write the view** those of the visible region, placed at its position, to **Output**, exactly as `zarrsmith threshold` (and `-roi`) does; the threshold used is recorded in the output.
-- **Command** is the `zarrsmith threshold` command with these settings (with *Command for the view*, its `-roi`); **Copy** puts it on the clipboard. In a pipeline the same settings are `otsu_channel`, `otsu_resolution_level` and `otsu_multiplier`.
+`zarrsmith threshold` (Otsu of one channel, then connected components) is still a command; it no longer has a widget.
 
 ## MIF Public Datasets
 

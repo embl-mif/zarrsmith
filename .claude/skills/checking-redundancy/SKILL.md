@@ -36,6 +36,9 @@ them instead of writing new ones:
 | Open a Zarr group, local or remote (read only) | `open_group` | `utils/remote.py` |
 | Is an OME-Zarr image usable as it is; its layout from the metadata | `check_image` | `utils/check.py` |
 | A channel by index or name, as an index | `resolve_channel` | `utils/labels.py` |
+| Label pyramid from labels made at one level | `label_pyramid` | `utils/labels.py` |
+| Where the objects are (coarse level, all channels); its box, the boxes of each object, the timepoints in a region, the mask of a tile | `object_mask`, `ObjectMask.box`, `ObjectMask.object_boxes`, `ObjectMask.timepoints_in`, `ObjectMask.region` | `utils/masks.py` |
+| A mask made with any tool (label OME-Zarr or TIFF); does it cover the image; widen a mask per timepoint | `read_object_mask`, `check_alignment`, `widen` | `utils/masks.py` |
 | Wells: names, parsing | `well_name`, `parse_well`, `row_name`, `column_name` | `utils/hcs.py` |
 | Labels inside an image; label stores | `nested_label_names`, `is_label_store`, `collect_stores` | `utils/hcs.py` |
 | First image of a plate or well | `first_image` | `utils/hcs.py` |

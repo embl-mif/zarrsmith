@@ -1215,6 +1215,25 @@ def threshold_single(args):
     print(f"Wrote {args.zarr_path}: {record['objects']} object(s) at {where}")
 
 
+def object_mask_single(args):
+    """``zarrsmith object-mask``: where the objects are, written as a label image (or only printed)."""
+    from zarrsmith.utils.masks import describe, object_mask, object_mask_to_zarr
+
+    if not args.dry_run:
+        _refuse_output(args.zarr_path, overwrite=args.overwrite, input_path=args.input_path)
+    image = mm.ZarrManager(str(args.input_path), mode="r")
+    options = dict(level=args.level, channels=args.channels, sigma=args.sigma, min_contrast=args.min_contrast,
+                   outlier_contrast=args.outlier_contrast, margin=args.margin)
+    if args.dry_run:
+        mask = object_mask(image, **options)
+        print(f"Level {mask.level}:\n{describe(mask.record())}\nDry run: nothing written.")
+        return
+    record = object_mask_to_zarr(image, args.zarr_path, zarr_format=args.zarr_format,
+                                 overwrite=bool(args.overwrite), **options)
+    print(describe(record))
+    print(f"Wrote {args.zarr_path}: the mask of level {record['level']} (and the coarser levels)")
+
+
 def _channel_or_exit(command: str, spec, image) -> int:
     """The channel index of ``spec`` (an index, a name, or ``None`` for a one-channel image or one without a
     channel axis), or exit with a one-line error instead of a traceback."""
@@ -1439,12 +1458,39 @@ def plan_tiles_single(args):
         halo = _whole_voxels(halo, "--halo")
         if roi:
             roi = {ax: widen_to_voxels(bounds) for ax, bounds in roi.items()}
-    plan = image.plan_tiles(level, tile_size=tile_size, overlap=overlap, halo=halo, roi=roi,
-                            physical=bool(args.physical), max_tile_voxels=args.max_tile_voxels, resize=args.resize)
+    objects = args.objects
+    if args.per_object and not objects:
+        sys.exit("zarrsmith plan-tiles: --per_object needs --objects.")
+    if args.object_margin is not None and objects in (None, "auto"):
+        sys.exit("zarrsmith plan-tiles: --object_margin applies to a --objects mask (auto: zarrsmith object-mask "
+                 "--margin).")
+    if objects and objects != "auto":
+        from zarrsmith.utils.masks import read_object_mask
 
-    counts = " x ".join(f"{plan.counts[ax]} ({ax})" for ax in plan.axes)
-    print(f"{len(plan.tiles)} tile(s): {counts}; tile size {plan.tile_size}, overlap {plan.overlap}, "
-          f"halo {plan.halo}; largest read {plan.max_load_voxels} voxels (halo included)")
+        objects = read_object_mask(objects, image=image, margin=args.object_margin)
+    plan = image.plan_tiles(level, tile_size=tile_size, overlap=overlap, halo=halo, roi=roi,
+                            physical=bool(args.physical), max_tile_voxels=args.max_tile_voxels, resize=args.resize,
+                            objects=objects, per_object=args.per_object)
+
+    plans = plan if isinstance(plan, list) else [plan]
+    n_tiles = sum(len(p.tiles) for p in plans)
+    if objects and not n_tiles:
+        print("No objects found: no tiles.")
+    for k, one in enumerate(plans):
+        if not one.tiles and objects:
+            continue
+        if k == 20:
+            print(f"... and {len(plans) - 20} more box(es)")
+            break
+        counts = " x ".join(f"{one.counts[ax]} ({ax})" for ax in one.axes)
+        name = f"objects {' '.join(map(str, one.object_ids))}: " if one.object_ids is not None else ""
+        print(f"{name}{len(one.tiles)} tile(s): {counts}; tile size {one.tile_size}, overlap {one.overlap}, "
+              f"halo {one.halo}; largest read {one.max_load_voxels} voxels (halo included)")
+        if objects:
+            region = ", ".join(f"{ax} {lo}:{hi}" for ax, (lo, hi) in one.roi.items())
+            print(f"  in {region}; {one.empty_tiles} tile(s) without objects left out")
+    if len(plans) > 1:
+        print(f"{n_tiles} tile(s) in {len(plans)} box(es)")
     if args.dry_run:
         print("Dry run: nothing written.")
         return
@@ -1900,6 +1946,7 @@ def main(argv=None):
         "pyramid": pyramid_single,
         "check": check_single,
         "plan_tiles": plan_tiles_single,
+        "object_mask": object_mask_single,
         "fuse_labels": fuse_labels_single,
         "project": project_single,
         "threshold": threshold_single,
