@@ -227,7 +227,8 @@ def principal_components(array, settings):
     else:
         n = settings.pca_variance if settings.pca_variance < 1 else None
     pca = PCA(n_components=n, svd_solver="full").fit(array)
-    return pca.transform(array), float(pca.explained_variance_ratio_.sum())
+    # a share of the variance: at most 1, which the sum of the ratios can exceed by a rounding error
+    return pca.transform(array), min(1.0, float(pca.explained_variance_ratio_.sum()))
 
 
 def umap_coordinates(array, settings):
