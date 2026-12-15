@@ -32,7 +32,7 @@ from .hcs import (HCS_KEY, collect_stores, is_label_store, match_label_stores, n
                   read_field_store, refuse_duplicate_fields, well_name)
 from .ngff import _get_group_ome_attrs as _ome
 from .output_path import store_stem
-from .remote import (is_remote, is_remote_store, remote_join, remote_name, remote_parent, remote_store,
+from .remote import (is_remote, is_remote_store, open_group, remote_join, remote_name, remote_parent,
                      remote_stores)
 
 logger = logging.getLogger(__name__)
@@ -100,7 +100,7 @@ class ScreenField:
         return y, x, y + h, x + w
 
     def array(self, level: int):
-        group = self._group if self._group is not None else _open_group(self.path)
+        group = self._group if self._group is not None else open_group(self.path)
         return group[self.levels[level]]
 
 
@@ -144,10 +144,6 @@ class Screen:
 # reading
 # ---------------------------------------------------------------------------
 
-def _open_group(path: str) -> zarr.Group:
-    return zarr.open_group(remote_store(path) if is_remote(path) else str(path), mode="r")
-
-
 def _join(path: str, *names: str) -> str:
     return remote_join(path, *names) if is_remote(path) else str(Path(path, *names))
 
@@ -155,7 +151,7 @@ def _join(path: str, *names: str) -> str:
 def read_field(path: str, row: int, column: int, index: int, group: Optional[zarr.Group] = None) -> ScreenField:
     """The geometry and channels of the field image at ``path`` (the ``row``, ``column`` and ``index``
     of the field in its well), from its metadata."""
-    group = group if group is not None else _open_group(path)
+    group = group if group is not None else open_group(path)
     ome = _ome(group)
     multiscales = ome.get("multiscales")
     if not multiscales:
@@ -233,7 +229,7 @@ def _well_of_store(path: str, group: zarr.Group) -> Tuple[int, int]:
 def _entry_fields(path: str, label_stores: Optional[Dict[str, str]] = None) -> List[ScreenField]:
     """The fields of one store (a plate, a well, or a field image), with their labels: those inside each
     field, and those of the ``label_stores`` of the same layout (``{suffix: store}``), at the same place."""
-    group = _open_group(path)
+    group = open_group(path)
     ome = _ome(group)
     if "plate" in ome:
         fields = _plate_fields(path, group)

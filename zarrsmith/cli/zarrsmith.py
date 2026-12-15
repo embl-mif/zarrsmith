@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import os
 import shlex
 import sys
@@ -1395,6 +1396,35 @@ def _whole_voxels(value, name: str):
     return int(value)
 
 
+def check_single(args):
+    """``zarrsmith check``: can an OME-Zarr image be read as it is? Exits with the verdict's status."""
+    from zarrsmith.cli.__arguments import CHECK_EXIT
+    from zarrsmith.utils.check import check_image
+
+    check = check_image(args.input_path, levels=args.level, channels=args.channels, tile_size=args.tile_size)
+    layout = check.layout
+    if layout:
+        shape = " x ".join(f"{n} ({ax})" for ax, n in zip(layout["axes"], layout["shapes"][0]))
+        print(f"{check.path}: OME-Zarr {layout['ngff_version']}, {layout['data_type']}, {shape}, {layout['dtype']}, "
+              f"{layout['levels']} level(s), chunks {tuple(layout['chunks'][0])}"
+              + (f", shards {tuple(layout['shards'][0])}" if layout.get("shards") else "")
+              + (f"; channels {', '.join(layout['channel_names'])}" if layout["channel_names"] else ""))
+    for warning in check.warnings:
+        print(f"Warning: {warning}.", file=sys.stderr)
+    if check.verdict == "use":
+        print("use: ZarrSmith reads it as it is.")
+    elif check.verdict == "convert":
+        print(f"convert: {'; '.join(check.reasons)}. zarrsmith convert writes a copy ZarrSmith reads.")
+    else:
+        print(f"refuse: {check.path} cannot be used: {'; '.join(check.reasons)}.", file=sys.stderr)
+    if args.report:
+        Path(args.report).parent.mkdir(parents=True, exist_ok=True)
+        Path(args.report).write_text(json.dumps(check.to_dict(), indent=2) + "\n")
+        print(f"Wrote {args.report}")
+    if check.verdict != "use":
+        raise SystemExit(CHECK_EXIT[check.verdict])
+
+
 def plan_tiles_single(args):
     """``zarrsmith plan-tiles``: plan the tiles of one level of an OME-Zarr image, write the tiles CSV."""
     from zarrsmith.utils.region import widen_to_voxels
@@ -1868,6 +1898,7 @@ def main(argv=None):
         "resample_batch": resample_batch,
         "allocate": allocate_single,
         "pyramid": pyramid_single,
+        "check": check_single,
         "plan_tiles": plan_tiles_single,
         "fuse_labels": fuse_labels_single,
         "project": project_single,

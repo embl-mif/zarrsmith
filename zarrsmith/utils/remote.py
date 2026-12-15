@@ -98,6 +98,14 @@ def remote_store(url: str, *, storage_options: Optional[Dict[str, Any]] = None):
         raise ImportError(f"Reading {scheme}:// stores needs an fsspec backend for {scheme}{hint}: {e}") from e
 
 
+def open_group(path: Any, *, storage_options: Optional[Dict[str, Any]] = None):
+    """The Zarr group at a local path or a remote address, read only."""
+    import zarr
+
+    return zarr.open_group(remote_store(str(path), storage_options=storage_options) if is_remote(path) else str(path),
+                           mode="r")
+
+
 def remote_output_refusal(path: Any) -> Optional[str]:
     """Why ``path`` cannot be written to when it is a remote address, else ``None``: ZarrSmith writes
     only to local paths."""

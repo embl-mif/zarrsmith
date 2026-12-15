@@ -33,6 +33,9 @@ them instead of writing new ones:
 | Axis names | `normalize_axes` | `utils/axes.py` |
 | Translations | `translation_vector` and others | `utils/translation.py` |
 | Remote paths and stores | `is_remote`, `remote_store`, `remote_join`, `group_names` | `utils/remote.py` |
+| Open a Zarr group, local or remote (read only) | `open_group` | `utils/remote.py` |
+| Is an OME-Zarr image usable as it is; its layout from the metadata | `check_image` | `utils/check.py` |
+| A channel by index or name, as an index | `resolve_channel` | `utils/labels.py` |
 | Wells: names, parsing | `well_name`, `parse_well`, `row_name`, `column_name` | `utils/hcs.py` |
 | Labels inside an image; label stores | `nested_label_names`, `is_label_store`, `collect_stores` | `utils/hcs.py` |
 | First image of a plate or well | `first_image` | `utils/hcs.py` |

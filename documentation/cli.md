@@ -4,6 +4,7 @@ The `zarrsmith` commands, grouped by the stage of a pipeline they belong to (`za
 
 | Stage | Command | Does |
 |---|---|---|
+| Check an OME-Zarr | `zarrsmith check` | can an OME-Zarr image be read as it is? Its layout, from the metadata only (pipelines use it to skip converting usable inputs) |
 | Make an OME-Zarr | `zarrsmith convert` | convert a dataset to OME-Zarr, or every dataset listed in a CSV file with `--batch` |
 | | `zarrsmith fuse` | fuse the raw tiles of a microscope mosaic into one OME-Zarr image, or every mosaic listed in a CSV file with `--batch` |
 | Correct an OME-Zarr | `zarrsmith resample` | change the pixel size of an OME-Zarr image, or of every image listed in a CSV file with `--batch` |
@@ -40,6 +41,33 @@ Every command lists its options in the same sections, in the same order, so an o
 `-h` leaves out the options most runs do not need (most of *Storage layout*, *Channel metadata*, *Performance*, and a few fine-tuning options) and says how many there are; they work all the same, and `--help-all` shows them. A short flag means the same option in every command.
 
 Each command that writes an image runs either one dataset (`-i INPUT -z OUTPUT`) or a CSV file (`--batch FILE.csv`), never both (`chromatic-shift` can also run with `-i` alone, to only measure). In a batch file, one row is one run and the columns take the place of the options.
+
+## Check an OME-Zarr
+
+`check` says whether an OME-Zarr image can be read as it is, and describes it, from its metadata only: it never reads the pixels, so it takes seconds whatever the image's size, local or remote. Pipelines use it to skip converting inputs that are already usable.
+
+```console
+zarrsmith check -i image.ome.zarr
+zarrsmith check -i image.ome.zarr -lv 0 1 -ch DAPI 2 -ts "y=512;x=512" -r check.json
+```
+
+| Option | Does | Default |
+|---|---|---|
+| `-i`, `--input_path` | the OME-Zarr image, local or remote | required |
+| `-r`, `--report` | save the verdict, its reasons, the warnings and the layout as JSON | not saved |
+| `-lv`, `--level` | resolution levels that will be read: one the image does not have is refused; the chunks are checked at the first | 0 |
+| `-ch`, `--channels` | channels that will be read, by index or name (a number is always an index): one the image does not have is refused | none checked |
+| `-ts`, `--tile_size` | size of the tiles that will read it, in voxels, one value or per axis (`"y=512;x=512"`): larger y/x chunks are a warning | chunks over 2048 voxels are |
+
+The verdict is printed and is also the exit status:
+
+| Verdict | Status | Means |
+|---|---|---|
+| `use` | 0 | ZarrSmith reads it as it is. Warnings (e.g. chunks larger than the tiles, slower to read) are printed but do not change it |
+| `convert` | 3 | not an OME-Zarr image ZarrSmith reads: not a Zarr store, no OME-NGFF multiscales metadata, or metadata it cannot read. `zarrsmith convert` writes a copy it reads |
+| `refuse` | 4 | converting would not help: a plate, well or bioformats2raw root instead of an image (it names an image inside to give instead), a label image, or a level or channel the image does not have |
+
+Any other status is an error of the command itself. The report holds the verdict, the reasons, the warnings and the layout: OME-Zarr and Zarr versions, axes, number of levels, the shape and chunks of every level, shards, data type, `intensity` or `label`, and channel names. From Python: `zarrsmith.utils.check.check_image(path, levels=..., channels=..., tile_size=...)`.
 
 ## Convert a dataset
 

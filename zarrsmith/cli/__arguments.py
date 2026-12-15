@@ -852,6 +852,53 @@ def _add_fuse_labels_arguments(parser):
                                       'chunks and shards, the pyramid levels and the fusion workers.')
 
 
+# ---- check ------------------------------------------------------------------------------
+
+CHECK_HELP = """\
+    Check whether an OME-Zarr image can be read as it is, from its metadata only (never the
+    pixels, so it takes seconds whatever its size, local or remote), and describe it: OME-Zarr
+    version, axes, levels, shapes, chunks, shards, data type and channels. Pipelines use it to skip
+    the conversion of inputs that are already usable.
+
+    Examples:
+      zarrsmith check -i image.ome.zarr
+      zarrsmith check -i image.ome.zarr -lv 0 1 -ch DAPI 2 -ts "y=512;x=512" -r check.json
+      zarrsmith check -i https://example.org/data/image.ome.zarr
+
+    The verdict, also the exit status:
+      use      (0)  ZarrSmith reads it as it is (warnings, e.g. chunks larger than the tiles, are
+                    printed but do not change it)
+      convert  (3)  not an OME-Zarr image ZarrSmith reads (not a Zarr store, no OME-NGFF multiscales
+                    metadata, or metadata it cannot read): zarrsmith convert writes a copy it reads
+      refuse   (4)  converting would not help: a plate, well or bioformats2raw root instead of an
+                    image (it names an image inside to give instead), a label image, or a level
+                    (-lv) or channel (-ch) that the image does not have
+    Any other status is an error of the command itself. The report (-r) holds the verdict, the
+    reasons, the warnings and the layout, as JSON.
+"""
+
+#: Exit status of ``zarrsmith check`` per verdict.
+CHECK_EXIT = {"use": 0, "convert": 3, "refuse": 4}
+
+
+def _add_check_arguments(parser):
+    io = _section(parser, 'Input and output')
+    _add(io, '-i', '--input_path', required=True, type=valid_input_path, help='OME-Zarr image to check.')
+    _add(io, '-r', '--report', type=local_output_path,
+         help='Save the verdict, its reasons, the warnings and the layout (JSON) to this file.')
+    needs = _section(parser, 'What will be read')
+    _add(needs, '-lv', '--level', type=int, nargs='+', default=[],
+         help='Resolution levels that will be read: a level the image does not have is refused. The chunks are '
+              'checked at the first one (default: 0).')
+    _add(needs, '-ch', '--channels', nargs='+', default=[],
+         help='Channels that will be read, by index or name (a number is always an index): one the image does '
+              'not have is refused.')
+    _add(needs, '-ts', '--tile_size', type=parse_axis_values,
+         help='Size of the tiles that will read it, in voxels of the first --level: one value for every spatial '
+              f'axis, or per axis, e.g. "y=512;x=512". Larger y/x chunks are a warning. Default: chunks over '
+              f'2048 voxels are.')
+
+
 # ---- plan-tiles -------------------------------------------------------------------------
 
 PLAN_TILES_HELP = """\
@@ -1673,6 +1720,10 @@ def _remote_section(parser):
 
 #: The commands, by stage: (stage title, [(command, mode, one-line help, help text, builder)])
 STAGES = [
+    ('Check an OME-Zarr', [
+        ('check', 'check', 'can an OME-Zarr image be read as it is? Its layout, from the metadata only',
+         CHECK_HELP, _add_check_arguments),
+    ]),
     ('Make an OME-Zarr', [
         ('convert', 'convert', 'one dataset or microscope file -> OME-Zarr (or a CSV batch with --batch)',
          CONVERT_HELP, _add_convert_arguments),
