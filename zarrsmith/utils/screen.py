@@ -28,6 +28,7 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 import numpy as np
 import zarr
 
+from .axes import max_plane
 from .hcs import (HCS_KEY, collect_stores, is_label_store, match_label_stores, nested_label_names, parse_well,
                   read_field_store, refuse_duplicate_fields, well_name)
 from .ngff import _get_group_ome_attrs as _ome
@@ -371,26 +372,7 @@ def _level_for(f: ScreenField, pixel: float) -> int:
 def read_field_plane(f: ScreenField, level: int, step: int = 1) -> np.ndarray:
     """``(channel, y, x)`` of one level of ``f``: the first timepoint, the maximum along z (read one
     plane at a time, so a stack is never held whole), every ``step``-th pixel along y and x."""
-    arr = f.array(level)
-    sel = []
-    for ax in f.axes:
-        if ax in ("t", "z"):
-            sel.append(0)
-        elif ax in ("y", "x"):
-            sel.append(slice(None, None, step))
-        else:
-            sel.append(slice(None))
-    data = np.asarray(arr[tuple(sel)])
-    if "z" in f.axes:
-        z = f.axes.index("z")
-        for i in range(1, arr.shape[z]):
-            sel[z] = i
-            np.maximum(data, np.asarray(arr[tuple(sel)]), out=data)
-    kept = [ax for ax in f.axes if ax not in ("t", "z")]
-    if "c" not in kept:
-        data = data[np.newaxis]
-        kept.insert(0, "c")
-    return np.moveaxis(data, [kept.index("c"), kept.index("y"), kept.index("x")], [0, 1, 2])
+    return max_plane(f.array(level), f.axes, 0, step)
 
 
 def _cell(value: float, start: float, pixel: float) -> int:

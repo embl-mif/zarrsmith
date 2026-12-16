@@ -5,7 +5,7 @@ from typing import Any, Dict, List, TYPE_CHECKING, Union
 
 import dask.array as da
 
-from .axes import normalize_axes, spatial_axes_in_order
+from .axes import normalize_axes, spatial_axes_in_order, spatial_units
 from .colors import hex_to_rgb, parse_channel_color
 from .translation import has_translation, normalize_translations
 from .units import normalize_unit
@@ -53,8 +53,7 @@ def units_for_axes(metadata: Dict[str, Any], requested: "Iterable[str]"):
     except ImportError:  # napari without layer units
         return None
 
-    axes = normalize_axes(metadata.get("axes"))
-    spatial = dict(zip(spatial_axes_in_order(axes), metadata.get("units") or ()))
+    spatial = spatial_units(metadata, normalize_axes(metadata.get("axes")))
     units = []
     for ax in requested:
         if ax == "t":

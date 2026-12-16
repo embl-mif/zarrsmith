@@ -96,6 +96,44 @@ def recorded_voxel_size(metadata: dict[str, Any], level: int = 0) -> dict[str, f
     return {ax: (None if ax in unrecorded else float(s)) for ax, s in zip(spatial, scales[level])}
 
 
+def spatial_units(metadata: dict[str, Any], axes: str | Sequence[str] | None = None) -> dict[str, str | None]:
+    """Unit of every spatial axis as the metadata records it, ``{"z": "micrometer", ...}`` (empty when
+    no units are recorded). ``metadata["units"]`` follows the spatial axes of ``axes`` (default: the
+    metadata's own)."""
+    axes = metadata_axes(metadata) if axes is None else axes
+    return dict(zip(spatial_axes_in_order(axes), metadata.get("units") or ()))
+
+
+def max_plane(arr: Any, axes: str | Sequence[str], t: int = 0, step: int = 1):
+    """``(c, y, x)`` numpy plane of timepoint ``t`` of ``arr`` (numpy, dask or zarr, axes ``axes``): the
+    maximum along z, read one z-plane at a time so a stack is never held whole; every ``step``-th
+    pixel along y and x. An image without ``c`` gets a channel axis of size 1."""
+    import numpy as np
+
+    axes = normalize_axes(axes, getattr(arr, "ndim", None))
+    sel: list[Any] = []
+    for ax in axes:
+        if ax == "t":
+            sel.append(t)
+        elif ax == "z":
+            sel.append(0)
+        elif ax in ("y", "x"):
+            sel.append(slice(None, None, step))
+        else:
+            sel.append(slice(None))
+    data = np.array(arr[tuple(sel)])
+    if "z" in axes:
+        z = axes.index("z")
+        for i in range(1, arr.shape[z]):
+            sel[z] = i
+            np.maximum(data, np.asarray(arr[tuple(sel)]), out=data)
+    kept = [ax for ax in axes if ax not in ("t", "z")]
+    if "c" not in kept:
+        data = data[np.newaxis]
+        kept.insert(0, "c")
+    return np.moveaxis(data, [kept.index("c"), kept.index("y"), kept.index("x")], [0, 1, 2])
+
+
 def spatial_axes_in_order(axes: str | Sequence[str]) -> tuple[str, ...]:
     """Return the spatial axis labels present in ``axes``, preserving order."""
     labels = normalize_axes(axes)

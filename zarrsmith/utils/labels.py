@@ -15,6 +15,7 @@ import numpy as np
 
 from .axes import SPATIAL_AXIS_SET, UNRECORDED_SCALE_KEY, metadata_axes, spatial_axes_in_order
 from .provenance import records
+from .resize import resize_nearest
 from .translation import drop_axes
 
 
@@ -80,6 +81,21 @@ def resolve_channel(spec, names: Sequence[str] | None, n_channels: int) -> int:
     if not 0 <= index < n_channels:
         raise ValueError(f"Channel {index} is out of range for {n_channels} channel(s).")
     return index
+
+
+def label_plane(image, level: int = 0, t: int = 0, *, name: str = "labels") -> np.ndarray:
+    """The ``(y, x)`` labels of timepoint ``t`` at ``level`` of ``image`` (a ``ZarrManager``), the maximum
+    along z (see :func:`~zarrsmith.utils.axes.max_plane`). Refuses an image that is not a label image (an
+    intensity image given by mistake) or that has more than one channel; ``name`` names it in the error."""
+    from .axes import max_plane
+
+    data_type = image.metadata.get("data_type", "intensity")
+    if data_type != "label":
+        raise ValueError(f"{name} is not a label image (it is recorded as {data_type!r}): give a label OME-Zarr.")
+    plane = max_plane(image.data[level], metadata_axes(image.metadata), t)
+    if plane.shape[0] != 1:
+        raise ValueError(f"{name} has {plane.shape[0]} channels; a label image has one.")
+    return plane[0]
 
 
 def _drop_axis_per_level(values, index: int):
@@ -331,8 +347,6 @@ def label_pyramid(image, canonical: np.ndarray, level: int, levels: str = "all")
     ``image``: the other levels are it resized with nearest neighbour to their exact shapes, so an object keeps
     its id on every level. ``levels="all"`` keeps every level of the image, ``"from_level"`` ``level`` and the
     coarser ones; the metadata (scales, translations) is the image's, without its channels."""
-    from skimage.transform import resize
-
     if levels not in ("all", "from_level"):
         raise ValueError(f"levels must be 'all' or 'from_level', got {levels!r}.")
     axes = metadata_axes(image.metadata)
@@ -347,7 +361,7 @@ def label_pyramid(image, canonical: np.ndarray, level: int, levels: str = "all")
         if k == level:
             array = canonical
         else:
-            array = _resize_nearest(canonical, shape, out_axes, resize)
+            array = resize_nearest(canonical, shape, out_axes)
         out_levels.append(da.from_array(array, chunks=chunks))
 
     if c_index is not None:
@@ -403,20 +417,6 @@ def threshold_to_zarr(image, channel, path, *, level: int = 0, factor: float = 1
         labels.to_zarr(str(path), zarr_format=fmt, ngff_version="0.4" if fmt == 2 else "0.5",
                        drop_singleton=False, overwrite=overwrite, progress=False)
     return record
-
-
-def _resize_nearest(labels: np.ndarray, shape, axes: str, resize) -> np.ndarray:
-    """Nearest-neighbour resize, one timepoint at a time (t is never resized)."""
-    if labels.shape == tuple(shape):
-        return labels
-    kwargs = dict(order=0, preserve_range=True, anti_aliasing=False)
-    if "t" not in axes:
-        return resize(labels, shape, **kwargs).astype(labels.dtype)
-    ti = axes.index("t")
-    frame_shape = tuple(n for i, n in enumerate(shape) if i != ti)
-    frames = [resize(np.take(labels, t, axis=ti), frame_shape, **kwargs).astype(labels.dtype)
-              for t in range(labels.shape[ti])]
-    return np.stack(frames, axis=ti)
 
 
 # ---------------------------------------------------------------------------

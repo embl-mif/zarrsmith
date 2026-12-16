@@ -36,13 +36,18 @@ them instead of writing new ones:
 | Open a Zarr group, local or remote (read only) | `open_group` | `utils/remote.py` |
 | Is an OME-Zarr image usable as it is; its layout from the metadata | `check_image` | `utils/check.py` |
 | A channel by index or name, as an index | `resolve_channel` | `utils/labels.py` |
+| Crop or zero-pad to a shape (pyramids rounded differently) | `fit_shape` | `utils/labels.py` |
+| Resize to another level's shape, nearest (labels, masks) or linear (float32); t kept | `resize_nearest`, `resize_linear` | `utils/resize.py` |
+| The (c, y, x) plane of a timepoint, max-projected along z one plane at a time; units of the spatial axes; voxel size | `max_plane`, `spatial_units`, `recorded_voxel_size` | `utils/axes.py` |
+| A list option (`"a; b,c d"`); a boolean option | `parse_list`, `parse_bool` | `utils/options.py` |
 | Label pyramid from labels made at one level | `label_pyramid` | `utils/labels.py` |
+| The (y, x) labels of one timepoint, checked to be a one-channel label image | `label_plane` | `utils/labels.py` |
 | Where the objects are (coarse level, all channels); its box, the boxes of each object, the timepoints in a region, the mask of a tile | `object_mask`, `ObjectMask.box`, `ObjectMask.object_boxes`, `ObjectMask.timepoints_in`, `ObjectMask.region` | `utils/masks.py` |
 | A mask made with any tool (label OME-Zarr or TIFF); does it cover the image; widen a mask per timepoint | `read_object_mask`, `check_alignment`, `widen` | `utils/masks.py` |
 | Wells: names, parsing | `well_name`, `parse_well`, `row_name`, `column_name` | `utils/hcs.py` |
 | Labels inside an image; label stores | `nested_label_names`, `is_label_store`, `collect_stores` | `utils/hcs.py` |
 | First image of a plate or well | `first_image` | `utils/hcs.py` |
-| Field geometry, a 2D plane of a field | `read_field`, `read_field_plane` | `utils/screen.py` |
+| Field geometry, a 2D plane of a field (uses `max_plane`) | `read_field`, `read_field_plane` | `utils/screen.py` |
 | Channel colours | `parse_channel_color`, `hex_to_rgb` | `utils/colors.py` |
 | Contrast limits | `window_from_values`, `widen_contrast_ranges` | `utils/display_window.py` |
 | napari layers from OME-Zarr metadata | `add_layers`, `layer_geometry` | `utils/visualize.py` |

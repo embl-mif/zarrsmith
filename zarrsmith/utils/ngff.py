@@ -30,6 +30,7 @@ from .axes import (
     normalize_axes,
     normalize_data_type,
     spatial_axes_in_order,
+    spatial_units,
 )
 
 SPATIAL_AXES = SPATIAL_AXIS_SET
@@ -1152,9 +1153,7 @@ def _axes_units(axes: Sequence[str], metadata: dict[str, Any]) -> dict[str, str]
     axis type); axes without a unit, such as ``c``, are left out.
     """
     axes = normalize_axes(axes)
-    units = dict(
-        zip(spatial_axes_in_order(axes), (normalize_unit(u) for u in metadata.get("units") or ()))
-    )
+    units = {ax: normalize_unit(u) for ax, u in spatial_units(metadata, axes).items()}
     if "t" in axes:
         units["t"] = normalize_unit(metadata.get("time_increment_unit"))
     return {axis: unit for axis, unit in units.items() if unit}

@@ -9,6 +9,7 @@ import textwrap
 from zarrsmith import __version__
 from zarrsmith.utils.colors import parse_color as _parse_color
 from zarrsmith.utils.ngff import DEFAULT_SHARD_TARGET_MB, check_memory_fraction
+from zarrsmith.utils.options import parse_bool, parse_list  # noqa: F401  (parse_bool: also imported from here)
 from zarrsmith.utils.remote import is_remote, remote_output_refusal
 
 
@@ -155,20 +156,6 @@ def parse_downscale_factor(value: str):
         )
 
     return factors[0] if len(factors) == 1 else tuple(factors)
-
-
-def parse_bool(value) -> bool:
-    """Parse a --drop_singleton value or batch CSV cell into a bool."""
-    if isinstance(value, bool):
-        return value
-    text = str(value).strip().lower()
-    if text in {"true", "t", "yes", "y", "1"}:
-        return True
-    if text in {"false", "f", "no", "n", "0"}:
-        return False
-    raise argparse.ArgumentTypeError(
-        f"Invalid boolean value '{value}'. Use true or false."
-    )
 
 
 def parse_memory_fraction(value) -> float:
@@ -947,9 +934,7 @@ def parse_axis_values(value):
         except ValueError as exc:
             raise argparse.ArgumentTypeError(f"Invalid value '{value}': a number, or e.g. \"y=512;x=512\".") from exc
     out = {}
-    for part in re.split(r'[;,\s]+', text):
-        if not part:
-            continue
+    for part in parse_list(text):
         match = re.fullmatch(r'([zyxZYX])=([0-9.eE+-]+)', part)
         if match is None:
             raise argparse.ArgumentTypeError(f"Invalid '{part}': use axis=value with z, y or x, e.g. \"y=512;x=512\".")
@@ -962,9 +947,7 @@ def parse_roi_spec(value):
     if value is None:
         return None
     roi = {}
-    for part in re.split(r'[;,\s]+', str(value).strip()):
-        if not part:
-            continue
+    for part in parse_list(value):
         match = re.fullmatch(r'([zyxZYX])=([0-9.eE+-]*):([0-9.eE+-]*)', part)
         if match is None:
             raise argparse.ArgumentTypeError(f"Invalid ROI '{part}'. Use axis=start:stop, e.g. \"y=100:900;x=0:500\".")
@@ -1198,9 +1181,7 @@ def parse_crop_spec(value):
     tokens = value if isinstance(value, (list, tuple)) else [value]
     crop = {}
     for token in tokens:
-        for part in re.split(r'[;,\s]+', str(token).strip()):
-            if not part:
-                continue
+        for part in parse_list(token):
             match = re.fullmatch(r'([tczyxTCZYX])=(-?\d*):(-?\d*)', part)
             if match is None:
                 raise argparse.ArgumentTypeError(

@@ -169,10 +169,10 @@ def crop_from_text(text: Optional[str]) -> Optional[dict]:
     or ``None`` for an empty text. ``ValueError`` for anything else."""
     import re
 
+    from zarrsmith.utils.options import parse_list
+
     crop = {}
-    for part in re.split(r"[;,\s]+", str(text or "").strip()):
-        if not part:
-            continue
+    for part in parse_list(text):
         match = re.fullmatch(r"([zyxZYX])=(\d*):(\d*)", part)
         if match is None:
             raise ValueError(f"Crop {part!r}: use axis=start:stop with z, y or x, e.g. z=0:100;y=200:900.")
