@@ -1,5 +1,7 @@
+import re
 import threading
 import xml.etree.ElementTree as ET
+from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 import dask.array as da
@@ -9,7 +11,7 @@ import zarr
 from .microscope_manager import MicroscopeManager
 from ..utils.axes import UNRECORDED_SCALE_KEY, to_tczyx
 from ..utils.optional import require
-from ..utils.metadata import build_metadata, scale_for_level
+from ..utils.metadata import ChannelInfo, build_metadata, scale_for_level
 from ..utils.ome import parse_ome_xml
 from ..utils.translation import pyramid_translations
 from ..utils.units import normalize_unit
@@ -117,6 +119,39 @@ class TiffLevelArray:
         return block.astype(self.dtype, copy=False)
 
 
+def _index_colors(path) -> Dict[str, str]:
+    """``{channel name: "#RRGGBB"}`` of Harmony's ``index.xml`` next to the stitched TIFF at ``path``
+    (empty without it). Only its start is read: the list of every image follows the channels."""
+    index = Path(path).with_name("index.xml")
+    colors: Dict[str, str] = {}
+    try:
+        with open(index, "rb") as f:
+            for event, node in ET.iterparse(f, events=("start", "end")):
+                tag = node.tag.rpartition("}")[2]
+                if tag == "Images":
+                    break
+                if event == "end" and tag == "Entry":
+                    name, color = node.findtext("{*}ChannelName"), node.findtext("{*}ChannelColor")
+                    if name and color and re.fullmatch("#[0-9A-Fa-f]{6}", color.strip()):
+                        colors[name] = color.strip()
+    except (OSError, ET.ParseError):
+        pass  # no index, or not a readable one
+    return colors
+
+
+def harmony_channels(path, xml: str, channels: List[ChannelInfo]) -> List[ChannelInfo]:
+    """``channels``, read from the OME-XML ``xml`` of the TIFF at ``path``, with the colors shown in Harmony.
+
+    Harmony writes the red of every color as 0 in the OME-XML of its stitched images (orange
+    becomes green). The right colors are in the ``index.xml`` it writes next to them. Without it,
+    the OME-XML's are kept, but for black: a color that only had red."""
+    if not re.search(r'Manufacturer="(Revvity|PerkinElmer)', xml, re.IGNORECASE):
+        return channels
+    colors = _index_colors(path)
+    return [ChannelInfo(ch.name, colors.get(ch.name) or ("FF0000" if ch.color == "000000" else ch.color))
+            for ch in channels]
+
+
 class OperaManager(MicroscopeManager):
     """
     Manager for reading Opera (PerkinElmer Opera Phenix) pyramidal OME-TIFF datasets.
@@ -155,14 +190,14 @@ class OperaManager(MicroscopeManager):
         if not xml_string:
             raise ValueError(f"{self.path} does not contain OME-XML metadata.")
 
-        px = parse_ome_xml(xml_string, color_format="auto")  # Opera writes 24-bit RGB colors
+        px = parse_ome_xml(xml_string, color_format="auto")
         return build_metadata(
             size=[(px.size_t, px.size_c, px.size_z, px.size_y, px.size_x)],
             scales=[px.scale_zyx],
             **{UNRECORDED_SCALE_KEY: px.unrecorded_axes},
             units=px.units_zyx,
             translations=self._stage_position(px.units_zyx),
-            channels=px.channels,
+            channels=harmony_channels(self.path, xml_string, px.channels),
             dtype=px.dtype,
             time_increment=px.time_increment,
             time_increment_unit=px.time_increment_unit,

@@ -64,8 +64,8 @@ readers = [
     "h5py>=3.16.0",             # Luxendo
     "imagecodecs>=2026.10.10",  # compressed TIFF planes, read through tifffile
     # Zeiss and Opera mosaic tiles, and every other format it reads (micro-reader convert/fuse);
-    # alpha (0.x): pinned to one minor version
-    "micro-reader>=0.7.1",
+    # alpha (0.x): one patch release at a time, each adopted on purpose (values change between them)
+    "micro-reader>=0.7.2,<0.7.3",
     "slideio>=2.10.0",          # Evident/Olympus VSI
     "tifffile>=2026.3.3",       # Opera, Viventis, Scape
 ]

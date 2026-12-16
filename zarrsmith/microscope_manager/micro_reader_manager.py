@@ -3,13 +3,14 @@ from __future__ import annotations
 
 import logging
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Sequence, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 import dask.array as da
 
 from .microscope_manager import MicroscopeManager
 from ..utils.axes import UNRECORDED_SCALE_KEY
-from ..utils.metadata import ChannelInfo, build_metadata, scale_for_level
+from ..utils.colors import parse_channel_color
+from ..utils.metadata import ChannelInfo, build_metadata
 from ..utils.micro_reader import MicroReaderArray, OpenFile
 from ..utils.optional import require
 from ..utils.translation import pyramid_translations
@@ -109,7 +110,7 @@ class MicroReaderManager(MicroscopeManager):
         self.image = self.images[self.scene_index]
         if self.image.axes != "tczyx":
             raise ValueError(f"{self.scene_name}: axes {self.image.axes!r}, expected 'tczyx'.")
-        # the metadata describes the levels, some of which may come from the format's details
+        # the metadata describes the levels
         self.data = self._build_dask_array()
         self.metadata = self._parse_metadata()
 
@@ -121,8 +122,6 @@ class MicroReaderManager(MicroscopeManager):
             chunks = self._normalize_chunks(self.chunks, level.shape)
             levels.append(da.from_array(array, chunks=chunks, asarray=False, fancy=False,
                                         name=f"micro-reader-{self.path.name}-{self.scene_index}-{n}"))
-        for extra in self.details.extra_levels(self, levels):
-            levels.append(extra.rechunk(self._normalize_chunks(self.chunks, extra.shape), method="tasks"))
         return levels
 
     def _parse_metadata(self) -> Dict[str, Any]:
@@ -140,9 +139,6 @@ class MicroReaderManager(MicroscopeManager):
                     scale.append(1.0)
                     unrecorded.add(axis)
             scales.append(tuple(scale))
-        base_zyx = tuple(self.data[0].shape[2:])
-        for extra in self.data[len(resolutions):]:  # levels of the format's details
-            scales.append(scale_for_level(scales[0], base_zyx, tuple(extra.shape[2:])))
         position = {a: _micrometres(q) for a, q in md.position.items() if a in "zyx"} or None
         position = self.details.position(self, position, scales[0])
         step = md.pixel_sizes.get("t")
@@ -187,10 +183,6 @@ class FormatDetails:
     def images(self, m: MicroReaderManager, images: List[Any]) -> List[Any]:
         """The images listed as scenes."""
         return images
-
-    def extra_levels(self, m: MicroReaderManager, levels: Sequence[da.Array]) -> List[da.Array]:
-        """Resolution levels the file stores that micro-reader does not give."""
-        return []
 
     def position(self, m: MicroReaderManager, position: Optional[Dict[str, float]],
                  scale: Tuple[float, ...]) -> Optional[Dict[str, float]]:
@@ -252,40 +244,23 @@ class VsiDetails(FormatDetails):
 
 
 class HarmonyStitchedDetails(FormatDetails):
-    """As :class:`~zarrsmith.microscope_manager.OperaManager` for a TIFF: the levels the file
-    stores beyond micro-reader's (Harmony bins its stitched images 2 x 2 in Y/X), the
-    position of the fields from the raw index of the export, for a stitched image, and the
-    channel colours as zarrsmith reads Harmony's (24-bit RGB, for an OME-XML written on a
-    Revvity / PerkinElmer instrument; micro-reader reads them as OME's RGBA)."""
+    """As :class:`~zarrsmith.microscope_manager.OperaManager` for a TIFF: its levels are
+    binned (Harmony bins its stitched images 2 x 2 in Y/X), the position of the fields
+    comes from the raw index of the export, for a stitched image, and the channel colours
+    are the ones Harmony shows (:func:`~zarrsmith.microscope_manager.opera_manager.harmony_channels`)."""
 
     downsampling = "mean"
 
     def channels(self, m, channels):
-        import re
-
-        from ..utils.ome import parse_ome_xml
+        from .opera_manager import harmony_channels
 
         with require("tifffile").TiffFile(m.path) as tif:
             xml = tif.ome_metadata
-        # Harmony's colours only: other OME-TIFFs follow the specification, as micro-reader reads it
-        if not xml or not re.search(r'Manufacturer="(Revvity|PerkinElmer)', xml, re.IGNORECASE):
+        if not xml:
             return channels
-        colors = [ch.color for ch in parse_ome_xml(xml, color_format="auto").channels]
-        if len(colors) != len(channels):
-            return channels
-        return [ChannelInfo(ch.name, color) for ch, color in zip(channels, colors)]
-
-    def extra_levels(self, m, levels):
-        from .opera_manager import tiff_levels
-
-        try:
-            stored = tiff_levels(m.path, m.chunks)
-        except ValueError as e:  # axes that are not t c z y x
-            logger.info("%s: stored levels not read (%s).", m.path.name, e)
-            return []
-        if len(stored) <= len(levels) or tuple(stored[0].shape) != tuple(levels[0].shape):
-            return []
-        return stored[len(levels):]
+        # as RRGGBB, which harmony_channels compares (micro-reader writes #RRGGBB)
+        return harmony_channels(m.path, xml, [ChannelInfo(ch.name, parse_channel_color(ch.color, c))
+                                              for c, ch in enumerate(channels)])
 
     def position(self, m, position, scale):
         from ..mosaic_manager.opera_mosaic_manager import stitched_position

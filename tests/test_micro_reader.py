@@ -355,7 +355,20 @@ def test_harmony_stitched_image_as_the_opera_reader(harmony_stitched):
     """Binned level, its position (NGFF 0.6, from 0 without the raw index), Harmony's colours."""
     m, ref = mm.MicroReaderManager(harmony_stitched), mm.OperaManager(str(harmony_stitched))
     assert len(m.data) == 2 and m.metadata["downsampling_method"] == "mean"
-    assert m.metadata["channel_colors"] == ["FF00FF", "66FFFF"]  # 24-bit RGB, as zarrsmith reads Harmony's
+    assert m.metadata["channel_colors"] == ["00FF00", "0066FF"]  # OME's RGBA, without an index.xml
+    _same_metadata(m, ref)
+    m.close()
+
+
+def test_harmony_stitched_colours_from_the_index(harmony_stitched):
+    """Harmony's OME-XML loses the red of every colour; the index.xml next to it has them, as for `opera`."""
+    entries = "".join(f'<Entry ChannelID="{n}"><ChannelName>{name}</ChannelName><ChannelColor>{color}</ChannelColor></Entry>'
+                      for n, (name, color) in enumerate((("Alexa 488", "#FFC100"), ("DAPI", "#0066FF")), 1))
+    harmony_stitched.with_name("index.xml").write_text(
+        '<EvaluationInputData xmlns="http://www.perkinelmer.com/Operette/OperetteV6"><Maps><Map>'
+        f'{entries}</Map></Maps><Images><Image/></Images></EvaluationInputData>')
+    m, ref = mm.MicroReaderManager(harmony_stitched), mm.OperaManager(str(harmony_stitched))
+    assert m.metadata["channel_colors"] == ["FFC100", "0066FF"]
     _same_metadata(m, ref)
     m.close()
 
