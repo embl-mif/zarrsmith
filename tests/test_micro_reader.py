@@ -334,6 +334,45 @@ def test_luxendo_acquisitions_micro_reader_cannot_read_are_read_by_zarrsmith(tmp
     assert m._open_files == []
 
 
+def test_the_luxendo_tile_reader_reads_with_micro_reader(tmp_path):
+    """The ``luxendo`` reader of ``zarrsmith fuse`` and napari: micro-reader, the tiles of the
+    Luxendo reader; it reads Luxendo acquisitions only."""
+    pytest.importorskip("h5py")
+    from zarrsmith.mosaic_manager import LuxendoMicroReaderMosaicManager, LuxendoMosaicManager, reader_options
+
+    reader = MOSAIC_READERS["luxendo"]
+    assert reader is LuxendoMicroReaderMosaicManager
+    # the CLI's and napari's options: scene_index and flatfield are not Luxendo's
+    assert reader_options(reader, flatfield=True, scene_index=1, progress=False) == {"progress": False}
+    rng = np.random.default_rng(2)
+    for k, x in enumerate((0.0, 2.5)):
+        _write_lux(tmp_path / "raw" / f"stack_1-x0{k}-y00_channel_0-GFP_obj_bottom", "Cam_bottom_00000",
+                   rng.integers(1, 4000, LUX_SHAPE).astype(np.uint16), f"1-x0{k}-y00", 0, "GFP", "bottom",
+                   (x, 0.0, 30.0))
+    m = reader(tmp_path, progress=False)
+    _read_by_micro_reader(m)
+    _same_tiles(m, LuxendoMosaicManager(tmp_path, progress=False))
+    m.close()
+    with pytest.raises(WrongReaderError):
+        reader(tmp_path / "scan.czi")
+
+
+def test_the_luxendo_tile_reader_without_micro_reader_reads_with_h5py(tmp_path, monkeypatch):
+    pytest.importorskip("h5py")
+    from zarrsmith.mosaic_manager import LuxendoMosaicManager
+    from zarrsmith.mosaic_manager import luxendo_mosaic_manager as lmm
+
+    def missing(module):
+        raise ImportError(f"{module} is not installed")
+
+    _write_lux(tmp_path / "raw" / "stack_1_channel_0-GFP_obj_bottom", "Cam_bottom_00000",
+               np.ones(LUX_SHAPE, np.uint16), "1", 0, "GFP", "bottom", (0.0, 0.0, 30.0))
+    monkeypatch.setattr(lmm, "require", missing)
+    m = MOSAIC_READERS["luxendo"](tmp_path, progress=False)
+    assert isinstance(m.delegate, LuxendoMosaicManager) and len(m.tiles) == 1
+    m.close()
+
+
 def test_ome_zarr_folders_point_to_their_reader(tmp_path):
     """micro-reader does not read OME-Zarr stores: the napari widget switches its microscope
     on this error."""
@@ -434,6 +473,44 @@ def test_convert_detection_and_command_line(ome_tiles, tmp_path):
     cli.zarr_convert(ome_tiles, out, microscope="micro-reader", scene_index=1)
     z = mm.ZarrManager(out)
     assert int(np.asarray(z.data[0]).max()) == tile_value(1, NZ - 1)
+
+
+def test_the_microscopes_micro_reader_reads_go_to_it_first(ome_tiles):
+    for name, own in (("luxendo", mm.LuxendoManager), ("opera", mm.OperaManager), ("viventis", mm.ViventisManager),
+                      ("zeiss", mm.ZeissManager), ("evident", mm.EvidentManager)):
+        assert mm.READERS[name].own is own, name
+    assert mm.READERS["scape"] is mm.ScapeManager and mm.READERS["zarr"] is mm.ZarrManager
+    reader, name = mm.detect_reader(ome_tiles)  # an OME-TIFF: the convert reader of TIFF files
+    assert (reader, name) == (mm.READERS["opera"], "opera")
+    m = reader(ome_tiles, scene_index=1)
+    assert isinstance(m, mm.MicroReaderManager) and m.scene_index == 1
+    assert int(np.asarray(m.data[0]).max()) == tile_value(1, NZ - 1)
+
+
+def test_the_own_reader_reads_what_micro_reader_cannot(monkeypatch):
+    from zarrsmith.microscope_manager import readers
+
+    calls = []
+
+    class Own:  # a reader without scenes
+        def __init__(self, path, chunks=None):
+            calls.append((path, chunks))
+
+    class Scenes:  # a reader with scenes, and an option micro-reader has not
+        def __init__(self, path, scene_index=0, scene_name=None, chunks=None):
+            calls.append((path, scene_index, scene_name))
+
+    def refuse(*args, **kwargs):
+        raise micro_reader.UnsupportedFormatError("not this one")
+
+    monkeypatch.setattr(readers, "MicroReaderManager", refuse)
+    assert isinstance(readers.MicroReaderFirst(Own)("a.tif", scene_index=0, chunks=(1, 1, 1, 8, 8)), Own)
+    assert isinstance(readers.MicroReaderFirst(Scenes)("b.czi", scene_index=2), Scenes)
+    assert calls == [("a.tif", (1, 1, 1, 8, 8)), ("b.czi", 2, None)]
+
+    monkeypatch.setattr(readers, "MicroReaderManager", lambda *a, **k: pytest.fail("micro-reader was asked"))
+    readers.MicroReaderFirst(Scenes)("c.czi", scene_name="P1")  # an option only the own reader takes
+    assert calls[-1] == ("c.czi", 0, "P1")
 
 
 # ---------------------------------------------------------------------------

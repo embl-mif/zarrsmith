@@ -6,15 +6,16 @@ A mosaic manager is different from a [microscope manager](readers.md): a `Micros
 
 | Class | Reads | Status |
 |---|---|---|
-| `LuxendoMosaicManager` | raw Luxendo acquisitions (`raw/<stack>/Cam_*.lux.h5` + `.json`), including the two cameras of a [MuVi SPIM](#muvi-spim-two-opposing-cameras) | available |
+| `LuxendoMicroReaderMosaicManager` | raw Luxendo acquisitions (`raw/<stack>/Cam_*.lux.h5` + `.json`), including the two cameras of a [MuVi SPIM](#muvi-spim-two-opposing-cameras): the `luxendo` reader, with micro-reader, else `LuxendoMosaicManager` | available |
+| `LuxendoMosaicManager` | the same, with h5py | available |
 | `OperaMosaicManager` | Opera Phenix / Operetta Harmony exports (`Images/Index.xml` + one TIFF per plane) | available |
 | `ZeissMosaicManager` | Zeiss tile scans (one `.czi` file) | available |
 | `MicroReaderMosaicManager` | any [other tiled format](#other-formats-micro-reader) micro-reader reads with stage positions: Leica LIF/XLEF tile scans, ND2 multipoint, OME-TIFF, Imaris, BigDataViewer, FluoView tiling sets, scanR, plates | available |
 | `ZarrMosaicManager` | a folder of [OME-Zarr stores](#ome-zarr-stores-any-microscope) from any microscope, each placed at its NGFF translation | available |
 
-`ZeissMosaicManager` and `OperaMosaicManager` are `MicroReaderMosaicManager`s: their own code finds the tiles and places them as before, and [micro-reader](https://github.com/bugraoezdemir/micro-reader) reads the pixels (`MicroReaderTileArray`). `LuxendoMosaicManager` reads its HDF5 files with h5py. `MicroReaderMosaicManager` gives the same Luxendo tiles read with micro-reader, when the installed micro-reader can read the acquisition (see below).
+`ZeissMosaicManager` and `OperaMosaicManager` are `MicroReaderMosaicManager`s: their own code finds the tiles and places them as before, and [micro-reader](https://github.com/bugraoezdemir/micro-reader) reads the pixels (`MicroReaderTileArray`). `LuxendoMicroReaderMosaicManager`, the `luxendo` reader of `zarrsmith fuse` and of the napari widget, is one too: it gives the tiles of `LuxendoMosaicManager` read with micro-reader. When micro-reader is not installed or cannot read the acquisition (a release that refuses stacks split into tiles, a re-acquired stack `*_R_<n>`, more files than the process may keep open), `LuxendoMosaicManager` reads it with h5py, as before (see below).
 
-The first three readers are for the **raw** tiles. Data already fused by the vendor software is read with `LuxendoManager`, `OperaManager` (Harmony's `stitchresult/*.ome.tiff`) and `ZeissManager`.
+The first four readers are for the **raw** tiles. Data already fused by the vendor software is read by `zarrsmith convert` with micro-reader first, else with `LuxendoManager`, `OperaManager` (Harmony's `stitchresult/*.ome.tiff`) and `ZeissManager` ([readers](readers.md)).
 
 Every reader first checks that the folder is not another microscope's: a Harmony export (`Images/Index.xml`) opened with `LuxendoMosaicManager`, or a Luxendo acquisition (`*.lux.h5`) opened with `OperaMosaicManager`, stops at once with a `WrongReaderError` naming the right reader. `detect_microscope(path)` returns `"zeiss"` (a `.czi` file), `"opera"`, `"luxendo"`, `"zarr"` (an OME-Zarr store or a folder of them, checked last), `"micro-reader"` (a file of another format micro-reader reads, by its suffix: `.lif`, `.nd2`, `.ims`, `.ome.tif`, ...) or `None`; `zarrsmith fuse` uses it when `--microscope` is not given, and the napari widget switches its *Microscope* choice to the detected one.
 

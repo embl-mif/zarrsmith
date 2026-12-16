@@ -245,5 +245,6 @@ def test_evident_zarr_roundtrip(fake_vsi, tmp_path):
 
 
 def test_cli_detects_vsi(tmp_path):
-    assert _resolve_zarr_manager(str(tmp_path / "sample.vsi")) == (mm.EvidentManager, "evident")
-    assert _resolve_zarr_manager("anything", "evident") == (mm.EvidentManager, "evident")
+    assert _resolve_zarr_manager(str(tmp_path / "sample.vsi")) == (mm.READERS["evident"], "evident")
+    assert _resolve_zarr_manager("anything", "evident") == (mm.READERS["evident"], "evident")
+    assert mm.READERS["evident"].own is mm.EvidentManager  # micro-reader first, else EvidentManager

@@ -4,7 +4,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Dict, Optional, Type
 
-from .luxendo_mosaic_manager import LuxendoMosaicManager
+from .luxendo_mosaic_manager import LuxendoMicroReaderMosaicManager
 from .micro_reader_mosaic_manager import MicroReaderMosaicManager
 from .mosaic import MosaicManager
 from .opera_mosaic_manager import INDEX_NAMES, OperaMosaicManager
@@ -13,7 +13,7 @@ from .zeiss_mosaic_manager import ZeissMosaicManager
 
 #: Mosaic readers by microscope name (``zarrsmith fuse --microscope``, napari widget).
 MOSAIC_READERS: Dict[str, Type[MosaicManager]] = {
-    "luxendo": LuxendoMosaicManager,
+    "luxendo": LuxendoMicroReaderMosaicManager,  # micro-reader, else LuxendoMosaicManager (h5py)
     "opera": OperaMosaicManager,
     "zeiss": ZeissMosaicManager,
     "zarr": ZarrMosaicManager,
@@ -83,9 +83,12 @@ def check_reader(reader: Type[MosaicManager], path: str | Path) -> None:
     found = detect_microscope(path)
     if getattr(reader, "reads_any_layout", False) and found not in getattr(reader, "unplaced_layouts", ()):
         return
-    if found is None or issubclass(reader, MOSAIC_READERS[found]):
+    if found is None:
         return
-    name = next((k for k, cls in MOSAIC_READERS.items() if issubclass(reader, cls)), reader.__name__)
+    layout = getattr(reader, "LAYOUT", None)  # a reader of one layout reads only that one
+    if layout == found or (layout is None and issubclass(reader, MOSAIC_READERS[found])):
+        return
+    name = layout or next((k for k, cls in MOSAIC_READERS.items() if issubclass(reader, cls)), reader.__name__)
     raise WrongReaderError(
         f"{path} looks like {found.capitalize()} data, not {name.capitalize()}: read it with "
         f"{MOSAIC_READERS[found].__name__} (microscope '{found}').", found)

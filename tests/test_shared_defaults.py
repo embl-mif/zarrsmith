@@ -79,7 +79,8 @@ def test_napari_reader_uses_the_shared_registry():
     pytest.importorskip("magicgui")
     from zarrsmith.napari._convert_widget import dataset_reader
 
-    assert dataset_reader("zeiss") is mm.READERS["zeiss"] is mm.ZeissManager
+    assert dataset_reader("zeiss") is mm.READERS["zeiss"]
+    assert mm.READERS["zeiss"].own is mm.ZeissManager  # micro-reader first, else ZeissManager
     with pytest.raises(ValueError, match="Unsupported"):
         dataset_reader("nope")
 
@@ -91,7 +92,7 @@ def test_cli_reader_detection(tmp_path):
     store.mkdir()
     (store / "zarr.json").write_text("{}")
     assert mm.detect_reader(store) == (mm.ZarrManager, "zarr")
-    assert _resolve_zarr_manager(str(tmp_path / "x.czi")) == (mm.ZeissManager, "zeiss")
+    assert _resolve_zarr_manager(str(tmp_path / "x.czi")) == (mm.READERS["zeiss"], "zeiss")
     assert mm.detect_reader(tmp_path / "unknown.xyz") is None
     with pytest.raises(TypeError, match="Could not auto-detect"):
         _resolve_zarr_manager(str(tmp_path / "unknown.xyz"))

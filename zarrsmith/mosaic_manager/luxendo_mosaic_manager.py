@@ -13,6 +13,7 @@ from tqdm.auto import tqdm
 
 from ..utils.optional import require
 from .h5_array import H5Array
+from .micro_reader_mosaic_manager import MicroReaderMosaicManager
 from .mosaic import MosaicManager
 from .tile import Tile
 
@@ -56,6 +57,10 @@ class LuxendoMosaicManager(MosaicManager):
       hold several samples, each imaged as its own stack, possibly at another stage
       rotation, so fields are not guessed from which tiles touch.
     """
+
+    #: The layout it reads (:func:`~zarrsmith.mosaic_manager.check_reader`): the ``luxendo``
+    #: reader is :class:`LuxendoMicroReaderMosaicManager`, which falls back to this one.
+    LAYOUT = "luxendo"
 
     #: Stack name -> stack of a MuVi tile: ``0-x01-y00`` -> ``0``.
     _GRID_SUFFIX = re.compile(r"-x\d+-y\d+$")
@@ -316,11 +321,15 @@ class LuxendoLayout:
     plates = False
 
     def scan(self, m) -> List[Tile]:
-        mr = require("micro_reader")
         try:
-            return self._scan(m)
-        except (_NotReadable, mr.MicroReaderError, OSError, KeyError, IndexError) as e:
-            reason = f"{type(e).__name__}: {e}" if not isinstance(e, _NotReadable) else str(e)
+            mr = require("micro_reader")
+        except ImportError:
+            reason = "micro-reader is not installed"
+        else:
+            try:
+                return self._scan(m)
+            except (_NotReadable, mr.MicroReaderError, OSError, KeyError, IndexError) as e:
+                reason = f"{type(e).__name__}: {e}" if not isinstance(e, _NotReadable) else str(e)
         m.close()
         logger.info("%s: micro-reader cannot read this Luxendo acquisition as zarrsmith places it (%s); "
                     "read with LuxendoMosaicManager.", m.path, reason)
@@ -447,3 +456,31 @@ class LuxendoLayout:
                     flip=(False, bool(sy < 0), bool(sx < 0)),
                 ))
         return tiles
+
+
+class LuxendoMicroReaderMosaicManager(MicroReaderMosaicManager):
+    """Raw Luxendo tiles read with micro-reader: the ``luxendo`` reader of ``zarrsmith fuse``
+    and of napari's mosaic widget.
+
+    A :class:`~zarrsmith.mosaic_manager.MicroReaderMosaicManager` for Luxendo acquisitions
+    only (:class:`LuxendoLayout`): the tiles of :class:`LuxendoMosaicManager` (same
+    positions, cameras, illumination sides, MuVi fields and ``attrs``), with the pixels
+    read by micro-reader. When micro-reader is not installed or cannot read the acquisition
+    (a release that refuses stacks split into tiles, a re-acquired stack ``*_R_<n>``, more
+    files than this process may keep open, ...), :class:`LuxendoMosaicManager` reads it
+    with h5py, as before (:attr:`delegate`).
+    """
+
+    reads_any_layout = False
+    LAYOUT = "luxendo"
+
+    def __init__(self, path, progress: bool = True):
+        """
+        Parameters
+        ----------
+        path
+            Acquisition folder (containing ``raw/``), or the ``raw`` folder itself.
+        progress
+            Show progress bars while scanning.
+        """
+        super().__init__(path, plates=False, progress=progress)

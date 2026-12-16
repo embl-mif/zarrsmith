@@ -15,6 +15,8 @@ The main reader classes currently exposed by `zarrsmith.microscope_manager` are:
 - `ZarrManager` — NGFF v0.4/v0.5 OME-Zarr datasets.
 - `ZarrV04Manager` — compatibility reader for older v0.4-style datasets.
 
+`zarrsmith convert` and the napari converter read Luxendo, Opera, Viventis, Zeiss and Evident datasets with micro-reader first: their reader (`READERS["zeiss"]`, ..., and what `detect_reader` returns) is a `MicroReaderFirst`, which returns a `MicroReaderManager` with what the microscope's own reader adds (see above), or, when micro-reader is not installed or cannot read the dataset, that own reader (`LuxendoManager`, `OperaManager`, ...), with a warning that says why. An option only the own reader takes (e.g. `scene_name`) goes to it directly. SCAPE and OME-Zarr datasets keep their own readers. The classes above can still be used directly.
+
 All file-based readers share the same conventions:
 
 - The dataset location is the first argument (`path`; for `ScapeManager` the OME-TIFF file) and `chunks` is an optional TCZYX tuple. When omitted, `chunks` defaults to the manager's `DEFAULT_CHUNKS` (`(1, 1, 8, 4096, 4096)` for most readers, `(1, 1, 8, 1024, 1024)` for `ScapeManager`, `(1, 1, 8, 2048, 2048)` for `EvidentManager`, the native chunking for `ZeissManager`).
