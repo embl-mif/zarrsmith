@@ -212,6 +212,12 @@ def test_viventis_stage_position(tmp_path):
     assert manager._stage_position(um) == {"z": -1049.039, "y": 198.508, "x": 8988.465}
     assert _viventis(tmp_path, "Position 7_Settings 1")._stage_position(um) is None
     assert manager._stage_position(("nanometer",) * 3) is None
+    # a renamed folder: the companion's image name says which position it is
+    renamed = _viventis(tmp_path, "Position 7_Settings 1 copy")
+    (renamed.path / "ome-tiff.companion.ome").write_text(
+        '<OME xmlns="http://www.openmicroscopy.org/Schemas/OME/2016-06"><Image ID="Image:1" Name="Position 1_Settings 1"/></OME>')
+    assert renamed._stage_position(um) == {"z": 3.0, "y": 2.0, "x": 1.0}
+    assert manager._stage_position(um, "Position 1_Settings 2") == {"z": 3.0, "y": 2.0, "x": 1.0}
 
 
 def test_luxendo_view_translation():
@@ -262,10 +268,13 @@ def test_evident_stage_position(monkeypatch, tmp_path):
 
 
 def test_zeiss_scene_position(monkeypatch, tmp_path):
+    from zarrsmith.utils import czi
     from zarrsmith.utils.czi import scene_position
 
     box = types.SimpleNamespace
-    xml = "<METADATA><Tags><FocusPosition>{}</FocusPosition></Tags></METADATA>"
+    staged = "<METADATA><Tags><StageXPosition>1.0</StageXPosition><FocusPosition>{}</FocusPosition></Tags></METADATA>"
+    plain = "<METADATA><Tags><FocusPosition>{}</FocusPosition></Tags></METADATA>"
+    tags = {0: staged, 1: staged}  # subblock metadata of each scene
 
     class FakeCzi:
         def __init__(self, f):
@@ -281,15 +290,51 @@ def test_zeiss_scene_position(monkeypatch, tmp_path):
         def read_subblock_metadata(self, **selection):
             focus = {0: [7840.0, 7835.711], 1: [7845.711]}[selection["S"]]
             assert selection["Z"] == selection["S"]  # the first plane of that scene
-            return [({"S": selection["S"], "M": m}, xml.format(f)) for m, f in enumerate(focus)]
+            return [({"S": selection["S"], "M": m}, tags[selection["S"]].format(f)) for m, f in enumerate(focus)]
 
     monkeypatch.setitem(sys.modules, "aicspylibczi", types.SimpleNamespace(CziFile=FakeCzi))
     path = tmp_path / "f.czi"
     path.write_bytes(b"")
     voxel = (10.0, 0.5, 0.25)
     assert scene_position(path, 0, voxel) == {"y": 2869 * 0.5, "x": -44089 * 0.25, "z": 7835.711}
-    assert scene_position(path, 1, voxel) == {"y": 5793 * 0.5, "x": -40772 * 0.25, "z": 7845.711}
+    # its first plane is the file's second: one z step down
+    assert scene_position(path, 1, voxel) == {"y": 5793 * 0.5, "x": -40772 * 0.25, "z": 7835.711}
     assert scene_position(path, 2, voxel) is None
+
+    # stitched in ZEN: the frame starts at the first scene, which lost its stage position; a scene of
+    # one tile keeps it, but was moved too. Each is placed by its centre in the XML.
+    tags[0] = plain
+    monkeypatch.setattr(FakeCzi, "get_all_scene_bounding_boxes",
+                        lambda self: {0: box(x=0, y=0, w=1948, h=1026), 1: box(x=3323, y=2924, w=1024, h=1024)})
+    monkeypatch.setattr(czi, "read_metadata_xml", lambda p: ET.fromstring(
+        "<ImageDocument><Metadata><Information><Image><Dimensions><S><Scenes>"
+        "<Scene Index='0'><CenterPosition>-17865.229,1400.887</CenterPosition></Scene>"
+        "<Scene Index='1'><Positions><Position X='-16680.327' Y='2612.296'/></Positions></Scene>"
+        "</Scenes></S></Dimensions></Image></Information></Metadata></ImageDocument>"))
+    assert scene_position(path, 0, voxel) == pytest.approx(
+        {"y": 1400.887 - 513 * 0.5, "x": -17865.229 - 974 * 0.25, "z": 7835.711})
+    assert scene_position(path, 1, voxel) == pytest.approx(
+        {"y": 2612.296 - 512 * 0.5, "x": -16680.327 - 512 * 0.25, "z": 7835.711})
+    # without its centre in the XML, the stitched scene stays where its pixels are
+    monkeypatch.setattr(czi, "read_metadata_xml", lambda p: ET.fromstring("<ImageDocument/>"))
+    assert scene_position(path, 1, voxel) == {"y": 2924 * 0.5, "x": 3323 * 0.25, "z": 7835.711}
+
+
+def test_czi_interval_of_the_activated_time_series():
+    from zarrsmith.utils.czi import czi_interval
+
+    def setup(activated, value):
+        return (f"<TimeSeriesSetup IsActivated='{activated}'><Interval><TimeSpan><Value>{value}</Value>"
+                "</TimeSpan></Interval></TimeSeriesSetup>")
+
+    def md(*setups):
+        return ET.fromstring(f"<ImageDocument><Metadata><Experiment>{''.join(setups)}</Experiment></Metadata></ImageDocument>")
+
+    assert czi_interval(md(setup("true", 60))) == 60
+    assert czi_interval(md(setup("false", 300))) == 1.0  # a stale interval of no time series
+    assert czi_interval(md(setup("false", 300), setup("true", 45))) == 45
+    assert czi_interval(md(setup("true", 0))) == 1.0
+    assert czi_interval(md()) == 1.0
 
 
 def test_opera_stitched_position_matches_the_fused_raw_fields(tmp_path):

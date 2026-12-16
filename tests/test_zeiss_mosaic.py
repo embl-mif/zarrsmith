@@ -594,7 +594,7 @@ def test_zeiss_interval_is_in_seconds_whatever_unit_zen_displays(single_path):
         "<ImageDocument><Metadata>"
         "<Scaling><Items><Distance Id='X'><Value>2e-7</Value></Distance><Distance Id='Y'><Value>2e-7</Value></Distance>"
         "<Distance Id='Z'><Value>1e-6</Value></Distance></Items></Scaling>"
-        "<TimeSeriesSetup><Interval><TimeSpan><Value>60</Value><DefaultUnitFormat>min</DefaultUnitFormat></TimeSpan>"
+        "<TimeSeriesSetup IsActivated='true'><Interval><TimeSpan><Value>60</Value><DefaultUnitFormat>min</DefaultUnitFormat></TimeSpan>"
         "</Interval></TimeSeriesSetup></Metadata></ImageDocument>")
     m._image = SimpleNamespace(metadata=md, channel_names=["A", "B"])
     parsed = m._parse_metadata()

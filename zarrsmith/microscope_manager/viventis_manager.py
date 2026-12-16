@@ -32,16 +32,34 @@ def settings_file(folder: Path) -> Optional[Path]:
     return None
 
 
-def stage_position(folder: Path, units: Tuple[str, ...]) -> Optional[Dict[str, float]]:
+def image_name(folder: Path, companion: Optional[ET.Element] = None) -> Optional[str]:
+    """``Name`` of the image in the companion OME-XML of the position folder ``folder``
+    (``"Position 3_Settings 1"``), from its parsed root ``companion`` if given; ``None``
+    without one."""
+    if companion is None:
+        path = next(Path(folder).glob("*.ome"), None)
+        try:
+            companion = ET.parse(path).getroot() if path is not None else None
+        except (OSError, ET.ParseError):
+            companion = None
+    image = companion.find("{*}Image") if companion is not None else None
+    if image is None:
+        return None
+    return (image.get("Name") or "").strip() or None
+
+
+def stage_position(folder: Path, units: Tuple[str, ...], name: Optional[str] = None) -> Optional[Dict[str, float]]:
     """Stage position of this position folder, ``{"z", "y", "x"}`` in µm, or ``None``.
 
     Viventis records the stage position of every position only in the acquisition's
     ``Settings/STAGE_PositionSettings.json`` (the OME-XML has none), as entries with
     ``Name`` (``"Position 3"``), ``PositionX``, ``PositionY`` and ``PositionZ`` in
-    micrometres. The entry is matched to the folder name before ``_Settings``
-    (``"Position 3_Settings 1"``). The values are used as given: whether they are the
-    centre or the corner of the field, and the stage axis directions, are not stated
-    by the file. Without the file or a matching entry the position is unknown.
+    micrometres. The entry is matched to the image's name before ``_Settings``
+    (``"Position 3_Settings 1"``): ``name``, else the one in the companion OME-XML
+    (:func:`image_name`), so a renamed folder keeps its position; the folder name only
+    without either. The values are used as given: whether they are the centre or the
+    corner of the field, and the stage axis directions, are not stated by the file.
+    Without the file or a matching entry the position is unknown.
     """
     settings = settings_file(folder)
     if settings is None:
@@ -49,7 +67,8 @@ def stage_position(folder: Path, units: Tuple[str, ...]) -> Optional[Dict[str, f
     if any(normalize_unit(u) != "micrometer" for u in units):
         logger.warning("Viventis voxel size is not in micrometers (%s): stage position not used.", units)
         return None
-    name = re.split(r"_Settings", Path(folder).name, maxsplit=1)[0].strip()
+    name = name or image_name(folder) or Path(folder).name
+    name = re.split(r"_Settings", name, maxsplit=1)[0].strip()
     try:
         entries = json.loads(settings.read_text(encoding="utf-8"))
     except (OSError, ValueError) as e:
@@ -119,7 +138,8 @@ class ViventisManager(MicroscopeManager):
         if companion is None:
             raise FileNotFoundError(f"No companion '*.ome' file found in {self.path}.")
 
-        px = parse_ome_xml(ET.parse(companion).getroot())
+        root = ET.parse(companion).getroot()
+        px = parse_ome_xml(root)
         return build_metadata(
             size=[(px.size_t, px.size_c, px.size_z, px.size_y, px.size_x)],
             scales=[px.scale_zyx],
@@ -129,7 +149,7 @@ class ViventisManager(MicroscopeManager):
             dtype=px.dtype,
             time_increment=px.time_increment,
             time_increment_unit=px.time_increment_unit,
-            translations=self._stage_position(px.units_zyx),
+            translations=self._stage_position(px.units_zyx, image_name(self.path, root)),
             plane_files=self._plane_files(px.tiffdata),
         )
 
@@ -137,9 +157,9 @@ class ViventisManager(MicroscopeManager):
         """``STAGE_PositionSettings.json`` of the acquisition (see :func:`settings_file`)."""
         return settings_file(self.path)
 
-    def _stage_position(self, units: Tuple[str, ...]) -> Optional[Dict[str, float]]:
+    def _stage_position(self, units: Tuple[str, ...], name: Optional[str] = None) -> Optional[Dict[str, float]]:
         """Stage position of this position folder (see :func:`stage_position`)."""
-        return stage_position(self.path, units)
+        return stage_position(self.path, units, name)
 
     def _build_dask_array(self) -> List[da.Array]:
         """
