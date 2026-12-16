@@ -12,7 +12,7 @@ A mosaic manager is different from a [microscope manager](readers.md): a `Micros
 | `MicroReaderMosaicManager` | any [other tiled format](#other-formats-micro-reader) micro-reader reads with stage positions: Leica LIF/XLEF tile scans, ND2 multipoint, OME-TIFF, Imaris, BigDataViewer, FluoView tiling sets, scanR, plates | available |
 | `ZarrMosaicManager` | a folder of [OME-Zarr stores](#ome-zarr-stores-any-microscope) from any microscope, each placed at its NGFF translation | available |
 
-`ZeissMosaicManager` and `OperaMosaicManager` are `MicroReaderMosaicManager`s: their own code finds the tiles and places them as before, and [micro-reader](https://github.com/bugraoezdemir/micro-reader) reads the pixels (`MicroReaderTileArray`). `LuxendoMosaicManager` reads its HDF5 files with h5py: micro-reader records no Luxendo position, and 0.5 does not open Luxendo acquisitions whose stacks are split into tiles (`x00`, `x01`).
+`ZeissMosaicManager` and `OperaMosaicManager` are `MicroReaderMosaicManager`s: their own code finds the tiles and places them as before, and [micro-reader](https://github.com/bugraoezdemir/micro-reader) reads the pixels (`MicroReaderTileArray`). `LuxendoMosaicManager` reads its HDF5 files with h5py. `MicroReaderMosaicManager` gives the same Luxendo tiles read with micro-reader, when the installed micro-reader can read the acquisition (see below).
 
 The first three readers are for the **raw** tiles. Data already fused by the vendor software is read with `LuxendoManager`, `OperaManager` (Harmony's `stitchresult/*.ome.tiff`) and `ZeissManager`.
 
@@ -138,7 +138,11 @@ mos.MicroReaderMosaicManager("cells.nd2", scene_index=2)   # only this series
 
 - **One tile per image, channel and timepoint**: every image micro-reader opens with `tiles="separate"`. Tile ids look like `GFP/series0-tile3`, or `EGFP/B2-field4` for a plate.
 - **Placement**: micro-reader's `metadata.position`, the centre of the first pixel (`z` 0 when the file records none), and its pixel sizes. Images without a position are left out with a warning; a file without any is refused.
-- **Luxendo acquisitions** are read with `LuxendoMosaicManager` (`mosaic.delegate`), so choosing `micro-reader` for one gives the same tiles, cameras and fields as `luxendo`. A folder of OME-Zarr stores is refused with a `WrongReaderError` that names `zarr`.
+- **Luxendo acquisitions** give the same tiles, cameras, illumination sides and fields as `luxendo`. micro-reader lists the stacks and reads the pixels. The tiles are placed in the stage frame: the stage rotation micro-reader applies is taken back out, using the JSON of the first file of each stack folder, which also gives the cameras' detection directions. Some acquisitions are read with `LuxendoMosaicManager` instead (`mosaic.delegate`), as before:
+  - micro-reader releases that refuse stacks split into tiles (`x00`, `x01`);
+  - re-acquired stacks (`*_R_1.lux.h5`);
+  - acquisitions with more files than the process may keep open (`ulimit -n`): micro-reader keeps every file open.
+- A folder of OME-Zarr stores is refused with a `WrongReaderError` that names `zarr`.
 - **Fields**: positions are only comparable within one coordinate system (the stage, or one well of a plate), so fields are the touching tiles within each one.
 - **Illuminations** become groups (`illumination1`), for `blend="sigmoid"` and `"midline"`.
 - **Zeiss and Harmony** files give the same tiles as `zeiss` and `opera`: the details where those formats differ from micro-reader's view (`CziLayout`: placement from the CZI directory at every timepoint, `z` from the focus, scene fields; `HarmonyLayout`: Harmony's pixel calibration, flat-field (`flatfield=False` to skip it), failed planes, wells laid out on the plate) are applied by both. An older Harmony export whose index records the resolution only per image (`Index.idx.xml`), which `opera` refuses, is placed as micro-reader says, with a warning.

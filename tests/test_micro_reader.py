@@ -186,9 +186,131 @@ def test_detection_and_reader_checks(ome_tiles, tmp_path):
     check_reader(MicroReaderMosaicManager, tmp_path / "scan.czi")  # reads any layout...
 
 
-def test_luxendo_acquisitions_are_read_by_zarrsmith(tmp_path):
-    """micro-reader has no Luxendo positions and refuses stacks split into tiles: the
-    zarrsmith reader scans them, and the tiles are the same."""
+LUX_SHAPE = (3, 8, 6)  # z, y, x
+COS = 0.70710677  # the stage's 45 degree turn of a MuVi SPIM, as Luxendo writes it
+
+
+def _write_lux(folder, name, data, stack, channel, desc, camera, stage, time_point=0, mirrored=False,
+               turned=False, muvi=False, voxel=(2.0, 0.5, 0.5)):
+    """A raw Luxendo stack as the microscope writes it, which micro-reader reads: Data, its
+    JSON in a ``metadata`` dataset and next to it; ``stage`` the (x, y, z) translation."""
+    import h5py
+    import json
+
+    z, y, x = data.shape
+    affines = [{"matrix": np.eye(3).tolist(), "translation": [-(x - 1) / 2, -(y - 1) / 2, 0.0]},
+               {"matrix": [[-voxel[2] if mirrored else voxel[2], 0.0, 0.0], [0.0, voxel[1], 0.0],
+                           [0.0, 0.0, voxel[0]]], "translation": list(stage)}]
+    if turned:
+        affines.append({"matrix": [[COS, 0.0, COS], [0.0, 1.0, 0.0], [-COS, 0.0, COS]],
+                        "translation": [-6.7071075, 0.0, 125.67826]})
+    place = {"time_point": str(time_point), "channel": str(channel), "channel_description": desc,
+             "stack": stack, "stack_description": "sample", "objective": camera, "camera": camera}
+    info = {**place, "voxel_size_um": {"width": voxel[2], "height": voxel[1], "depth": voxel[0]},
+            "image_size_vx": {"width": x, "height": y, "depth": z}, "affine_to_sample": affines}
+    acquisition = {**place}
+    if muvi:
+        info["detection_directions"] = [[COS, 0.0, COS] if camera == "left" else [-COS, 0.0, -COS]]
+        acquisition.update(microscope_type="MuVi-SPIM",
+                           stage_positions=[{"type": "rotation", "start_deg": 45.0 if turned else 0.0}])
+    info["acquisition"] = [acquisition]
+    meta = {"processingInformation": info}
+    folder.mkdir(parents=True, exist_ok=True)
+    with h5py.File(folder / f"{name}.lux.h5", "w") as f:
+        f.create_dataset("Data", data=data).attrs["element_size_um"] = np.array(voxel, np.float32)
+        f["metadata"] = json.dumps(meta)
+    (folder / f"{name}.json").write_text(json.dumps(meta))
+
+
+def _same_tiles(m, ref):
+    """``m``'s tiles are ``ref``'s: placement, labels and pixels."""
+    def key(t):
+        return (t.attrs["stack"], t.channel, t.group, t.camera, t.timepoint)
+
+    ours, theirs = sorted(m.tiles, key=key), sorted(ref.tiles, key=key)
+    assert [key(t) for t in ours] == [key(t) for t in theirs]
+    for a, b in zip(ours, theirs):
+        np.testing.assert_allclose(a.origin, b.origin, atol=1e-4)
+        np.testing.assert_allclose(a.voxel_size, b.voxel_size, rtol=1e-6)
+        assert (a.flip, a.field, a.shape) == (b.flip, b.field, b.shape)
+        for k in ("rotation_deg", "microscope", "grid", "channel_description", "path"):
+            assert a.attrs.get(k) == b.attrs.get(k), k
+        if b.attrs.get("detection_direction") is not None:
+            assert a.attrs.get("detection_direction") == pytest.approx(b.attrs["detection_direction"], abs=1e-6)
+        np.testing.assert_array_equal(a.data[:], b.data[:])
+
+
+def _read_by_micro_reader(m):
+    """Skip when the installed micro-reader cannot read Luxendo grids (released before
+    micro-reader issue #40 points 1-2): its acquisitions are then read by zarrsmith."""
+    if m.delegate is not None:
+        pytest.skip("this micro-reader does not read raw Luxendo acquisitions as zarrsmith places them")
+
+
+def test_muvi_grids_read_with_micro_reader_as_by_the_luxendo_reader(tmp_path):
+    """A MuVi grid (stack 0 in two tiles, stack 2 alone; two cameras, the right one
+    mirrored; the stage turned by 45 degrees): micro-reader places it in the sample frame,
+    the tiles are put back in the stage frame, with the cameras' detection directions."""
+    pytest.importorskip("h5py")
+    from zarrsmith.mosaic_manager import LuxendoMosaicManager
+
+    rng = np.random.default_rng(0)
+    stages = {"0-x00-y00": (100.0, 40.0, -20.0), "0-x01-y00": (102.5, 40.0, -20.0), "2": (500.0, 10.0, 4.0)}
+    for stack, stage in stages.items():
+        for camera in ("left", "right"):
+            for number, desc in ((0, "GFP"), (2, "DAPI")):
+                _write_lux(tmp_path / "raw" / f"stack_{stack}_channel_{number}-{desc}_obj_{camera}",
+                           f"Cam_{camera}_00000", rng.integers(1, 4000, LUX_SHAPE).astype(np.uint16),
+                           stack, number, desc, camera, stage, mirrored=camera == "right", turned=True, muvi=True)
+    m = MicroReaderMosaicManager(tmp_path, progress=False)
+    _read_by_micro_reader(m)
+    ref = LuxendoMosaicManager(tmp_path, progress=False)
+    assert len(m.tiles) == 12 and m.fields == ["field0", "field2"]
+    assert sorted({round(t.attrs["detection_direction"][0], 6) for t in m.tiles}) == [-1.0, 1.0]
+    _same_tiles(m, ref)
+    m.close()
+    assert m._open_files == []
+
+
+def test_illumination_sides_and_timepoints_read_with_micro_reader(tmp_path):
+    """Two illumination sides (``GFP-L``, ``GFP-R``: one channel, two groups), two
+    timepoints and two tiles that touch: one field, as with the Luxendo reader."""
+    pytest.importorskip("h5py")
+    from zarrsmith.mosaic_manager import LuxendoMosaicManager
+
+    rng = np.random.default_rng(1)
+    for k, x in enumerate((0.0, 2.5)):
+        for number, side in ((0, "L"), (1, "R")):
+            for t in range(2):
+                _write_lux(tmp_path / "raw" / f"stack_1-x0{k}-y00_channel_{number}-GFP-{side}_obj_bottom",
+                           f"Cam_bottom_{t:05d}", rng.integers(1, 4000, LUX_SHAPE).astype(np.uint16),
+                           f"1-x0{k}-y00", number, f"GFP-{side}", "bottom", (x, 0.0, 30.0), time_point=t)
+    m = MicroReaderMosaicManager(tmp_path, progress=False)
+    _read_by_micro_reader(m)
+    ref = LuxendoMosaicManager(tmp_path, progress=False)
+    assert (m.channels, m.groups, m.timepoints, m.fields) == (["GFP"], ["L", "R"], [0, 1], ["field0"])
+    _same_tiles(m, ref)
+    m.close()
+
+
+def test_luxendo_acquisitions_with_too_many_files_are_read_by_zarrsmith(tmp_path, monkeypatch):
+    """micro-reader keeps every file of the acquisition open: past the process's limit,
+    the Luxendo reader (which opens one file per read) reads it."""
+    pytest.importorskip("h5py")
+    from zarrsmith.mosaic_manager import LuxendoMosaicManager
+    from zarrsmith.mosaic_manager import luxendo_mosaic_manager as lmm
+
+    _write_lux(tmp_path / "raw" / "stack_1_channel_0-GFP_obj_bottom", "Cam_bottom_00000",
+               np.ones(LUX_SHAPE, np.uint16), "1", 0, "GFP", "bottom", (0.0, 0.0, 30.0))
+    monkeypatch.setattr(lmm, "_fits_open_files", lambda n: False)
+    m = MicroReaderMosaicManager(tmp_path, progress=False)
+    assert isinstance(m.delegate, LuxendoMosaicManager) and len(m.tiles) == 1
+    m.close()
+
+
+def test_luxendo_acquisitions_micro_reader_cannot_read_are_read_by_zarrsmith(tmp_path):
+    """Stacks whose files hold no ``metadata`` (micro-reader refuses them, as its releases
+    before #40 points 1-2 refuse grids): the zarrsmith reader scans them, and the tiles are the same."""
     pytest.importorskip("h5py")
     from tests.test_luxendo_mosaic import _write_tile
     from zarrsmith.mosaic_manager import LuxendoMosaicManager
