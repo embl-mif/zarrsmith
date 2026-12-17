@@ -57,6 +57,23 @@ def _union(a: CziSubblock, b: CziSubblock) -> CziSubblock:
                       height=max(a.y + a.height, b.y + b.height) - y)
 
 
+def reads_planes_in_own_boxes(image, stacks: Dict[Tuple, dict]) -> bool:
+    """Whether micro-reader reads each plane of a tile in its own box (after 0.7.2, for a
+    tile whose stage moved between timepoints), not in one box around all of its planes
+    (0.7.2 and before). Its image is then smaller than the union of the planes' boxes:
+    one box around them all is at least as large.
+
+    ``stacks`` are the tile's ``{(scene, m, t, c): {"boxes": {z: subblock}}}`` of :func:`czi_stacks`.
+    """
+    boxes = [b for s in stacks.values() for b in s["boxes"].values()]
+    if not boxes:
+        return False
+    height = max(b.y + b.height for b in boxes) - min(b.y for b in boxes)
+    width = max(b.x + b.width for b in boxes) - min(b.x for b in boxes)
+    ny, nx = (int(n) for n in tuple(image.shape)[-2:])
+    return ny < height or nx < width
+
+
 def focus_positions(path, stacks: Dict[Tuple, dict], z: int, c: int) -> Dict[Tuple, float]:
     """``{(scene, m, t): focus position (um)}`` of plane ``z`` of channel ``c`` (one small read per tile)."""
     keys = [key[:3] for key, s in stacks.items() if key[3] == c and z in s["boxes"]]
@@ -76,7 +93,9 @@ class CziLayout:
 
     * ``y`` and ``x`` from the pixel coordinates of every tile **at every timepoint** in the
       subblock directory (micro-reader's ``metadata.position`` is the stage reading, a few
-      pixels away, and one box covers all the timepoints of a tile);
+      pixels away). Up to micro-reader 0.7.2 one box covers all the timepoints of a tile, and
+      each timepoint is read at its place in it; later versions read each timepoint of a tile
+      that moved in its own box (:func:`reads_planes_in_own_boxes`);
     * ``z`` from the ``FocusPosition`` of the tile's first plane (micro-reader records none);
     * voxel sizes, channel and scene names from the XML metadata of the file;
     * one field per scene (``scene0_TR1``), tile ids ``scene0_TR1-m01``;
@@ -127,18 +146,22 @@ class CziLayout:
         if self._chosen.get(key) is not image:
             return []
         first_z, last_z = self._z_range
+        stacks = self._stacks_of.get(key, {})
+        own_boxes = reads_planes_in_own_boxes(image, stacks)
         oy, ox = image.origin  # corner of the tile's box over every plane, in the frame of the file
         voxel = self._voxel
         tiles = []
-        for (scene, mi, t, c), s in sorted(self._stacks_of.get(key, {}).items(), key=lambda kv: kv[0][2:]):
+        for (scene, mi, t, c), s in sorted(stacks.items(), key=lambda kv: kv[0][2:]):
             planes = [z if z in s["boxes"] else None for z in range(first_z, last_z + 1)]
             self._missing += planes.count(None)
             box = next(iter(s["boxes"].values()))
+            # each plane at its own corner, or at its place in the box around all of them
+            yx = (0, 0) if own_boxes else (box.y - oy, box.x - ox)
             field = None if scene is None else field_name(scene, self._scenes.get(scene))
             tiles.append(Tile(
                 data=MicroReaderTileArray(m._source(), m.options, image.index, t - self._starts["T"],
                                           c - self._starts["C"], (len(planes), box.height, box.width), self._dtype,
-                                          offset=(first_z - self._starts["Z"], box.y - oy, box.x - ox)),
+                                          offset=(first_z - self._starts["Z"], *yx)),
                 origin=(self._focus.get((scene, mi, t), self._default_focus), box.y * voxel[1], box.x * voxel[2]),
                 voxel_size=voxel,
                 channel=self._names[c],

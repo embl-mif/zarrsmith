@@ -406,8 +406,23 @@ def test_z_origin_is_the_focus_position_of_the_tile(monkeypatch):
     assert asked == ["m1", "m2"]  # one subblock per tile: plane 0 of channel 0
 
 
+def test_planes_in_their_own_boxes_or_in_one_box():
+    """micro-reader after 0.7.2 reads each plane of a tile that moved in its own box, as
+    large as the largest; 0.7.2 and before one box around them all."""
+    def box(x, y, width=100, height=80):
+        return CziSubblock({}, x, y, width, height, 1, 0, True, 0, 0)
+
+    moved = {(0, 0, 0, 0): {"boxes": {0: box(0, 0)}}, (0, 0, 1, 0): {"boxes": {0: box(-2, 3)}}}
+    assert zeiss.reads_planes_in_own_boxes(SimpleNamespace(shape=(2, 1, 1, 80, 100)), moved)
+    assert not zeiss.reads_planes_in_own_boxes(SimpleNamespace(shape=(2, 1, 1, 83, 102)), moved)
+    still = {(0, 0, t, 0): {"boxes": {0: box(5, 5)}} for t in range(2)}
+    assert not zeiss.reads_planes_in_own_boxes(SimpleNamespace(shape=(2, 1, 1, 80, 100)), still)
+    assert not zeiss.reads_planes_in_own_boxes(SimpleNamespace(shape=(1, 1, 1, 80, 100)), {})
+
+
 def test_tiles_that_move_between_timepoints(tmp_path):
-    """micro-reader gives a tile one box for every timepoint: each timepoint reads its own part."""
+    """Each timepoint of a tile that moved reads its own pixels, whether micro-reader gives
+    the tile one box for every timepoint (0.7.2) or one for each (later)."""
     path = tmp_path / "drift.czi"
     where = {(0, 0): (0, 0), (0, 1): (3, 2), (1, 0): (OVERLAP_X, 0), (1, 1): (OVERLAP_X - 2, 5)}  # (m, t) -> (x, y)
     with pyczi.create_czi(str(path), exist_ok=True) as f:
