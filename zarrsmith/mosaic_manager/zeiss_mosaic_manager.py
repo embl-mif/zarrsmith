@@ -9,7 +9,8 @@ from ..utils.czi import FOCUS_POSITION as _FOCUS
 from ..utils.czi import (PIXEL_DTYPES, CziSubblock, czi_distance, czi_has_distance, read_directory,
                          read_metadata_xml, read_subblock_metadata)
 from ..utils.micro_reader import MicroReaderTileArray
-from .micro_reader_mosaic_manager import MicroReaderMosaicManager, unique_names
+from .micro_reader_mosaic_manager import (MicroReaderMosaicManager, micrometres, records_positions_per_timepoint,
+                                          unique_names)
 from .tile import Tile
 
 logger = logging.getLogger("zarrsmith")
@@ -74,6 +75,20 @@ def reads_planes_in_own_boxes(image, stacks: Dict[Tuple, dict]) -> bool:
     return ny < height or nx < width
 
 
+def stage_corner(image) -> Optional[Tuple[float, float]]:
+    """``(y, x)`` µm of the corner of micro-reader's ``image`` (``image.origin`` in the pixel
+    frame of the file): micro-reader's stage reading, the more exact (issue #40 of
+    micro-reader, point 5), or ``None`` when it records none. It costs no read, unlike
+    ``Image.plane_positions()`` (one small read per timepoint and tile: 9 minutes for the
+    58,191 tiles of a 586 GB tile scan on a network drive). ``image.metadata`` is cheap
+    once micro-reader parses the file's XML once (micro-reader PR #52); before, it parsed
+    the 40 MB XML of that scan again for every image (0.7 s per image)."""
+    position = image.metadata.position
+    if not {"y", "x"} <= set(position):
+        return None
+    return micrometres(position["y"]), micrometres(position["x"])
+
+
 def focus_positions(path, stacks: Dict[Tuple, dict], z: int, c: int) -> Dict[Tuple, float]:
     """``{(scene, m, t): focus position (um)}`` of plane ``z`` of channel ``c`` (one small read per tile)."""
     keys = [key[:3] for key, s in stacks.items() if key[3] == c and z in s["boxes"]]
@@ -91,12 +106,11 @@ class CziLayout:
     :meth:`MicroReaderMosaicManager._scan <zarrsmith.mosaic_manager.MicroReaderMosaicManager>`
     for a ``.czi`` file (``m`` is the reader).
 
-    * ``y`` and ``x`` of every tile **at every timepoint**: its pixel coordinates in the
-      subblock directory, the stage position rounded to a pixel. micro-reader's stage reading
-      is up to half a pixel more exact, but its ``Image.metadata`` parses the whole XML
-      metadata of the file again for every image (0.7 s for the 40 MB of a 586 GB tile scan:
-      3 minutes for its 240 images), and ``Image.plane_positions()`` reads a little of the
-      file per timepoint (9 minutes): neither is used until it costs no more. Up to
+    * ``y`` and ``x`` of every tile **at every timepoint**: after micro-reader 0.7.2, the
+      stage reading of micro-reader's image (:func:`stage_corner`), moved by the tile's place
+      in the pixel frame of the file (the subblock directory), as micro-reader places it in
+      the scene; with 0.7.2 the tile's pixel coordinates, up to half a pixel away (0.7.2
+      parses the file's XML again for each image's metadata: minutes on a large scan). Up to
       micro-reader 0.7.2 one box covers all the timepoints of a tile, and each timepoint is
       read at its place in it; later versions read each timepoint of a tile that moved in
       its own box (:func:`reads_planes_in_own_boxes`);
@@ -154,6 +168,9 @@ class CziLayout:
         stacks = self._stacks_of.get(key, {})
         own_boxes = reads_planes_in_own_boxes(image, stacks)
         oy, ox = image.origin  # corner of the tile's box over every plane, in the frame of the file
+        # after micro-reader 0.7.2, the stage frame, as MicroReaderManager places the scene (CziDetails);
+        # with 0.7.2 the pixel frame of the file, as ZeissManager does
+        stage = stage_corner(image) if records_positions_per_timepoint(image) else None
         voxel = self._voxel
         tiles = []
         for (scene, mi, t, c), s in sorted(stacks.items(), key=lambda kv: kv[0][2:]):
@@ -162,7 +179,10 @@ class CziLayout:
             box = next(iter(s["boxes"].values()))
             # each plane at its own corner, or at its place in the box around all of them
             yx = (0, 0) if own_boxes else (box.y - oy, box.x - ox)
-            y, x = box.y * voxel[1], box.x * voxel[2]  # the pixel frame of the file
+            if stage is None:  # the pixel frame of the file
+                y, x = box.y * voxel[1], box.x * voxel[2]
+            else:  # the stage reading of the image's corner, and the tile's place from it in the file
+                y, x = stage[0] + (box.y - oy) * voxel[1], stage[1] + (box.x - ox) * voxel[2]
             field = None if scene is None else field_name(scene, self._scenes.get(scene))
             tiles.append(Tile(
                 data=MicroReaderTileArray(m._source(), m.options, image.index, t - self._starts["T"],
