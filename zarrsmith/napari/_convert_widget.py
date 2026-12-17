@@ -811,11 +811,11 @@ def convert_widget():
         call_button="Visualize in napari",
         input_path={"widget_type": "FileEdit", "mode": "d"},
         scene_index={"widget_type": "SpinBox", "min": 0, "max": 100, "step": 1},
-        file_format={"choices": ["viventis", "opera", "luxendo", "zarr", "zeiss", "evident", "scape",
-                                "micro-reader"]},
+        file_format={"choices": ["micro-reader", "viventis", "opera", "luxendo", "zarr", "zeiss", "evident",
+                                "scape"]},
     )
     def make_visualize_widget(
-        file_format="zarr",
+        file_format="micro-reader",
         scene_index=0,
         input_path: FileEdit = None,
     ):
@@ -1305,9 +1305,11 @@ def convert_widget():
             make_visualize_widget.scene_index.enabled = False
         
         if file_format in ["zarr", "viventis", "luxendo"]:
-            make_visualize_widget.input_path.mode = "d" 
-        else: 
+            make_visualize_widget.input_path.mode = "d"
+        else:
             make_visualize_widget.input_path.mode = "r"
+
+    _update_mode(make_visualize_widget.file_format.value)  # the default reader's (micro-reader: a file)
 
     def _input_path():
         """The input as typed: a remote address (``s3://``, ``https://``...) stays text, since the

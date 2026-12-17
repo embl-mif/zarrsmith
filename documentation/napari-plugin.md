@@ -8,7 +8,7 @@ The conversion widget is available from:
 
 `Plugins > ZarrSmith > Converter Plugin`
 
-The widget can load data, preview channels, define a 3D ROI, restrict z/time/channel ranges, choose pyramid settings, and export to OME-Zarr. For axis-aware zarr datasets, controls tied to missing axes are disabled; for example, a dataset with `axes="yx"` has no active T slider or channel selector.
+The widget can load data, preview channels, define a 3D ROI, restrict z/time/channel ranges, choose pyramid settings, and export to OME-Zarr. The file format starts on `micro-reader`, which reads every microscope format with what zarrsmith's own reader of that microscope adds (see [Readers](readers.md)): its browse button picks a file (a `.czi`, a Harmony `Index.xml`, a Viventis `.companion.ome`, ...); type or drop a folder (a Luxendo acquisition) instead. Choose `zarr` for OME-Zarr stores, or a microscope to use zarrsmith's own reader. For axis-aware zarr datasets, controls tied to missing axes are disabled; for example, a dataset with `axes="yx"` has no active T slider or channel selector.
 
 The widgets are built to be docked on any side of the napari window, or floated, and to stay usable at small sizes:
 

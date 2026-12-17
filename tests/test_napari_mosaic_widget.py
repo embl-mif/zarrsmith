@@ -150,6 +150,13 @@ def test_czi_acquisition_is_one_file(tmp_path):
     assert mw.default_output(czi, None, (1, 2, 2), "scene0_TR1") == tmp_path / "scan_3D_ds1-2-2_scene0_TR1.ome.zarr"
 
 
+def test_the_widget_starts_on_micro_reader():
+    load = mw.mosaic_widget().load_widget
+    assert load.microscope.value == "micro-reader"
+    assert load.microscope.choices[0] == "micro-reader"
+    assert set(load.microscope.choices) == set(mw.MOSAIC_READERS)
+
+
 def test_zeiss_browses_for_a_file():
     dock = mw.mosaic_widget()
     load = dock.load_widget
@@ -252,6 +259,7 @@ def test_batch_csv_export_runs_with_the_cli(app, tmp_path, monkeypatch):
                     tx, 0.0, 30.0, shape=(8, 16, 16), value=5)
 
     dock = mw.mosaic_widget()
+    dock.load_widget.microscope.value = "luxendo"
     mosaic = LuxendoMosaicManager(acq, progress=False)
     dock.state["mosaic"] = mosaic
     dock.populate(mosaic, acq)

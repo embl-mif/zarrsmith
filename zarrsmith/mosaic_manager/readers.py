@@ -79,7 +79,7 @@ def check_reader(reader: Type[MosaicManager], path: str | Path) -> None:
     """Raise :class:`WrongReaderError` when ``path`` is recognised as the acquisition of
     another microscope than ``reader``'s (unrecognised folders pass). A reader of any
     layout (``reads_any_layout``, :class:`MicroReaderMosaicManager`) reads them all, except
-    those it cannot place (``unplaced_layouts``: Luxendo, OME-Zarr folders)."""
+    those it cannot place (``unplaced_layouts``: OME-Zarr folders)."""
     found = detect_microscope(path)
     if getattr(reader, "reads_any_layout", False) and found not in getattr(reader, "unplaced_layouts", ()):
         return

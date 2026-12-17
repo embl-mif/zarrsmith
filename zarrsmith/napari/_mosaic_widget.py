@@ -29,6 +29,9 @@ from ._zarr_options import (  # noqa: F401  (re-exported: part of this module's 
 
 #: Mosaic readers offered in the widget.
 MOSAIC_READERS = mos.MOSAIC_READERS
+#: The reader the widget starts on: micro-reader reads every format, with the details of
+#: the microscopes zarrsmith knows (Zeiss, Harmony, Luxendo); OME-Zarr stores need ``zarr``.
+DEFAULT_MOSAIC_READER = "micro-reader"
 
 #: Label used in the widgets for tiles without a group.
 NO_GROUP = "(none)"
@@ -753,7 +756,7 @@ def mosaic_widget():
     # ----- 1. loading -----
     @magicgui(
         call_button="Load tiles",
-        microscope={"choices": list(MOSAIC_READERS)},
+        microscope={"choices": [DEFAULT_MOSAIC_READER] + [k for k in MOSAIC_READERS if k != DEFAULT_MOSAIC_READER]},
         input_path={"widget_type": "FileEdit", "mode": "d", "label": "Acquisition",
                     "tooltip": "Acquisition folder (Luxendo, Opera), .czi file (Zeiss), folder of "
                                "OME-Zarr stores (zarr), or a file of another format micro-reader reads "
@@ -762,7 +765,7 @@ def mosaic_widget():
                    "tooltip": "Correct the tiles with the flat-field profiles stored by Harmony, "
                               "as in the images stitched by Harmony."},
     )
-    def load_widget(microscope="luxendo", input_path: Path = Path(), flatfield: bool = True):
+    def load_widget(microscope=DEFAULT_MOSAIC_READER, input_path: Path = Path(), flatfield: bool = True):
         # a remote address stays text: the FileEdit's Path turns s3://bucket into s3:/bucket
         typed = load_widget.input_path.line_edit.value.strip()
         if is_remote(typed):
