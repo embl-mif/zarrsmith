@@ -2,9 +2,10 @@
 from __future__ import annotations
 
 import logging
+import math
 import re
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Sequence
+from typing import Any, Callable, Dict, List, Optional, Sequence
 
 from ..utils.axes import UNRECORDED_SCALE_KEY
 from .fields import FIELD_PREFIX, connected_components
@@ -34,6 +35,31 @@ def micrometres(quantity) -> float:
     return float(quantity.to("micrometer").value)
 
 
+def records_positions_per_timepoint(image) -> bool:
+    """Whether micro-reader gives where each timepoint of ``image`` lies
+    (``Image.plane_positions()``, after micro-reader 0.7.2)."""
+    return callable(getattr(image, "plane_positions", None))
+
+
+def timepoint_positions(image) -> Callable[[int], Dict[str, float]]:
+    """``t -> {axis: µm}``: where the first pixel of ``image`` lies at timepoint ``t``.
+
+    A file whose stage moved between timepoints records it per timepoint (micro-reader's
+    ``Image.plane_positions()``, after 0.7.2: CZI, Harmony, OME-TIFF so far); every other
+    timepoint, and every image of micro-reader 0.7.2, is at ``metadata.position``.
+    """
+    first = {a: micrometres(q) for a, q in image.metadata.position.items() if a in "zyx"}
+    found = image.plane_positions() if records_positions_per_timepoint(image) else None
+    if found is None or "t" not in found.axes:
+        return lambda t: dict(first)
+
+    def at(t: int) -> Dict[str, float]:
+        here = {a: micrometres(q) for a, q in found.at(t=t).items() if a in "zyx"}
+        return {**first, **{a: v for a, v in here.items() if math.isfinite(v)}}
+
+    return at
+
+
 def safe_name(text: str) -> str:
     """A name without spaces, which the command line and batch CSV use as separators."""
     return re.sub(r"[^A-Za-z0-9._-]+", "_", str(text)).strip("_")
@@ -51,7 +77,8 @@ class MicroReaderMosaicManager(MosaicManager):
     (:class:`~zarrsmith.mosaic_manager.MicroReaderTileArray`):
 
     * ``origin``: ``metadata.position``, the centre of the first pixel, in micrometres
-      (``z`` 0 when the file records none). Images without a position (micro-reader
+      (``z`` 0 when the file records none); at each timepoint its own where the stage moved
+      between timepoints (:func:`timepoint_positions`). Images without a position (micro-reader
       gives none for VSI, OIB/OIF, DeltaVision, ...) are left out, with a warning;
     * ``voxel_size``: ``metadata.pixel_sizes`` (a missing ``z`` is 1, and recorded as
       unknown, as the other readers do);
@@ -227,7 +254,7 @@ class MicroReaderMosaicManager(MosaicManager):
         if image.axes != "tczyx":
             raise ValueError(f"{image.name}: axes {image.axes!r}, expected 'tczyx'.")
         sizes = {a: micrometres(q) for a, q in md.pixel_sizes.items() if a in "zyx"}
-        position = {a: micrometres(q) for a, q in md.position.items() if a in "zyx"}
+        position_at = timepoint_positions(image)
         index = dict(image.index)
         well = self._wells.get((index.get("plate", 0), index["well"])) if "well" in index else None
         stack = "-".join(well if k == "well" and well is not None else f"{k}{index[k]}"
@@ -237,8 +264,9 @@ class MicroReaderMosaicManager(MosaicManager):
                      path=str(self.path))
         names = unique_names({c: ch.name for c, ch in enumerate(md.channels)})
         nt, nc, nz, ny, nx = image.shape
+        positions = [position_at(t) for t in range(nt)]  # a stage that moved: each timepoint's
         return [Tile(data=MicroReaderTileArray(self._source(), self.options, index, t, c, (nz, ny, nx), image.dtype),
-                     origin=(position.get("z", 0.0), position["y"], position["x"]),
+                     origin=(positions[t].get("z", 0.0), positions[t]["y"], positions[t]["x"]),
                      voxel_size=(sizes.get("z", 1.0), sizes["y"], sizes["x"]),
                      channel=names[c],
                      group=f"illumination{index['illumination']}" if self._illuminations else None,

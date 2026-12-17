@@ -122,7 +122,7 @@ mos.ZeissMosaicManager("tile_scan.czi", scene_index=1)   # only this scene
 ```
 
 - **Fields are scenes.** Every tile region or position of the ZEN experiment is one field, named after its index and name. Tile ids look like `AF488-T2/scene0_TR1-m01`.
-- **Placement.** `y` and `x` come from the pixel coordinates of the tile in the file, which are the stage position rounded to a pixel, and `z` from the `FocusPosition` of its first plane, all read from the subblock directory of the file; micro-reader reads the pixels (every compression ZEN writes, JPEG XR included). Tiles are not registered, so the result can differ from the images stitched by ZEN by a few pixels.
+- **Placement.** `y` and `x` are the stage reading of the tile at each timepoint, as micro-reader gives it (versions after 0.7.2); with micro-reader 0.7.2 they come from the pixel coordinates of the tile in the file, the stage position rounded to a pixel. `z` is the `FocusPosition` of the tile's first plane, read from the subblock directory of the file. micro-reader reads the pixels (every compression ZEN writes, JPEG XR included). Tiles are not registered, so the result can differ from the images stitched by ZEN by a few pixels.
 - **Timelapses.** The file records slightly different positions at every timepoint. By default every timepoint is fused with those of the reference timepoint; `reference_timepoint="all"` uses those of each timepoint, see [Timepoints](#own-positions-per-timepoint). The fused output has 1 second per timepoint, like every fused timelapse, not the interval of the experiment.
 - **Files without tiles**, such as the output of ZEN's *Stitching*, are refused: read them with `ZeissManager`.
 

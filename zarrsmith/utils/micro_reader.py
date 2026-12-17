@@ -17,6 +17,7 @@ from __future__ import annotations
 import multiprocessing
 import os
 import threading
+from collections import OrderedDict
 from pathlib import Path
 from typing import Any, Callable, Dict, Mapping, Optional, Sequence, Tuple
 
@@ -36,8 +37,15 @@ def transform_plane(plane: np.ndarray, transform: Callable[[np.ndarray], np.ndar
     return out.astype(dtype)
 
 
+#: Files kept open by this module in a process, the least recently read first out. A file
+#: past the limit is let go, not closed: a reader that still holds it (a ``MicroscopeManager``,
+#: a mosaic reader) reads on, and micro-reader closes its handles once nothing holds it. A file
+#: keeps up to about a hundred member files open (the TIFFs of a Harmony plate), so a few files
+#: stay well within the usual limit of 1024 open files a process has.
+MAX_CACHED_FILES = 4
+
 _lock = threading.Lock()
-_files: Dict[tuple, Any] = {}  # (path, options) -> micro_reader.File
+_files: "OrderedDict[tuple, Any]" = OrderedDict()  # (path, options) -> micro_reader.File
 _images: Dict[tuple, Any] = {}  # (path, options, index) -> micro_reader.Image
 _pid: Optional[int] = None
 
@@ -73,20 +81,37 @@ def open_file(path: str | Path, options: Optional[Mapping[str, Any]] = None):
             if multiprocessing.parent_process() is not None:
                 mr.set_decode_threads(1)
             f = _files[key] = mr.open(key[0], **options)
+            _let_go_of_old_files()
+        else:
+            _files.move_to_end(key)
         return f
+
+
+def _let_go_of_old_files() -> None:
+    """Drop the least recently read files past :data:`MAX_CACHED_FILES` (``_lock`` held)."""
+    while len(_files) > MAX_CACHED_FILES:
+        old, _ = _files.popitem(last=False)
+        for k in [k for k in _images if k[:2] == old]:
+            del _images[k]
 
 
 def image_of(path: str | Path, options: Optional[Mapping[str, Any]], index: Mapping[str, int]):
     """The image of ``path`` (opened with ``options``) whose micro-reader index is ``index``."""
     options = dict(options or {})
-    key = _key(path, options) + (tuple(sorted(index.items())),)
-    image = _images.get(key)
-    if image is None or _pid != os.getpid():
-        f = open_file(path, options)
-        found = f.select(**index)
+    file_key = _key(path, options)
+    key = file_key + (tuple(sorted(index.items())),)
+    with _lock:
+        image = _images.get(key) if _pid == os.getpid() else None
+        if image is not None and file_key in _files:
+            _files.move_to_end(file_key)  # read: the file stays among the recent ones
+    if image is None:
+        found = open_file(path, options).select(**index)
         if len(found) != 1:
             raise ValueError(f"{path}: {len(found)} images have the index {dict(index)}, expected one.")
-        image = _images[key] = found[0]
+        image = found[0]
+        with _lock:
+            if (file_key in _files) and _pid == os.getpid():  # not let go meanwhile
+                _images[key] = image
     return image
 
 

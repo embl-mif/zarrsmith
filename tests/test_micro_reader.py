@@ -603,6 +603,80 @@ def test_czi_scenes_as_the_zeiss_reader(tmp_path):
         m.close()
 
 
+def test_czi_position_is_micro_readers_when_it_gives_every_axis(tmp_path, monkeypatch):
+    """micro-reader after 0.7.2 gives the stage reading with the focus as z; with 0.7.2 (no z,
+    or nothing for a scene stitched in ZEN) the position is ZeissManager's, else micro-reader's."""
+    from types import SimpleNamespace
+
+    from zarrsmith.microscope_manager import micro_reader_manager as mrm
+    from zarrsmith.utils import czi
+
+    asked = []
+    monkeypatch.setattr(czi, "scene_position", lambda path, rank, scale: asked.append(rank) or None)
+    scene = SimpleNamespace(index={"series": 3})
+    m = SimpleNamespace(path=tmp_path / "scan.czi", file=SimpleNamespace(images=[SimpleNamespace(index={"series": 1}),
+                                                                                  scene]), image=scene)
+    full = {"z": 7.0, "y": 2.0, "x": 3.0}
+    assert mrm.CziDetails().position(m, full, (1.0, 0.5, 0.5)) == full
+    assert asked == []
+    assert mrm.CziDetails().position(m, {"y": 2.0, "x": 3.0}, (1.0, 0.5, 0.5)) == {"y": 2.0, "x": 3.0}  # no aicspylibczi
+    assert asked == [1]  # the second scene of the file
+    monkeypatch.setattr(czi, "scene_position", lambda path, rank, scale: {"z": 1.0, "y": 0.0, "x": 0.0})
+    assert mrm.CziDetails().position(m, None, (1.0, 0.5, 0.5)) == {"z": 1.0, "y": 0.0, "x": 0.0}
+
+
+def test_tiles_at_the_position_of_each_timepoint():
+    """micro-reader after 0.7.2 gives where each timepoint of a tile lies when the stage moved;
+    every timepoint is at metadata.position otherwise (and with micro-reader 0.7.2)."""
+    from types import SimpleNamespace
+
+    from zarrsmith.mosaic_manager.micro_reader_mosaic_manager import timepoint_positions
+
+    Q = micro_reader.Quantity
+    md = SimpleNamespace(position={"x": Q(10.0, "micrometer"), "y": Q(20.0, "micrometer"), "z": Q(1.0, "micrometer")})
+    still = {"x": 10.0, "y": 20.0, "z": 1.0}
+    assert timepoint_positions(SimpleNamespace(metadata=md))(1) == still  # micro-reader 0.7.2
+    assert timepoint_positions(SimpleNamespace(metadata=md, plane_positions=lambda: None))(1) == still
+    moved = SimpleNamespace(axes="tcz", at=lambda t: {"x": Q(10.0 + t, "micrometer"), "y": Q(0.02, "millimeter"),
+                                                      "z": Q(float("nan"), "micrometer")})
+    at = timepoint_positions(SimpleNamespace(metadata=md, plane_positions=lambda: moved))
+    assert at(0) == pytest.approx(still)
+    assert at(2) == pytest.approx({"x": 12.0, "y": 20.0, "z": 1.0})  # a coordinate not recorded: the first's
+
+
+def test_the_file_cache_lets_go_of_the_least_recently_read_files(tmp_path, monkeypatch):
+    """A process keeps at most MAX_CACHED_FILES files: every one keeps member files open
+    (e.g. the TIFFs of a Harmony plate), within the process's limit of open files."""
+    from collections import OrderedDict
+    from types import SimpleNamespace
+
+    class File:
+        def __init__(self, path):
+            self.path = path
+
+        def select(self, **index):
+            return [(self.path, tuple(index.items()))]
+
+    fake = SimpleNamespace(open=lambda path, **options: File(path), set_decode_threads=lambda n: None)
+    monkeypatch.setattr(mru, "require", lambda name: fake)
+    monkeypatch.setattr(mru, "MAX_CACHED_FILES", 2)
+    monkeypatch.setattr(mru, "_files", OrderedDict())
+    monkeypatch.setattr(mru, "_images", {})
+    a, b, c = (tmp_path / name for name in "abc")
+    file_a = mru.open_file(a)
+    mru.image_of(a, None, {"series": 0})
+    mru.open_file(b)
+    mru.image_of(a, None, {"series": 0})  # a is read again: b is the least recently read
+    mru.image_of(b, None, {"series": 1})
+    mru.open_file(a)
+    mru.open_file(c)
+    assert list(mru._files) == [mru._key(a, {}), mru._key(c, {})]
+    assert [k[:2] for k in mru._images] == [mru._key(a, {})]  # b's images went with it
+    assert mru.open_file(a) is file_a  # read: c is the least recently read now
+    mru.open_file(b)
+    assert list(mru._files) == [mru._key(a, {}), mru._key(b, {})]
+
+
 def test_format_details_are_chosen_from_the_path(tmp_path):
     from zarrsmith.microscope_manager import micro_reader_manager as mrm
 
@@ -636,9 +710,21 @@ def test_viventis_and_vsi_details(tmp_path, monkeypatch):
 
     asked = []
     monkeypatch.setattr(evident_manager, "vsi_stage_position",
-                        lambda path, scene: asked.append((path, scene)) or {"y": 1.0, "x": 2.0})
-    m = SimpleNamespace(path=tmp_path / "slide.vsi", scene_index=1)
-    assert mrm.VsiDetails().position(m, None, (1.0, 1.0, 1.0)) == {"y": 1.0, "x": 2.0}
+                        lambda path, scene: asked.append((path, scene)) or {"z": 5.0, "y": 1.0, "x": 2.0})
+    stage = {"x": micro_reader.Quantity(2.0, "millimeter"), "y": micro_reader.Quantity(-3.0, "micrometer")}
+    m = SimpleNamespace(path=tmp_path / "slide.vsi", scene_index=1,
+                        image=SimpleNamespace(metadata=SimpleNamespace(stage_position=stage)))
+    # slideio installed: its position, with the stage z of a multi-tile acquisition
+    assert mrm.VsiDetails().position(m, None, (1.0, 1.0, 1.0)) == {"z": 5.0, "y": 1.0, "x": 2.0}
     assert asked == [(tmp_path / "slide.vsi", 1)]
+
+    def no_slideio(path, scene):
+        raise ImportError("slideio")
+
+    # without slideio: micro-reader's stage_position (after 0.7.2), else micro-reader's position
+    monkeypatch.setattr(evident_manager, "vsi_stage_position", no_slideio)
+    assert mrm.VsiDetails().position(m, None, (1.0, 1.0, 1.0)) == pytest.approx({"y": -3.0, "x": 2000.0})
+    m.image.metadata = SimpleNamespace()  # micro-reader 0.7.2
+    assert mrm.VsiDetails().position(m, None, (1.0, 1.0, 1.0)) is None
     images = [SimpleNamespace(name="001 C405"), SimpleNamespace(name="002 C405"), SimpleNamespace(name="macro")]
     assert [im.name for im in mrm.VsiDetails().images(m, images)] == ["001 C405", "002 C405"]

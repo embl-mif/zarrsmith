@@ -41,11 +41,13 @@ class MicroReaderManager(MicroscopeManager):
       marked as unrecorded; a missing position writes no translation.
 
     The formats zarrsmith has its own reader for get what that reader finds and micro-reader
-    does not (:attr:`details`): a Zeiss ``.czi`` its position in ZEN's pixel frame with the
-    focus as ``z`` and the experiment's time interval (as ``ZeissManager``); an Evident
-    ``.vsi`` cellSens' stage position, without the slide photograph as a scene
-    (``EvidentManager``); a Harmony stitched OME-TIFF its binned pyramid and the position of
-    its fields (``OperaManager``); a Viventis position its stage position (``ViventisManager``).
+    does not (:attr:`details`): a Zeiss ``.czi`` the experiment's time interval (as
+    ``ZeissManager``), and with micro-reader 0.7.2 its position in ZEN's pixel frame with the
+    focus as ``z`` (later versions give the stage reading with the focus); an Evident
+    ``.vsi`` cellSens' stage position (slideio, else micro-reader's ``stage_position``), without
+    the slide photograph as a scene (``EvidentManager``); a Harmony stitched OME-TIFF its binned
+    pyramid and the position of its fields (``OperaManager``); a Viventis position its stage
+    position (``ViventisManager``).
 
     Parameters
     ----------
@@ -199,10 +201,13 @@ class FormatDetails:
 
 
 class CziDetails(FormatDetails):
-    """As :class:`~zarrsmith.microscope_manager.ZeissManager`: the position of the scene in
-    ZEN's pixel frame, with the lowest ``FocusPosition`` of its first plane as ``z``
-    (micro-reader's is the stage reading of its first subblock, up to a few pixels away, without
-    ``z``), and the interval of the experiment (micro-reader measures it, or has none)."""
+    """The position of the scene: micro-reader's (the stage reading, with the focus as ``z``),
+    when it gives all three axes (after micro-reader 0.7.2). micro-reader 0.7.2 gives no
+    ``z``, and no position for a scene stitched in ZEN: the position is then
+    :class:`~zarrsmith.microscope_manager.ZeissManager`'s (ZEN's pixel frame, with the
+    lowest ``FocusPosition`` of the scene's first plane as ``z``; aicspylibczi), or
+    micro-reader's without aicspylibczi. And the interval of the experiment (micro-reader
+    measures it, or has none)."""
 
     options = {"plates": False}  # the scenes of a plate stay scenes
 
@@ -212,12 +217,15 @@ class CziDetails(FormatDetails):
         return [im for im in images if im.index.get("phase", first) == first] or images
 
     def position(self, m, position, scale):
+        if position and set("zyx") <= set(position):
+            return position
+        # micro-reader 0.7.2 (remove with it)
         from ..utils.czi import scene_position
 
         series = sorted({im.index["series"] for im in m.file.images if "series" in im.index})
         current = m.image.index.get("series", 0)
         rank = series.index(current) if current in series else 0  # ZeissManager counts scenes in file order
-        return scene_position(m.path, rank, scale)
+        return scene_position(m.path, rank, scale) or position
 
     def time_increment(self, m, interval):
         from ..utils.czi import czi_interval, read_metadata_xml
@@ -227,8 +235,10 @@ class CziDetails(FormatDetails):
 
 class VsiDetails(FormatDetails):
     """As :class:`~zarrsmith.microscope_manager.EvidentManager`: cellSens' stage position of
-    the scene (micro-reader records none for VSI), and the slide photograph (``macro``) is not
-    a scene."""
+    the scene, and the slide photograph (``macro``) is not a scene. The position is read with
+    slideio when it is installed (as ``EvidentManager``: also the stage ``z`` of a multi-tile
+    acquisition), else it is micro-reader's ``metadata.stage_position`` (after 0.7.2: the same
+    ``x`` and ``y``, no ``z``)."""
 
     def images(self, m, images):
         return [im for im in images if im.name != "macro"] or images
@@ -237,10 +247,18 @@ class VsiDetails(FormatDetails):
         from .evident_manager import vsi_stage_position
 
         try:
-            return vsi_stage_position(m.path, m.scene_index)
+            found = vsi_stage_position(m.path, m.scene_index)
         except ImportError:
-            logger.info("slideio is not installed: the stage position of %s is not read.", m.path.name)
-            return position
+            found = None
+        if found:
+            return found
+        stage = getattr(m.image.metadata, "stage_position", None) or {}
+        if {"y", "x"} <= set(stage):
+            return {a: _micrometres(stage[a]) for a in "zyx" if a in stage}
+        if found is None:
+            logger.info("No stage position for %s (micro-reader records none, slideio is not installed "
+                        "or finds none).", m.path.name)
+        return position
 
 
 class HarmonyStitchedDetails(FormatDetails):
