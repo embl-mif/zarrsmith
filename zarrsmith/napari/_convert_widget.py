@@ -1309,8 +1309,6 @@ def convert_widget():
         else:
             make_visualize_widget.input_path.mode = "r"
 
-    _update_mode(make_visualize_widget.file_format.value)  # the default reader's (micro-reader: a file)
-
     def _input_path():
         """The input as typed: a remote address (``s3://``, ``https://``...) stays text, since the
         ``Path`` of the FileEdit turns ``s3://bucket`` into ``s3:/bucket``; else the FileEdit's ``Path``."""
@@ -1434,7 +1432,7 @@ def convert_widget():
 
         viewer.layers.clear()
 
-    make_visualize_widget.scene_index.enabled = False
+    _update_mode(make_visualize_widget.file_format.value)  # the default reader's: micro-reader reads a file, picks a scene
     _set_convert_enabled(False)
     viewer.dims.events.ndisplay.connect(lock_roi_in_3d)
     # reslicing (XZ, YZ) or transposing the view moves the ROI and range points to the new plane;

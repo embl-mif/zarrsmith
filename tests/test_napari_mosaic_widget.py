@@ -151,7 +151,8 @@ def test_czi_acquisition_is_one_file(tmp_path):
 
 
 def test_the_widget_starts_on_micro_reader():
-    load = mw.mosaic_widget().load_widget
+    dock = mw.mosaic_widget()  # kept: Qt deletes the widgets of a dock nobody holds
+    load = dock.load_widget
     assert load.microscope.value == "micro-reader"
     assert load.microscope.choices[0] == "micro-reader"
     assert set(load.microscope.choices) == set(mw.MOSAIC_READERS)
