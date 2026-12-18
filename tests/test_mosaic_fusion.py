@@ -157,18 +157,20 @@ def test_mosaic_base_inspection():
     assert m.tile(0).data[0].shape == (4, 8, 8)
 
 
-def test_h5_tiles_with_worker_processes(tmp_path):
-    h5py = pytest.importorskip("h5py")  # zarrsmith[readers]
+def test_file_tiles_with_worker_processes(tmp_path):
+    tifffile = pytest.importorskip("tifffile")  # zarrsmith[readers]
 
-    from zarrsmith.mosaic_manager import H5Array
+    from zarrsmith.mosaic_manager import TiffStackArray
 
     rng = np.random.default_rng(1)
     tiles = []
     for i in range(3):
-        f = tmp_path / f"t{i}.h5"
-        with h5py.File(f, "w") as h:
-            h["Data"] = rng.integers(0, 1000, (8, 16, 16), dtype=np.uint16)
-        tiles.append(Tile(H5Array(f), (0, 0, 8 * i), (1.0, 1.0, 1.0), "A", "L" if i < 2 else "R"))
+        planes = []
+        for z, plane in enumerate(rng.integers(0, 1000, (8, 16, 16), dtype=np.uint16)):
+            planes.append(tmp_path / f"t{i}_z{z}.tif")
+            tifffile.imwrite(planes[-1], plane)
+        tiles.append(Tile(TiffStackArray(planes, (8, 16, 16), np.uint16), (0, 0, 8 * i), (1.0, 1.0, 1.0), "A",
+                          "L" if i < 2 else "R"))
 
     kw = dict(ds=(2, 2, 2), blend="midline", chunks=(1, 4, 8, 8))
     serial = fuse_tiles(tiles, tmp_path / "s.zarr", workers=1, **kw)

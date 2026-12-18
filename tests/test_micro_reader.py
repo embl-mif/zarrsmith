@@ -222,38 +222,53 @@ def _write_lux(folder, name, data, stack, channel, desc, camera, stage, time_poi
     (folder / f"{name}.json").write_text(json.dumps(meta))
 
 
-def _same_tiles(m, ref):
-    """``m``'s tiles are ``ref``'s: placement, labels and pixels."""
-    def key(t):
-        return (t.attrs["stack"], t.channel, t.group, t.camera, t.timepoint)
+def _json_tiles(root):
+    """What the JSON of every stack file under ``root`` says, the placement zarrsmith used before
+    micro-reader read Luxendo files, and its pixels: ``{(stack, channel, side, camera, time
+    point): (origin, voxel size, flip, pixels)}``. The tile is centred on the stage translation
+    in x and y; z is the translation over the signed plane step, times the plane size."""
+    import json
+    import re
 
-    ours, theirs = sorted(m.tiles, key=key), sorted(ref.tiles, key=key)
-    assert [key(t) for t in ours] == [key(t) for t in theirs]
-    for a, b in zip(ours, theirs):
-        np.testing.assert_allclose(a.origin, b.origin, atol=1e-4)
-        np.testing.assert_allclose(a.voxel_size, b.voxel_size, rtol=1e-6)
-        assert (a.flip, a.field, a.shape) == (b.flip, b.field, b.shape)
-        for k in ("rotation_deg", "microscope", "grid", "channel_description", "path"):
-            assert a.attrs.get(k) == b.attrs.get(k), k
-        if b.attrs.get("detection_direction") is not None:
-            assert a.attrs.get("detection_direction") == pytest.approx(b.attrs["detection_direction"], abs=1e-6)
-        np.testing.assert_array_equal(a.data[:], b.data[:])
+    import h5py
+
+    out = {}
+    for js in sorted(root.rglob("*.json")):
+        info = json.loads(js.read_text())["processingInformation"]
+        size, vox = info["image_size_vx"], info["voxel_size_um"]
+        affine = info["affine_to_sample"][1]
+        matrix = np.array(affine["matrix"], float)
+        tx, ty, tz = affine["translation"]
+        desc = info.get("channel_description") or info["channel"]
+        side = re.search(r"[-_]([LR])$", desc)
+        key = (info["stack"], re.sub(r"[-_][LR]$", "", desc), side.group(1) if side else None, info.get("camera"),
+               int(info["time_point"]))
+        with h5py.File(js.with_name(js.name.replace(".json", ".lux.h5")), "r") as f:
+            data = f["Data"][()]
+        out[key] = ((tz / matrix[2][2] * vox["depth"], ty - (size["height"] - 1) / 2 * vox["height"],
+                     tx - (size["width"] - 1) / 2 * vox["width"]),
+                    (vox["depth"], vox["height"], vox["width"]), (False, bool(matrix[1][1] < 0), bool(matrix[0][0] < 0)),
+                    data)
+    return out
 
 
-def _read_by_micro_reader(m):
-    """Skip when the installed micro-reader cannot read Luxendo grids (released before
-    micro-reader issue #40 points 1-2): its acquisitions are then read by zarrsmith."""
-    if m.delegate is not None:
-        pytest.skip("this micro-reader does not read raw Luxendo acquisitions as zarrsmith places them")
+def _as_their_json_says(m, root):
+    """``m``'s tiles are placed as the JSON of their files say, with their pixels."""
+    expected = _json_tiles(root)
+    found = {(t.attrs["stack"], t.channel, t.group, t.camera, t.timepoint): t for t in m.tiles}
+    assert sorted(found, key=str) == sorted(expected, key=str)
+    for key, t in found.items():
+        origin, voxel, flip, data = expected[key]
+        np.testing.assert_allclose(t.origin, origin, atol=1e-4)
+        np.testing.assert_allclose(t.voxel_size, voxel, rtol=1e-6)
+        assert t.flip == flip and t.shape == data.shape
+        np.testing.assert_array_equal(t.data[:], data)
 
 
-def test_muvi_grids_read_with_micro_reader_as_by_the_luxendo_reader(tmp_path):
+def test_muvi_grids_read_with_micro_reader(tmp_path):
     """A MuVi grid (stack 0 in two tiles, stack 2 alone; two cameras, the right one
     mirrored; the stage turned by 45 degrees): micro-reader places it in the sample frame,
     the tiles are put back in the stage frame, with the cameras' detection directions."""
-    pytest.importorskip("h5py")
-    from zarrsmith.mosaic_manager import LuxendoMosaicManager
-
     rng = np.random.default_rng(0)
     stages = {"0-x00-y00": (100.0, 40.0, -20.0), "0-x01-y00": (102.5, 40.0, -20.0), "2": (500.0, 10.0, 4.0)}
     for stack, stage in stages.items():
@@ -263,21 +278,17 @@ def test_muvi_grids_read_with_micro_reader_as_by_the_luxendo_reader(tmp_path):
                            f"Cam_{camera}_00000", rng.integers(1, 4000, LUX_SHAPE).astype(np.uint16),
                            stack, number, desc, camera, stage, mirrored=camera == "right", turned=True, muvi=True)
     m = MicroReaderMosaicManager(tmp_path, progress=False)
-    _read_by_micro_reader(m)
-    ref = LuxendoMosaicManager(tmp_path, progress=False)
     assert len(m.tiles) == 12 and m.fields == ["field0", "field2"]
     assert sorted({round(t.attrs["detection_direction"][0], 6) for t in m.tiles}) == [-1.0, 1.0]
-    _same_tiles(m, ref)
+    assert {t.attrs["microscope"] for t in m.tiles} == {"MuVi-SPIM"} and {t.attrs["rotation_deg"] for t in m.tiles} == {45.0}
+    _as_their_json_says(m, tmp_path)
     m.close()
     assert m._open_files == []
 
 
 def test_illumination_sides_and_timepoints_read_with_micro_reader(tmp_path):
     """Two illumination sides (``GFP-L``, ``GFP-R``: one channel, two groups), two
-    timepoints and two tiles that touch: one field, as with the Luxendo reader."""
-    pytest.importorskip("h5py")
-    from zarrsmith.mosaic_manager import LuxendoMosaicManager
-
+    timepoints and two tiles that touch: one field."""
     rng = np.random.default_rng(1)
     for k, x in enumerate((0.0, 2.5)):
         for number, side in ((0, "L"), (1, "R")):
@@ -286,62 +297,34 @@ def test_illumination_sides_and_timepoints_read_with_micro_reader(tmp_path):
                            f"Cam_bottom_{t:05d}", rng.integers(1, 4000, LUX_SHAPE).astype(np.uint16),
                            f"1-x0{k}-y00", number, f"GFP-{side}", "bottom", (x, 0.0, 30.0), time_point=t)
     m = MicroReaderMosaicManager(tmp_path, progress=False)
-    _read_by_micro_reader(m)
-    ref = LuxendoMosaicManager(tmp_path, progress=False)
     assert (m.channels, m.groups, m.timepoints, m.fields) == (["GFP"], ["L", "R"], [0, 1], ["field0"])
-    _same_tiles(m, ref)
+    _as_their_json_says(m, tmp_path)
     m.close()
 
 
-def test_luxendo_acquisitions_with_too_many_files_are_read_by_zarrsmith(tmp_path, monkeypatch):
-    """micro-reader keeps every file of the acquisition open: past the process's limit,
-    the Luxendo reader (which opens one file per read) reads it."""
-    pytest.importorskip("h5py")
+def test_luxendo_files_without_their_place_are_refused(tmp_path):
+    """micro-reader reads a stack file's place from the ``metadata`` the microscope writes into
+    it; a file without it is refused, by the Luxendo reader and by the reader of any format."""
+    import h5py
+
     from zarrsmith.mosaic_manager import LuxendoMosaicManager
-    from zarrsmith.mosaic_manager import luxendo_mosaic_manager as lmm
 
     _write_lux(tmp_path / "raw" / "stack_1_channel_0-GFP_obj_bottom", "Cam_bottom_00000",
                np.ones(LUX_SHAPE, np.uint16), "1", 0, "GFP", "bottom", (0.0, 0.0, 30.0))
-    monkeypatch.setattr(lmm, "_fits_open_files", lambda n: False)
-    m = MicroReaderMosaicManager(tmp_path, progress=False)
-    assert isinstance(m.delegate, LuxendoMosaicManager) and len(m.tiles) == 1
-    m.close()
-
-
-def test_luxendo_acquisitions_micro_reader_cannot_read_are_read_by_zarrsmith(tmp_path):
-    """Stacks whose files hold no ``metadata`` (micro-reader refuses them, as its releases
-    before #40 points 1-2 refuse grids): the zarrsmith reader scans them, and the tiles are the same."""
-    pytest.importorskip("h5py")
-    from tests.test_luxendo_mosaic import _write_tile
-    from zarrsmith.mosaic_manager import LuxendoMosaicManager
-
-    raw = tmp_path / "raw"
-    for k, x in enumerate((0.0, 8.0)):  # two tiles of one stack (x00, x01), two illumination sides
-        for side in "LR":
-            _write_tile(raw / f"stack_1-x0{k}-y00_ch_GFP-{side}", "Cam_bottom_00000", f"GFP-{side}", f"1-x0{k}-y00",
-                        x, 0.0, 30.0, value=10 * k + (side == "R") + 1)
-    m = MicroReaderMosaicManager(tmp_path)
-    assert isinstance(m.delegate, LuxendoMosaicManager)
-    ref = LuxendoMosaicManager(tmp_path, progress=False)
-    assert [(t.attrs["stack"], t.channel, t.group, t.origin, t.voxel_size, t.field) for t in m.tiles] == \
-        [(t.attrs["stack"], t.channel, t.group, t.origin, t.voxel_size, t.field) for t in ref.tiles]
-    for a, b in zip(m.tiles, ref.tiles):
-        np.testing.assert_array_equal(a.data[:], b.data[:])
-    out = m.fuse(tmp_path / "f.ome.zarr", blend="max", progress=False)
-    np.testing.assert_array_equal(np.asarray(out.data[0]),
-                                  np.asarray(ref.fuse(tmp_path / "g.ome.zarr", blend="max", progress=False).data[0]))
-    m.close()
-    assert m._open_files == []
+    with h5py.File(tmp_path / "raw" / "stack_1_channel_0-GFP_obj_bottom" / "Cam_bottom_00000.lux.h5", "a") as f:
+        del f["metadata"]
+    for reader in (LuxendoMosaicManager, MicroReaderMosaicManager):
+        with pytest.raises(micro_reader.MicroReaderError):
+            reader(tmp_path, progress=False)
 
 
 def test_the_luxendo_tile_reader_reads_with_micro_reader(tmp_path):
-    """The ``luxendo`` reader of ``zarrsmith fuse`` and napari: micro-reader, the tiles of the
-    Luxendo reader; it reads Luxendo acquisitions only."""
-    pytest.importorskip("h5py")
-    from zarrsmith.mosaic_manager import LuxendoMicroReaderMosaicManager, LuxendoMosaicManager, reader_options
+    """The ``luxendo`` reader of ``zarrsmith fuse`` and napari: micro-reader, the tiles placed as
+    their JSON say; it reads Luxendo acquisitions only."""
+    from zarrsmith.mosaic_manager import LuxendoMosaicManager, reader_options
 
     reader = MOSAIC_READERS["luxendo"]
-    assert reader is LuxendoMicroReaderMosaicManager
+    assert reader is LuxendoMosaicManager
     # the CLI's and napari's options: scene_index and flatfield are not Luxendo's
     assert reader_options(reader, flatfield=True, scene_index=1, progress=False) == {"progress": False}
     rng = np.random.default_rng(2)
@@ -350,27 +333,10 @@ def test_the_luxendo_tile_reader_reads_with_micro_reader(tmp_path):
                    rng.integers(1, 4000, LUX_SHAPE).astype(np.uint16), f"1-x0{k}-y00", 0, "GFP", "bottom",
                    (x, 0.0, 30.0))
     m = reader(tmp_path, progress=False)
-    _read_by_micro_reader(m)
-    _same_tiles(m, LuxendoMosaicManager(tmp_path, progress=False))
+    _as_their_json_says(m, tmp_path)
     m.close()
     with pytest.raises(WrongReaderError):
         reader(tmp_path / "scan.czi")
-
-
-def test_the_luxendo_tile_reader_without_micro_reader_reads_with_h5py(tmp_path, monkeypatch):
-    pytest.importorskip("h5py")
-    from zarrsmith.mosaic_manager import LuxendoMosaicManager
-    from zarrsmith.mosaic_manager import luxendo_mosaic_manager as lmm
-
-    def missing(module):
-        raise ImportError(f"{module} is not installed")
-
-    _write_lux(tmp_path / "raw" / "stack_1_channel_0-GFP_obj_bottom", "Cam_bottom_00000",
-               np.ones(LUX_SHAPE, np.uint16), "1", 0, "GFP", "bottom", (0.0, 0.0, 30.0))
-    monkeypatch.setattr(lmm, "require", missing)
-    m = MOSAIC_READERS["luxendo"](tmp_path, progress=False)
-    assert isinstance(m.delegate, LuxendoMosaicManager) and len(m.tiles) == 1
-    m.close()
 
 
 def test_ome_zarr_folders_point_to_their_reader(tmp_path):
@@ -475,9 +441,13 @@ def test_convert_detection_and_command_line(ome_tiles, tmp_path):
     assert int(np.asarray(z.data[0]).max()) == tile_value(1, NZ - 1)
 
 
-def test_the_microscopes_micro_reader_reads_go_to_it_first(ome_tiles):
-    for name, own in (("luxendo", mm.LuxendoManager), ("opera", mm.OperaManager), ("viventis", mm.ViventisManager),
-                      ("zeiss", mm.ZeissManager), ("evident", mm.EvidentManager)):
+def test_the_microscopes_micro_reader_reads_go_to_it(ome_tiles):
+    """Zeiss, Evident and Luxendo: micro-reader alone; Opera and Viventis: micro-reader first."""
+    from zarrsmith.microscope_manager.micro_reader_manager import InvalidSceneError
+
+    for name in ("luxendo", "zeiss", "evident"):
+        assert mm.READERS[name] is mm.MicroReaderManager, name
+    for name, own in (("opera", mm.OperaManager), ("viventis", mm.ViventisManager)):
         assert mm.READERS[name].own is own, name
     assert mm.READERS["scape"] is mm.ScapeManager and mm.READERS["zarr"] is mm.ZarrManager
     reader, name = mm.detect_reader(ome_tiles)  # an OME-TIFF: the convert reader of TIFF files
@@ -485,6 +455,9 @@ def test_the_microscopes_micro_reader_reads_go_to_it_first(ome_tiles):
     m = reader(ome_tiles, scene_index=1)
     assert isinstance(m, mm.MicroReaderManager) and m.scene_index == 1
     assert int(np.asarray(m.data[0]).max()) == tile_value(1, NZ - 1)
+    m.close()
+    with pytest.raises(InvalidSceneError, match="Invalid scene index 5"):  # an error, not the own reader's turn
+        reader(ome_tiles, scene_index=5)
 
 
 def test_the_own_reader_reads_what_micro_reader_cannot(monkeypatch):
@@ -559,16 +532,19 @@ def test_harmony_stitched_image_as_the_opera_reader(harmony_stitched):
     m.close()
 
 
-def test_harmony_stitched_colours_from_the_index(harmony_stitched):
-    """Harmony's OME-XML loses the red of every colour; the index.xml next to it has them, as for `opera`."""
+def test_harmony_stitched_colours_are_those_of_the_ome_xml(harmony_stitched):
+    """micro-reader's colours, those of the OME-XML, even with an index.xml next to the image
+    (whose colours `opera`'s own reader takes)."""
     entries = "".join(f'<Entry ChannelID="{n}"><ChannelName>{name}</ChannelName><ChannelColor>{color}</ChannelColor></Entry>'
                       for n, (name, color) in enumerate((("Alexa 488", "#FFC100"), ("DAPI", "#0066FF")), 1))
     harmony_stitched.with_name("index.xml").write_text(
         '<EvaluationInputData xmlns="http://www.perkinelmer.com/Operette/OperetteV6"><Maps><Map>'
         f'{entries}</Map></Maps><Images><Image/></Images></EvaluationInputData>')
     m, ref = mm.MicroReaderManager(harmony_stitched), mm.OperaManager(str(harmony_stitched))
-    assert m.metadata["channel_colors"] == ["FFC100", "0066FF"]
-    _same_metadata(m, ref)
+    assert m.metadata["channel_colors"] == ["00FF00", "0066FF"]  # OME's RGBA
+    assert ref.metadata["channel_colors"] == ["FFC100", "0066FF"]
+    _same_metadata(m, ref, keys=("scales", "translations", "channel_names", "time_increment", "downsampling_method",
+                                 "dtype", "axes"))
     m.close()
 
 
@@ -580,10 +556,9 @@ def test_other_ome_tiffs_keep_the_specified_colours(harmony_stitched, tmp_path):
     m.close()
 
 
-def test_czi_scenes_as_the_zeiss_reader(tmp_path):
-    """Position in ZEN's pixel frame (the focus as z), the interval of the experiment, scenes."""
+def test_czi_scenes(tmp_path):
+    """Every scene of a CZI file is an image of its own (``scene_index``), its tiles on one canvas."""
     pyczi = pytest.importorskip("pylibCZIrw.czi")
-    pytest.importorskip("bioio")
     from tests.test_zeiss_mosaic import _add_scene_names, _write_metadata, plane_value
 
     path = tmp_path / "scan.czi"
@@ -595,39 +570,20 @@ def test_czi_scenes_as_the_zeiss_reader(tmp_path):
                             plane={"T": t, "C": 0, "Z": 0}, scene=scene, location=location)
         _write_metadata(f)
     _add_scene_names(path, ["TR1", "P1"])
-    for scene in (0, 1):
-        m, ref = mm.MicroReaderManager(path, scene_index=scene), mm.ZeissManager(path, scene_index=scene)
-        assert m.scenes == list(ref.scenes)
-        _same_metadata(m, ref, keys=("translations", "channel_names", "time_increment", "dtype"))
-        assert m.metadata["scales"][0] == pytest.approx(ref.metadata["scales"][0])
+    shapes = {0: (2, 1, 1, 16, 28), 1: (2, 1, 1, 16, 16)}  # scene 0: two tiles 12 pixels apart in x
+    for scene, shape in shapes.items():
+        m = mm.MicroReaderManager(path, scene_index=scene)
+        assert len(m.scenes) == 2 and m.scene_index == scene
+        data = np.asarray(m.data[0])
+        assert data.shape == shape
+        assert [int(data[t, 0, 0, 5, 5]) for t in range(2)] == [plane_value(scene, 0, t, 0, 0) for t in range(2)]
+        assert m.metadata["scales"][0] == pytest.approx((1.0, 0.2, 0.2))
         m.close()
 
 
-def test_czi_position_is_micro_readers_when_it_gives_every_axis(tmp_path, monkeypatch):
-    """micro-reader after 0.7.2 gives the stage reading with the focus as z; with 0.7.2 (no z,
-    or nothing for a scene stitched in ZEN) the position is ZeissManager's, else micro-reader's."""
-    from types import SimpleNamespace
-
-    from zarrsmith.microscope_manager import micro_reader_manager as mrm
-    from zarrsmith.utils import czi
-
-    asked = []
-    monkeypatch.setattr(czi, "scene_position", lambda path, rank, scale: asked.append(rank) or None)
-    scene = SimpleNamespace(index={"series": 3})
-    m = SimpleNamespace(path=tmp_path / "scan.czi", file=SimpleNamespace(images=[SimpleNamespace(index={"series": 1}),
-                                                                                  scene]), image=scene)
-    full = {"z": 7.0, "y": 2.0, "x": 3.0}
-    assert mrm.CziDetails().position(m, full, (1.0, 0.5, 0.5)) == full
-    assert asked == []
-    assert mrm.CziDetails().position(m, {"y": 2.0, "x": 3.0}, (1.0, 0.5, 0.5)) == {"y": 2.0, "x": 3.0}  # no aicspylibczi
-    assert asked == [1]  # the second scene of the file
-    monkeypatch.setattr(czi, "scene_position", lambda path, rank, scale: {"z": 1.0, "y": 0.0, "x": 0.0})
-    assert mrm.CziDetails().position(m, None, (1.0, 0.5, 0.5)) == {"z": 1.0, "y": 0.0, "x": 0.0}
-
-
 def test_tiles_at_the_position_of_each_timepoint():
-    """micro-reader after 0.7.2 gives where each timepoint of a tile lies when the stage moved;
-    every timepoint is at metadata.position otherwise (and with micro-reader 0.7.2)."""
+    """micro-reader gives where each timepoint of a tile lies when the stage moved; every
+    timepoint is at metadata.position otherwise."""
     from types import SimpleNamespace
 
     from zarrsmith.mosaic_manager.micro_reader_mosaic_manager import timepoint_positions
@@ -635,7 +591,6 @@ def test_tiles_at_the_position_of_each_timepoint():
     Q = micro_reader.Quantity
     md = SimpleNamespace(position={"x": Q(10.0, "micrometer"), "y": Q(20.0, "micrometer"), "z": Q(1.0, "micrometer")})
     still = {"x": 10.0, "y": 20.0, "z": 1.0}
-    assert timepoint_positions(SimpleNamespace(metadata=md))(1) == still  # micro-reader 0.7.2
     assert timepoint_positions(SimpleNamespace(metadata=md, plane_positions=lambda: None))(1) == still
     moved = SimpleNamespace(axes="tcz", at=lambda t: {"x": Q(10.0 + t, "micrometer"), "y": Q(0.02, "millimeter"),
                                                       "z": Q(float("nan"), "micrometer")})
@@ -692,13 +647,14 @@ def test_format_details_are_chosen_from_the_path(tmp_path):
     assert type(mrm.details_for(tmp_path / "a.nd2")) is mrm.FormatDetails
 
 
-def test_viventis_and_vsi_details(tmp_path, monkeypatch):
-    """Viventis: the stage position of the position folder; VSI: cellSens' position (read with
-    slideio, as EvidentManager does), and no slide photograph among the scenes."""
+def test_viventis_and_vsi_details(tmp_path):
+    """Viventis: the stage position of the position folder; VSI: cellSens' position
+    (micro-reader's ``stage_position``, with the stage z of a multi-tile acquisition), and no
+    slide photograph among the scenes."""
     import json
     from types import SimpleNamespace
 
-    from zarrsmith.microscope_manager import evident_manager, micro_reader_manager as mrm
+    from zarrsmith.microscope_manager import micro_reader_manager as mrm
 
     position = tmp_path / "Position 3_Settings 1"
     position.mkdir()
@@ -708,23 +664,14 @@ def test_viventis_and_vsi_details(tmp_path, monkeypatch):
     m = SimpleNamespace(path=position / "ome-tiff.companion.ome")
     assert mrm.ViventisDetails().position(m, None, (1.0, 1.0, 1.0)) == {"z": -1049.0, "y": 198.5, "x": 8988.5}
 
-    asked = []
-    monkeypatch.setattr(evident_manager, "vsi_stage_position",
-                        lambda path, scene: asked.append((path, scene)) or {"z": 5.0, "y": 1.0, "x": 2.0})
-    stage = {"x": micro_reader.Quantity(2.0, "millimeter"), "y": micro_reader.Quantity(-3.0, "micrometer")}
+    Q = micro_reader.Quantity
+    stage = {"x": Q(2.0, "millimeter"), "y": Q(-3.0, "micrometer"), "z": Q(5.0, "micrometer")}
     m = SimpleNamespace(path=tmp_path / "slide.vsi", scene_index=1,
                         image=SimpleNamespace(metadata=SimpleNamespace(stage_position=stage)))
-    # slideio installed: its position, with the stage z of a multi-tile acquisition
-    assert mrm.VsiDetails().position(m, None, (1.0, 1.0, 1.0)) == {"z": 5.0, "y": 1.0, "x": 2.0}
-    assert asked == [(tmp_path / "slide.vsi", 1)]
-
-    def no_slideio(path, scene):
-        raise ImportError("slideio")
-
-    # without slideio: micro-reader's stage_position (after 0.7.2), else micro-reader's position
-    monkeypatch.setattr(evident_manager, "vsi_stage_position", no_slideio)
+    assert mrm.VsiDetails().position(m, None, (1.0, 1.0, 1.0)) == pytest.approx({"z": 5.0, "y": -3.0, "x": 2000.0})
+    del stage["z"]  # a single-tile acquisition records no stage z
     assert mrm.VsiDetails().position(m, None, (1.0, 1.0, 1.0)) == pytest.approx({"y": -3.0, "x": 2000.0})
-    m.image.metadata = SimpleNamespace()  # micro-reader 0.7.2
+    m.image.metadata = SimpleNamespace(stage_position={})  # none recorded: micro-reader's position
     assert mrm.VsiDetails().position(m, None, (1.0, 1.0, 1.0)) is None
     images = [SimpleNamespace(name="001 C405"), SimpleNamespace(name="002 C405"), SimpleNamespace(name="macro")]
     assert [im.name for im in mrm.VsiDetails().images(m, images)] == ["001 C405", "002 C405"]

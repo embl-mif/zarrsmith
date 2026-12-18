@@ -9,8 +9,7 @@ from ..utils.czi import FOCUS_POSITION as _FOCUS
 from ..utils.czi import (PIXEL_DTYPES, CziSubblock, czi_distance, czi_has_distance, read_directory,
                          read_metadata_xml, read_subblock_metadata)
 from ..utils.micro_reader import MicroReaderTileArray
-from .micro_reader_mosaic_manager import (MicroReaderMosaicManager, micrometres, records_positions_per_timepoint,
-                                          unique_names)
+from .micro_reader_mosaic_manager import MicroReaderMosaicManager, micrometres, unique_names
 from .tile import Tile
 
 logger = logging.getLogger("zarrsmith")
@@ -59,10 +58,10 @@ def _union(a: CziSubblock, b: CziSubblock) -> CziSubblock:
 
 
 def reads_planes_in_own_boxes(image, stacks: Dict[Tuple, dict]) -> bool:
-    """Whether micro-reader reads each plane of a tile in its own box (after 0.7.2, for a
-    tile whose stage moved between timepoints), not in one box around all of its planes
-    (0.7.2 and before). Its image is then smaller than the union of the planes' boxes:
-    one box around them all is at least as large.
+    """Whether micro-reader reads each plane of a tile in its own box (a tile whose stage
+    moved between timepoints), not in one box around all of its planes (a tile that stayed,
+    or micro-reader 0.7.2 and before). Its image is then smaller than the union of the
+    planes' boxes: one box around them all is at least as large.
 
     ``stacks`` are the tile's ``{(scene, m, t, c): {"boxes": {z: subblock}}}`` of :func:`czi_stacks`.
     """
@@ -80,9 +79,9 @@ def stage_corner(image) -> Optional[Tuple[float, float]]:
     frame of the file): micro-reader's stage reading, the more exact (issue #40 of
     micro-reader, point 5), or ``None`` when it records none. It costs no read, unlike
     ``Image.plane_positions()`` (one small read per timepoint and tile: 9 minutes for the
-    58,191 tiles of a 586 GB tile scan on a network drive). ``image.metadata`` is cheap
-    once micro-reader parses the file's XML once (micro-reader PR #52); before, it parsed
-    the 40 MB XML of that scan again for every image (0.7 s per image)."""
+    58,191 tiles of a 586 GB tile scan on a network drive). ``image.metadata`` is cheap:
+    micro-reader parses the file's XML once (0.7.2 parsed the 40 MB XML of that scan again
+    for every image, 0.7 s per image)."""
     position = image.metadata.position
     if not {"y", "x"} <= set(position):
         return None
@@ -106,16 +105,12 @@ class CziLayout:
     :meth:`MicroReaderMosaicManager._scan <zarrsmith.mosaic_manager.MicroReaderMosaicManager>`
     for a ``.czi`` file (``m`` is the reader).
 
-    * ``y`` and ``x`` of every tile **at every timepoint**: after micro-reader 0.7.2, the
-      stage reading of micro-reader's image (:func:`stage_corner`), moved by the tile's place
-      in the pixel frame of the file (the subblock directory), as micro-reader places it in
-      the scene; with 0.7.2 the tile's pixel coordinates, up to half a pixel away (0.7.2
-      parses the file's XML again for each image's metadata: minutes on a large scan). Up to
-      micro-reader 0.7.2 one box covers all the timepoints of a tile, and each timepoint is
-      read at its place in it; later versions read each timepoint of a tile that moved in
-      its own box (:func:`reads_planes_in_own_boxes`);
-    * ``z`` from the ``FocusPosition`` of the tile's first plane (micro-reader 0.7.2 records
-      none; later versions record the same as ``z``);
+    * ``y`` and ``x`` of every tile **at every timepoint**: the stage reading of
+      micro-reader's image (:func:`stage_corner`), moved by the tile's place in the pixel
+      frame of the file (the subblock directory), as micro-reader places it in the scene; an
+      image without a stage reading at its pixel coordinates. Each timepoint of a tile that
+      moved is read in its own box (:func:`reads_planes_in_own_boxes`);
+    * ``z`` from the ``FocusPosition`` of the tile's first plane at each timepoint;
     * voxel sizes, channel and scene names from the XML metadata of the file;
     * one field per scene (``scene0_TR1``), tile ids ``scene0_TR1-m01``;
     * the first phase, illumination or view of a tile only;
@@ -168,9 +163,8 @@ class CziLayout:
         stacks = self._stacks_of.get(key, {})
         own_boxes = reads_planes_in_own_boxes(image, stacks)
         oy, ox = image.origin  # corner of the tile's box over every plane, in the frame of the file
-        # after micro-reader 0.7.2, the stage frame, as MicroReaderManager places the scene (CziDetails);
-        # with 0.7.2 the pixel frame of the file, as ZeissManager does
-        stage = stage_corner(image) if records_positions_per_timepoint(image) else None
+        # the stage frame, as MicroReaderManager places the scene; without a stage reading the pixel frame
+        stage = stage_corner(image)
         voxel = self._voxel
         tiles = []
         for (scene, mi, t, c), s in sorted(stacks.items(), key=lambda kv: kv[0][2:]):
@@ -212,9 +206,9 @@ class ZeissMosaicManager(MicroReaderMosaicManager):
     :class:`~zarrsmith.mosaic_manager.MicroReaderMosaicManager` for ``.czi`` files only,
     which places the tiles as ZEN does (:class:`CziLayout`, as the micro-reader reader does
     for a ``.czi`` file) and reads the pixels with micro-reader (every compression ZEN
-    writes, JPEG XR included). Not to be confused with
-    :class:`~zarrsmith.microscope_manager.ZeissManager`, which reads one scene as a single
-    image. Every tile (``M`` index) of every channel and timepoint is one tile, and its planes
+    writes, JPEG XR included). Not to be confused with ``zarrsmith convert``'s ``zeiss``
+    reader (:class:`~zarrsmith.microscope_manager.MicroReaderManager`), which reads one scene
+    as a single image. Every tile (``M`` index) of every channel and timepoint is one tile, and its planes
     stay on disk until read. A scene of one image (a single position, or the output of ZEN's
     *Stitching*) is one tile.
 
@@ -225,9 +219,8 @@ class ZeissMosaicManager(MicroReaderMosaicManager):
     * ``attrs``: ``stack`` (``scene0_TR1-m00``, the tile id without the channel),
       ``scene``, ``scene_name``, ``mosaic_index``, ``index`` (micro-reader's) and ``path``.
 
-    Tiles are placed where the file says: ``y`` and ``x`` from the pixel coordinates
-    of the tile in the file (the stage position, rounded to a pixel), ``z`` from the
-    ``FocusPosition`` of its first plane. They are not registered, unlike the images
+    Tiles are placed where the file says: ``y`` and ``x`` from the stage reading of the
+    tile, ``z`` from the ``FocusPosition`` of its first plane. They are not registered, unlike the images
     stitched by ZEN. Positions in the file change a little between timepoints: by
     default a fusion uses those of one reference timepoint, as ZEN uses one offset for
     all; ``reference_timepoint="all"`` uses those of every timepoint.

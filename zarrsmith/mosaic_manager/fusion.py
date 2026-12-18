@@ -1028,8 +1028,8 @@ def _write_level0(plan: "FusionPlan", out, block: Sequence[int], axes: str, *, d
             raise
         # Worker processes cannot be started from this interpreter (some GUI launchers): nothing
         # was fused yet, so threads take over. A worker that dies while fusing (most often out of
-        # memory) raises WorkerProcessDied instead: threads would redo every region, slower (h5py
-        # serialises reads) and likely out of memory again, so the run stops with what to change.
+        # memory) raises WorkerProcessDied instead: threads would redo every region, slower (HDF5
+        # reads wait on each other) and likely out of memory again, so the run stops with what to change.
         logger.warning("Worker processes could not be started (%s); fusing with threads.", e)
         return _fuse_level0(regions, out, executor="thread", **options)
 
@@ -1956,9 +1956,9 @@ def fuse_tiles(
         would not fit in half of the free memory; smaller shards allow more of them.
     executor
         ``"process"``, ``"thread"`` or ``"auto"`` (processes when ``workers > 1`` and
-        every tile's data is picklable, e.g. :class:`~zarrsmith.mosaic_manager.H5Array`;
-        threads otherwise). h5py serialises reads inside one process, so processes
-        are what actually speeds up reading from HDF5 tiles.
+        every tile's data is picklable, e.g. :class:`~zarrsmith.mosaic_manager.MicroReaderTileArray`;
+        threads otherwise). Reads of one file can wait on each other inside one process
+        (HDF5), so processes are what actually speeds up reading many tiles.
     out_dtype
         Output dtype. Default: input dtype for ``sigmoid``/``max``/``midline``/``none``,
         ``float32`` for ``sum``.

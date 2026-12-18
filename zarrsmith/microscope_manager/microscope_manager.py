@@ -30,8 +30,8 @@ class MicroscopeManager(ABC):
     Managers can be used as context managers so that any open file handle is
     closed automatically::
 
-        with mm.LuxendoManager("path/to/dataset") as lux:
-            lux.to_zarr("out.zarr")
+        with mm.MicroReaderManager("path/to/file.czi") as dataset:
+            dataset.to_zarr("out.zarr")
     """
 
     #: Chunk shape used when the constructor receives ``chunks=None``.

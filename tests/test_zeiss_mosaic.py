@@ -19,8 +19,6 @@ from zarrsmith.mosaic_manager import zeiss_mosaic_manager as zeiss
 from zarrsmith.utils.czi import CziSubblock, read_directory, read_metadata_xml, read_subblock_metadata
 
 pytest.importorskip("micro_reader")  # zarrsmith[readers]: the tiles' pixels
-pytest.importorskip("aicspylibczi")  # ZeissManager
-pytest.importorskip("bioio")
 pyczi = pytest.importorskip("pylibCZIrw.czi")
 
 SIZE = 16  # pixels of a tile
@@ -38,7 +36,7 @@ def _write_metadata(f):
 
 
 def _add_scene_names(path, names):
-    """Name the scenes, as ZEN does: bioio-czi needs it and pylibCZIrw does not write it.
+    """Name the scenes, as ZEN does (pylibCZIrw does not write them).
 
     The metadata is rewritten as a new segment at the end of the file, and the file
     header (``MetadataPosition``, at byte 92) points to it.
@@ -166,8 +164,9 @@ def test_missing_plane_is_read_as_zeros(tmp_path):
 
 @pytest.mark.parametrize("read_at_once", [4096, 1])  # the XML in the first read, or longer than it
 def test_subblock_metadata_is_read_directly(czi_path, monkeypatch, read_at_once):
-    """The metadata XML of every plane, as aicspylibczi gives it, without reading the pixels."""
-    from aicspylibczi import CziFile
+    """The metadata XML of every plane, as aicspylibczi gives it, without reading the pixels
+    (a check against aicspylibczi where it is installed: zarrsmith does not use it)."""
+    CziFile = pytest.importorskip("aicspylibczi").CziFile
 
     from zarrsmith.utils import czi
 
@@ -182,15 +181,9 @@ def test_subblock_metadata_is_read_directly(czi_path, monkeypatch, read_at_once)
     assert direct == {k: library[k] for k in direct}
 
 
-def test_focus_positions_do_not_read_whole_subblocks(czi_path, monkeypatch):
-    """aicspylibczi reads a whole subblock to give its metadata: 20 minutes for an 81-timepoint mosaic
-    on a network drive. The planes are read directly; their FocusPosition places the tiles in z."""
-    from aicspylibczi import CziFile
-
-    def refuse(*args, **kwargs):
-        raise AssertionError("read through aicspylibczi")
-
-    monkeypatch.setattr(CziFile, "read_subblock_metadata", refuse)
+def test_focus_positions_are_read_in_one_call(czi_path, monkeypatch):
+    """The first plane of every tile and timepoint is read directly (one small read each, all in
+    one call); their FocusPosition places the tiles in z."""
     real = zeiss.read_subblock_metadata
     calls = []
 
@@ -232,14 +225,10 @@ def _write_scan(path, dtype=np.uint16, compression=None):
     (np.uint16, "zstd1:ExplicitLevel=1;PreProcess=HiLoByteUnpack", 6),
 ])
 def test_planes_are_read_with_micro_reader(tmp_path, dtype, compression, mode):
-    """The pixels written, and those of aicspylibczi, whatever the compression."""
-    from aicspylibczi import CziFile
-
+    """The pixels written, whatever the compression."""
     path = tmp_path / "scan.czi"
     expected = _write_scan(path, dtype, compression)
     assert {s.compression for s in read_directory(path)} == {mode}
-    with open(path, "rb") as f:
-        library = {k: CziFile(f).read_image(S=0, M=k[0], T=0, C=k[1], Z=k[2])[0].reshape(SIZE, SIZE) for k in expected}
     mosaic = ZeissMosaicManager(path)
     for tile in mosaic.tiles:
         m, c = tile.attrs["mosaic_index"], mosaic.channels.index(tile.channel)
@@ -247,8 +236,7 @@ def test_planes_are_read_with_micro_reader(tmp_path, dtype, compression, mode):
         assert planes.dtype == dtype
         for z in range(2):
             np.testing.assert_array_equal(planes[z], expected[m, c, z])
-            np.testing.assert_array_equal(planes[z], library[m, c, z])
-        assert tile.data[0].flags.writeable  # like the planes of aicspylibczi
+        assert tile.data[0].flags.writeable
 
 
 def test_hi_lo_packing_is_exercised(tmp_path):
@@ -492,28 +480,28 @@ def test_command_line_scene_index_and_auto_detection(czi_path, tmp_path):
 
 
 # ---------------------------------------------------------------------------
-# ZeissManager: opens a real file, unlike a mocked reader
+# the zeiss convert reader (MicroReaderManager) on a real file, unlike a mocked reader
 # ---------------------------------------------------------------------------
 
-def test_zeiss_manager_opens_a_czi_file(single_path):
-    m = mm.ZeissManager(single_path)
+def test_the_zeiss_reader_opens_a_czi_file(single_path):
+    m = mm.READERS["zeiss"](single_path)
     assert m.data[0].shape == (1, 2, 2, SIZE, SIZE)
-    assert m.chunks == (1, 1, 1, SIZE, SIZE)  # one chunk per plane
-    assert list(m.scenes) == ["P1"]
+    assert len(m.scenes) == 1
     assert np.asarray(m.data[0][0, 1, 1]).max() == plane_value(0, 0, 0, 1, 1)
     assert m.metadata["scales"][0] == pytest.approx((1.0, 0.2, 0.2))
+    m.close()
 
 
-def test_zeiss_manager_stitches_every_scene_of_a_tile_scan(czi_path):
-    m = mm.ZeissManager(czi_path)
-    assert list(m.scenes) == ["TR1", "P1"]
+def test_the_zeiss_reader_stitches_every_scene_of_a_tile_scan(czi_path):
+    m = mm.READERS["zeiss"](czi_path)
+    assert len(m.scenes) == 2
     assert m.data[0].shape == (2, 2, 2, SIZE, OVERLAP_X + SIZE)
     assert np.asarray(m.data[0][1, 1, 0, 5, 0]) == plane_value(0, 0, 1, 1, 0)
     assert np.asarray(m.data[0][1, 1, 0, 5, -1]) == plane_value(0, 1, 1, 1, 0)
-    m.chunks = None
     m.read(scene_index=1)
     assert m.data[0].shape == (2, 2, 2, SIZE, SIZE)
     assert np.asarray(m.data[0][0, 0, 1]).max() == plane_value(1, 0, 0, 0, 1)
+    m.close()
 
 
 @pytest.mark.parametrize("scene_index, width", [(None, OVERLAP_X + SIZE), (0, OVERLAP_X + SIZE), (1, SIZE)])
@@ -601,17 +589,3 @@ def test_converter_scene_is_limited_to_the_new_file(converter, czi_path, single_
     load.input_path.value = single_path  # has no scene 1
     assert load.scene_index.value == 0 and load.scene_index.max == 0
     assert convert.x_range.max == SIZE - 1
-
-
-def test_zeiss_interval_is_in_seconds_whatever_unit_zen_displays(single_path):
-    m = mm.ZeissManager(single_path)
-    md = ET.fromstring(
-        "<ImageDocument><Metadata>"
-        "<Scaling><Items><Distance Id='X'><Value>2e-7</Value></Distance><Distance Id='Y'><Value>2e-7</Value></Distance>"
-        "<Distance Id='Z'><Value>1e-6</Value></Distance></Items></Scaling>"
-        "<TimeSeriesSetup IsActivated='true'><Interval><TimeSpan><Value>60</Value><DefaultUnitFormat>min</DefaultUnitFormat></TimeSpan>"
-        "</Interval></TimeSeriesSetup></Metadata></ImageDocument>")
-    m._image = SimpleNamespace(metadata=md, channel_names=["A", "B"])
-    parsed = m._parse_metadata()
-    assert parsed["time_increment"] == 60
-    assert parsed["time_increment_unit"] == "second"

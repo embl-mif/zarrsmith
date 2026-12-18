@@ -1,4 +1,4 @@
-"""Helpers for Zeiss CZI files, shared by the Zeiss readers: metadata, and the subblock directory."""
+"""Helpers for Zeiss CZI tile scans (ZeissMosaicManager): metadata, and the subblock directory."""
 from __future__ import annotations
 
 import re
@@ -29,106 +29,8 @@ def czi_distance(czi_metadata, axis: str, default: Optional[float] = None) -> fl
     return um
 
 
-def czi_interval(czi_metadata) -> float:
-    """Time between timepoints of the experiment in seconds: the interval of its activated
-    ``TimeSeriesSetup``, 1 without one. Every ZEN experiment has a ``TimeSeriesSetup``; one
-    without a time series has it ``IsActivated="false"``, often with 0 or a stale interval.
-    ``DefaultUnitFormat`` is only the unit ZEN displays it in (60 and ``min`` for 1 minute)."""
-    for setup in czi_metadata.iter("TimeSeriesSetup"):
-        if (setup.get("IsActivated") or "").strip().lower() != "true":
-            continue
-        try:
-            interval = float(setup.findtext("Interval/TimeSpan/Value") or 0)
-        except ValueError:
-            continue
-        if interval > 0:
-            return interval
-    return 1.0
-
-
 #: Focus (stage z) position of a subblock, in its metadata.
 FOCUS_POSITION = re.compile(r"<FocusPosition>([^<]*)<")
-#: Stage x position of a subblock, in its metadata (none in the first scene of a file stitched in ZEN).
-STAGE_X_POSITION = re.compile(r"<StageXPosition>[^<]*\d")
-
-
-def _scene_centre(path, scene: int) -> Optional[Dict[str, float]]:
-    """Stage position (µm) of the centre of scene ``scene`` (its ``Index``) in the XML of the CZI
-    at ``path``: ``Positions/Position``, else ``CenterPosition`` (``x,y``), which a scene
-    stitched in ZEN keeps. ``None`` without either."""
-    try:
-        root = read_metadata_xml(path)
-    except (OSError, ValueError, SyntaxError, struct.error):  # SyntaxError: unreadable XML
-        return None
-    for node in root.iterfind("Metadata/Information/Image/Dimensions/S/Scenes/Scene"):
-        if node.get("Index") != str(scene):
-            continue
-        given = node.find("Positions/Position")
-        if given is not None:
-            values = (given.get("X"), given.get("Y"))
-        else:
-            values = tuple((node.findtext("CenterPosition") or "").split(","))
-        try:
-            x, y = (float(v) for v in values)
-        except (TypeError, ValueError):
-            return None
-        return {"y": y, "x": x}
-    return None
-
-
-def scene_position(path, scene_index: int, voxel_zyx: Sequence[float]) -> Optional[Dict[str, float]]:
-    """Position (µm) of voxel ``[0, 0, 0]`` of scene ``scene_index`` of a CZI file, or ``None``.
-
-    ``y`` and ``x`` are the corner of the scene's bounding box in the pixel frame of the
-    file (the stage position, rounded to a pixel) times the voxel size. This is the frame
-    :class:`~zarrsmith.mosaic_manager.ZeissMosaicManager` places its tiles in, so a scene
-    read as one image and the fusion of its tiles land at the same position. A file
-    stitched in ZEN (*Stitching*) moved that frame to start at its first scene, whose
-    subblocks lost their stage position (a scene of one tile keeps it, but is moved too):
-    the corner of each of its scenes is the stage position of the scene's centre in the
-    XML (``CenterPosition``), less half the scene. ``z`` is the smallest ``FocusPosition`` of
-    the first plane of the scene at its first timepoint, less one z step per plane that
-    plane lies below the first plane of the file (a plane missing in a stitched scene).
-    ``scene_index`` counts the scenes in file order, as bioio does.
-    """
-    try:
-        from aicspylibczi import CziFile
-
-        with open(path, "rb") as f:
-            czi = CziFile(f)
-            boxes = czi.get_all_scene_bounding_boxes()
-            scenes = sorted(boxes)
-            if not 0 <= scene_index < len(scenes):
-                return None
-            scene = scenes[scene_index]
-            box = boxes[scene]
-            position = {"y": box.y * float(voxel_zyx[1]), "x": box.x * float(voxel_zyx[2])}
-            dims = czi.get_dims_shape()
-
-            def first_plane(scene):
-                """The first plane of ``scene``, and the XML of its subblocks."""
-                ranges = next((r for r in dims if r.get("S", (0, 1))[0] <= scene < r.get("S", (0, 1))[1]), {})
-                selection = {axis: ranges[axis][0] for axis in ("Z", "C", "T") if axis in ranges}
-                if "S" in ranges:
-                    selection["S"] = scene
-                return selection, [xml for d, xml in czi.read_subblock_metadata(**selection) if dict(d).get("H", 0) == 0]
-
-            selection, first = first_plane(scene)
-            focus = [float(found.group(1)) for xml in first for found in [FOCUS_POSITION.search(xml)] if found]
-            # planes above the scene's first, in the file (a plane missing in a stitched scene)
-            below = selection.get("Z", 0) - min((r["Z"][0] for r in dims if "Z" in r), default=0)
-            opening = first if scene == scenes[0] else first_plane(scenes[0])[1]
-        if opening and not any(STAGE_X_POSITION.search(xml) for xml in opening):  # stitched in ZEN
-            centre = _scene_centre(path, scene)
-            if centre is not None:
-                position = {"y": centre["y"] - box.h / 2 * float(voxel_zyx[1]),
-                            "x": centre["x"] - box.w / 2 * float(voxel_zyx[2])}
-    except Exception as e:  # a missing or unreadable position must not stop the conversion
-        warnings.warn(f"Could not read the position of scene {scene_index} of {path}: {e}", stacklevel=2)
-        return None
-    if focus:
-        position["z"] = min(focus) - below * float(voxel_zyx[0])
-    return position
 
 
 # The subblock directory. It says where every plane of every tile is, in the pixel frame of

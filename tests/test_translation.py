@@ -4,10 +4,6 @@ the dataset operations, read from the microscope files and set by mosaic fusion.
 from __future__ import annotations
 
 import json
-import logging
-import sys
-import types
-import xml.etree.ElementTree as ET
 
 import numpy as np
 import pytest
@@ -18,7 +14,6 @@ from zarrsmith.mosaic_manager import MosaicManager, OperaMosaicManager, Tile, fu
 from zarrsmith.mosaic_manager.opera_mosaic_manager import stitched_position
 from zarrsmith.utils.translation import normalize_translations
 
-from tests.test_evident_manager import FakeScene, FakeSlide, _raw_metadata
 
 def _opera_export_writer():
     """The Opera export of test_opera_mosaic (needs tifffile: zarrsmith[readers])."""
@@ -218,123 +213,6 @@ def test_viventis_stage_position(tmp_path):
         '<OME xmlns="http://www.openmicroscopy.org/Schemas/OME/2016-06"><Image ID="Image:1" Name="Position 1_Settings 1"/></OME>')
     assert renamed._stage_position(um) == {"z": 3.0, "y": 2.0, "x": 1.0}
     assert manager._stage_position(um, "Position 1_Settings 2") == {"z": 3.0, "y": 2.0, "x": 1.0}
-
-
-def test_luxendo_view_translation():
-    xml = """<SpimData><ViewRegistrations>
-      <ViewRegistration timepoint="0" setup="1"><ViewTransform type="affine">
-        <affine>1 0 0 99 0 1 0 99 0 0 1 99</affine></ViewTransform></ViewRegistration>
-      <ViewRegistration timepoint="0" setup="0">
-        <ViewTransform type="affine"><affine>1 0 0 10 0 1 0 20 0 0 1 30</affine></ViewTransform>
-        <ViewTransform type="affine"><affine>0.65 0 0 -2117.18 0 0.65 0 -62197.27 0 0 5 8226.77</affine></ViewTransform>
-      </ViewRegistration></ViewRegistrations></SpimData>"""
-    position = mm.LuxendoManager._view_translation(ET.fromstring(xml))
-    assert position == pytest.approx({"z": 8256.77, "y": -62177.27, "x": -2107.18})
-    assert mm.LuxendoManager._view_translation(ET.fromstring("<SpimData/>")) is None
-
-
-def test_luxendo_rotation_keeps_only_the_translation(caplog):
-    xml = ("<SpimData><ViewRegistrations><ViewRegistration timepoint='0' setup='0'><ViewTransform>"
-           "<affine>0 -1 0 5 1 0 0 6 0 0 1 7</affine></ViewTransform></ViewRegistration>"
-           "</ViewRegistrations></SpimData>")
-    with caplog.at_level(logging.WARNING, logger="zarrsmith"):
-        assert mm.LuxendoManager._view_translation(ET.fromstring(xml)) == {"z": 7.0, "y": 6.0, "x": 5.0}
-    assert "rotates" in caplog.text
-
-
-def _vsi(monkeypatch, tmp_path, rwc_origin, z_positions):
-    data = np.zeros((1, 1, 3, 16, 24), np.uint16)
-    raw = json.loads(_raw_metadata("C405", ["C405"], [(0, 0, 255)], z_positions=z_positions))
-    stack = raw["value"][0]["value"][0]["value"][0]["value"]
-    if rwc_origin is not None:
-        stack += [{"name": "RWC frame origin", "tag": 2018, "value": rwc_origin},
-                  {"name": "RWC frame unit", "tag": 2020, "value": "10^-6m^1"}]
-    slide = FakeSlide([FakeScene("C405", data, ["C405"])], json.dumps(raw))
-    module = types.ModuleType("slideio")
-    module.open_slide = lambda path, driver: slide
-    monkeypatch.setitem(sys.modules, "slideio", module)
-    path = tmp_path / "sample.vsi"
-    path.write_bytes(b"")
-    return mm.EvidentManager(path)
-
-
-def test_evident_stage_position(monkeypatch, tmp_path):
-    vsi = _vsi(monkeypatch, tmp_path, "(-100962.159175, -65812.964763)", [9061.88, 9062.84, 9063.80])
-    assert vsi.metadata["translations"][0] == {"z": 9061.88, "y": -65812.964763, "x": -100962.159175}
-    # single-tile acquisitions record no stage z: x/y only
-    flat = _vsi(monkeypatch, tmp_path, "(-101598.502203, -66401.71825)", None)
-    assert flat.metadata["translations"][0] == {"z": 0.0, "y": -66401.71825, "x": -101598.502203}
-    assert _vsi(monkeypatch, tmp_path, None, None).metadata["translations"] is None
-
-
-def test_zeiss_scene_position(monkeypatch, tmp_path):
-    from zarrsmith.utils import czi
-    from zarrsmith.utils.czi import scene_position
-
-    box = types.SimpleNamespace
-    staged = "<METADATA><Tags><StageXPosition>1.0</StageXPosition><FocusPosition>{}</FocusPosition></Tags></METADATA>"
-    plain = "<METADATA><Tags><FocusPosition>{}</FocusPosition></Tags></METADATA>"
-    tags = {0: staged, 1: staged}  # subblock metadata of each scene
-
-    class FakeCzi:
-        def __init__(self, f):
-            pass
-
-        def get_all_scene_bounding_boxes(self):
-            return {0: box(x=-44089, y=2869, w=1943, h=1024), 1: box(x=-40772, y=5793, w=1024, h=1024)}
-
-        def get_dims_shape(self):
-            return [{"Z": (0, 2), "C": (0, 4), "T": (0, 1), "S": (0, 1)},
-                    {"Z": (1, 2), "C": (0, 1), "T": (0, 1), "S": (1, 2)}]
-
-        def read_subblock_metadata(self, **selection):
-            focus = {0: [7840.0, 7835.711], 1: [7845.711]}[selection["S"]]
-            assert selection["Z"] == selection["S"]  # the first plane of that scene
-            return [({"S": selection["S"], "M": m}, tags[selection["S"]].format(f)) for m, f in enumerate(focus)]
-
-    monkeypatch.setitem(sys.modules, "aicspylibczi", types.SimpleNamespace(CziFile=FakeCzi))
-    path = tmp_path / "f.czi"
-    path.write_bytes(b"")
-    voxel = (10.0, 0.5, 0.25)
-    assert scene_position(path, 0, voxel) == {"y": 2869 * 0.5, "x": -44089 * 0.25, "z": 7835.711}
-    # its first plane is the file's second: one z step down
-    assert scene_position(path, 1, voxel) == {"y": 5793 * 0.5, "x": -40772 * 0.25, "z": 7835.711}
-    assert scene_position(path, 2, voxel) is None
-
-    # stitched in ZEN: the frame starts at the first scene, which lost its stage position; a scene of
-    # one tile keeps it, but was moved too. Each is placed by its centre in the XML.
-    tags[0] = plain
-    monkeypatch.setattr(FakeCzi, "get_all_scene_bounding_boxes",
-                        lambda self: {0: box(x=0, y=0, w=1948, h=1026), 1: box(x=3323, y=2924, w=1024, h=1024)})
-    monkeypatch.setattr(czi, "read_metadata_xml", lambda p: ET.fromstring(
-        "<ImageDocument><Metadata><Information><Image><Dimensions><S><Scenes>"
-        "<Scene Index='0'><CenterPosition>-17865.229,1400.887</CenterPosition></Scene>"
-        "<Scene Index='1'><Positions><Position X='-16680.327' Y='2612.296'/></Positions></Scene>"
-        "</Scenes></S></Dimensions></Image></Information></Metadata></ImageDocument>"))
-    assert scene_position(path, 0, voxel) == pytest.approx(
-        {"y": 1400.887 - 513 * 0.5, "x": -17865.229 - 974 * 0.25, "z": 7835.711})
-    assert scene_position(path, 1, voxel) == pytest.approx(
-        {"y": 2612.296 - 512 * 0.5, "x": -16680.327 - 512 * 0.25, "z": 7835.711})
-    # without its centre in the XML, the stitched scene stays where its pixels are
-    monkeypatch.setattr(czi, "read_metadata_xml", lambda p: ET.fromstring("<ImageDocument/>"))
-    assert scene_position(path, 1, voxel) == {"y": 2924 * 0.5, "x": 3323 * 0.25, "z": 7835.711}
-
-
-def test_czi_interval_of_the_activated_time_series():
-    from zarrsmith.utils.czi import czi_interval
-
-    def setup(activated, value):
-        return (f"<TimeSeriesSetup IsActivated='{activated}'><Interval><TimeSpan><Value>{value}</Value>"
-                "</TimeSpan></Interval></TimeSeriesSetup>")
-
-    def md(*setups):
-        return ET.fromstring(f"<ImageDocument><Metadata><Experiment>{''.join(setups)}</Experiment></Metadata></ImageDocument>")
-
-    assert czi_interval(md(setup("true", 60))) == 60
-    assert czi_interval(md(setup("false", 300))) == 1.0  # a stale interval of no time series
-    assert czi_interval(md(setup("false", 300), setup("true", 45))) == 45
-    assert czi_interval(md(setup("true", 0))) == 1.0
-    assert czi_interval(md()) == 1.0
 
 
 def test_opera_stitched_position_matches_the_fused_raw_fields(tmp_path):

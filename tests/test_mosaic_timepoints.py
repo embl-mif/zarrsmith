@@ -322,24 +322,23 @@ def test_regions_are_built_lazily_and_counted():
 # readers
 # ---------------------------------------------------------------------------
 
-def _luxendo_timelapse(root, layout, n_timepoints=3, time_point=True, shape=(4, 8, 6)):
+def _luxendo_timelapse(root, layout, n_timepoints=3, shape=(4, 8, 6)):
     raw = root / "raw"
     for t in range(n_timepoints):
         for stack, tx in (("1-x00-y00", 0.0), ("1-x01-y00", 8.0)):
-            tp = t if time_point else None
             value = 100 * (t + 1) + int(tx)
             if layout == "one folder":
                 _write_tile(raw / f"stack_{stack}_GFP-L", f"Cam_bottom_{t:05d}", "GFP-L", stack, tx, 0.0, 0.0,
-                            shape=shape, value=value, time_point=tp)
+                            shape=shape, value=value, time_point=t)
             else:
                 _write_tile(raw / f"stack_{stack}_GFP-L_tp{t}", "Cam_bottom_00000", "GFP-L", stack, tx, 0.0, 0.0,
-                            shape=shape, value=value, time_point=tp)
+                            shape=shape, value=value, time_point=t)
     return root
 
 
-@pytest.mark.parametrize("layout,time_point", [("one folder", True), ("one folder", False), ("folder per timepoint", True)])
-def test_luxendo_timelapse(tmp_path, layout, time_point):
-    m = LuxendoMosaicManager(_luxendo_timelapse(tmp_path / "acq", layout, time_point=time_point), progress=False)
+@pytest.mark.parametrize("layout", ["one folder", "folder per timepoint"])
+def test_luxendo_timelapse(tmp_path, layout):
+    m = LuxendoMosaicManager(_luxendo_timelapse(tmp_path / "acq", layout), progress=False)
     assert m.timepoints == [0, 1, 2] and len(m.tiles) == 6 and len(m.positions) == 2
     assert m.fields == ["field0"]
     zm = m.fuse(tmp_path / "o.zarr", blend="max", progress=False, workers=2, executor="thread")

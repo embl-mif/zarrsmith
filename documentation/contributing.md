@@ -17,7 +17,7 @@ ZarrSmith has two extension points, and a new acquisition system needs one or bo
 - A **microscope manager** reads a dataset that already is **one image** (one array per pyramid level, possibly with several timepoints and channels). It is what `zarrsmith convert` and the Converter widget use.
 - A **mosaic manager** reads an acquisition saved as **many tiles** at different stage positions. It only becomes an image once the tiles are fused, which `zarrsmith fuse` and the Mosaic Fusion widget do. The fused result is an ordinary OME-Zarr image, read back with `ZarrManager`.
 
-Some systems need both: Luxendo data fused by the vendor software is read by `LuxendoManager`, the raw tiles by `LuxendoMosaicManager` (likewise `OperaManager` and `OperaMosaicManager`).
+Some systems need both: Harmony images stitched by the vendor software are read by `OperaManager` (after micro-reader), the raw tiles by `OperaMosaicManager`. For a format [micro-reader](https://github.com/bugraoezdemir/micro-reader) reads, the image side is usually `MicroReaderManager` with a few details of the format (Zeiss, Evident and Luxendo have no reader of their own), and the tile side a `MicroReaderMosaicManager` (see below).
 
 ## Adding a microscope manager
 
@@ -96,20 +96,20 @@ A reader can be tested without real data by writing a small synthetic dataset in
 Subclass `MosaicManager` (exported from `zarrsmith.mosaic_manager`) and implement a single hook, `_scan()`, which returns one `Tile` per acquired tile. The base constructor calls it and stops with an error when it returns no tile. A mosaic with several timepoints returns the tiles of all of them.
 
 ```python
-from zarrsmith.mosaic_manager import H5Array, MosaicManager, Tile
+from zarrsmith.mosaic_manager import MosaicManager, TiffStackArray, Tile
 
 
 class MyMosaicManager(MosaicManager):
     def _scan(self):
         return [
             Tile(
-                data=H5Array(path, "Data"),        # any lazy array with shape/dtype/slicing
+                data=TiffStackArray(planes, shape, dtype),  # any lazy array with shape/dtype/slicing
                 origin=(z0, y0, x0),               # position of voxel [0, 0, 0]
                 voxel_size=(dz, dy, dx),
                 channel="GFP",
                 group=None,                        # e.g. illumination side, for blend="sigmoid"/"midline"
             )
-            for path, (z0, y0, x0) in ...
+            for planes, (z0, y0, x0) in ...
         ]
 ```
 
@@ -117,7 +117,7 @@ A `Tile` describes one stack and where it sits in the sample:
 
 | Field | Meaning |
 |---|---|
-| `data` | lazy `(z, y, x)` array: anything with `shape`, `dtype` and numpy-style slicing (`h5py.Dataset`, dask, numpy, `H5Array`). Only read when a fusion needs it |
+| `data` | lazy `(z, y, x)` array: anything with `shape`, `dtype` and numpy-style slicing (`MicroReaderTileArray`, `TiffStackArray`, dask, numpy). Only read when a fusion needs it |
 | `origin`, `voxel_size` | `(z, y, x)` position of the first voxel and voxel spacing, in `units`. Placement is translation only, and all tiles of a mosaic share units and voxel size |
 | `channel` | dye name; tiles with the same name are fused into one output channel |
 | `group` | optional label of tiles that are fused among themselves first, such as the `L`/`R` illumination side; `blend="sigmoid"` and `blend="midline"` then join the groups across their overlap |
@@ -126,8 +126,8 @@ A `Tile` describes one stack and where it sits in the sample:
 
 Things to get right:
 
-- **Keep loading light.** `_scan()` should read metadata only, never pixel data. Pass `shape` and `dtype` to `H5Array` when the metadata knows them, so no file has to be opened: this matters on network drives (`LuxendoMosaicManager` reads its JSON files in parallel and a single `.h5` header; `OperaMosaicManager` reads its index in one pass and a single TIFF header).
-- **Make tile data picklable for parallel fusion.** `fuse_tiles(workers > 1)` reads tiles in worker processes when the data allows it. `H5Array` opens the file on every read, holds no handle and sets `picklable = True`; use it, or the same pattern, for file-backed tiles. Other data falls back to threads.
+- **Keep loading light.** `_scan()` should read metadata only, never pixel data. Give the tile arrays their `shape` and `dtype` from the metadata, so no file has to be opened: this matters on network drives (`LuxendoMosaicManager` lists its stack folders in parallel and reads one JSON per folder; `OperaMosaicManager` reads its index in one pass and a single TIFF header).
+- **Make tile data picklable for parallel fusion.** `fuse_tiles(workers > 1)` reads tiles in worker processes when the data allows it. `TiffStackArray` and `MicroReaderTileArray` open the file on every read, hold no handle and set `picklable = True`; use them, or the same pattern, for file-backed tiles. Other data falls back to threads.
 - **Close what you open.** Append open file handles to `self._open_files`; `close()` and the context manager close them.
 - **Name tiles stably.** `tile_id()` (`<channel>/<stack>`) is used by `skip`, the CSV batch `tiles` column and the napari tile map. Set `attrs["stack"]` to the vendor's stack name, the same at every timepoint: fusion uses it to give all timepoints the geometry of the reference timepoint. Without it the id falls back to the tile's index, which changes with the scan order, and tiles are matched across timepoints by their order, which breaks when a timepoint misses a tile.
 
@@ -194,7 +194,7 @@ sphinx-build documentation _build
 The API entry points to document and keep stable are:
 
 - `MicroscopeManager`, the vendor reader classes and `ZarrManager` in `zarrsmith.microscope_manager`
-- `MosaicManager`, `Tile`, `H5Array`, `fuse_tiles` and `plan_fusion` in `zarrsmith.mosaic_manager`
+- `MosaicManager`, `Tile`, `TiffStackArray`, `MicroReaderTileArray`, `fuse_tiles` and `plan_fusion` in `zarrsmith.mosaic_manager`
 - the zarr-writing helpers in `zarrsmith.utils`
 - the CLI entry points in `zarrsmith.cli`
 - the napari widgets in `zarrsmith.napari`

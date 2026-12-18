@@ -4,7 +4,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Dict, Optional, Type
 
-from .luxendo_mosaic_manager import LuxendoMicroReaderMosaicManager
+from .luxendo_mosaic_manager import LuxendoMosaicManager
 from .micro_reader_mosaic_manager import MicroReaderMosaicManager
 from .mosaic import MosaicManager
 from .opera_mosaic_manager import INDEX_NAMES, OperaMosaicManager
@@ -13,7 +13,7 @@ from .zeiss_mosaic_manager import ZeissMosaicManager
 
 #: Mosaic readers by microscope name (``zarrsmith fuse --microscope``, napari widget).
 MOSAIC_READERS: Dict[str, Type[MosaicManager]] = {
-    "luxendo": LuxendoMicroReaderMosaicManager,  # micro-reader, else LuxendoMosaicManager (h5py)
+    "luxendo": LuxendoMosaicManager,
     "opera": OperaMosaicManager,
     "zeiss": ZeissMosaicManager,
     "zarr": ZarrMosaicManager,

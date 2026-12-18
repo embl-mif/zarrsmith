@@ -6,16 +6,15 @@ A mosaic manager is different from a [microscope manager](readers.md): a `Micros
 
 | Class | Reads | Status |
 |---|---|---|
-| `LuxendoMicroReaderMosaicManager` | raw Luxendo acquisitions (`raw/<stack>/Cam_*.lux.h5` + `.json`), including the two cameras of a [MuVi SPIM](#muvi-spim-two-opposing-cameras): the `luxendo` reader, with micro-reader, else `LuxendoMosaicManager` | available |
-| `LuxendoMosaicManager` | the same, with h5py | available |
+| `LuxendoMosaicManager` | raw Luxendo acquisitions (`raw/<stack>/Cam_*.lux.h5` + `.json`), including the two cameras of a [MuVi SPIM](#muvi-spim-two-opposing-cameras) | available |
 | `OperaMosaicManager` | Opera Phenix / Operetta Harmony exports (`Images/Index.xml` + one TIFF per plane) | available |
 | `ZeissMosaicManager` | Zeiss tile scans (one `.czi` file) | available |
 | `MicroReaderMosaicManager` | any [other tiled format](#other-formats-micro-reader) micro-reader reads with stage positions: Leica LIF/XLEF tile scans, ND2 multipoint, OME-TIFF, Imaris, BigDataViewer, FluoView tiling sets, scanR, plates | available |
 | `ZarrMosaicManager` | a folder of [OME-Zarr stores](#ome-zarr-stores-any-microscope) from any microscope, each placed at its NGFF translation | available |
 
-`ZeissMosaicManager` and `OperaMosaicManager` are `MicroReaderMosaicManager`s: their own code finds the tiles and places them as before, and [micro-reader](https://github.com/bugraoezdemir/micro-reader) reads the pixels (`MicroReaderTileArray`). `LuxendoMicroReaderMosaicManager`, the `luxendo` reader of `zarrsmith fuse` and of the napari widget, is one too: it gives the tiles of `LuxendoMosaicManager` read with micro-reader. When micro-reader is not installed or cannot read the acquisition (a release that refuses stacks split into tiles, a re-acquired stack `*_R_<n>`, more files than the process may keep open), `LuxendoMosaicManager` reads it with h5py, as before (see below).
+`LuxendoMosaicManager`, `ZeissMosaicManager` and `OperaMosaicManager` are `MicroReaderMosaicManager`s: their own code finds the tiles and places them as zarrsmith always has, and [micro-reader](https://github.com/bugraoezdemir/micro-reader) reads the pixels (`MicroReaderTileArray`).
 
-The first four readers are for the **raw** tiles. Data already fused by the vendor software is read by `zarrsmith convert` with micro-reader first, else with `LuxendoManager`, `OperaManager` (Harmony's `stitchresult/*.ome.tiff`) and `ZeissManager` ([readers](readers.md)).
+The first four readers are for the **raw** tiles. Data already fused by the vendor software is read by `zarrsmith convert` with micro-reader (`MicroReaderManager`: Luxendo, Zeiss), else with `OperaManager` for Harmony's `stitchresult/*.ome.tiff` ([readers](readers.md)).
 
 Every reader first checks that the folder is not another microscope's: a Harmony export (`Images/Index.xml`) opened with `LuxendoMosaicManager`, or a Luxendo acquisition (`*.lux.h5`) opened with `OperaMosaicManager`, stops at once with a `WrongReaderError` naming the right reader. `detect_microscope(path)` returns `"zeiss"` (a `.czi` file), `"opera"`, `"luxendo"`, `"zarr"` (an OME-Zarr store or a folder of them, checked last), `"micro-reader"` (a file of another format micro-reader reads, by its suffix: `.lif`, `.nd2`, `.ims`, `.ome.tif`, ...) or `None`; `zarrsmith fuse` uses it when `--microscope` is not given, and the napari widget switches its *Microscope* choice to the detected one.
 
@@ -42,7 +41,7 @@ Loading reads only the JSON files (in parallel) and a single `.h5` header, so it
 
 `mosaic.tiles` is a list of `Tile` objects: a lazy `(z, y, x)` array (`data`), the position of its first voxel (`origin`), `voxel_size`, `channel`, an optional `group` and reader-specific `attrs`. `mosaic.tile(i)` returns one tile as an `ArrayManager`.
 
-For Luxendo data, the two illumination sides of a dye (e.g. `autofluo-488-L` and `autofluo-488-R`) become **one channel** (`autofluo-488`). The side is kept as the tile `group`. If a stack was re-acquired (`*_R_<n>.lux.h5`), only the latest retake is used.
+For Luxendo data, the two illumination sides of a dye (e.g. `autofluo-488-L` and `autofluo-488-R`) become **one channel** (`autofluo-488`). The side is kept as the tile `group`. If a stack was acquired again (`*_R_<n>.lux.h5`), only the take its JSON stamps last is used (a stack whose takes have no time stamp, or the same one, is refused).
 
 ### MuVi SPIM (two opposing cameras)
 
@@ -122,9 +121,9 @@ mos.ZeissMosaicManager("tile_scan.czi", scene_index=1)   # only this scene
 ```
 
 - **Fields are scenes.** Every tile region or position of the ZEN experiment is one field, named after its index and name. Tile ids look like `AF488-T2/scene0_TR1-m01`.
-- **Placement.** `y` and `x` are the stage reading micro-reader gives for the tile (versions after 0.7.2), moved at each timepoint by the tile's move in the pixel coordinates of the file, as micro-reader places it in the scene; with micro-reader 0.7.2 they come from the pixel coordinates alone, the stage position rounded to a pixel. `z` is the `FocusPosition` of the tile's first plane, read from the subblock directory of the file. micro-reader reads the pixels (every compression ZEN writes, JPEG XR included). Tiles are not registered, so the result can differ from the images stitched by ZEN by a few pixels.
+- **Placement.** `y` and `x` are the stage reading micro-reader gives for the tile, moved at each timepoint by the tile's move in the pixel coordinates of the file, as micro-reader places it in the scene (a tile without a stage reading: its pixel coordinates). `z` is the `FocusPosition` of the tile's first plane, read from the subblock directory of the file. micro-reader reads the pixels (every compression ZEN writes, JPEG XR included). Tiles are not registered, so the result can differ from the images stitched by ZEN by a few pixels.
 - **Timelapses.** The file records slightly different positions at every timepoint. By default every timepoint is fused with those of the reference timepoint; `reference_timepoint="all"` uses those of each timepoint, see [Timepoints](#own-positions-per-timepoint). The fused output has 1 second per timepoint, like every fused timelapse, not the interval of the experiment.
-- **Files without tiles**, such as the output of ZEN's *Stitching*, are refused: read them with `ZeissManager`.
+- **Files without tiles**, such as the output of ZEN's *Stitching*, are refused: read them with `zarrsmith convert` (`-m zeiss`).
 
 ### Other formats (micro-reader)
 
@@ -139,10 +138,7 @@ mos.MicroReaderMosaicManager("cells.nd2", scene_index=2)   # only this series
 
 - **One tile per image, channel and timepoint**: every image micro-reader opens with `tiles="separate"`. Tile ids look like `GFP/series0-tile3`, or `EGFP/B2-field4` for a plate.
 - **Placement**: micro-reader's `metadata.position`, the centre of the first pixel (`z` 0 when the file records none), and its pixel sizes. Images without a position are left out with a warning; a file without any is refused.
-- **Luxendo acquisitions** give the same tiles, cameras, illumination sides and fields as `luxendo`. micro-reader lists the stacks and reads the pixels. The tiles are placed in the stage frame: the stage rotation micro-reader applies is taken back out, using the JSON of the first file of each stack folder, which also gives the cameras' detection directions. Some acquisitions are read with `LuxendoMosaicManager` instead (`mosaic.delegate`), as before:
-  - micro-reader releases that refuse stacks split into tiles (`x00`, `x01`);
-  - re-acquired stacks (`*_R_1.lux.h5`);
-  - acquisitions with more files than the process may keep open (`ulimit -n`): micro-reader keeps every file open.
+- **Luxendo acquisitions** give the same tiles, cameras, illumination sides and fields as `luxendo`. micro-reader lists the stacks and reads the pixels. The tiles are placed in the stage frame: the stage rotation micro-reader applies is taken back out, using the JSON of the first file of each stack folder, which also gives the cameras' detection directions. A stack acquired again (`*_R_1.lux.h5`) is read from the take whose JSON stamps it last.
 - A folder of OME-Zarr stores is refused with a `WrongReaderError` that names `zarr`.
 - **Fields**: positions are only comparable within one coordinate system (the stage, or one well of a plate), so fields are the touching tiles within each one.
 - **Illuminations** become groups (`illumination1`), for `blend="sigmoid"` and `"midline"`.
@@ -181,7 +177,7 @@ Fields are fused **one at a time**. `mosaic.fuse(out)` fuses the first field (`f
 
 ### Timepoints
 
-A mosaic can hold several **timepoints**: `mosaic.tiles` then has the tiles of all of them, and `mosaic.timepoints` lists them. For Luxendo data a timepoint is the JSON `time_point` (or, without one, the order of the numbered acquisitions of a stack, `Cam_bottom_00000`, `Cam_bottom_00001`, ...); for Opera data it is the `TimepointID` of the index.
+A mosaic can hold several **timepoints**: `mosaic.tiles` then has the tiles of all of them, and `mosaic.timepoints` lists them. For Luxendo data a timepoint is the JSON `time_point` (a file without one is refused); for Opera data it is the `TimepointID` of the index.
 
 ```python
 mosaic.timepoints                  # [0, 1, 2, 3]
@@ -409,7 +405,7 @@ The fused output stores a **display window** for every channel (OMERO `window` m
 
 An existing output (with `overwrite=True`) is fused next to it, in a hidden `.NAME.partial.zarr`, and replaces it only once the fusion has succeeded.
 
-With `workers > 1`, shards are fused in **worker processes** when the tiles allow it (as Luxendo and Opera tiles do). h5py serialises reads within one process, so threads would not speed up reading HDF5 files. If worker processes cannot be started, fusion falls back to threads with a warning. If a worker process dies while fusing, most often killed for using more memory than the job may, the fusion stops with an error that says what to lower (`-rw`, the shard size, `--memory_fraction`) rather than redoing every region on threads; a pipeline retries the task, with more memory if it is set up to. One shard is one task, so an output that fits in a few shards is fused with little parallelism; that is why fusion targets shards of about 256 MB by default (`shard_target_mb`), smaller than the 512 MB of `zarrsmith convert`. Lower it further to split a small output into more tasks, or raise it for fewer files. Each worker holds its shard in memory (in the output dtype, plus its encoded copy while it is written), so memory is about `workers × 2 × shard size`: with the default 256 MB shards, 8 workers need about 4 GB. When that does not fit in half of the free memory, fewer workers are used, with a warning; smaller shards let more workers run. While fusing, the free memory is read again and no more regions run at once than fit, with the estimate corrected by the memory the workers are measured to use (the write engine every writer shares, see [Parallel writing](advanced.md#parallel-writing)).
+With `workers > 1`, shards are fused in **worker processes** when the tiles allow it (as Luxendo, Zeiss and Opera tiles do). Reads of one HDF5 file wait on each other within one process, so threads would not speed up reading Luxendo files. If worker processes cannot be started, fusion falls back to threads with a warning. If a worker process dies while fusing, most often killed for using more memory than the job may, the fusion stops with an error that says what to lower (`-rw`, the shard size, `--memory_fraction`) rather than redoing every region on threads; a pipeline retries the task, with more memory if it is set up to. One shard is one task, so an output that fits in a few shards is fused with little parallelism; that is why fusion targets shards of about 256 MB by default (`shard_target_mb`), smaller than the 512 MB of `zarrsmith convert`. Lower it further to split a small output into more tasks, or raise it for fewer files. Each worker holds its shard in memory (in the output dtype, plus its encoded copy while it is written), so memory is about `workers × 2 × shard size`: with the default 256 MB shards, 8 workers need about 4 GB. When that does not fit in half of the free memory, fewer workers are used, with a warning; smaller shards let more workers run. While fusing, the free memory is read again and no more regions run at once than fit, with the estimate corrected by the memory the workers are measured to use (the write engine every writer shares, see [Parallel writing](advanced.md#parallel-writing)).
 
 Raw tiles usually have no pyramid, so every fusion reads the full-resolution data, whatever `ds` is. On a network drive the read speed sets the run time.
 

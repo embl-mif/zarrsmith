@@ -35,21 +35,15 @@ def micrometres(quantity) -> float:
     return float(quantity.to("micrometer").value)
 
 
-def records_positions_per_timepoint(image) -> bool:
-    """Whether micro-reader gives where each timepoint of ``image`` lies
-    (``Image.plane_positions()``, after micro-reader 0.7.2)."""
-    return callable(getattr(image, "plane_positions", None))
-
-
 def timepoint_positions(image) -> Callable[[int], Dict[str, float]]:
     """``t -> {axis: µm}``: where the first pixel of ``image`` lies at timepoint ``t``.
 
     A file whose stage moved between timepoints records it per timepoint (micro-reader's
-    ``Image.plane_positions()``, after 0.7.2: CZI, Harmony, OME-TIFF so far); every other
-    timepoint, and every image of micro-reader 0.7.2, is at ``metadata.position``.
+    ``Image.plane_positions()``: CZI, Harmony, OME-TIFF so far); every other timepoint is at
+    ``metadata.position``.
     """
     first = {a: micrometres(q) for a, q in image.metadata.position.items() if a in "zyx"}
-    found = image.plane_positions() if records_positions_per_timepoint(image) else None
+    found = image.plane_positions()
     if found is None or "t" not in found.axes:
         return lambda t: dict(first)
 
@@ -106,12 +100,8 @@ class MicroReaderMosaicManager(MosaicManager):
 
     **Luxendo acquisitions** give the tiles of
     :class:`~zarrsmith.mosaic_manager.LuxendoMosaicManager` (positions in the stage frame,
-    cameras, illumination sides, MuVi fields), read with micro-reader
-    (:class:`~zarrsmith.mosaic_manager.luxendo_mosaic_manager.LuxendoLayout`). When
-    micro-reader cannot read one (releases that refuse stacks split into tiles, ``x00``,
-    ``x01``, or place no Luxendo stack; re-acquired stacks; more files than the process
-    may keep open), ``LuxendoMosaicManager`` reads it (:attr:`delegate`) and this reader
-    holds its tiles.
+    cameras, illumination sides, MuVi fields:
+    :class:`~zarrsmith.mosaic_manager.luxendo_mosaic_manager.LuxendoLayout`).
 
     A reader for one format subclasses it and changes the steps of :meth:`_scan`:
     :meth:`_check` (before the file is opened), :meth:`_prepare`, :meth:`_tiles_of` (the
@@ -160,8 +150,6 @@ class MicroReaderMosaicManager(MosaicManager):
         self.options: Dict[str, Any] = {"tiles": "separate", "plates": bool(plates)}
         #: the path micro-reader opens, when not :attr:`path` (e.g. the index of a Harmony export)
         self.source: Optional[Path] = None
-        #: the zarrsmith reader of an acquisition micro-reader cannot read (Luxendo), else ``None``
-        self.delegate: Optional[MosaicManager] = None
         super().__init__(path)
 
     # ------------------------------------------------------------------
@@ -187,7 +175,7 @@ class MicroReaderMosaicManager(MosaicManager):
                     return self.layout.scan(self)
                 self.layout.check(self)
             except ValueError as e:
-                if not self.reads_any_layout or self.delegate is not None:  # the delegate's own error
+                if not self.reads_any_layout:
                     raise
                 logger.warning("%s: %s; its tiles are placed as micro-reader says.", self.path.name, e)
                 self.layout = None

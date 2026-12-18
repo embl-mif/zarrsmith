@@ -9,7 +9,6 @@ import dask.array as da
 import numpy as np
 import pytest
 
-h5py = pytest.importorskip("h5py")  # zarrsmith[readers]
 tifffile = pytest.importorskip("tifffile")
 
 import zarrsmith.microscope_manager as mm
@@ -199,53 +198,6 @@ def test_base_manager_cannot_be_instantiated():
 # ---------------------------------------------------------------------------
 # Vendor readers on synthetic datasets
 # ---------------------------------------------------------------------------
-
-@pytest.fixture
-def luxendo_dir(tmp_path):
-    xml = """<SpimData><SequenceDescription>
-    <ViewSetups><ViewSetup><id>0</id><size>32 32 8</size><voxelSize><unit>micrometer</unit><size>0.5 0.5 2</size></voxelSize></ViewSetup>
-    <Attributes name="channel"><Channel><id>0</id><name>ch:0</name></Channel><Channel><id>1</id><name>ch:1</name></Channel></Attributes>
-    </ViewSetups><Timepoints type="range"><first>0</first><last>1</last></Timepoints></SequenceDescription></SpimData>"""
-    (tmp_path / "main.xml").write_text(xml)
-    rng = np.random.default_rng(0)
-    for t in range(2):
-        for c in range(2):
-            with h5py.File(tmp_path / f"uni_tp-{t}_ch-{c}_st-0.lux.h5", "w") as f:
-                f["Data"] = rng.integers(0, 100, (8, 32, 32), dtype=np.uint16)
-                f["Data222"] = rng.integers(0, 100, (4, 16, 16), dtype=np.uint16)
-    return tmp_path
-
-
-def test_luxendo_manager(luxendo_dir):
-    with mm.LuxendoManager(luxendo_dir, chunks=(1, 1, 4, 16, 16)) as lux:
-        assert [a.shape for a in lux.data] == [(2, 2, 8, 32, 32), (2, 2, 4, 16, 16)]
-        assert lux.metadata["scales"] == [(2.0, 0.5, 0.5), (4.0, 1.0, 1.0)]  # from shapes, not names
-        assert lux.metadata["channel_names"] == ["ch:0", "ch:1"]
-        assert lux.metadata["channel_colors"] == ["FFFFFF", "FF0000"]
-        assert lux.metadata["dtype"] == "uint16" and lux.metadata["units"] == ("micrometer",) * 3
-        with h5py.File(luxendo_dir / "uni_tp-1_ch-0_st-0.lux.h5") as f:
-            assert np.array_equal(lux.data[0][1, 0].compute(), f["Data"][()])
-    assert lux._open_files == []
-
-
-def test_luxendo_missing_file_is_reported(luxendo_dir):
-    (luxendo_dir / "uni_tp-1_ch-1_st-0.lux.h5").unlink()
-    with pytest.raises(ValueError, match="missing"):
-        mm.LuxendoManager(luxendo_dir)
-    with pytest.raises(FileNotFoundError):
-        mm.LuxendoManager(luxendo_dir / "nowhere")
-
-
-def test_luxendo_non_contiguous_ids_are_renumbered(luxendo_dir):
-    """File names carry acquisition IDs (e.g. a fused 647 channel saved as ``ch-4``), not indices."""
-    for f in list(luxendo_dir.glob("*.lux.h5")):
-        t, c = mm.LuxendoManager._tp_ch(f.name)
-        f.rename(luxendo_dir / f"uni_tp-{t + 3}_ch-{[1, 4][c]}_st-0.lux.h5")
-    with mm.LuxendoManager(luxendo_dir) as lux:
-        assert lux.data[0].shape == (2, 2, 8, 32, 32)
-        with h5py.File(luxendo_dir / "uni_tp-4_ch-4_st-0.lux.h5") as f:
-            assert np.array_equal(lux.data[0][1, 1].compute(), f["Data"][()])
-
 
 @pytest.fixture
 def viventis_dir(tmp_path):
@@ -568,19 +520,6 @@ def test_visualize_layers_carry_units_matching_converted_zarr(tmp_path, image_py
     for data, kwargs, kind in ome_zarr.napari_get_reader(str(out))(str(out)):
         getattr(viewer, "add_" + kind)(data, **kwargs)
     assert viewer.layers.extent.units == source_units  # consistent -> no warning
-
-
-def test_luxendo_pyramid_levels_with_resampled_z(luxendo_dir):
-    """Luxendo levels can have *more* z planes than level 0; scales must keep the physical extent."""
-    for f in luxendo_dir.glob("*.lux.h5"):
-        with h5py.File(f, "a") as h:
-            del h["Data222"]
-            h["Data_2_2_1"] = np.zeros((12, 16, 16), np.uint16)  # z: 8 -> 12, xy halved
-    with mm.LuxendoManager(luxendo_dir) as lux:
-        assert [a.shape[2:] for a in lux.data] == [(8, 32, 32), (12, 16, 16)]
-        assert lux.metadata["scales"][1] == pytest.approx((2.0 * 8 / 12, 1.0, 1.0))
-        extents = [tuple(n * s for n, s in zip(sz[2:], sc)) for sz, sc in zip(lux.metadata["size"], lux.metadata["scales"])]
-        assert extents[0] == pytest.approx(extents[1])
 
 
 def test_plugin_helper_layers_use_dataset_units(image_pyramid, metadata):

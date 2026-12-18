@@ -80,7 +80,7 @@ def test_napari_reader_uses_the_shared_registry():
     from zarrsmith.napari._convert_widget import dataset_reader
 
     assert dataset_reader("zeiss") is mm.READERS["zeiss"]
-    assert mm.READERS["zeiss"].own is mm.ZeissManager  # micro-reader first, else ZeissManager
+    assert mm.READERS["zeiss"] is mm.MicroReaderManager
     with pytest.raises(ValueError, match="Unsupported"):
         dataset_reader("nope")
 

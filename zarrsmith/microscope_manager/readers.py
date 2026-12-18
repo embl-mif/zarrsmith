@@ -8,16 +8,13 @@ from typing import Any, Dict, Optional, Tuple, Type
 
 from ..utils.remote import is_remote
 
-from .evident_manager import EvidentManager
-from .luxendo_manager import LuxendoManager
-from .micro_reader_manager import MicroReaderManager
+from .micro_reader_manager import InvalidSceneError, MicroReaderManager
 from .microscope_manager import MicroscopeManager
 from .opera_manager import OperaManager
 from .scape_manager import ScapeManager
 from .viventis_manager import ViventisManager
 from .zarr_manager import ZarrManager
 from .zarr_v04_manager import ZarrV04Manager
-from .zeiss_manager import ZeissManager
 
 logger = logging.getLogger("zarrsmith")
 
@@ -35,11 +32,12 @@ def _micro_reader_errors() -> tuple:
 class MicroReaderFirst:
     """The reader of one microscope: :class:`MicroReaderManager`, with what the microscope's
     own reader adds to micro-reader (its ``FormatDetails``), and that own reader (``own``)
-    when micro-reader is not installed or cannot read the dataset.
+    when micro-reader is not installed or cannot read the dataset. A scene index the
+    dataset does not have is an error, not a reason to try the own reader.
 
     Called as the readers are, ``reader(path, scene_index=..., chunks=...)``; it returns the
     dataset of whichever reader read it (``dataset.__class__`` says which). Options only the
-    own reader takes (e.g. ``scene_name``) go to it directly.
+    own reader takes go to it directly.
     """
 
     def __init__(self, own: Type[MicroscopeManager]):
@@ -56,6 +54,8 @@ class MicroReaderFirst:
         if not options:
             try:
                 return MicroReaderManager(path, scene_index=scene_index, chunks=chunks)
+            except InvalidSceneError:
+                raise
             except _micro_reader_errors() as e:
                 logger.warning("micro-reader cannot read %s (%s: %s); read with %s.", Path(path).name,
                                type(e).__name__, e, self.own.__name__)
@@ -64,15 +64,16 @@ class MicroReaderFirst:
         return self.own(path, **{k: v for k, v in given.items() if k in accepted})
 
 
-#: Readers by microscope name (``zarrsmith convert --microscope``, napari converter). The
-#: microscopes micro-reader reads go to :class:`MicroReaderFirst` (micro-reader, else the
-#: microscope's own reader); SCAPE (its geometry is in the ``.xlif``) and Zarr keep their own.
+#: Readers by microscope name (``zarrsmith convert --microscope``, napari converter). Zeiss,
+#: Evident and Luxendo are read by :class:`MicroReaderManager` alone; Opera and Viventis go to
+#: :class:`MicroReaderFirst` (micro-reader, else the microscope's own reader); SCAPE (its
+#: geometry is in the ``.xlif``) and Zarr keep their own.
 READERS: Dict[str, Any] = {
-    "luxendo": MicroReaderFirst(LuxendoManager),
+    "luxendo": MicroReaderManager,
     "opera": MicroReaderFirst(OperaManager),
     "viventis": MicroReaderFirst(ViventisManager),
-    "zeiss": MicroReaderFirst(ZeissManager),
-    "evident": MicroReaderFirst(EvidentManager),
+    "zeiss": MicroReaderManager,
+    "evident": MicroReaderManager,
     "zarrv04": ZarrV04Manager,
     "zarr": ZarrManager,
     "scape": ScapeManager,
@@ -89,7 +90,7 @@ MICRO_READER_SUFFIXES = (
 
 def detect_reader(path: str | Path) -> Optional[Tuple[Any, str]]:
     """``(reader, microscope name)`` of the dataset at ``path``, from its layout, or ``None``. The
-    reader is the one of :data:`READERS` (micro-reader first for the microscopes it reads).
+    reader is the one of :data:`READERS`.
 
     Zarr stores of both NGFF versions are read by :class:`ZarrManager` (``zarrv04`` names a
     store without ``zarr.json``). Files of other formats micro-reader reads

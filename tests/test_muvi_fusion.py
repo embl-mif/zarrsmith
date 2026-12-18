@@ -6,11 +6,14 @@ import json
 import numpy as np
 import pytest
 
-h5py = pytest.importorskip("h5py")  # zarrsmith[readers]
+pytest.importorskip("h5py")  # zarrsmith[dev]: writes the test stacks
+pytest.importorskip("micro_reader")  # zarrsmith[readers]: reads them
 
 from zarrsmith.cli.zarrsmith import main as cli_main
 from zarrsmith.microscope_manager.zarr_manager import ZarrManager
 from zarrsmith.mosaic_manager import (LuxendoMosaicManager, default_transforms_path, load_transforms, plan_fusion)
+
+from ._luxendo import write_stack
 
 SHAPE = (8, 16, 12)  # z, y, x of one tile
 VOX = (2.0, 0.5, 0.5)  # z, y, x
@@ -21,10 +24,6 @@ def _write_view(raw, stack, channel, camera, data, ty, tz=-8.0, tx=0.0, rotation
     """One MuVi view as Luxendo writes it: the right camera has a negative x scale and
     looks the other way (detection direction), both share the stage rotation."""
     folder = raw / f"stack_{stack}_channel_{channel}_obj_{camera}"
-    folder.mkdir(parents=True, exist_ok=True)
-    name = f"Cam_{camera}_00000"
-    with h5py.File(folder / f"{name}.lux.h5", "w") as f:
-        f["Data"] = data
     sign = 1.0 if camera == "left" else -1.0
     z, y, x = data.shape
     info = {
@@ -47,7 +46,7 @@ def _write_view(raw, stack, channel, camera, data, ty, tz=-8.0, tx=0.0, rotation
         "acquisition": [{"microscope_type": "MuVi-SPIM", "stage_positions": [
             {"type": "rotation", "name": "r", "start_deg": rotation, "end_deg": rotation}]}],
     }
-    (folder / f"{name}.json").write_text(json.dumps({"processingInformation": info}))
+    write_stack(folder, f"Cam_{camera}_00000", data, info)
 
 
 def _sample(seed=0, shape=SHAPE):
@@ -75,7 +74,7 @@ def test_reader_cameras_flips_and_fields(tmp_path):
     left, right = (next(t for t in m.tiles if t.camera == c and t.attrs["stack"] == "0-x00-y00"
                         and t.channel == "DAPI") for c in ("left", "right"))
     assert left.flip == (False, False, False) and right.flip == (False, False, True)
-    assert left.origin == right.origin  # same stage position, the right one mirrored about its centre
+    assert left.origin == pytest.approx(right.origin)  # same stage position, the right one mirrored about its centre
     assert left.attrs["detection_direction"][0] == pytest.approx(1.0, abs=1e-6)  # +z in the stage frame
     assert right.attrs["detection_direction"][0] == pytest.approx(-1.0, abs=1e-6)
     assert left.attrs["microscope"] == "MuVi-SPIM" and left.attrs["rotation_deg"] == 45.0
@@ -171,7 +170,7 @@ def test_transforms_written_and_applied(tmp_path):
     assert moved.origin[1] == pytest.approx(m2.tiles_by_ids(["DAPI/0-x01-y00/left"])[0].origin[1] + 2 * VOX[1])
     assert moved.attrs["transform_method"] == "stage" and "stage_origin" in moved.attrs
     m2.reset_transforms()
-    assert moved.origin == m2.tiles_by_ids(["DAPI/0-x01-y00/left"])[0].origin
+    assert moved.origin == pytest.approx(m2.tiles_by_ids(["DAPI/0-x01-y00/left"])[0].origin)
 
 
 def test_cli_transforms_only_then_fuse_with_them(tmp_path, capsys):

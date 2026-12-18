@@ -78,7 +78,7 @@ from ._log import EmittingStream, make_log_appender  # noqa: F401  (re-exported)
 
 
 #: Readers of files that hold several scenes (images), one loaded at a time.
-SCENE_READERS = ("zeiss", "evident", "micro-reader")
+SCENE_READERS = ("zeiss", "evident", "luxendo", "micro-reader")
 
 
 def dataset_reader(microscope):
