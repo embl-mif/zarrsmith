@@ -6,7 +6,7 @@ import pytest
 h5py = pytest.importorskip("h5py")  # zarrsmith[dev]: writes the test stacks
 pytest.importorskip("micro_reader")  # zarrsmith[readers]: reads them
 
-from zarrsmith.mosaic_manager import LuxendoMosaicManager
+from zarrsmith.mosaic_manager import MicroReaderMosaicManager
 
 from ._luxendo import centred, write_stack
 
@@ -54,7 +54,7 @@ def test_luxendo_scan(tmp_path):
         f["x"] = 1
 
     with pytest.warns(Warning, match="left out"):  # micro-reader says which take it does not read
-        m = LuxendoMosaicManager(tmp_path, progress=False)
+        m = MicroReaderMosaicManager(tmp_path, layout="luxendo", progress=False)
     assert len(m.tiles) == 2
     assert m.channels == ["GFP"] and m.groups == ["L", "R"]
 
@@ -80,13 +80,13 @@ def test_timepoints_of_the_layouts(tmp_path):
     a = tmp_path / "a" / "raw" / "stack_1-x00-y00_GFP-L"
     _write_tile(a, "Cam_bottom_00000", "GFP-L", "1-x00-y00", 0.0, 0.0, 0.0, time_point=0)
     _write_tile(a, "Cam_bottom_00001", "GFP-L", "1-x00-y00", 0.0, 0.0, 0.0, time_point=1)
-    assert LuxendoMosaicManager(tmp_path / "a", progress=False).timepoints == [0, 1]
+    assert MicroReaderMosaicManager(tmp_path / "a", layout="luxendo", progress=False).timepoints == [0, 1]
 
     # (b) one folder per timepoint: the JSON timepoints differ
     for tp in (0, 1):
         _write_tile(tmp_path / "b" / "raw" / f"stack_1-x00-y00_GFP-L_tp{tp}", "Cam_bottom_00000", "GFP-L",
                     "1-x00-y00", 0.0, 0.0, 0.0, time_point=tp)
-    assert LuxendoMosaicManager(tmp_path / "b", progress=False).timepoints == [0, 1]
+    assert MicroReaderMosaicManager(tmp_path / "b", layout="luxendo", progress=False).timepoints == [0, 1]
 
     # a retake is still one timepoint
     c = tmp_path / "c" / "raw" / "stack_1-x00-y00_GFP-L"
@@ -95,7 +95,7 @@ def test_timepoints_of_the_layouts(tmp_path):
     _write_tile(c, "Cam_bottom_00000_R_1", "GFP-L", "1-x00-y00", 0.0, 0.0, 0.0, time_point=3,
                 stamp="2026-05-29T11:12:30+00:00")
     with pytest.warns(Warning, match="left out"):
-        m = LuxendoMosaicManager(tmp_path / "c", progress=False)
+        m = MicroReaderMosaicManager(tmp_path / "c", layout="luxendo", progress=False)
     assert len(m.tiles) == 1 and m.tiles[0].timepoint == 3 and m.timepoints == [3]
 
 
@@ -107,22 +107,22 @@ def test_files_without_a_time_point_or_a_later_take_are_refused(tmp_path):
     a = tmp_path / "a" / "raw" / "stack_1-x00-y00_GFP-L"
     _write_tile(a, "Cam_bottom_00000", "GFP-L", "1-x00-y00", 0.0, 0.0, 0.0, time_point=None)
     with pytest.raises(MicroReaderError, match="time_point"):
-        LuxendoMosaicManager(tmp_path / "a", progress=False)
+        MicroReaderMosaicManager(tmp_path / "a", layout="luxendo", progress=False)
 
     c = tmp_path / "c" / "raw" / "stack_1-x00-y00_GFP-L"
     _write_tile(c, "Cam_bottom_00000", "GFP-L", "1-x00-y00", 0.0, 0.0, 0.0)
     _write_tile(c, "Cam_bottom_00000_R_1", "GFP-L", "1-x00-y00", 0.0, 0.0, 0.0)
     with pytest.raises(MicroReaderError, match="time stamp"):
-        LuxendoMosaicManager(tmp_path / "c", progress=False)
+        MicroReaderMosaicManager(tmp_path / "c", layout="luxendo", progress=False)
 
 
 def test_opera_reader_refuses_luxendo_data(tmp_path):
-    from zarrsmith.mosaic_manager import OperaMosaicManager, WrongReaderError, detect_microscope
+    from zarrsmith.mosaic_manager import MicroReaderMosaicManager, WrongReaderError, detect_microscope
 
     _write_tile(tmp_path / "raw" / "stack_1-x00-y00_ch_GFP-L", "Cam_bottom_00000", "GFP-L", "1-x00-y00", 0.0, 0.0, 30.0)
     assert detect_microscope(tmp_path) == "luxendo"
     assert detect_microscope(tmp_path / "raw" / "stack_1-x00-y00_ch_GFP-L") == "luxendo"
-    with pytest.raises(WrongReaderError, match="LuxendoMosaicManager") as e:
-        OperaMosaicManager(tmp_path)
+    with pytest.raises(WrongReaderError, match="microscope .luxendo.") as e:
+        MicroReaderMosaicManager(tmp_path, layout="opera")
     assert e.value.detected == "luxendo"
-    assert LuxendoMosaicManager(tmp_path).tiles
+    assert MicroReaderMosaicManager(tmp_path, layout="luxendo").tiles

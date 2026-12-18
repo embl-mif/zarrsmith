@@ -9,7 +9,7 @@ from ..utils.czi import FOCUS_POSITION as _FOCUS
 from ..utils.czi import (PIXEL_DTYPES, CziSubblock, czi_distance, czi_has_distance, read_directory,
                          read_metadata_xml, read_subblock_metadata)
 from ..utils.micro_reader import MicroReaderTileArray
-from .micro_reader_mosaic_manager import MicroReaderMosaicManager, micrometres, unique_names
+from .micro_reader_mosaic_manager import micrometres, unique_names
 from .tile import Tile
 
 logger = logging.getLogger("zarrsmith")
@@ -101,9 +101,27 @@ def focus_positions(path, stacks: Dict[Tuple, dict], z: int, c: int) -> Dict[Tup
 
 
 class CziLayout:
-    """How a ZEN tile scan differs from micro-reader's view of it: the steps of
-    :meth:`MicroReaderMosaicManager._scan <zarrsmith.mosaic_manager.MicroReaderMosaicManager>`
-    for a ``.czi`` file (``m`` is the reader).
+    """Raw Zeiss tiles of one ``.czi`` file (a ZEN tile scan), before any stitching: the
+    steps of :meth:`MicroReaderMosaicManager._scan <zarrsmith.mosaic_manager.MicroReaderMosaicManager>`
+    for a ``.czi`` file (``m`` is the reader; ``layout="zeiss"``, the ``zeiss`` reader of
+    ``zarrsmith fuse``). micro-reader reads the pixels (every compression ZEN writes, JPEG XR
+    included). Not to be confused with ``zarrsmith convert``'s ``zeiss`` reader
+    (:class:`~zarrsmith.microscope_manager.MicroReaderManager`), which reads one scene as a
+    single image. Every tile (``M`` index) of every channel and timepoint is one tile, and
+    its planes stay on disk until read; ``scene_index`` reads one scene only.
+
+    * ``channel``: the channel name in the metadata (``AF488-T2``);
+    * ``field``: the scene: ``scene0_TR1``, ``scene1_P1``, ... with the tile regions and
+      positions of the ZEN experiment as ``TR1`` and ``P1``;
+    * ``timepoint``: the ``T`` index;
+    * ``attrs``: ``stack`` (``scene0_TR1-m00``, the tile id without the channel),
+      ``scene``, ``scene_name``, ``mosaic_index``, ``index`` (micro-reader's) and ``path``.
+
+    Tiles are placed where the file says, not registered (unlike the images stitched by
+    ZEN). Positions in the file change a little between timepoints: by default a fusion
+    uses those of one reference timepoint, as ZEN uses one offset for all;
+    ``reference_timepoint="all"`` uses those of every timepoint. How the tiles differ from
+    micro-reader's view of the file:
 
     * ``y`` and ``x`` of every tile **at every timepoint**: the stage reading of
       micro-reader's image (:func:`stage_corner`), moved by the tile's place in the pixel
@@ -198,44 +216,3 @@ class CziLayout:
         if self._missing:
             logger.warning("%d plane(s) are missing in %s: they are read as zeros.", self._missing, m.path.name)
 
-
-class ZeissMosaicManager(MicroReaderMosaicManager):
-    """Raw Zeiss tiles of one ``.czi`` file (a ZEN tile scan), before any stitching.
-
-    The ``zeiss`` reader of ``zarrsmith fuse``, kept under its name: a
-    :class:`~zarrsmith.mosaic_manager.MicroReaderMosaicManager` for ``.czi`` files only,
-    which places the tiles as ZEN does (:class:`CziLayout`, as the micro-reader reader does
-    for a ``.czi`` file) and reads the pixels with micro-reader (every compression ZEN
-    writes, JPEG XR included). Not to be confused with ``zarrsmith convert``'s ``zeiss``
-    reader (:class:`~zarrsmith.microscope_manager.MicroReaderManager`), which reads one scene
-    as a single image. Every tile (``M`` index) of every channel and timepoint is one tile, and its planes
-    stay on disk until read. A scene of one image (a single position, or the output of ZEN's
-    *Stitching*) is one tile.
-
-    * ``channel``: the channel name in the metadata (``AF488-T2``);
-    * ``field``: the scene: ``scene0_TR1``, ``scene1_P1``, ... with the tile regions and
-      positions of the ZEN experiment as ``TR1`` and ``P1``;
-    * ``timepoint``: the ``T`` index;
-    * ``attrs``: ``stack`` (``scene0_TR1-m00``, the tile id without the channel),
-      ``scene``, ``scene_name``, ``mosaic_index``, ``index`` (micro-reader's) and ``path``.
-
-    Tiles are placed where the file says: ``y`` and ``x`` from the stage reading of the
-    tile, ``z`` from the ``FocusPosition`` of its first plane. They are not registered, unlike the images
-    stitched by ZEN. Positions in the file change a little between timepoints: by
-    default a fusion uses those of one reference timepoint, as ZEN uses one offset for
-    all; ``reference_timepoint="all"`` uses those of every timepoint.
-    """
-
-    reads_any_layout = False
-    LAYOUT = "zeiss"
-
-    def __init__(self, path, scene_index: Optional[int] = None):
-        """
-        Parameters
-        ----------
-        path
-            The ``.czi`` file.
-        scene_index
-            Load only this scene (default: all of them, one field per scene).
-        """
-        super().__init__(path, scene_index=scene_index)

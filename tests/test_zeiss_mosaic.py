@@ -13,9 +13,9 @@ import pytest
 
 import zarrsmith.microscope_manager as mm
 from zarrsmith.cli import zarrsmith as cli
-from zarrsmith.mosaic_manager import (LuxendoMosaicManager, MicroReaderMosaicManager, MicroReaderTileArray,
-                                      TiffStackArray, WrongReaderError, ZeissMosaicManager, detect_microscope)
-from zarrsmith.mosaic_manager import zeiss_mosaic_manager as zeiss
+from zarrsmith.mosaic_manager import (MicroReaderMosaicManager, MicroReaderTileArray, TiffStackArray,
+                                      WrongReaderError, detect_microscope)
+from zarrsmith.mosaic_manager import zeiss_layout as zeiss
 from zarrsmith.utils.czi import CziSubblock, read_directory, read_metadata_xml, read_subblock_metadata
 
 pytest.importorskip("micro_reader")  # zarrsmith[readers]: the tiles' pixels
@@ -98,12 +98,12 @@ def single_path(tmp_path_factory):
 def test_czi_is_detected_and_refused_by_other_readers(czi_path):
     assert detect_microscope(czi_path) == "zeiss"
     with pytest.raises(WrongReaderError) as e:
-        LuxendoMosaicManager(czi_path)
+        MicroReaderMosaicManager(czi_path, layout="luxendo")
     assert e.value.detected == "zeiss"
 
 
 def test_tiles_of_every_scene_timepoint_and_channel(czi_path):
-    mosaic = ZeissMosaicManager(czi_path)
+    mosaic = MicroReaderMosaicManager(czi_path, layout="zeiss")
     assert len(mosaic.tiles) == 3 * 2 * 2
     assert mosaic.channels == ["A", "B"]
     assert mosaic.timepoints == [0, 1]
@@ -119,7 +119,7 @@ def test_tiles_of_every_scene_timepoint_and_channel(czi_path):
 
 
 def test_tiles_read_their_own_planes(czi_path):
-    mosaic = ZeissMosaicManager(czi_path)
+    mosaic = MicroReaderMosaicManager(czi_path, layout="zeiss")
     for tile in mosaic.tiles:
         a = tile.attrs
         c = mosaic.channels.index(tile.channel)
@@ -129,7 +129,7 @@ def test_tiles_read_their_own_planes(czi_path):
 
 
 def test_tile_data_is_picklable_and_displayed_per_plane(czi_path):
-    mosaic = ZeissMosaicManager(czi_path)
+    mosaic = MicroReaderMosaicManager(czi_path, layout="zeiss")
     t = mosaic.tiles[0]
     assert isinstance(t.data, MicroReaderTileArray) and t.data.picklable
     assert t.attrs["index"] == {"series": 0, "tile": 0}
@@ -138,11 +138,14 @@ def test_tile_data_is_picklable_and_displayed_per_plane(czi_path):
     assert mosaic._lazy(t).chunksize == (1, SIZE, SIZE)
 
 
-def test_legacy_zeiss_reader_is_a_micro_reader_mosaic(czi_path):
-    """The `zeiss` reader is kept, on micro-reader; it reads CZI files only."""
-    assert issubclass(ZeissMosaicManager, MicroReaderMosaicManager)
-    assert not ZeissMosaicManager.reads_any_layout
-    mosaic = ZeissMosaicManager(czi_path)
+def test_the_zeiss_reader_is_the_micro_reader_mosaic_with_its_layout(czi_path):
+    """The `zeiss` reader of `zarrsmith fuse`: MicroReaderMosaicManager with the zeiss layout."""
+    from zarrsmith.mosaic_manager import MOSAIC_READERS
+    from zarrsmith.mosaic_manager.zeiss_layout import CziLayout
+
+    mosaic = MOSAIC_READERS["zeiss"](czi_path)
+    assert type(mosaic) is MicroReaderMosaicManager and mosaic.LAYOUT == "zeiss"
+    assert isinstance(mosaic.layout, CziLayout)
     assert mosaic.file.format == "czi"
     mosaic.close()
     assert mosaic._open_files == []
@@ -157,7 +160,7 @@ def test_missing_plane_is_read_as_zeros(tmp_path):
                     f.write(np.full((SIZE, SIZE, 1), plane_value(0, m, 0, 0, z), np.uint16),
                             plane={"T": 0, "C": 0, "Z": z}, scene=0, location=location)
         _write_metadata(f)
-    tile = ZeissMosaicManager(path).select(mosaic_index=1)[0]
+    tile = MicroReaderMosaicManager(path, layout="zeiss").select(mosaic_index=1)[0]
     assert tile.data[0].max() == plane_value(0, 1, 0, 0, 0)
     assert tile.data[1].max() == 0
 
@@ -193,7 +196,7 @@ def test_focus_positions_are_read_in_one_call(czi_path, monkeypatch):
                 for i, xml in enumerate(real(path, subblocks, *a, **k))]
 
     monkeypatch.setattr(zeiss, "read_subblock_metadata", with_focus)
-    mosaic = ZeissMosaicManager(czi_path)
+    mosaic = MicroReaderMosaicManager(czi_path, layout="zeiss")
     assert calls == [3 * 2]  # plane 0 of channel 0 of every tile and timepoint, in one call
     assert sorted({t.origin[0] for t in mosaic.tiles}) == [10.0 + i for i in range(6)]
 
@@ -229,7 +232,7 @@ def test_planes_are_read_with_micro_reader(tmp_path, dtype, compression, mode):
     path = tmp_path / "scan.czi"
     expected = _write_scan(path, dtype, compression)
     assert {s.compression for s in read_directory(path)} == {mode}
-    mosaic = ZeissMosaicManager(path)
+    mosaic = MicroReaderMosaicManager(path, layout="zeiss")
     for tile in mosaic.tiles:
         m, c = tile.attrs["mosaic_index"], mosaic.channels.index(tile.channel)
         planes = np.asarray(pickle.loads(pickle.dumps(tile.data))[:])
@@ -297,7 +300,7 @@ def test_not_a_czi_file_is_refused(tmp_path):
 
 def test_tile_array_slicing(czi_path):
     """numpy-style slicing: ints, slices with steps, index arrays, Ellipsis."""
-    tile = ZeissMosaicManager(czi_path).select(channel="B", timepoint=1, stack="scene0_TR1-m01")[0]
+    tile = MicroReaderMosaicManager(czi_path, layout="zeiss").select(channel="B", timepoint=1, stack="scene0_TR1-m01")[0]
     whole = np.asarray(tile.data[:])
     for key in [(1,), (slice(None), 3), (0, slice(2, 9, 3), slice(None, None, -2)), (Ellipsis, 4),
                 ([1, 0], slice(1, 5)), (slice(5, 2),), (-1, -1, -1)]:
@@ -308,7 +311,7 @@ def test_tile_array_slicing(czi_path):
 
 def test_tile_array_planes_and_transform(czi_path):
     """A view picks planes of the image (``None``: zeros) and corrects whole planes, then crops."""
-    first = ZeissMosaicManager(czi_path).select(channel="A", timepoint=0, stack="scene0_TR1-m00")[0].data
+    first = MicroReaderMosaicManager(czi_path, layout="zeiss").select(channel="A", timepoint=0, stack="scene0_TR1-m00")[0].data
     view = MicroReaderTileArray(first.path, first.options, first.index, first.t, first.c, (3, SIZE, SIZE),
                                 np.uint16, planes=[1, None, 0], transform=lambda p: p * 2.0 + 0.4)
     data = np.asarray(view[:, 1:3])
@@ -325,14 +328,14 @@ def test_tile_array_planes_and_transform(czi_path):
 
 
 def test_scene_index_loads_one_scene(czi_path):
-    assert ZeissMosaicManager(czi_path, scene_index=1).fields == ["scene1_P1"]
+    assert MicroReaderMosaicManager(czi_path, layout="zeiss", scene_index=1).fields == ["scene1_P1"]
     with pytest.raises(ValueError, match=r"Invalid scene index 7.*\[0, 1\]"):
-        ZeissMosaicManager(czi_path, scene_index=7)
+        MicroReaderMosaicManager(czi_path, layout="zeiss", scene_index=7)
 
 
 @pytest.mark.parametrize("scene_index", [None, 0])
 def test_file_without_tiles_is_one_tile_per_channel(single_path, scene_index):
-    mosaic = ZeissMosaicManager(single_path, scene_index=scene_index)
+    mosaic = MicroReaderMosaicManager(single_path, layout="zeiss", scene_index=scene_index)
     assert [(t.channel, t.field, t.attrs["stack"]) for t in mosaic.tiles] ==         [("A", "scene0_P1", "scene0_P1-m00"), ("B", "scene0_P1", "scene0_P1-m00")]
     assert mosaic.tiles[1].data[1].max() == plane_value(0, 0, 0, 1, 1)
 
@@ -346,7 +349,7 @@ def test_file_without_scenes_or_tiles(tmp_path, monkeypatch, scene_index):
         _write_metadata(f)
     plain = [s._replace(coords={k: v for k, v in s.coords.items() if k not in "SM"}) for s in read_directory(path)]
     monkeypatch.setattr(zeiss, "read_directory", lambda p: plain)  # pylibCZIrw always writes S and M
-    mosaic = ZeissMosaicManager(path, scene_index=scene_index)
+    mosaic = MicroReaderMosaicManager(path, layout="zeiss", scene_index=scene_index)
     tile, = mosaic.tiles
     assert tile.attrs["stack"] == "m00"
     assert tile.origin[1:] == pytest.approx((20 * 0.2, 30 * 0.2))
@@ -366,7 +369,7 @@ def test_plane_stored_in_pieces_is_one_box():
 
 def test_folder_is_refused(tmp_path):
     with pytest.raises(FileNotFoundError, match=r"one \.czi file"):
-        ZeissMosaicManager(tmp_path)
+        MicroReaderMosaicManager(tmp_path, layout="zeiss")
 
 
 def test_names_from_the_metadata():
@@ -418,7 +421,7 @@ def test_tiles_that_move_between_timepoints(tmp_path):
             plane = np.arange(SIZE * SIZE, dtype=np.uint16).reshape(SIZE, SIZE, 1) + plane_value(0, m, t, 0, 0)
             f.write(plane, plane={"T": t, "C": 0, "Z": 0}, scene=0, location=location)
         _write_metadata(f)
-    mosaic = ZeissMosaicManager(path)
+    mosaic = MicroReaderMosaicManager(path, layout="zeiss")
     for tile in mosaic.tiles:
         m, t = tile.attrs["mosaic_index"], tile.timepoint
         x, y = where[m, t]
@@ -437,8 +440,8 @@ def test_scenes_of_one_tile_are_accepted(tmp_path):
                     location=location)
         _write_metadata(f)
     assert {s.coords.get("M", 0) for s in read_directory(path)} == {0}
-    for reader in (ZeissMosaicManager, MicroReaderMosaicManager):
-        mosaic = reader(path)
+    for layout in ("zeiss", None):
+        mosaic = MicroReaderMosaicManager(path, layout=layout)
         assert mosaic.fields == ["scene0", "scene1"]
         assert [int(t.data[:].min()) for t in mosaic.tiles] == [1, 2]
         assert mosaic.tiles[1].origin[1:] == pytest.approx((50 * 0.2, 100 * 0.2))
@@ -457,7 +460,7 @@ def test_plane_stacks_share_their_reading_code(tmp_path):
 
 @pytest.mark.parametrize("workers", [1, 2])
 def test_fuse_timelapse_of_one_scene(czi_path, tmp_path, workers):
-    mosaic = ZeissMosaicManager(czi_path)
+    mosaic = MicroReaderMosaicManager(czi_path, layout="zeiss")
     out = tmp_path / "fused.ome.zarr"
     mosaic.fuse(out, field="scene0_TR1", blend="max", levels=1, workers=workers)
 

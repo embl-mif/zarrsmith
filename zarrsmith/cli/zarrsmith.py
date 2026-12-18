@@ -802,9 +802,10 @@ def mosaic_convert(
                          f"the {resolved} acquisition to a local or mounted folder first.")
     print(f"\n--->Using mosaic manager: {reader.__name__} ({resolved})")
     options = reader_options(reader, flatfield=flatfield, scene_index=scene_index, data_type=reader_data_type)
-    if scene_index is not None and "scene_index" not in options:
+    if scene_index is not None and ("scene_index" not in options or resolved in ("opera", "luxendo")):
         print(f"\tscene_index={scene_index} is ignored for {resolved} mosaics.")
-    if not flatfield and "flatfield" not in options:
+        options.pop("scene_index", None)
+    if not flatfield and ("flatfield" not in options or resolved in ("zeiss", "luxendo")):
         print(f"\t--no_flatfield is ignored for {resolved} mosaics (no flat-field correction).")
     if tile_stores:
         options["stores"] = list(tile_stores)

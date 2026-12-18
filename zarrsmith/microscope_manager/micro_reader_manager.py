@@ -28,8 +28,8 @@ class InvalidSceneError(ValueError):
 class MicroReaderManager(MicroscopeManager):
     """One image of any file micro-reader reads, as a lazy multiscale dataset.
 
-    The reader of Zeiss CZI, Evident VSI and Luxendo files, the first one tried for Opera and
-    Viventis, and the one of the formats without a dedicated reader: Nikon ND2, Leica
+    The reader of every microscope but SCAPE (Zeiss CZI, Evident VSI, Luxendo, Harmony stitched
+    OME-TIFFs, Viventis positions) and of the other formats micro-reader reads: Nikon ND2, Leica
     LIF/LOF/XLEF, Imaris, Olympus OIR/OIB/OIF, DeltaVision, MRC, ICS, KLB, Micro-Manager,
     MetaMorph, the whole-slide TIFFs (SVS, NDPI, ...) and the plate formats. A file holds one
     or more images (micro-reader's ``f.images``: scenes, series, wells and fields, ...), listed
@@ -47,8 +47,8 @@ class MicroReaderManager(MicroscopeManager):
     Zeiss ``.czi`` its scenes, not a plate's wells, and only the first phase of each; an
     Evident ``.vsi`` cellSens' stage position (micro-reader's ``stage_position``), without the
     slide photograph as a scene; a Harmony stitched OME-TIFF its binned pyramid and the
-    position of its fields (as ``OperaManager``); a Viventis position its stage position (as
-    ``ViventisManager``).
+    position of its fields (from the raw index of the export); a Viventis position its stage
+    position (from the acquisition's settings). A file micro-reader cannot read is an error.
 
     Parameters
     ----------
@@ -221,25 +221,26 @@ class VsiDetails(FormatDetails):
 
 
 class HarmonyStitchedDetails(FormatDetails):
-    """As :class:`~zarrsmith.microscope_manager.OperaManager` for a TIFF: its levels are
-    binned (Harmony bins its stitched images 2 x 2 in Y/X), and the position of the fields
-    comes from the raw index of the export, for a stitched image. The channel colours are
-    micro-reader's (those of the OME-XML)."""
+    """A Harmony stitched OME-TIFF: its levels are binned (Harmony bins its stitched images
+    2 x 2 in Y/X), and the position of its fields comes from the raw index of the export
+    (:func:`~zarrsmith.mosaic_manager.opera_layout.stitched_position`). The channel colours
+    are micro-reader's (those of the OME-XML)."""
 
     downsampling = "mean"
 
     def position(self, m, position, scale):
-        from ..mosaic_manager.opera_mosaic_manager import stitched_position
+        from ..mosaic_manager.opera_layout import stitched_position
 
         return stitched_position(m.path) or position
 
 
 class ViventisDetails(FormatDetails):
-    """As :class:`~zarrsmith.microscope_manager.ViventisManager`: the stage position of the
-    position folder, from the acquisition's ``Settings/STAGE_PositionSettings.json``."""
+    """A Viventis position (its folder, or its companion ``.ome``): the stage position of the
+    position, from the acquisition's ``Settings/STAGE_PositionSettings.json``
+    (:func:`~zarrsmith.utils.viventis.stage_position`); the OME-XML records none."""
 
     def position(self, m, position, scale):
-        from .viventis_manager import stage_position
+        from ..utils.viventis import stage_position
 
         folder = m.path if m.path.is_dir() else m.path.parent
         return stage_position(folder, ("micrometer",) * 3) or position
@@ -259,7 +260,7 @@ def details_for(path: Path) -> FormatDetails:
         return CziDetails()
     if name == "evident":
         return VsiDetails()
-    if name == "opera" and path.name.lower().endswith((".ome.tif", ".ome.tiff")):  # what OperaManager reads
+    if name == "opera" and path.name.lower().endswith((".ome.tif", ".ome.tiff")):  # Harmony's stitched images
         return HarmonyStitchedDetails()
     if name == "viventis":
         return ViventisDetails()

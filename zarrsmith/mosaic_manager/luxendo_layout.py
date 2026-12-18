@@ -12,7 +12,6 @@ from typing import List
 import numpy as np
 from tqdm.auto import tqdm
 
-from .micro_reader_mosaic_manager import MicroReaderMosaicManager
 from .tile import Tile
 
 logger = logging.getLogger("zarrsmith")
@@ -105,7 +104,7 @@ def _acquisition_attrs(info: dict, z_sign: float) -> dict:
 
 
 def _muvi_fields(tiles: List[Tile]) -> None:
-    """MuVi SPIM: one field per stack (sample), see :class:`LuxendoMosaicManager`; other
+    """MuVi SPIM: one field per stack (sample), see :class:`LuxendoLayout`; other
     microscopes: no field (touching tiles, see :func:`~zarrsmith.mosaic_manager.fields.label_fields`)."""
     if any(t.attrs.get("microscope") == "MuVi-SPIM" for t in tiles):
         for t in tiles:
@@ -159,9 +158,37 @@ def _entry(e: dict) -> np.ndarray:
 
 
 class LuxendoLayout:
-    """How a raw Luxendo acquisition differs from micro-reader's view of it: the scan of
-    :class:`~zarrsmith.mosaic_manager.MicroReaderMosaicManager` for a Luxendo folder (``m``
-    is the reader), with the tiles of :class:`LuxendoMosaicManager`.
+    """Raw Luxendo tiles (``*.lux.h5`` + ``*.json``) of one acquisition, before any fusion:
+    the scan of :class:`~zarrsmith.mosaic_manager.MicroReaderMosaicManager` for a Luxendo
+    folder (``m`` is the reader; ``layout="luxendo"``, the ``luxendo`` reader of
+    ``zarrsmith fuse`` and of napari's mosaic widget). The path is an acquisition folder
+    such as ``2026-10-14_103957`` (tiles in ``raw/<stack folder>/Cam_*.lux.h5``) or its
+    ``raw`` folder. Not to be confused with ``zarrsmith convert``'s ``luxendo`` reader, which
+    reads images already fused by the Luxendo software. Every tile is lazy:
+
+    * ``channel``: the dye, with the illumination side removed
+      (``autofluo-488-L`` and ``autofluo-488-R`` both give ``autofluo-488``), so
+      both halves of a sample end up in the same fused channel;
+    * ``group``: the illumination side, ``"L"`` or ``"R"`` (used by ``blend="sigmoid"`` and ``"midline"``);
+    * ``timepoint``: the JSON ``time_point``;
+    * ``attrs``: ``stack``, ``stack_description``, ``grid`` (``(ix, iy)``),
+      ``channel_description``, ``path``, ``folder`` and ``index`` (micro-reader's).
+
+    Tile positions come from ``affine_to_sample`` in the JSON (micro-reader's placement in
+    the sample frame): the tile is centred on the stage translation in x/y; z is the plane
+    position along the stacking direction. A negative x or y scale in that affine (the
+    mirror image of an opposing camera) sets ``Tile.flip`` on that axis, so the tile is
+    mirrored back when it is fused. A stack acquired again (``*_R_<n>.lux.h5``) is read
+    from the take its JSON stamps last (micro-reader).
+
+    **MuVi SPIM** acquisitions (two opposing cameras, ``Cam_left``/``Cam_right``) also give:
+
+    * ``camera``: the JSON ``camera``. The cameras are fused as two views blended
+      along z, each one on the side it images sharply (``attrs["detection_direction"]``);
+    * ``field``: one field per stack, from the stack name (``0-x00-y00`` and
+      ``0-x01-y00`` are tiles of stack ``0``, i.e. ``field0``): MuVi experiments often
+      hold several samples, each imaged as its own stack, possibly at another stage
+      rotation, so fields are not guessed from which tiles touch.
 
     micro-reader lists the stacks (one image per stack, grid position, objective and camera,
     its channels and timepoints on the ``c`` and ``t`` axes), reads the pixels and places
@@ -292,55 +319,3 @@ class LuxendoLayout:
                 ))
         return tiles
 
-
-class LuxendoMosaicManager(MicroReaderMosaicManager):
-    """Raw Luxendo tiles (``*.lux.h5`` + ``*.json``) of one acquisition, before any fusion:
-    the ``luxendo`` reader of ``zarrsmith fuse`` and of napari's mosaic widget.
-
-    A :class:`~zarrsmith.mosaic_manager.MicroReaderMosaicManager` for Luxendo acquisitions
-    only (:class:`LuxendoLayout`). It scans a raw acquisition folder such as
-    ``2026-10-14_103957`` (tiles live in ``raw/<stack folder>/Cam_*.lux.h5``), and
-    micro-reader reads the pixels. Not to be confused with ``zarrsmith convert``'s
-    ``luxendo`` reader, which reads images already fused by the Luxendo software. Every
-    tile is lazy:
-
-    * ``channel``: the dye, with the illumination side removed
-      (``autofluo-488-L`` and ``autofluo-488-R`` both give ``autofluo-488``), so
-      both halves of a sample end up in the same fused channel;
-    * ``group``: the illumination side, ``"L"`` or ``"R"`` (used by ``blend="sigmoid"`` and ``"midline"``);
-    * ``timepoint``: the JSON ``time_point``;
-    * ``attrs``: ``stack``, ``stack_description``, ``grid`` (``(ix, iy)``),
-      ``channel_description``, ``path``, ``folder`` and ``index`` (micro-reader's).
-
-    Tile positions come from ``affine_to_sample`` in the JSON (micro-reader's placement in
-    the sample frame): the tile is centred on the stage translation in x/y; z is the plane
-    position along the stacking direction. A negative x or y scale in that affine (the
-    mirror image of an opposing camera) sets ``Tile.flip`` on that axis, so the tile is
-    mirrored back when it is fused. The stage rotation (the last entry of the affine) is
-    taken back out: tiles are placed in the stage frame, which is the same for all the
-    tiles of one stack. A stack acquired again (``*_R_<n>.lux.h5``) is read from the take
-    its JSON stamps last (micro-reader).
-
-    **MuVi SPIM** acquisitions (two opposing cameras, ``Cam_left``/``Cam_right``) also give:
-
-    * ``camera``: the JSON ``camera``. The cameras are fused as two views blended
-      along z, each one on the side it images sharply (``attrs["detection_direction"]``);
-    * ``field``: one field per stack, from the stack name (``0-x00-y00`` and
-      ``0-x01-y00`` are tiles of stack ``0``, i.e. ``field0``): MuVi experiments often
-      hold several samples, each imaged as its own stack, possibly at another stage
-      rotation, so fields are not guessed from which tiles touch.
-    """
-
-    reads_any_layout = False
-    LAYOUT = "luxendo"
-
-    def __init__(self, path, progress: bool = True):
-        """
-        Parameters
-        ----------
-        path
-            Acquisition folder (containing ``raw/``), or the ``raw`` folder itself.
-        progress
-            Show progress bars while scanning.
-        """
-        super().__init__(path, plates=False, progress=progress)

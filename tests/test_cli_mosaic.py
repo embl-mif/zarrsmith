@@ -281,9 +281,9 @@ def two_fields(tmp_path):
 
 
 def test_fuse_one_field(two_fields, tmp_path, monkeypatch, capsys):
-    from zarrsmith.mosaic_manager import LuxendoMosaicManager
+    from zarrsmith.mosaic_manager import MicroReaderMosaicManager
 
-    mosaic = LuxendoMosaicManager(two_fields, progress=False)
+    mosaic = MicroReaderMosaicManager(two_fields, layout="luxendo", progress=False)
     assert mosaic.fields == ["field0", "field1"]
     far = {mosaic.tile_id(t).split("/")[1] for t in mosaic.field_tiles("field1")}
     assert far == {"3-x00-y00"}

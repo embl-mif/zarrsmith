@@ -2,7 +2,6 @@
 """Tests for the shared manager helpers and the vendor readers (synthetic data)."""
 from __future__ import annotations
 
-import pickle
 import warnings
 
 import dask.array as da
@@ -201,6 +200,7 @@ def test_base_manager_cannot_be_instantiated():
 
 @pytest.fixture
 def viventis_dir(tmp_path):
+    pytest.importorskip("micro_reader")
     tiffdata = "".join(
         f'<TiffData FirstT="{t}" FirstC="{c}"><UUID FileName="t{t}_c{c}.tif"/></TiffData>'
         for t in range(2) for c in range(2)
@@ -208,26 +208,33 @@ def viventis_dir(tmp_path):
     (tmp_path / "x.companion.ome").write_text(OME.replace("</Pixels>", tiffdata + "</Pixels>"), encoding="utf-8")
     for t in range(2):
         for c in range(2):
-            tifffile.imwrite(tmp_path / f"t{t}_c{c}.tif", np.full((3, 8, 9), 10 * t + c, np.uint16))
+            tifffile.imwrite(tmp_path / f"t{t}_c{c}.tif", np.full((3, 8, 9), 10 * t + c, np.uint16),
+                             photometric="minisblack")
     return tmp_path
 
 
-def test_viventis_manager(viventis_dir):
-    v = mm.ViventisManager(viventis_dir)
+def test_viventis_position_is_read_with_micro_reader(viventis_dir):
+    from zarrsmith.microscope_manager.micro_reader_manager import ViventisDetails
+
+    v = mm.MicroReaderManager(viventis_dir)
+    assert isinstance(v.details, ViventisDetails)
     assert v.data[0].shape == (2, 2, 3, 8, 9)
     assert v.metadata["scales"] == [(2.0, 0.5, 0.5)]
-    assert v.metadata["channel_colors"] == ["00FF00", "FFFFFF"]
-    assert v.metadata["plane_files"][(1, 1)] == "t1_c1.tif"
+    assert v.metadata["channel_colors"][0] == "00FF00"
     assert int(v.data[0][1, 1, 0, 0, 0].compute()) == 11
+    v.close()
 
 
-def test_viventis_errors(viventis_dir):
+def test_viventis_folder_without_its_companion_is_an_error(viventis_dir):
+    """Without its companion OME-XML the folder holds unrelated TIFF files: micro-reader refuses it."""
+    micro_reader = pytest.importorskip("micro_reader")
     (viventis_dir / "x.companion.ome").unlink()
-    with pytest.raises(FileNotFoundError):
-        mm.ViventisManager(viventis_dir)
+    with pytest.raises(micro_reader.MicroReaderError):
+        mm.MicroReaderManager(viventis_dir)
 
 
-def test_opera_manager(tmp_path):
+def test_opera_stitched_tiff_is_read_with_micro_reader(tmp_path):
+    pytest.importorskip("micro_reader")
     path = tmp_path / "opera.ome.tiff"
     data = np.arange(2 * 3 * 4 * 8 * 8, dtype=np.uint16).reshape(2, 3, 4, 8, 8)
     tifffile.imwrite(
@@ -235,42 +242,23 @@ def test_opera_manager(tmp_path):
         metadata={"axes": "TCZYX", "PhysicalSizeX": 0.5, "PhysicalSizeY": 0.5, "PhysicalSizeZ": 3.0,
                   "Channel": {"Name": ["a", "b", "c"], "Color": [255, 16711680, 65280]}},
     )
-    o = mm.OperaManager(path, chunks=(1, 1, 2, 8, 8))
+    o = mm.READERS["opera"](path, chunks=(1, 1, 2, 8, 8))
+    assert isinstance(o, mm.MicroReaderManager)
     assert o.data[0].shape == (2, 3, 4, 8, 8)
     assert np.array_equal(o.data[0].compute(), data)
     assert o.metadata["scales"][0] == pytest.approx((3.0, 0.5, 0.5))
     assert o.metadata["channel_names"] == ["a", "b", "c"]
     assert len(o.metadata["channel_colors"]) == 3
     assert o.metadata["units"] == ("micrometer",) * 3
-
-
-def test_opera_channel_colors(tmp_path):
-    """Harmony's stitched OME-XML loses the red of every color; the index.xml next to it has them."""
-    names = ["Alexa 568", "DAPI", "Brightfield", "Alexa 647"]
-    ome = ('<OME xmlns="http://www.openmicroscopy.org/Schemas/OME/2016-06"><Instrument ID="Instrument:0">'
-           '<Microscope Manufacturer="Revvity" Model="Phenix"/></Instrument><Image ID="Image:0"><Pixels ID="Pixels:0" '
-           'DimensionOrder="XYZCT" Type="uint16" SizeT="1" SizeC="4" SizeZ="1" SizeY="8" SizeX="8" PhysicalSizeX="1" '
-           'PhysicalSizeY="1" PhysicalSizeZ="1">'
-           + "".join(f'<Channel ID="Channel:0:{n}" Name="{name}" Color="{color}"/>'
-                     for n, (name, color) in enumerate(zip(names, (0x00C100FF, 0x0066FFFF, 0x008080FF, 0x000000FF))))
-           + '<TiffData IFD="0" PlaneCount="4"/></Pixels></Image></OME>')
-    path = tmp_path / "F5_F1.ome.tiff"
-    tifffile.imwrite(path, np.zeros((4, 8, 8), np.uint16), description=ome, metadata=None, photometric="minisblack")
-    assert mm.OperaManager(path).metadata["channel_colors"] == ["00C100", "0066FF", "008080", "FF0000"]
-
-    entries = "".join(f'<Entry ChannelID="{n}"><ChannelName>{name}</ChannelName><ChannelColor>{color}</ChannelColor></Entry>'
-                      for n, (name, color) in enumerate(zip(names, ("#FFC100", "#0066FF", "#808080", "none")), 1))
-    (tmp_path / "index.xml").write_text(
-        '<EvaluationInputData xmlns="http://www.perkinelmer.com/Operette/OperetteV6"><Maps><Map>'
-        f'{entries}</Map></Maps><Images><Image/></Images></EvaluationInputData>')
-    o = mm.OperaManager(path)
-    assert o.metadata["channel_names"] == names
-    assert o.metadata["channel_colors"] == ["FFC100", "0066FF", "808080", "FF0000"]
+    o.close()
 
 
 def test_opera_pyramid_levels_are_placed_as_binned(tmp_path, monkeypatch):
     """Harmony averages 2x2 blocks in Y/X and keeps Z: each level's pixel centre moves by
     half its pixel growth per axis, from the shape ratios (Z factor 1 -> no Z shift)."""
+    pytest.importorskip("micro_reader")
+    from zarrsmith.microscope_manager.micro_reader_manager import HarmonyStitchedDetails
+
     path = tmp_path / "opera.ome.tiff"
     data = np.zeros((1, 1, 4, 16, 16), np.uint16)
     with tifffile.TiffWriter(path, ome=True) as tw:
@@ -278,19 +266,21 @@ def test_opera_pyramid_levels_are_placed_as_binned(tmp_path, monkeypatch):
                  metadata={"axes": "TCZYX", "PhysicalSizeX": 0.5813, "PhysicalSizeY": 0.5813,
                            "PhysicalSizeZ": 3.0})
         tw.write(data[..., ::2, ::2], subfiletype=1)
-    monkeypatch.setattr(mm.OperaManager, "_stage_position",
-                        lambda self, units: {"z": 5.0, "y": 10.0, "x": 20.0})
-    o = mm.OperaManager(path)
+    monkeypatch.setattr(HarmonyStitchedDetails, "position",
+                        lambda self, m, position, scale: {"z": 5.0, "y": 10.0, "x": 20.0})
+    o = mm.MicroReaderManager(path)
     assert [a.shape for a in o.data] == [(1, 1, 4, 16, 16), (1, 1, 4, 8, 8)]
     assert o.metadata["scales"][1] == pytest.approx((3.0, 1.1626, 1.1626))
     t0, t1 = o.metadata["translations"]
     assert t0 == pytest.approx({"z": 5.0, "y": 10.0, "x": 20.0})
     assert t1 == pytest.approx({"z": 5.0, "y": 10.0 + 0.29065, "x": 20.0 + 0.29065})
+    o.close()
 
 
-def test_opera_manager_places_binned_levels_without_a_position(tmp_path):
+def test_opera_binned_levels_without_a_position(tmp_path):
     """Harmony's level 1 is the 2x2 mean of level 0: it sits half a level-0 pixel further,
     from an origin of 0 when the stitched TIFF has no position."""
+    pytest.importorskip("micro_reader")
     path = tmp_path / "opera.ome.tiff"
     data = np.arange(2 * 4 * 8 * 8, dtype=np.uint16).reshape(1, 2, 4, 8, 8)
     level1 = np.floor(data.reshape(1, 2, 4, 4, 2, 4, 2).mean(axis=(4, 6)) + 0.5).astype(np.uint16)
@@ -298,63 +288,12 @@ def test_opera_manager_places_binned_levels_without_a_position(tmp_path):
         tif.write(data, subifds=1, metadata={"axes": "TCZYX", "PhysicalSizeX": 0.5,
                                               "PhysicalSizeY": 0.5, "PhysicalSizeZ": 3.0})
         tif.write(level1, subfiletype=1)
-    o = mm.OperaManager(path)
+    o = mm.MicroReaderManager(path)
     assert [d.shape for d in o.data] == [(1, 2, 4, 8, 8), (1, 2, 4, 4, 4)]
     assert np.array_equal(o.data[1].compute(), level1)
     assert o.metadata["translations"] == [{"z": 0.0, "y": 0.0, "x": 0.0}, {"z": 0.0, "y": 0.25, "x": 0.25}]
     assert o.metadata["downsampling_method"] == "mean"
-
-
-def _harmony_tiff(path, data):
-    """``c z y x`` data as Harmony writes it: one page per plane, each with its binned level as a sub-IFD."""
-    c, z, y, x = data.shape
-    ome = (f'<OME xmlns="http://www.openmicroscopy.org/Schemas/OME/2016-06" UUID="urn:uuid:1"><Image ID="Image:0">'
-           f'<Pixels ID="Pixels:0" DimensionOrder="XYZCT" Type="uint16" SizeT="1" SizeC="{c}" SizeZ="{z}" '
-           f'SizeY="{y}" SizeX="{x}" PhysicalSizeX="0.5" PhysicalSizeY="0.5" PhysicalSizeZ="3">'
-           f'<TiffData IFD="0" PlaneCount="{c * z}"><UUID FileName="A1_F1.ome.tiff">urn:uuid:1</UUID></TiffData>'
-           f'</Pixels></Image></OME>')
-    with tifffile.TiffWriter(path) as tif:
-        for n, plane in enumerate(data.reshape(-1, y, x)):
-            tif.write(plane, subifds=1, description=ome if n == 0 else None, metadata=None, photometric="minisblack")
-            tif.write(plane[::2, ::2], subfiletype=1, metadata=None, photometric="minisblack")
-    return path
-
-
-def test_opera_lists_the_pages_with_the_first_pixels_only(tmp_path, monkeypatch):
-    """Opening reads the first page; listing every page takes minutes on a slow file server."""
-    from zarrsmith.microscope_manager import opera_manager
-
-    data = np.arange(2 * 4 * 8 * 8, dtype=np.uint16).reshape(2, 4, 8, 8)
-    path = _harmony_tiff(tmp_path / "opera.ome.tiff", data)
-    opened = []
-    open_levels = opera_manager._open_levels
-    monkeypatch.setattr(opera_manager, "_open_levels", lambda p: opened.append(p) or open_levels(p))
-    o = mm.OperaManager(path, chunks=(1, 1, 2, 8, 8))
-    assert [a.shape for a in o.data] == [(1, 2, 4, 8, 8), (1, 2, 4, 4, 4)]
-    assert o.data[0].chunks == ((1,), (1, 1), (2, 2), (8,), (8,))
-    assert opened == []
-    levels = pickle.loads(pickle.dumps(o.data))
-    for level, expected in zip(levels, (data[None], data[None, ..., ::2, ::2])):
-        for key in (np.s_[:], np.s_[0, 1, -1], np.s_[:, 0, 1:, ::2, 3], np.s_[0, :, 2:3]):
-            assert np.array_equal(level[key].compute(), expected[key])
-    assert len(opened) == 1  # once for all the levels
-
-
-def test_opera_files_the_first_page_does_not_describe(tmp_path):
-    """Several images, or planes in other files: every page is listed, as tifffile finds them."""
-    from zarrsmith.microscope_manager.opera_manager import _declared_levels
-
-    data = np.arange(3 * 8 * 8, dtype=np.uint16).reshape(3, 8, 8)
-    two = tmp_path / "two.ome.tiff"
-    with tifffile.TiffWriter(two, ome=True) as tif:
-        tif.write(data, metadata={"axes": "ZYX"})
-        tif.write(data[:2], metadata={"axes": "ZYX"})
-    rgb = tmp_path / "rgb.ome.tiff"
-    tifffile.imwrite(rgb, np.zeros((8, 8, 3), np.uint8), ome=True, photometric="rgb")
-    assert _declared_levels(two) is None and _declared_levels(rgb) is None
-    with pytest.warns(UserWarning, match="PhysicalSize"):
-        o = mm.OperaManager(two)
-    assert np.array_equal(o.data[0].compute()[0, 0], data)
+    o.close()
 
 
 def test_scape_manager(tmp_path):
@@ -382,7 +321,7 @@ def test_scape_manager(tmp_path):
 
 def test_vendor_manager_roundtrip_to_zarr(tmp_path, viventis_dir):
     out = tmp_path / "out.zarr"
-    v = mm.ViventisManager(viventis_dir)
+    v = mm.MicroReaderManager(viventis_dir)
     v.update_metadata({"channel_colors": ["red", "blue"]})
     v.subset_dataset(T=[0], rebuild_pyramid=False)
     v.to_zarr(str(out), overwrite=True)

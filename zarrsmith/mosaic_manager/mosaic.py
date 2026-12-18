@@ -48,11 +48,12 @@ def _central_tiles(tiles: Sequence[Tile], n: int) -> List[Tile]:
 
 
 def reader_options(reader, **options) -> Dict[str, Any]:
-    """The ``options`` that the mosaic ``reader`` class accepts, e.g. ``flatfield``,
-    which only :class:`~zarrsmith.mosaic_manager.OperaMosaicManager` takes."""
+    """The ``options`` that the mosaic ``reader`` (a class, or one of
+    :data:`~zarrsmith.mosaic_manager.MOSAIC_READERS`) accepts, e.g. ``flatfield``, which
+    :class:`~zarrsmith.mosaic_manager.ZarrMosaicManager` does not take."""
     import inspect
 
-    accepted = inspect.signature(reader.__init__).parameters
+    accepted = inspect.signature(reader).parameters
     return {k: v for k, v in options.items() if k in accepted}
 
 
@@ -133,7 +134,7 @@ class MosaicManager(ABC):
 
     Mosaics can be used as context managers so that open file handles are closed::
 
-        with mosaic_manager.LuxendoMosaicManager("raw_folder") as mosaic:
+        with mosaic_manager.MicroReaderMosaicManager("raw_folder") as mosaic:
             mosaic.fuse("overview.ome.zarr", ds=(4, 8, 8), projection="max")
 
     When loaded, every tile is labelled with the **field** it belongs to: tiles
@@ -154,7 +155,7 @@ class MosaicManager(ABC):
 
         # a remote address stays a URL (Path would turn s3:// into s3:/); only OME-Zarr stores are read remotely
         self.path = str(path).strip() if is_remote(path) else Path(path)
-        check_reader(type(self), self.path)  # before a scan of the wrong layout (slow, or misleading)
+        check_reader(self, self.path)  # before a scan of the wrong layout (slow, or misleading)
         self._open_files: list = []
         self.tiles: List[Tile] = self._scan()
         if not self.tiles:

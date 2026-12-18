@@ -9,7 +9,7 @@ Every dataset is read three ways:
 
 | Reader | What it is | What it tells |
 |---|---|---|
-| `zarrsmith` | the dedicated reader (`ZeissManager`, `OperaManager`, ...) | the reference |
+| `zarrsmith` | the reader zarrsmith used before micro-reader (`ZeissManager`, `OperaManager`, ..., now removed) | the reference |
 | `micro-reader` | micro-reader alone, zarrsmith's per-format additions switched off | what micro-reader still lacks |
 | `micro-reader+zarrsmith` | `MicroReaderManager` / `MicroReaderMosaicManager` as shipped | whether the dedicated reader can go today |
 

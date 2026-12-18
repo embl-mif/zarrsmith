@@ -187,6 +187,9 @@ class ZarrMosaicManager(MosaicManager):
     warning. All stores must share the voxel size and units to be fused together.
     """
 
+    #: the microscope it reads (:func:`~zarrsmith.mosaic_manager.check_reader`)
+    LAYOUT = "zarr"
+
     def __init__(self, path: str | Path, data_type: Optional[str] = None, stores: Optional[Sequence[str]] = None):
         """``path`` is a local folder (or store), or a remote one (``s3://``, ``gs://``, ``https://``...).
         ``stores`` names the stores of the folder to read instead of listing it (names, or paths

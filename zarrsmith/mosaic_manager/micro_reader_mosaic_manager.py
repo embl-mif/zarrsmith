@@ -87,45 +87,52 @@ class MicroReaderMosaicManager(MosaicManager):
 
     Tiles are not registered: :meth:`register_cameras` or a transforms file does that.
 
-    **Zeiss and Harmony** files get the same tiles as from
-    :class:`~zarrsmith.mosaic_manager.ZeissMosaicManager` and
-    :class:`~zarrsmith.mosaic_manager.OperaMosaicManager`: their details (:attr:`layout`)
-    replace micro-reader's where the two differ. A ``.czi`` file is placed from its subblock
-    directory, every timepoint on its own, with ``z`` from the focus, one field per scene
-    (:class:`~zarrsmith.mosaic_manager.zeiss_mosaic_manager.CziLayout`); a Harmony export from
-    its index, with Harmony's pixel calibration and flat-field correction, wells laid out on
-    the plate (:class:`~zarrsmith.mosaic_manager.opera_mosaic_manager.HarmonyLayout`). When
-    those details cannot be read (e.g. an old Harmony index without ``ImageResolution``),
-    the tiles are placed as micro-reader says, with a warning.
+    **Zeiss, Harmony and Luxendo** acquisitions get their microscope's layout
+    (:attr:`layout`), whose details replace micro-reader's where the two differ:
 
-    **Luxendo acquisitions** give the tiles of
-    :class:`~zarrsmith.mosaic_manager.LuxendoMosaicManager` (positions in the stage frame,
-    cameras, illumination sides, MuVi fields:
-    :class:`~zarrsmith.mosaic_manager.luxendo_mosaic_manager.LuxendoLayout`).
+    * ``"zeiss"``: a ``.czi`` file is placed from its subblock directory, every timepoint on
+      its own, with ``z`` from the focus, one field per scene
+      (:class:`~zarrsmith.mosaic_manager.zeiss_layout.CziLayout`);
+    * ``"opera"``: a Harmony export from its index, with Harmony's pixel calibration and
+      flat-field correction, wells laid out on the plate
+      (:class:`~zarrsmith.mosaic_manager.opera_layout.HarmonyLayout`);
+    * ``"luxendo"``: a raw Luxendo acquisition, positions in the stage frame, cameras,
+      illumination sides, MuVi fields
+      (:class:`~zarrsmith.mosaic_manager.luxendo_layout.LuxendoLayout`).
 
-    A reader for one format subclasses it and changes the steps of :meth:`_scan`:
-    :meth:`_check` (before the file is opened), :meth:`_prepare`, :meth:`_tiles_of` (the
-    tiles of one image) and :meth:`_label_fields`, or names a :attr:`LAYOUT`, as
-    :class:`~zarrsmith.mosaic_manager.ZeissMosaicManager` does.
+    The layout is the one named by ``layout`` (``zarrsmith fuse -m zeiss`` and the napari
+    widget name it), else the one of the microscope the path is recognised as
+    (:func:`~zarrsmith.mosaic_manager.detect_microscope`). A named layout reads only its
+    microscope's acquisitions and raises what it cannot read; a recognised one that cannot
+    read its details (e.g. an old Harmony index without ``ImageResolution``) leaves the
+    tiles placed as micro-reader says, with a warning.
+
+    A new layout is a class with the steps of :meth:`_scan` it changes: ``check(m)`` (before
+    the file is opened), ``prepare(m, images)``, ``tiles_of(m, image)`` (the tiles of one
+    image) and ``label_fields(m, tiles)``, or the whole ``scan(m)``; :func:`layout_for` names it.
     """
 
-    #: The reader of any layout: :func:`~zarrsmith.mosaic_manager.check_reader` lets it read
-    #: an acquisition that another reader recognises (e.g. to compare the two).
-    reads_any_layout = True
-    #: ... but not these: micro-reader does not read OME-Zarr stores (``zarr`` reads them).
+    #: micro-reader does not place OME-Zarr stores (``zarr`` reads them)
     unplaced_layouts = ("zarr",)
-    #: The layout of every path (a subclass for one format); ``None``: from the path.
+    #: The layouts a reader can be asked for (:func:`layout_for`).
+    LAYOUTS = ("zeiss", "opera", "luxendo")
+    #: The layout named when the reader was made (``None``: any, from the path).
     LAYOUT: Optional[str] = None
 
-    def __init__(self, path, scene_index: Optional[int] = None, plates: Optional[bool] = None,
-                 flatfield: bool = True, progress: bool = True):
+    def __init__(self, path, layout: Optional[str] = None, scene_index: Optional[int] = None,
+                 plates: Optional[bool] = None, flatfield: bool = True, progress: bool = True):
         """
         Parameters
         ----------
         path
             The file (or the folder, for formats that are one, e.g. a Harmony export).
+        layout
+            Read the path as this microscope's acquisition only (:attr:`LAYOUTS`: ``"zeiss"``,
+            ``"opera"``, ``"luxendo"``). Default: the microscope the path is recognised as,
+            else micro-reader's placement.
         scene_index
-            Load only this series (micro-reader's ``series`` index; default: all of them).
+            Load only this series (micro-reader's ``series`` index, a ``.czi`` file's scene;
+            default: all of them). Harmony exports and Luxendo acquisitions have none.
         plates
             Read a plate as wells and fields, or by series (``False``, for a plate recorded in
             a generic format such as ND2). Default: by series for a ``.czi`` file (its scenes),
@@ -133,17 +140,24 @@ class MicroReaderMosaicManager(MosaicManager):
         flatfield
             Harmony exports: apply Harmony's flat-field correction to every plane.
         progress
-            Harmony exports: show a progress bar while reading the index.
+            Harmony exports and Luxendo acquisitions: show a progress bar while scanning.
         """
         from .readers import detect_microscope
 
+        if layout is not None and layout not in self.LAYOUTS:
+            raise ValueError(f"Unknown layout {layout!r}: one of {self.LAYOUTS}, or None (from the path).")
+        self.LAYOUT = layout
         self.scene_index = None if scene_index is None else int(scene_index)
         self.flatfield = bool(flatfield)
         self.progress = progress
         #: flat-field correction of every channel (Harmony exports)
         self.flatfields: Dict[str, Any] = {}
         #: the details of the format that replace micro-reader's (``None``: micro-reader's)
-        self.layout = layout_for(self.LAYOUT or detect_microscope(path))
+        self.layout = layout_for(layout or detect_microscope(path))
+        if self.scene_index is not None and hasattr(self.layout, "scan"):
+            logger.warning("scene_index=%d is ignored: %s acquisitions have no scenes.", self.scene_index,
+                           layout or detect_microscope(path))
+            self.scene_index = None
         if plates is None:
             plates = getattr(self.layout, "plates", True)
         #: options of ``micro_reader.open``, kept by every tile to open the file again
@@ -175,7 +189,7 @@ class MicroReaderMosaicManager(MosaicManager):
                     return self.layout.scan(self)
                 self.layout.check(self)
             except ValueError as e:
-                if not self.reads_any_layout:
+                if self.LAYOUT is not None:  # the layout asked for
                     raise
                 logger.warning("%s: %s; its tiles are placed as micro-reader says.", self.path.name, e)
                 self.layout = None
@@ -280,12 +294,12 @@ def layout_for(name: Optional[str]):
     """The details of a format that replace micro-reader's (``"zeiss"``, ``"opera"``,
     ``"luxendo"``), or ``None``."""
     if name == "zeiss":
-        from .zeiss_mosaic_manager import CziLayout
+        from .zeiss_layout import CziLayout
         return CziLayout()
     if name == "opera":
-        from .opera_mosaic_manager import HarmonyLayout
+        from .opera_layout import HarmonyLayout
         return HarmonyLayout()
     if name == "luxendo":
-        from .luxendo_mosaic_manager import LuxendoLayout
+        from .luxendo_layout import LuxendoLayout
         return LuxendoLayout()
     return None

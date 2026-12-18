@@ -119,12 +119,12 @@ def _same_tiles(a, b):
 def test_harmony_exports_are_read_as_by_the_opera_reader(tmp_path):
     """Harmony's calibration, flat-field, failed planes, plate layout and names: as `opera`."""
     from tests.test_opera_mosaic import write_export
-    from zarrsmith.mosaic_manager import OperaMosaicManager
+    from zarrsmith.mosaic_manager import MicroReaderMosaicManager
 
     root = write_export(tmp_path / "plate", timepoints=(1, 2))
     for flatfield in (True, False):
         m = MicroReaderMosaicManager(root, flatfield=flatfield, progress=False)
-        ref = OperaMosaicManager(root, flatfield=flatfield, progress=False)
+        ref = MicroReaderMosaicManager(root, layout="opera", flatfield=flatfield, progress=False)
         _same_tiles(m, ref)
         assert set(m.flatfields) == set(ref.flatfields)
         m.close(), ref.close()
@@ -153,7 +153,7 @@ def test_czi_files_are_read_as_by_the_zeiss_reader(tmp_path):
     """Placement from the directory, per timepoint, scene fields and names: as `zeiss`."""
     pyczi = pytest.importorskip("pylibCZIrw.czi")
     from tests.test_zeiss_mosaic import _add_scene_names, _write_metadata, plane_value
-    from zarrsmith.mosaic_manager import ZeissMosaicManager
+    from zarrsmith.mosaic_manager import MicroReaderMosaicManager
 
     path = tmp_path / "drift.czi"
     where = {(0, 0): (0, 0), (0, 1): (3, 2), (1, 0): (12, 0), (1, 1): (10, 5)}  # (m, t) -> (x, y)
@@ -166,8 +166,8 @@ def test_czi_files_are_read_as_by_the_zeiss_reader(tmp_path):
     _add_scene_names(path, ["TR1"])
     m = MicroReaderMosaicManager(path)
     assert m.options["plates"] is False and m.fields == ["scene0_TR1"]
-    _same_tiles(m, ZeissMosaicManager(path))
-    _same_tiles(MicroReaderMosaicManager(path, scene_index=0), ZeissMosaicManager(path, scene_index=0))
+    _same_tiles(m, MicroReaderMosaicManager(path, layout="zeiss"))
+    _same_tiles(MicroReaderMosaicManager(path, scene_index=0), MicroReaderMosaicManager(path, layout="zeiss", scene_index=0))
 
 
 def test_whole_images_without_position_point_to_convert(plain_tiff):
@@ -307,26 +307,26 @@ def test_luxendo_files_without_their_place_are_refused(tmp_path):
     it; a file without it is refused, by the Luxendo reader and by the reader of any format."""
     import h5py
 
-    from zarrsmith.mosaic_manager import LuxendoMosaicManager
+    from zarrsmith.mosaic_manager import MicroReaderMosaicManager
 
     _write_lux(tmp_path / "raw" / "stack_1_channel_0-GFP_obj_bottom", "Cam_bottom_00000",
                np.ones(LUX_SHAPE, np.uint16), "1", 0, "GFP", "bottom", (0.0, 0.0, 30.0))
     with h5py.File(tmp_path / "raw" / "stack_1_channel_0-GFP_obj_bottom" / "Cam_bottom_00000.lux.h5", "a") as f:
         del f["metadata"]
-    for reader in (LuxendoMosaicManager, MicroReaderMosaicManager):
+    for layout in ("luxendo", None):
         with pytest.raises(micro_reader.MicroReaderError):
-            reader(tmp_path, progress=False)
+            MicroReaderMosaicManager(tmp_path, layout=layout, progress=False)
 
 
 def test_the_luxendo_tile_reader_reads_with_micro_reader(tmp_path):
     """The ``luxendo`` reader of ``zarrsmith fuse`` and napari: micro-reader, the tiles placed as
     their JSON say; it reads Luxendo acquisitions only."""
-    from zarrsmith.mosaic_manager import LuxendoMosaicManager, reader_options
+    from zarrsmith.mosaic_manager import MicroReaderMosaicManager, reader_options
 
     reader = MOSAIC_READERS["luxendo"]
-    assert reader is LuxendoMosaicManager
-    # the CLI's and napari's options: scene_index and flatfield are not Luxendo's
-    assert reader_options(reader, flatfield=True, scene_index=1, progress=False) == {"progress": False}
+    assert reader.func is MicroReaderMosaicManager and reader.keywords == {"layout": "luxendo"}
+    assert reader_options(reader, flatfield=True, data_type="uint8", progress=False) == {"flatfield": True,
+                                                                                         "progress": False}
     rng = np.random.default_rng(2)
     for k, x in enumerate((0.0, 2.5)):
         _write_lux(tmp_path / "raw" / f"stack_1-x0{k}-y00_channel_0-GFP_obj_bottom", "Cam_bottom_00000",
@@ -442,13 +442,11 @@ def test_convert_detection_and_command_line(ome_tiles, tmp_path):
 
 
 def test_the_microscopes_micro_reader_reads_go_to_it(ome_tiles):
-    """Zeiss, Evident and Luxendo: micro-reader alone; Opera and Viventis: micro-reader first."""
+    """Every microscope but SCAPE and Zarr: MicroReaderManager, which micro-reader cannot read is an error."""
     from zarrsmith.microscope_manager.micro_reader_manager import InvalidSceneError
 
-    for name in ("luxendo", "zeiss", "evident"):
+    for name in ("luxendo", "zeiss", "evident", "opera", "viventis", "micro-reader"):
         assert mm.READERS[name] is mm.MicroReaderManager, name
-    for name, own in (("opera", mm.OperaManager), ("viventis", mm.ViventisManager)):
-        assert mm.READERS[name].own is own, name
     assert mm.READERS["scape"] is mm.ScapeManager and mm.READERS["zarr"] is mm.ZarrManager
     reader, name = mm.detect_reader(ome_tiles)  # an OME-TIFF: the convert reader of TIFF files
     assert (reader, name) == (mm.READERS["opera"], "opera")
@@ -456,47 +454,25 @@ def test_the_microscopes_micro_reader_reads_go_to_it(ome_tiles):
     assert isinstance(m, mm.MicroReaderManager) and m.scene_index == 1
     assert int(np.asarray(m.data[0]).max()) == tile_value(1, NZ - 1)
     m.close()
-    with pytest.raises(InvalidSceneError, match="Invalid scene index 5"):  # an error, not the own reader's turn
+    with pytest.raises(InvalidSceneError, match="Invalid scene index 5"):
         reader(ome_tiles, scene_index=5)
-
-
-def test_the_own_reader_reads_what_micro_reader_cannot(monkeypatch):
-    from zarrsmith.microscope_manager import readers
-
-    calls = []
-
-    class Own:  # a reader without scenes
-        def __init__(self, path, chunks=None):
-            calls.append((path, chunks))
-
-    class Scenes:  # a reader with scenes, and an option micro-reader has not
-        def __init__(self, path, scene_index=0, scene_name=None, chunks=None):
-            calls.append((path, scene_index, scene_name))
-
-    def refuse(*args, **kwargs):
-        raise micro_reader.UnsupportedFormatError("not this one")
-
-    monkeypatch.setattr(readers, "MicroReaderManager", refuse)
-    assert isinstance(readers.MicroReaderFirst(Own)("a.tif", scene_index=0, chunks=(1, 1, 1, 8, 8)), Own)
-    assert isinstance(readers.MicroReaderFirst(Scenes)("b.czi", scene_index=2), Scenes)
-    assert calls == [("a.tif", (1, 1, 1, 8, 8)), ("b.czi", 2, None)]
-
-    monkeypatch.setattr(readers, "MicroReaderManager", lambda *a, **k: pytest.fail("micro-reader was asked"))
-    readers.MicroReaderFirst(Scenes)("c.czi", scene_name="P1")  # an option only the own reader takes
-    assert calls[-1] == ("c.czi", 0, "P1")
 
 
 # ---------------------------------------------------------------------------
 # MicroReaderManager: what the dedicated readers read and micro-reader does not
 # ---------------------------------------------------------------------------
 
-def _same_metadata(a, b, keys=("scales", "translations", "channel_names", "channel_colors", "time_increment",
-                               "time_increment_unit", "downsampling_method", "dtype", "axes")):
-    for k in keys:
-        assert a.metadata.get(k) == pytest.approx(b.metadata.get(k)) if isinstance(a.metadata.get(k), float) \
-            else a.metadata.get(k) == b.metadata.get(k), (k, a.metadata.get(k), b.metadata.get(k))
-    assert [tuple(x.shape) for x in a.data] == [tuple(x.shape) for x in b.data]
-    np.testing.assert_array_equal(np.asarray(a.data[-1]), np.asarray(b.data[-1]))
+def _harmony_expected(m):
+    """What the stitched image of the fixture gives: its binned level, placed by NGFF 0.6 from 0
+    (no raw index next to it), Harmony's names."""
+    assert len(m.data) == 2 and m.metadata["downsampling_method"] == "mean"
+    assert m.metadata["scales"] == [pytest.approx((2.0, 0.5, 0.5)), pytest.approx((2.0, 1.0, 1.0))]
+    assert m.metadata["translations"] == [{"z": 0.0, "y": 0.0, "x": 0.0}, {"z": 0.0, "y": 0.25, "x": 0.25}]
+    assert m.metadata["channel_names"] == ["Alexa 488", "DAPI"]
+    assert [tuple(x.shape) for x in m.data] == [(1, 2, 3, 12, 16), (1, 2, 3, 6, 8)]
+    full = np.asarray(m.data[0])[0]
+    half = full.reshape(2, 3, 6, 2, 8, 2).mean(axis=(3, 5)).round().astype(np.uint16)
+    np.testing.assert_array_equal(np.asarray(m.data[1])[0], half)
 
 
 HARMONY_OME = """<?xml version="1.0" encoding="UTF-8"?>
@@ -523,28 +499,25 @@ def harmony_stitched(tmp_path):
     return path
 
 
-def test_harmony_stitched_image_as_the_opera_reader(harmony_stitched):
-    """Binned level, its position (NGFF 0.6, from 0 without the raw index), Harmony's colours."""
-    m, ref = mm.MicroReaderManager(harmony_stitched), mm.OperaManager(str(harmony_stitched))
-    assert len(m.data) == 2 and m.metadata["downsampling_method"] == "mean"
+def test_harmony_stitched_image(harmony_stitched):
+    """Binned level, its position (NGFF 0.6, from 0 without the raw index), the OME-XML's colours."""
+    m = mm.READERS["opera"](harmony_stitched)
+    _harmony_expected(m)
     assert m.metadata["channel_colors"] == ["00FF00", "0066FF"]  # OME's RGBA, without an index.xml
-    _same_metadata(m, ref)
     m.close()
 
 
 def test_harmony_stitched_colours_are_those_of_the_ome_xml(harmony_stitched):
-    """micro-reader's colours, those of the OME-XML, even with an index.xml next to the image
-    (whose colours `opera`'s own reader takes)."""
+    """micro-reader's colours, those of the OME-XML, even with Harmony's index.xml next to the
+    image (whose colours differ)."""
     entries = "".join(f'<Entry ChannelID="{n}"><ChannelName>{name}</ChannelName><ChannelColor>{color}</ChannelColor></Entry>'
                       for n, (name, color) in enumerate((("Alexa 488", "#FFC100"), ("DAPI", "#0066FF")), 1))
     harmony_stitched.with_name("index.xml").write_text(
         '<EvaluationInputData xmlns="http://www.perkinelmer.com/Operette/OperetteV6"><Maps><Map>'
         f'{entries}</Map></Maps><Images><Image/></Images></EvaluationInputData>')
-    m, ref = mm.MicroReaderManager(harmony_stitched), mm.OperaManager(str(harmony_stitched))
+    m = mm.MicroReaderManager(harmony_stitched)
+    _harmony_expected(m)
     assert m.metadata["channel_colors"] == ["00FF00", "0066FF"]  # OME's RGBA
-    assert ref.metadata["channel_colors"] == ["FFC100", "0066FF"]
-    _same_metadata(m, ref, keys=("scales", "translations", "channel_names", "time_increment", "downsampling_method",
-                                 "dtype", "axes"))
     m.close()
 
 

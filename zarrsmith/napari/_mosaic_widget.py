@@ -790,7 +790,7 @@ def mosaic_widget():
         @worker.returned.connect
         def _done(mosaic):
             state["mosaic"] = mosaic
-            state["flatfield"] = options.get("flatfield")
+            state["flatfield"] = options.get("flatfield") if microscope in ("opera", "micro-reader") else None
             _populate(mosaic, input_path)
             _busy(False)
             _release()

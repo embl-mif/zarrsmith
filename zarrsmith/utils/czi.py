@@ -1,4 +1,4 @@
-"""Helpers for Zeiss CZI tile scans (ZeissMosaicManager): metadata, and the subblock directory."""
+"""Helpers for Zeiss CZI tile scans (the zeiss layout of MicroReaderMosaicManager): metadata, and the subblock directory."""
 from __future__ import annotations
 
 import re

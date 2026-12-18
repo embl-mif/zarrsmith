@@ -10,8 +10,8 @@ import pytest
 import zarr
 
 import zarrsmith.microscope_manager as mm
-from zarrsmith.mosaic_manager import MosaicManager, OperaMosaicManager, Tile, fuse_tiles, fusion
-from zarrsmith.mosaic_manager.opera_mosaic_manager import stitched_position
+from zarrsmith.mosaic_manager import MosaicManager, MicroReaderMosaicManager, Tile, fuse_tiles, fusion
+from zarrsmith.mosaic_manager.opera_layout import stitched_position
 from zarrsmith.utils.translation import normalize_translations
 
 
@@ -188,31 +188,32 @@ def test_layer_geometry_translate_is_opt_in():
 # ---------------------------------------------------------------------------
 
 def _viventis(tmp_path, folder="Position 3_Settings 1"):
-    manager = object.__new__(mm.ViventisManager)  # only the position lookup is tested
-    manager.path = tmp_path / folder
-    manager.path.mkdir()
-    return manager
+    path = tmp_path / folder
+    path.mkdir()
+    return path
 
 
 def test_viventis_stage_position(tmp_path):
-    manager = _viventis(tmp_path)
+    from zarrsmith.utils.viventis import stage_position
+
+    folder = _viventis(tmp_path)
     um = ("micrometer",) * 3
-    assert manager._stage_position(um) is None  # no Settings folder: no position
+    assert stage_position(folder, um) is None  # no Settings folder: no position
     settings = tmp_path / "Settings"
     settings.mkdir()
     (settings / "STAGE_PositionSettings.json").write_text(json.dumps([
         {"PositionX": 1.0, "PositionY": 2.0, "PositionZ": 3.0, "Name": "Position 1"},
         {"PositionX": 8988.465, "PositionY": 198.508, "PositionZ": -1049.039, "Name": "Position 3"},
     ]))
-    assert manager._stage_position(um) == {"z": -1049.039, "y": 198.508, "x": 8988.465}
-    assert _viventis(tmp_path, "Position 7_Settings 1")._stage_position(um) is None
-    assert manager._stage_position(("nanometer",) * 3) is None
+    assert stage_position(folder, um) == {"z": -1049.039, "y": 198.508, "x": 8988.465}
+    assert stage_position(_viventis(tmp_path, "Position 7_Settings 1"), um) is None
+    assert stage_position(folder, ("nanometer",) * 3) is None
     # a renamed folder: the companion's image name says which position it is
     renamed = _viventis(tmp_path, "Position 7_Settings 1 copy")
-    (renamed.path / "ome-tiff.companion.ome").write_text(
+    (renamed / "ome-tiff.companion.ome").write_text(
         '<OME xmlns="http://www.openmicroscopy.org/Schemas/OME/2016-06"><Image ID="Image:1" Name="Position 1_Settings 1"/></OME>')
-    assert renamed._stage_position(um) == {"z": 3.0, "y": 2.0, "x": 1.0}
-    assert manager._stage_position(um, "Position 1_Settings 2") == {"z": 3.0, "y": 2.0, "x": 1.0}
+    assert stage_position(renamed, um) == {"z": 3.0, "y": 2.0, "x": 1.0}
+    assert stage_position(folder, um, "Position 1_Settings 2") == {"z": 3.0, "y": 2.0, "x": 1.0}
 
 
 def test_opera_stitched_position_matches_the_fused_raw_fields(tmp_path):
@@ -223,7 +224,7 @@ def test_opera_stitched_position_matches_the_fused_raw_fields(tmp_path):
     # the stitched folder has Harmony's own index.xml, which must not be taken for the raw one
     (stitched.parent / "index.xml").write_text("<EvaluationInputData/>")
 
-    mosaic = OperaMosaicManager(export, flatfield=False, progress=False)
+    mosaic = MicroReaderMosaicManager(export, layout="opera", flatfield=False, progress=False)
     fused = fusion.fused_position(fusion.plan_fusion(mosaic.fusion_tiles(field="A1_field0")))
     # fields 1, 2, 4 touch (cluster F1) and field 3 is far: with all fields the corner is the same
     assert stitched_position(stitched) == pytest.approx(fused)
@@ -241,7 +242,7 @@ def test_opera_stitched_position_matches_the_fused_raw_fields(tmp_path):
 
 
 def test_opera_stitched_position_from_a_bare_file_name(tmp_path, monkeypatch):
-    """Opened as ``OperaManager("C9_F1.ome.tiff")`` from inside ``stitchresult``: the raw index
+    """Opened as ``MicroReaderManager("C9_F1.ome.tiff")`` from inside ``stitchresult``: the raw index
     is still found, and Harmony's own ``stitchresult/index.xml`` is not taken for it."""
     write_export = _opera_export_writer()
     export = write_export(tmp_path / "plate-Measurement 1")

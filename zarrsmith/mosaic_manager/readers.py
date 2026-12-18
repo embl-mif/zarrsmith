@@ -1,21 +1,30 @@
 """Mosaic readers by microscope, and detection of the microscope of an acquisition folder."""
 from __future__ import annotations
 
+import functools
 from pathlib import Path
-from typing import Dict, Optional, Type
+from typing import Any, Callable, Dict, Optional
 
-from .luxendo_mosaic_manager import LuxendoMosaicManager
 from .micro_reader_mosaic_manager import MicroReaderMosaicManager
-from .mosaic import MosaicManager
-from .opera_mosaic_manager import INDEX_NAMES, OperaMosaicManager
+from .opera_layout import INDEX_NAMES, find_index
 from .zarr_mosaic_manager import ZarrMosaicManager, is_zarr_store, zarr_stores
-from .zeiss_mosaic_manager import ZeissMosaicManager
 
-#: Mosaic readers by microscope name (``zarrsmith fuse --microscope``, napari widget).
-MOSAIC_READERS: Dict[str, Type[MosaicManager]] = {
-    "luxendo": LuxendoMosaicManager,
-    "opera": OperaMosaicManager,
-    "zeiss": ZeissMosaicManager,
+
+def layout_reader(layout: str) -> Callable[..., MicroReaderMosaicManager]:
+    """:class:`MicroReaderMosaicManager` for the acquisitions of one microscope
+    (``layout="zeiss"``, ...), called as the reader classes are: ``reader(path, **options)``."""
+    reader = functools.partial(MicroReaderMosaicManager, layout=layout)
+    reader.__name__ = f"MicroReaderMosaicManager(layout={layout!r})"
+    return reader
+
+
+#: Mosaic readers by microscope name (``zarrsmith fuse --microscope``, napari widget): every
+#: microscope is read by :class:`MicroReaderMosaicManager`, with its layout (``zeiss``,
+#: ``opera``, ``luxendo``) or any (``micro-reader``); OME-Zarr stores by :class:`ZarrMosaicManager`.
+MOSAIC_READERS: Dict[str, Any] = {
+    "luxendo": layout_reader("luxendo"),
+    "opera": layout_reader("opera"),
+    "zeiss": layout_reader("zeiss"),
     "zarr": ZarrMosaicManager,
     "micro-reader": MicroReaderMosaicManager,
 }
@@ -61,7 +70,7 @@ def detect_microscope(path: str | Path) -> Optional[str]:
     path = Path(path)
     if path.suffix.lower() == ".czi":
         return "zeiss"
-    index = OperaMosaicManager.find_index(path)
+    index = find_index(path)
     if index is not None and index.name.lower() in {n.lower() for n in INDEX_NAMES}:
         return "opera"
     if path.is_dir():
@@ -75,20 +84,29 @@ def detect_microscope(path: str | Path) -> Optional[str]:
     return None
 
 
-def check_reader(reader: Type[MosaicManager], path: str | Path) -> None:
+def check_reader(reader: Any, path: str | Path) -> None:
     """Raise :class:`WrongReaderError` when ``path`` is recognised as the acquisition of
-    another microscope than ``reader``'s (unrecognised folders pass). A reader of any
-    layout (``reads_any_layout``, :class:`MicroReaderMosaicManager`) reads them all, except
-    those it cannot place (``unplaced_layouts``: OME-Zarr folders)."""
+    another microscope than the one ``reader`` reads (unrecognised folders pass).
+
+    ``reader`` is a reader class, a reader (a :class:`MicroReaderMosaicManager` knows its
+    ``layout``) or one of :data:`MOSAIC_READERS`. A reader of one layout (``LAYOUT``) reads
+    only that microscope; :class:`MicroReaderMosaicManager` without one reads them all,
+    except those it cannot place (``unplaced_layouts``: OME-Zarr folders)."""
     found = detect_microscope(path)
-    if getattr(reader, "reads_any_layout", False) and found not in getattr(reader, "unplaced_layouts", ()):
-        return
     if found is None:
         return
-    layout = getattr(reader, "LAYOUT", None)  # a reader of one layout reads only that one
-    if layout == found or (layout is None and issubclass(reader, MOSAIC_READERS[found])):
+    if isinstance(reader, functools.partial):
+        layout = reader.keywords.get("layout")
+        reader = reader.func
+    else:
+        layout = getattr(reader, "LAYOUT", None)
+    if layout == found:
         return
-    name = layout or next((k for k, cls in MOSAIC_READERS.items() if issubclass(reader, cls)), reader.__name__)
+    if layout is None:
+        cls = reader if isinstance(reader, type) else type(reader)
+        if not issubclass(cls, MicroReaderMosaicManager) or found not in cls.unplaced_layouts:
+            return
+        layout = "micro-reader"
     raise WrongReaderError(
-        f"{path} looks like {found.capitalize()} data, not {name.capitalize()}: read it with "
+        f"{path} looks like {found.capitalize()} data, not {layout.capitalize()}: read it with "
         f"{MOSAIC_READERS[found].__name__} (microscope '{found}').", found)

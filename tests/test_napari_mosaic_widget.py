@@ -250,7 +250,7 @@ def test_batch_csv_export_runs_with_the_cli(app, tmp_path, monkeypatch):
 
     import zarrsmith.microscope_manager as mm
     from zarrsmith.cli import zarrsmith as cli
-    from zarrsmith.mosaic_manager import LuxendoMosaicManager
+    from zarrsmith.mosaic_manager import MicroReaderMosaicManager
 
     from .test_luxendo_mosaic import _write_tile
 
@@ -261,7 +261,7 @@ def test_batch_csv_export_runs_with_the_cli(app, tmp_path, monkeypatch):
 
     dock = mw.mosaic_widget()
     dock.load_widget.microscope.value = "luxendo"
-    mosaic = LuxendoMosaicManager(acq, progress=False)
+    mosaic = MicroReaderMosaicManager(acq, layout="luxendo", progress=False)
     dock.state["mosaic"] = mosaic
     dock.populate(mosaic, acq)
     fw = dock.fuse_widget
@@ -673,14 +673,14 @@ def test_widget_with_two_cameras(app, tmp_path, monkeypatch):
     import pandas as pd
     from napari.components import ViewerModel
 
-    from zarrsmith.mosaic_manager import LuxendoMosaicManager, load_transforms
+    from zarrsmith.mosaic_manager import MicroReaderMosaicManager, load_transforms
 
     from .test_muvi_fusion import _muvi
 
     viewer = ViewerModel()
     monkeypatch.setattr(mw, "current_viewer", lambda: viewer)
     acq = _muvi(tmp_path)
-    m = LuxendoMosaicManager(acq, progress=False)
+    m = MicroReaderMosaicManager(acq, layout="luxendo", progress=False)
     dock = mw.mosaic_widget()
     dock.state["mosaic"] = m
     dock.populate(m, acq)
@@ -792,7 +792,7 @@ def test_widget_registers_cameras(app, tmp_path, monkeypatch):
     import pandas as pd
     from napari.components import ViewerModel
 
-    from zarrsmith.mosaic_manager import LuxendoMosaicManager, load_transforms
+    from zarrsmith.mosaic_manager import MicroReaderMosaicManager, load_transforms
     from zarrsmith.mosaic_manager import registration
     from zarrsmith.mosaic_manager.registration import AffineArray
 
@@ -815,7 +815,7 @@ def test_widget_registers_cameras(app, tmp_path, monkeypatch):
 
     left = _blobs()
     acq = _muvi(tmp_path, left=left, right=_right_of(left))
-    m = LuxendoMosaicManager(acq, progress=False)
+    m = MicroReaderMosaicManager(acq, layout="luxendo", progress=False)
     dock.state["mosaic"] = m
     dock.populate(m, acq)
     assert not fw.register_cameras.native.isHidden() and not fw.register_cameras.value
@@ -851,14 +851,14 @@ def test_widget_registers_cameras(app, tmp_path, monkeypatch):
 def test_run_fusion_registers_then_fuses(tmp_path):
     import functools
 
-    from zarrsmith.mosaic_manager import LuxendoMosaicManager, load_transforms
+    from zarrsmith.mosaic_manager import MicroReaderMosaicManager, load_transforms
     from zarrsmith.mosaic_manager import registration
 
     from .test_muvi_registration import OPTS, _blobs, _right_of
     from .test_muvi_fusion import _muvi
 
     left = _blobs()
-    m = LuxendoMosaicManager(_muvi(tmp_path, left=left, right=_right_of(left)), progress=False)
+    m = MicroReaderMosaicManager(_muvi(tmp_path, left=left, right=_right_of(left)), layout="luxendo", progress=False)
     tiles = m.field_tiles("field1")
     register = {"model": "translation", "reference_channel": "DAPI", **OPTS}
     out = tmp_path / "f.ome.zarr"

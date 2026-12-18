@@ -27,7 +27,7 @@ The rendered documentation is at **[embl-mif.github.io/zarrsmith](https://embl-m
 
 ## What ZarrSmith does
 
-- **Microscope managers** read Luxendo, Opera, SCAPE, Viventis, Zeiss, Evident (Olympus VSI) and OME-Zarr datasets into one lazy (Dask) API with a shared metadata schema. → [Readers and conventions](https://embl-mif.github.io/zarrsmith/readers.html)
+- **Microscope managers** read Luxendo, Opera, SCAPE, Viventis, Zeiss, Evident (Olympus VSI) and OME-Zarr datasets into one lazy (Dask) API with a shared metadata schema. Every microscope format but SCAPE and OME-Zarr is read with [micro-reader](https://github.com/bugraoezdemir/micro-reader) by Bugra Özdemir, which also brings the other formats it reads (Nikon ND2, Leica LIF, Imaris, Olympus OIR, plate formats, ...); ZarrSmith adds what each microscope needs on top (stage positions, Harmony's binned pyramids, tile layouts for fusion). → [Readers and conventions](https://embl-mif.github.io/zarrsmith/readers.html)
 - **OME-Zarr writing**: full export, empty datasets and groups, image and label region updates, any subset of the `tczyx` axes. → [Python API](https://embl-mif.github.io/zarrsmith/python-api.html)
 - **Pyramids and subsetting**: multiscale generation, cropping, channel reordering, metadata updates. → [Python API](https://embl-mif.github.io/zarrsmith/python-api.html)
 - **Mosaics**: raw tiles shown at their stage position and fused into one OME-Zarr image (3D or projection, one timepoint or a timelapse). → [Mosaics](https://embl-mif.github.io/zarrsmith/mosaic.html)
@@ -93,7 +93,7 @@ Installing from source, development installs, versioning and releases: [Installa
 ```python
 import zarrsmith.microscope_manager as mm
 
-source = mm.ViventisManager("path/to/Position_1")   # any microscope manager
+source = mm.MicroReaderManager("path/to/Position_1")   # any microscope manager
 source.build_pyramid(num_levels=3)
 source.to_zarr("output.zarr")                       # NGFF v0.5 / Zarr v3
 

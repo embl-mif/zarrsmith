@@ -8,7 +8,7 @@ Typical Python usage of the managers and of the zarr writing helpers.
 import zarrsmith.microscope_manager as mm
 
 # Read a source dataset
-source = mm.ViventisManager("path/to/Position_1")
+source = mm.MicroReaderManager("path/to/Position_1")
 
 # Build a pyramid in memory (lazily: nothing is computed yet)
 source.build_pyramid(num_levels=3)
