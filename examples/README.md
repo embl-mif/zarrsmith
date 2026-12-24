@@ -23,7 +23,7 @@ The notebooks write small synthetic examples to `zarrsmith_tutorial_output/` in 
 ## Main beginner rules
 
 - Prefer `ZarrManager` for reading both modern and legacy OME-Zarr stores.
-- Use `ZarrV04Manager` only when you explicitly want the v0.4 compatibility wrapper.
+- `ZarrManager` writes NGFF v0.5 by default, and v0.4 with `ngff_version="0.4", zarr_format=2`.
 - Always set `metadata["axes"]` explicitly when creating data from arrays.
 - Use `data_type="intensity"` for raw or processed image data.
 - Use `data_type="label"` and an integer dtype for labels.

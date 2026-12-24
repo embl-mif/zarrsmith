@@ -6,17 +6,17 @@ A mosaic manager is different from a [microscope manager](readers.md): a `Micros
 
 | Reader | Reads | `zarrsmith fuse -m` |
 |---|---|---|
-| `MicroReaderMosaicManager(path, layout="luxendo")` | raw Luxendo acquisitions (`raw/<stack>/Cam_*.lux.h5` + `.json`), including the two cameras of a [MuVi SPIM](#muvi-spim-two-opposing-cameras) | `luxendo` |
-| `MicroReaderMosaicManager(path, layout="opera")` | Opera Phenix / Operetta Harmony exports (`Images/Index.xml` + one TIFF per plane) | `opera` |
-| `MicroReaderMosaicManager(path, layout="zeiss")` | Zeiss tile scans (one `.czi` file) | `zeiss` |
-| `MicroReaderMosaicManager(path)` | any of the above, from the path, and any [other tiled format](#other-formats-micro-reader) micro-reader reads with stage positions: Leica LIF/XLEF tile scans, ND2 multipoint, OME-TIFF, Imaris, BigDataViewer, FluoView tiling sets, scanR, plates | `micro-reader` |
+| `MicroReaderMosaicManager(path)` (layout `"luxendo"`) | raw Luxendo acquisitions (`raw/<stack>/Cam_*.lux.h5` + `.json`), including the two cameras of a [MuVi SPIM](#muvi-spim-two-opposing-cameras) | `micro-reader` |
+| `MicroReaderMosaicManager(path)` (layout `"opera"`) | Opera Phenix / Operetta Harmony exports (`Images/Index.xml` + one TIFF per plane) | `micro-reader` |
+| `MicroReaderMosaicManager(path)` (layout `"zeiss"`) | Zeiss tile scans (one `.czi` file) | `micro-reader` |
+| `MicroReaderMosaicManager(path)` | any [other tiled format](#other-formats-micro-reader) micro-reader reads with stage positions: Leica LIF/XLEF tile scans, ND2 multipoint, OME-TIFF, Imaris, BigDataViewer, FluoView tiling sets, scanR, plates | `micro-reader` |
 | `ZarrMosaicManager` | a folder of [OME-Zarr stores](#ome-zarr-stores-any-microscope) from any microscope, each placed at its NGFF translation | `zarr` |
 
-Every microscope is read by one reader, `MicroReaderMosaicManager`: [micro-reader](https://github.com/bugraoezdemir/micro-reader) reads the pixels (`MicroReaderTileArray`), and the microscope's **layout** (`CziLayout`, `HarmonyLayout`, `LuxendoLayout`) finds the tiles and places them as zarrsmith always has. `layout=` names the microscope; without it, the layout is the one of the microscope the path is recognised as. `MOSAIC_READERS["zeiss"]` (and `"opera"`, `"luxendo"`) is the reader with its layout named, as `zarrsmith fuse -m zeiss` and the napari widget use it. An acquisition micro-reader cannot read is an error.
+Every microscope is read by one reader, `MicroReaderMosaicManager`: [micro-reader](https://github.com/bugraoezdemir/micro-reader) reads the pixels (`MicroReaderTileArray`), and the microscope's **layout** (`CziLayout`, `HarmonyLayout`, `LuxendoLayout`) finds the tiles and places them as zarrsmith always has. `layout=` names the microscope; without it, the layout is the one of the microscope the path is recognised as. `zarrsmith fuse` and the napari *Mosaic Fusion* widget have two readers, `MOSAIC_READERS["micro-reader"]` and `MOSAIC_READERS["zarr"]`, and always let the path choose the layout. An acquisition micro-reader cannot read is an error.
 
 These readers are for the **raw** tiles. Data already fused by the vendor software (Luxendo, Zeiss, Harmony's `stitchresult/*.ome.tiff`) is read by `zarrsmith convert` with micro-reader (`MicroReaderManager`, [readers](readers.md)).
 
-A reader with a layout first checks that the folder is not another microscope's: a Harmony export (`Images/Index.xml`) opened with `layout="luxendo"`, or a Luxendo acquisition (`*.lux.h5`) opened with `layout="opera"`, stops at once with a `WrongReaderError` naming the right microscope. `detect_microscope(path)` returns `"zeiss"` (a `.czi` file), `"opera"`, `"luxendo"`, `"zarr"` (an OME-Zarr store or a folder of them, checked last), `"micro-reader"` (a file of another format micro-reader reads, by its suffix: `.lif`, `.nd2`, `.ims`, `.ome.tif`, ...) or `None`; `zarrsmith fuse` uses it when `--microscope` is not given, and the napari widget switches its *Microscope* choice to the detected one.
+A reader with a layout first checks that the folder is not another microscope's: a Harmony export (`Images/Index.xml`) opened with `layout="luxendo"`, or a Luxendo acquisition (`*.lux.h5`) opened with `layout="opera"`, stops at once with a `WrongReaderError` naming the right microscope. `detect_microscope(path)` returns `"zeiss"` (a `.czi` file), `"opera"`, `"luxendo"`, `"zarr"` (an OME-Zarr store or a folder of them, checked last), `"micro-reader"` (a file of another format micro-reader reads, by its suffix: `.lif`, `.nd2`, `.ims`, `.ome.tif`, ...) or `None`; `zarrsmith fuse` uses it when `--microscope` is not given, and the napari widget switches its *Reader* choice to the reader of the detected one (`micro-reader` or `zarr`).
 
 A runnable walk-through with synthetic data is in [examples/10_mosaic_fusion.ipynb](https://github.com/embl-mif/zarrsmith/blob/main/examples/10_mosaic_fusion.ipynb).
 
@@ -123,7 +123,7 @@ mos.MicroReaderMosaicManager("tile_scan.czi", layout="zeiss", scene_index=1)   #
 - **Fields are scenes.** Every tile region or position of the ZEN experiment is one field, named after its index and name. Tile ids look like `AF488-T2/scene0_TR1-m01`.
 - **Placement.** `y` and `x` are the stage reading micro-reader gives for the tile, moved at each timepoint by the tile's move in the pixel coordinates of the file, as micro-reader places it in the scene (a tile without a stage reading: its pixel coordinates). `z` is the `FocusPosition` of the tile's first plane, read from the subblock directory of the file. micro-reader reads the pixels (every compression ZEN writes, JPEG XR included). Tiles are not registered, so the result can differ from the images stitched by ZEN by a few pixels.
 - **Timelapses.** The file records slightly different positions at every timepoint. By default every timepoint is fused with those of the reference timepoint; `reference_timepoint="all"` uses those of each timepoint, see [Timepoints](#own-positions-per-timepoint). The fused output has 1 second per timepoint, like every fused timelapse, not the interval of the experiment.
-- **Files without tiles**, such as the output of ZEN's *Stitching*, are refused: read them with `zarrsmith convert` (`-m zeiss`).
+- **Files without tiles**, such as the output of ZEN's *Stitching*, are refused: read them with `zarrsmith convert`.
 
 ### Other formats (micro-reader)
 
@@ -271,7 +271,6 @@ The fused image records where it is: its NGFF `translation` (`zm.metadata["trans
 | `timepoints` | list of timepoints | timepoints to fuse (default: all), see [Timepoints](#timepoints) |
 | `reference_timepoint` | timepoint or `"all"` | timepoint whose tiles set the geometry of every timepoint (default: the first); `"all"` places every timepoint at [its own positions](#own-positions-per-timepoint) |
 | `overwrite` | bool | replace an existing output, once the fusion has succeeded (see [Existing outputs](advanced.md#existing-outputs)) |
-| `temp_dir` | path | deprecated and ignored: level 0 is fused directly into the output |
 
 These `to_zarr` options set the output layout, as for `zarrsmith convert`: `chunks` (in output axis order, `c, z, y, x` or `c, y, x`, after a leading `t` for several timepoints), `shards`, `shard_target_mb`, `shard_exclude_axes`, `zarr_format`, `ngff_version`, `compressor`, `compressor_level`, `drop_singleton` and `num_workers` (pyramid threads). See [Advanced writing options](advanced.md). Chunks and shards must be 1 along `t` and `c`. As with `zarrsmith convert`, a single fused channel is written without its channel axis unless `drop_singleton=False`.
 
@@ -448,4 +447,4 @@ Loading and fusion run in the background, and their progress is shown in the log
 
 ## Adding a mosaic reader
 
-A new tile format only needs a `MosaicManager` subclass that implements `_scan()`, returning one `Tile` per acquired tile; `visualize()`, `fuse()`, `zarrsmith fuse` and the napari widget then work unchanged. See [Adding a mosaic manager](contributing.md#adding-a-mosaic-manager) for the `Tile` fields, how to keep loading fast and fusion parallel, and where to register the reader.
+A microscope whose files micro-reader reads needs only a layout for `MicroReaderMosaicManager`, which finds and places its tiles. A tile format micro-reader does not read needs a `MosaicManager` subclass that implements `_scan()`, returning one `Tile` per acquired tile; `visualize()`, `fuse()`, `zarrsmith fuse` and the napari widget then work unchanged. See [Adding a mosaic manager](contributing.md#adding-a-mosaic-manager) for the `Tile` fields, how to keep loading fast and fusion parallel, and where to register the reader.

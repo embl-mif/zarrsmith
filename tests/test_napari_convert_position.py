@@ -36,10 +36,10 @@ def loaded(app, monkeypatch, tmp_path):
     monkeypatch.setattr(convert_module, "current_viewer", lambda: viewer)
     dataset = mm.ArrayManager(np.zeros((2, 6, 64, 80), np.uint16),
                               {"axes": "czyx", "scales": [(0.96, 0.26, 0.26)], "translations": POSITION})
-    dataset.scenes = ["Position 1"]  # read as a Viventis position is: one scene of the file
-    monkeypatch.setitem(convert_module.READERS, "viventis", lambda path, scene_index=0: dataset)
+    dataset.scenes = ["Position 1"]  # read as micro-reader reads a Viventis position: one scene of the file
+    monkeypatch.setitem(convert_module.READERS, "micro-reader", lambda path, scene_index=0: dataset)
     dock = convert_module.convert_widget()
-    dock.visualize_widget.file_format.value = "viventis"
+    dock.visualize_widget.file_format.value = "micro-reader"
     dock.visualize_widget.input_path.value = tmp_path
     dock.visualize_widget()  # "Visualize in napari"
     yield viewer, dock

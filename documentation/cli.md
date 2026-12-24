@@ -44,11 +44,11 @@ Each command that writes an image runs either one dataset (`-i INPUT -z OUTPUT`)
 ## Convert a dataset
 
 ```console
-zarrsmith convert -i INPUT_PATH -m MICROSCOPE -z OUTPUT_ZARR
+zarrsmith convert -i INPUT_PATH -z OUTPUT_ZARR
 zarrsmith convert --batch datasets.csv
 ```
 
-`-m` is one of `luxendo`, `opera`, `viventis`, `zeiss`, `evident`, `zarr`, `zarrv04`, `scape`, `micro-reader` (any other format micro-reader reads: `.nd2`, `.lif`, `.ims`, `.oir`, ...); leave it out to detect it from the input path. The options (`-h` shows the common ones, `--help-all` all of them):
+`-m` is the reader: `micro-reader` for every microscope file (Zeiss `.czi`, Evident `.vsi`, Luxendo, Opera Harmony, Viventis, Leica SCAPE, and every other format [micro-reader](https://github.com/bugraoezdemir/micro-reader) reads: `.nd2`, `.lif`, `.ims`, `.oir`, ...), with the details of each microscope found from the path, or `zarr` for an OME-Zarr store (NGFF 0.4 or 0.5); leave it out to detect it from the input path. `-si` picks the image of a file that holds several (scenes, series, wells, fields or tiles). The options (`-h` shows the common ones, `--help-all` all of them):
 
 | Flag | Meaning | Default |
 |---|---|---|
@@ -96,7 +96,7 @@ The fusion options:
 
 | Flag | Meaning | Default |
 |---|---|---|
-| `-m`, `--microscope` | `luxendo`, `opera`, `zeiss`, `zarr` (a folder of OME-Zarr stores placed at their NGFF translation), `micro-reader` (tiles of any other format micro-reader reads) | auto-detected for raw Luxendo acquisitions, Opera Harmony exports (`Images/Index.xml`), Zeiss `.czi` files, folders of OME-Zarr stores and files micro-reader reads (`.lif`, `.nd2`, `.ome.tif`, ...) |
+| `-m`, `--microscope` | `micro-reader` (every microscope acquisition, with the layout of its microscope found from the path: raw Luxendo acquisitions, Opera Harmony exports (`Images/Index.xml`), Zeiss `.czi` files, and tiles of every other format micro-reader reads) or `zarr` (a folder of OME-Zarr stores placed at their NGFF translation) | detected from the input path |
 | `-rds`, `--downsample` | downsampling while reading (block mean): one value or `Z Y X` | 1 (full resolution) |
 | `-p`, `--projection` | `none` (3D), `max` or `sum` | `none` |
 | `-b`, `--blend` | `sigmoid`, `max`, `sum`, `midline` or `none` (no blending, for labels; see [Fusion options](mosaic.md#fusion-options)) | `sigmoid` |
@@ -119,17 +119,16 @@ The fusion options:
 | `-dty`, `--data_type` | `intensity` or `label` (a label image; needs `-b none`, the default for labels, and an integer dtype). For a folder of OME-Zarr stores it also picks which stores are read | `label` when every tile is label data (a folder of label stores), else `intensity` |
 | `-idf`, `--infer_downscale_factors` / `-sl`, `--start_level` | make the pyramid follow another OME-Zarr image from a level on: its number of levels below that level and its factor (see [Stitch label tiles](#stitch-label-tiles)); `-nl`/`-df` override it | the convert defaults |
 | `-rw`, `--read_workers` | regions fused in parallel processes; 0 chooses from the cores (half of them, at most 16), the number of regions and the free memory, as the napari widget does. Not to be confused with `-nw` (write threads) | 0 |
-| `-td`, `--temp_dir` | deprecated and ignored: level 0 is fused directly into the output | |
 | `-ow`, `--overwrite` | replace an existing output, once the fusion has succeeded | off |
 
 Every output option of `convert` is available too, applied to the fused output, with the same defaults. Two read differently for a mosaic: `-cs` is given in `C Z Y X` order (`C Y X` for projections, after `T` for several timepoints), and `-s/--subset` crops the fused output (`z`/`y`/`x` in output voxels, after `-rds`) and selects channels (`c`), e.g. `"z=0:100;y=200:900;c=1"`; timepoints are chosen with `-tp`. `-si` loads one scene of a Zeiss mosaic (default: every scene, one field each), or one series of a micro-reader file, ignored for the others.
 
-The batch CSV has the columns `input`, `microscope`, `output`, plus any of the output columns of `convert --batch` and of the fusion columns `downsample`, `projection`, `blend`, `sigmoid_steepness`, `channels`, `groups`, `cameras`, `fields`, `tiles`, `skip_tiles`, `timepoints`, `reference_timepoint`, `midline_axis`, `out_dtype`, `read_workers`, `temp_dir`, `transforms`, `transforms_only`, `register_cameras`, `register_model`, `register_channel`, `overwrite`. Leave a cell empty for the default; lists are space separated. (`label_offsets` and `label_mapping` columns still work; `fuse-labels` is the command for label tiles.) A row asking for tiles from several fields is not fused; the other rows still run, and the rows that were not fused are listed at the end. The napari *Mosaic Fusion* widget writes such rows with *Append to batch CSV*.
+The batch CSV has the columns `input`, `microscope`, `output`, plus any of the output columns of `convert --batch` and of the fusion columns `downsample`, `projection`, `blend`, `sigmoid_steepness`, `channels`, `groups`, `cameras`, `fields`, `tiles`, `skip_tiles`, `timepoints`, `reference_timepoint`, `midline_axis`, `out_dtype`, `read_workers`, `transforms`, `transforms_only`, `register_cameras`, `register_model`, `register_channel`, `overwrite`. Leave a cell empty for the default; lists are space separated. (`label_offsets` and `label_mapping` columns renumber label tiles; `fuse-labels` is the command for label tiles.) A row asking for tiles from several fields is not fused; the other rows still run, and the rows that were not fused are listed at the end. The napari *Mosaic Fusion* widget writes such rows with *Append to batch CSV*.
 
 ```text
 input,microscope,output,downsample,projection,blend,num_levels,shards
-/path/to/acquisition_1,luxendo,/path/to/acq1_3D.ome.zarr,4 8 8,none,sigmoid,3,auto
-/path/to/acquisition_1,luxendo,/path/to/acq1_MIP.ome.zarr,1 8 8,max,midline,,none
+/path/to/acquisition_1,micro-reader,/path/to/acq1_3D.ome.zarr,4 8 8,none,sigmoid,3,auto
+/path/to/acquisition_1,micro-reader,/path/to/acq1_MIP.ome.zarr,1 8 8,max,midline,,none
 ```
 
 ### Parallel jobs
@@ -599,29 +598,3 @@ One step per command:
   also has a `zarrsmith:step_id`, for a tool that adds its details later.
 - **Your own functions** can record steps with `zarrsmith.utils.provenance.records` (a decorator) or
   `recording` (a context manager).
-
-## Old command names and flags
-
-The commands used to have other names. They still work, with their original options, and print a one-line notice with the new name:
-
-| Old | New |
-|---|---|
-| `zarrsmith 2zarr` | `zarrsmith convert` |
-| `zarrsmith batch2zarr -i FILE.csv` | `zarrsmith convert --batch FILE.csv` |
-| `zarrsmith mosaic2zarr` (`-ow true`) | `zarrsmith fuse` (`--overwrite`) |
-| `zarrsmith batch-mosaic2zarr -i FILE.csv` | `zarrsmith fuse --batch FILE.csv` |
-
-Batch CSV files written before the rename (with a `read_downsample` column) still run.
-
-Some short flags changed so that each means the same option in every command. The old spellings still work for now and print a note with the new one:
-
-| Command | Old | New |
-|---|---|---|
-| `fuse` | `-t` (tiles), `-f` (fields), `-g` (groups) | `-tl`, `-fi`, `-gr` |
-| `fuse` | `-od`, `--out_dtype` | `-dt`, `--dtype` (`-dt label` / `-dt intensity` still set the data type) |
-| `fuse` | `-dt`, `--data_type` | `-dty`, `--data_type` |
-| `fuse` | `-lo`, `-lm` | `zarrsmith fuse-labels -lo ... -lm ...` |
-| `chromatic-shift` | `-rc`, `--timepoint` | `-ref`, `--timepoints` |
-| `allocate` | `-o`, `--out` | `-z`, `--zarr_path` |
-
-Long option names did not change, so batch CSV columns are the same.

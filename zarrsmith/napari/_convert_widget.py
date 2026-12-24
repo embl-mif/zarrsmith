@@ -12,7 +12,7 @@ from qtpy.QtCore import Qt, QTimer
 from qtpy.QtWidgets import QWidget, QVBoxLayout, QLabel, QToolButton
 
 from zarrsmith.microscope_manager.micro_reader_manager import MicroReaderManager
-from zarrsmith.microscope_manager.readers import READERS
+from zarrsmith.microscope_manager.readers import READERS, detect_reader
 from zarrsmith.utils.provenance import records
 from zarrsmith.utils.axes import recorded_voxel_size, spatial_axes_in_order
 from zarrsmith.utils.chunks import default_num_levels, output_summary_line
@@ -813,8 +813,10 @@ def convert_widget():
         call_button="Visualize in napari",
         input_path={"widget_type": "FileEdit", "mode": "d"},
         scene_index={"widget_type": "SpinBox", "min": 0, "max": 100, "step": 1},
-        file_format={"choices": ["micro-reader", "viventis", "opera", "luxendo", "zarr", "zeiss", "evident",
-                                "scape"]},
+        file_format={"choices": list(READERS), "label": "Reader",
+                     "tooltip": "micro-reader: every microscope file (Zeiss, Evident, Luxendo, Opera, Viventis, "
+                                "SCAPE, .lif, .nd2, ...), with the details of each microscope; zarr: an "
+                                "OME-Zarr store (NGFF 0.4 or 0.5). Set from the input when it is recognised."},
     )
     def make_visualize_widget(
         file_format="micro-reader",
@@ -1306,10 +1308,9 @@ def convert_widget():
         else: 
             make_visualize_widget.scene_index.enabled = False
         
-        if file_format in ["zarr", "viventis", "luxendo"]:
-            make_visualize_widget.input_path.mode = "d"
-        else:
-            make_visualize_widget.input_path.mode = "r"
+        # what the browse button picks: a store is a folder; micro-reader reads mostly files (a folder,
+        # e.g. a Viventis position or a Luxendo acquisition, can be dropped or typed)
+        make_visualize_widget.input_path.mode = "d" if file_format == "zarr" else "r"
 
     def _input_path():
         """The input as typed: a remote address (``s3://``, ``https://``...) stays text, since the
@@ -1338,12 +1339,12 @@ def convert_widget():
         if not path:
             return
         path = _input_path()
+        found = detect_reader(path)  # a remote address is an OME-Zarr store (only those are read remotely)
+        if found is not None and found[1] != make_visualize_widget.file_format.value:
+            make_visualize_widget.file_format.value = found[1]
+            print(f"Reader set to {found[1]} for {path}.")
         if not is_remote(path):
             _load_dataset(path)
-            return
-        if make_visualize_widget.file_format.value != "zarr":
-            print(f"ERROR: {path} is a remote address: only OME-Zarr stores (file format 'zarr') are read "
-                  "remotely. Read microscope files from a local or mounted folder.")
             return
         try:  # an address being typed, a missing store or no network: say so, keep the widget usable
             _load_dataset(path)

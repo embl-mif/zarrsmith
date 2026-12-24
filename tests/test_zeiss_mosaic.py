@@ -99,7 +99,7 @@ def test_czi_is_detected_and_refused_by_other_readers(czi_path):
     assert detect_microscope(czi_path) == "zeiss"
     with pytest.raises(WrongReaderError) as e:
         MicroReaderMosaicManager(czi_path, layout="luxendo")
-    assert e.value.detected == "zeiss"
+    assert e.value.detected == "micro-reader"  # read with the layout found from the path
 
 
 def test_tiles_of_every_scene_timepoint_and_channel(czi_path):
@@ -143,8 +143,8 @@ def test_the_zeiss_reader_is_the_micro_reader_mosaic_with_its_layout(czi_path):
     from zarrsmith.mosaic_manager import MOSAIC_READERS
     from zarrsmith.mosaic_manager.zeiss_layout import CziLayout
 
-    mosaic = MOSAIC_READERS["zeiss"](czi_path)
-    assert type(mosaic) is MicroReaderMosaicManager and mosaic.LAYOUT == "zeiss"
+    mosaic = MOSAIC_READERS["micro-reader"](czi_path)
+    assert type(mosaic) is MicroReaderMosaicManager and mosaic.LAYOUT is None  # the layout from the path
     assert isinstance(mosaic.layout, CziLayout)
     assert mosaic.file.format == "czi"
     mosaic.close()
@@ -487,7 +487,7 @@ def test_command_line_scene_index_and_auto_detection(czi_path, tmp_path):
 # ---------------------------------------------------------------------------
 
 def test_the_zeiss_reader_opens_a_czi_file(single_path):
-    m = mm.READERS["zeiss"](single_path)
+    m = mm.READERS["micro-reader"](single_path)
     assert m.data[0].shape == (1, 2, 2, SIZE, SIZE)
     assert len(m.scenes) == 1
     assert np.asarray(m.data[0][0, 1, 1]).max() == plane_value(0, 0, 0, 1, 1)
@@ -496,7 +496,7 @@ def test_the_zeiss_reader_opens_a_czi_file(single_path):
 
 
 def test_the_zeiss_reader_stitches_every_scene_of_a_tile_scan(czi_path):
-    m = mm.READERS["zeiss"](czi_path)
+    m = mm.READERS["micro-reader"](czi_path)
     assert len(m.scenes) == 2
     assert m.data[0].shape == (2, 2, 2, SIZE, OVERLAP_X + SIZE)
     assert np.asarray(m.data[0][1, 1, 0, 5, 0]) == plane_value(0, 0, 1, 1, 0)
@@ -510,13 +510,13 @@ def test_the_zeiss_reader_stitches_every_scene_of_a_tile_scan(czi_path):
 @pytest.mark.parametrize("scene_index, width", [(None, OVERLAP_X + SIZE), (0, OVERLAP_X + SIZE), (1, SIZE)])
 def test_convert_defaults_to_the_first_scene(czi_path, tmp_path, scene_index, width):
     out = tmp_path / "converted.ome.zarr"
-    cli.zarr_convert(czi_path, out, microscope="zeiss", scene_index=scene_index)
+    cli.zarr_convert(czi_path, out, microscope="micro-reader", scene_index=scene_index)
     assert mm.ZarrManager(out).data[0].shape[-1] == width
 
 
 def test_convert_a_file_with_one_scene(single_path, tmp_path):
     out = tmp_path / "converted.ome.zarr"
-    cli.zarr_convert(single_path, out, microscope="zeiss")
+    cli.zarr_convert(single_path, out, microscope="micro-reader")
     assert mm.ZarrManager(out).data[0].shape[-2:] == (SIZE, SIZE)
 
 
@@ -542,7 +542,7 @@ def converter(monkeypatch):
 
 def test_converter_follows_the_scene(converter, czi_path, tmp_path):
     load, convert = converter.visualize_widget, converter.convert_widget
-    load.file_format.value = "zeiss"
+    load.file_format.value = "micro-reader"
     load.input_path.value = czi_path
     assert load.scene_index.max == 1  # this file has 2 scenes
     assert convert.x_range.max == OVERLAP_X + SIZE - 1
@@ -569,7 +569,7 @@ def test_converter_follows_the_scene(converter, czi_path, tmp_path):
 
 def test_converter_output_follows_the_scene_until_typed(converter, czi_path, single_path, tmp_path):
     load, convert = converter.visualize_widget, converter.convert_widget
-    load.file_format.value = "zeiss"
+    load.file_format.value = "micro-reader"
     load.input_path.value = czi_path
     assert Path(convert.output_path.value) == czi_path.parent / "tile_scan_TR1.zarr"
     load.scene_index.value = 1
@@ -586,7 +586,7 @@ def test_converter_output_follows_the_scene_until_typed(converter, czi_path, sin
 
 def test_converter_scene_is_limited_to_the_new_file(converter, czi_path, single_path):
     load, convert = converter.visualize_widget, converter.convert_widget
-    load.file_format.value = "zeiss"
+    load.file_format.value = "micro-reader"
     load.input_path.value = czi_path
     load.scene_index.value = 1
     load.input_path.value = single_path  # has no scene 1

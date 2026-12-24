@@ -209,8 +209,7 @@ def zarr_convert(
         zarr_path : str
             Output .zarr path.
         microscope : str
-            Microscope used to acquire input data.
-            One of \"luxendo\", \"opera\", \"viventis\", \"zeiss\", \"evident\", \"zarrv04\", \"zarr\".
+            Reader of the input: "micro-reader" (every microscope file) or "zarr" (an OME-Zarr store).
         max_size : Optional[float]
             Max chunk size in MB. \n
             Default: None (about 4 MB, about cubic in micrometers, at most 32 z planes,
@@ -508,7 +507,7 @@ def _batch_row_kwargs(v, columns) -> Dict[str, Any]:
 
 
 #: Parsed arguments that are not options of the conversion functions.
-_NOT_CONVERSION_OPTIONS = {"runmode", "mode", "command", "renamed_to", "batch", "input_file"}
+_NOT_CONVERSION_OPTIONS = {"runmode", "mode", "command", "batch", "input_file"}
 
 
 def _options(args, *, drop_unset: bool = True) -> Dict[str, Any]:
@@ -609,7 +608,7 @@ def _resolve_mosaic_manager(input_path: str, microscope: Optional[str] = None):
 
     An explicit microscope that does not match a recognised folder is refused when
     the reader is created (:class:`~zarrsmith.mosaic_manager.WrongReaderError`)."""
-    from zarrsmith.mosaic_manager import detect_microscope
+    from zarrsmith.mosaic_manager import detect_microscope, mosaic_reader_name
 
     readers = _mosaic_manager_name_map()
     if _present(microscope):
@@ -617,7 +616,7 @@ def _resolve_mosaic_manager(input_path: str, microscope: Optional[str] = None):
         if key not in readers:
             raise TypeError(f'Mosaic microscope {microscope} not recognized. Should be one of {sorted(readers)}.')
         return readers[key], key
-    key = detect_microscope(input_path)
+    key = mosaic_reader_name(detect_microscope(input_path))
     if key is not None:
         return readers[key], key
     raise TypeError(
@@ -704,7 +703,6 @@ def mosaic_convert(
     label_offsets: Optional[str] = None,
     label_mapping: Optional[str] = None,
     read_workers: int = 0,
-    temp_dir: Optional[str] = None,
     overwrite: bool = False,
     flatfield: bool = True,
     transforms: Optional[str] = None,
@@ -800,13 +798,16 @@ def mosaic_convert(
     if is_remote(input_path) and resolved != "zarr":
         raise ValueError(f"{input_path} is a remote address: only OME-Zarr tile stores are read remotely. Copy "
                          f"the {resolved} acquisition to a local or mounted folder first.")
+    from zarrsmith.mosaic_manager import detect_microscope
+
     print(f"\n--->Using mosaic manager: {reader.__name__} ({resolved})")
+    layout = None if is_remote(input_path) else detect_microscope(input_path)  # the microscope's details
     options = reader_options(reader, flatfield=flatfield, scene_index=scene_index, data_type=reader_data_type)
-    if scene_index is not None and ("scene_index" not in options or resolved in ("opera", "luxendo")):
-        print(f"\tscene_index={scene_index} is ignored for {resolved} mosaics.")
+    if scene_index is not None and ("scene_index" not in options or layout in ("opera", "luxendo")):
+        print(f"\tscene_index={scene_index} is ignored for {layout or resolved} mosaics.")
         options.pop("scene_index", None)
-    if not flatfield and ("flatfield" not in options or resolved in ("zeiss", "luxendo")):
-        print(f"\t--no_flatfield is ignored for {resolved} mosaics (no flat-field correction).")
+    if not flatfield and ("flatfield" not in options or layout != "opera"):
+        print(f"\t--no_flatfield is ignored for {layout or resolved} mosaics (no flat-field correction).")
     if tile_stores:
         options["stores"] = list(tile_stores)
     mosaic = reader(input_path, **options)
@@ -955,7 +956,6 @@ def mosaic_convert(
         downscale_factor=factor,
         pyramid_method=method,
         overwrite=bool(overwrite),
-        temp_dir=temp_dir,
         transforms_path=transforms_path,
         tile_id=mosaic.tile_id,
         source=str(input_path),
@@ -1460,7 +1460,7 @@ def convert_mosaic_batch(args):
             if key in columns and _present(v.get(key)):
                 kwargs[key] = parse_bool(v[key])
         for key in ("projection", "blend", "midline_axis", "out_dtype", "data_type", "label_offsets",
-                    "label_mapping", "temp_dir", "transforms", "register_model", "register_channel"):
+                    "label_mapping", "transforms", "register_model", "register_channel"):
             if key in columns and _present(v.get(key)):
                 kwargs[key] = str(v[key]).strip()
         for key in ("channels", "groups", "cameras", "fields", "tiles", "skip_tiles"):
@@ -1855,9 +1855,6 @@ def main(argv=None):
 
             set_memory_fraction(args.memory_fraction)
         del args.memory_fraction
-    if args.renamed_to:
-        print(f"Note: `zarrsmith {args.command}` is now `{args.renamed_to}`; the old name still works for now.",
-              file=sys.stderr)
     runners = {
         "convert": convert_single,
         "convert_batch": convert_batch,
@@ -1884,7 +1881,7 @@ def main(argv=None):
     # every step this run writes names the command that ran, e.g. "zarrsmith fuse-labels"
     from zarrsmith.utils.provenance import running_as
 
-    name = str(args.renamed_to or args.command).replace("zarrsmith ", "").replace("_", "-")
+    name = str(args.command).replace("_", "-")
     command = f"zarrsmith {name}" + (" --batch" if args.mode.endswith("_batch") else "")
     with running_as(command):
         runners[args.mode](args)

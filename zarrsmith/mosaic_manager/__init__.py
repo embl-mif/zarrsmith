@@ -10,4 +10,4 @@ from .micro_reader_mosaic_manager import MicroReaderMosaicManager
 from .opera_layout import OperaFlatfield
 from .zarr_mosaic_manager import RelabeledArray, ZarrMosaicManager, ZarrTileArray, store_tiles
 from .readers import (MICRO_READER_SUFFIXES, MOSAIC_READERS, WrongReaderError, check_reader, detect_microscope,
-                      layout_reader)
+                      mosaic_reader_name)

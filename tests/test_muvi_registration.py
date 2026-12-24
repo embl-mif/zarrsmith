@@ -249,7 +249,7 @@ def test_cli_register_cameras(tmp_path, capsys, monkeypatch):
     left = _blobs()
     acq = _muvi(tmp_path, left=left, right=_right_of(left))
     out = tmp_path / "cli.ome.zarr"
-    cli_main(["fuse", "-i", str(acq), "-z", str(out), "-f", "field1", "-rc", "-rch", "DAPI", "-rm", "translation"])
+    cli_main(["fuse", "-i", str(acq), "-z", str(out), "-fi", "field1", "-rc", "-rch", "DAPI", "-rm", "translation"])
     assert "right -> left (translation, DAPI): shift" in capsys.readouterr().out
     doc = load_transforms(tmp_path / "cli.transforms.json")
     for e in doc["tiles"]:
@@ -263,6 +263,6 @@ def test_cli_register_cameras(tmp_path, capsys, monkeypatch):
     monkeypatch.setattr(registration, "estimate_camera_registration",
                         functools.partial(registration.estimate_camera_registration, **OPTS))
     out = tmp_path / "rigid.ome.zarr"
-    cli_main(["fuse", "-i", str(acq), "-z", str(out), "-f", "field1", "-rc"])
+    cli_main(["fuse", "-i", str(acq), "-z", str(out), "-fi", "field1", "-rc"])
     entry = next(e for e in load_transforms(tmp_path / "rigid.transforms.json")["tiles"] if e["camera"] == "right")
     assert "grid" in entry["registration"] and entry["flip"] == [False, False, False]

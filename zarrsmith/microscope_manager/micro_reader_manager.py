@@ -272,15 +272,15 @@ class ScapeDetails(FormatDetails):
 
 
 def details_for(path: Path) -> FormatDetails:
-    """The :class:`FormatDetails` of the file at ``path``, from the reader zarrsmith would use."""
-    from .readers import detect_reader
+    """The :class:`FormatDetails` of the file at ``path``, from its format
+    (:func:`~zarrsmith.microscope_manager.readers.detect_format`)."""
+    from .readers import detect_format
 
     path = Path(path)
-    found = detect_reader(path)
-    if (found is None or found[1] == "micro-reader") and path.is_file():
+    name = detect_format(path)
+    if name in (None, "micro-reader") and path.is_file():
         # e.g. the companion file of a Viventis position: the folder says which
-        found = detect_reader(path.parent) or found
-    name = found[1] if found else None
+        name = detect_format(path.parent) or name
     if name == "zeiss":
         return CziDetails()
     if name == "evident":

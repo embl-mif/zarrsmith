@@ -172,7 +172,7 @@ def test_czi_files_are_read_as_by_the_zeiss_reader(tmp_path):
 
 def test_whole_images_without_position_point_to_convert(plain_tiff):
     """No tiles (e.g. a cellSens VSI, stored stitched): convert it, with the reader of the file."""
-    with pytest.raises(ValueError, match=r"holds no tiles to fuse.*zarrsmith convert -m opera"):
+    with pytest.raises(ValueError, match=r"holds no tiles to fuse.*zarrsmith convert -m micro-reader"):
         MicroReaderMosaicManager(plain_tiff)  # a plain .tif: the convert reader of TIFF files
 
 
@@ -181,8 +181,10 @@ def test_detection_and_reader_checks(ome_tiles, tmp_path):
     assert detect_microscope(tmp_path / "scan.lif") == "micro-reader"
     assert detect_microscope(ome_tiles) == "micro-reader"
     assert detect_microscope(tmp_path) is None  # a folder: never guessed
-    with pytest.raises(WrongReaderError):
-        check_reader(MOSAIC_READERS["luxendo"], tmp_path / "scan.nd2")
+    assert list(MOSAIC_READERS) == ["micro-reader", "zarr"]
+    with pytest.raises(WrongReaderError) as e:
+        check_reader(MOSAIC_READERS["zarr"], tmp_path / "scan.nd2")
+    assert e.value.detected == "micro-reader"
     check_reader(MicroReaderMosaicManager, tmp_path / "scan.czi")  # reads any layout...
 
 
@@ -323,8 +325,10 @@ def test_the_luxendo_tile_reader_reads_with_micro_reader(tmp_path):
     their JSON say; it reads Luxendo acquisitions only."""
     from zarrsmith.mosaic_manager import MicroReaderMosaicManager, reader_options
 
-    reader = MOSAIC_READERS["luxendo"]
-    assert reader.func is MicroReaderMosaicManager and reader.keywords == {"layout": "luxendo"}
+    from zarrsmith.mosaic_manager.luxendo_layout import LuxendoLayout
+
+    reader = MOSAIC_READERS["micro-reader"]
+    assert reader is MicroReaderMosaicManager
     assert reader_options(reader, flatfield=True, data_type="uint8", progress=False) == {"flatfield": True,
                                                                                          "progress": False}
     rng = np.random.default_rng(2)
@@ -333,10 +337,11 @@ def test_the_luxendo_tile_reader_reads_with_micro_reader(tmp_path):
                    rng.integers(1, 4000, LUX_SHAPE).astype(np.uint16), f"1-x0{k}-y00", 0, "GFP", "bottom",
                    (x, 0.0, 30.0))
     m = reader(tmp_path, progress=False)
+    assert m.LAYOUT is None and isinstance(m.layout, LuxendoLayout)  # the layout from the path
     _as_their_json_says(m, tmp_path)
     m.close()
-    with pytest.raises(WrongReaderError):
-        reader(tmp_path / "scan.czi")
+    with pytest.raises(WrongReaderError):  # a named layout reads only its microscope
+        MicroReaderMosaicManager(tmp_path / "scan.czi", layout="luxendo")
 
 
 def test_ome_zarr_folders_point_to_their_reader(tmp_path):
@@ -434,7 +439,8 @@ def test_manager_places_tiles_on_one_canvas(tmp_path):
 def test_convert_detection_and_command_line(ome_tiles, tmp_path):
     assert mm.READERS["micro-reader"] is mm.MicroReaderManager
     assert mm.detect_reader(tmp_path / "cells.nd2") == (mm.MicroReaderManager, "micro-reader")
-    assert mm.detect_reader(tmp_path / "x.czi")[1] == "zeiss"  # the dedicated readers first
+    assert mm.detect_reader(tmp_path / "x.czi") == (mm.MicroReaderManager, "micro-reader")
+    assert mm.detect_format(tmp_path / "x.czi") == "zeiss"  # the details of the microscope
     out = tmp_path / "converted.ome.zarr"
     cli.zarr_convert(ome_tiles, out, microscope="micro-reader", scene_index=1)
     z = mm.ZarrManager(out)
@@ -445,11 +451,10 @@ def test_the_microscopes_micro_reader_reads_go_to_it(ome_tiles):
     """Every microscope: MicroReaderManager, which micro-reader cannot read is an error; Zarr stores: ZarrManager."""
     from zarrsmith.microscope_manager.micro_reader_manager import InvalidSceneError
 
-    for name in ("luxendo", "zeiss", "evident", "opera", "viventis", "scape", "micro-reader"):
-        assert mm.READERS[name] is mm.MicroReaderManager, name
-    assert mm.READERS["zarr"] is mm.ZarrManager
-    reader, name = mm.detect_reader(ome_tiles)  # an OME-TIFF: the convert reader of TIFF files
-    assert (reader, name) == (mm.READERS["opera"], "opera")
+    assert mm.READERS == {"micro-reader": mm.MicroReaderManager, "zarr": mm.ZarrManager}
+    reader, name = mm.detect_reader(ome_tiles)
+    assert (reader, name) == (mm.MicroReaderManager, "micro-reader")
+    assert mm.detect_format(ome_tiles) == "opera"  # a TIFF: the details of Harmony's stitched images
     m = reader(ome_tiles, scene_index=1)
     assert isinstance(m, mm.MicroReaderManager) and m.scene_index == 1
     assert int(np.asarray(m.data[0]).max()) == tile_value(1, NZ - 1)
@@ -501,7 +506,7 @@ def harmony_stitched(tmp_path):
 
 def test_harmony_stitched_image(harmony_stitched):
     """Binned level, its position (NGFF 0.6, from 0 without the raw index), the OME-XML's colours."""
-    m = mm.READERS["opera"](harmony_stitched)
+    m = mm.READERS["micro-reader"](harmony_stitched)
     _harmony_expected(m)
     assert m.metadata["channel_colors"] == ["00FF00", "0066FF"]  # OME's RGBA, without an index.xml
     m.close()
@@ -641,7 +646,8 @@ def test_scape_ome_tiff_is_read_by_micro_reader_with_the_channels_of_its_xlif(tm
                                            "PhysicalSizeZ": 0.9})
     _scape_xlif(tmp_path, "C5 R 1", ["Cyan", "Magenta"])
     _scape_xlif(tmp_path, "C5 R 1_Merged", ["Gray"])  # another image's: not taken
-    assert mm.detect_reader(path) == (mm.MicroReaderManager, "scape")
+    assert mm.detect_reader(path) == (mm.MicroReaderManager, "micro-reader")
+    assert mm.detect_format(path) == "scape"
     assert type(mrm.details_for(path)) is mrm.ScapeDetails
     m = mm.MicroReaderManager(path)
     assert m.data[0].shape == (1, 2, 3, 8, 8)

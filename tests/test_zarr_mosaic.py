@@ -131,7 +131,7 @@ def test_cli_fuse_detects_the_stores(stores, tmp_path, monkeypatch):
     out = tmp_path / "field.ome.zarr"
     far = _field_of(ZarrMosaicManager(stores), "c")
     monkeypatch.setattr(sys, "argv", ["zarrsmith", "fuse", "-i", str(stores), "-z", str(out), "-b", "max",
-                                      "-f", far])
+                                      "-fi", far])
     cli.main()
     fused = mm.ZarrManager(str(out))
     assert fused.metadata["translations"][0]["x"] == 1000.0

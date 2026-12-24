@@ -27,7 +27,7 @@ The rendered documentation is at **[embl-mif.github.io/zarrsmith](https://embl-m
 
 ## What ZarrSmith does
 
-- **Microscope managers** read Luxendo, Opera, SCAPE, Viventis, Zeiss, Evident (Olympus VSI) and OME-Zarr datasets into one lazy (Dask) API with a shared metadata schema. Every microscope format but SCAPE and OME-Zarr is read with [micro-reader](https://github.com/bugraoezdemir/micro-reader) by Bugra Özdemir, which also brings the other formats it reads (Nikon ND2, Leica LIF, Imaris, Olympus OIR, plate formats, ...); ZarrSmith adds what each microscope needs on top (stage positions, Harmony's binned pyramids, tile layouts for fusion). → [Readers and conventions](https://embl-mif.github.io/zarrsmith/readers.html)
+- **Microscope managers** read Luxendo, Opera, SCAPE, Viventis, Zeiss, Evident (Olympus VSI) and OME-Zarr datasets into one lazy (Dask) API with a shared metadata schema. Every microscope format is read with [micro-reader](https://github.com/bugraoezdemir/micro-reader) by Bugra Özdemir (OME-Zarr with ZarrSmith's own `ZarrManager`), which also brings the other formats it reads (Nikon ND2, Leica LIF, Imaris, Olympus OIR, plate formats, ...); ZarrSmith adds what each microscope needs on top (stage positions, Harmony's binned pyramids, tile layouts for fusion). → [Readers and conventions](https://embl-mif.github.io/zarrsmith/readers.html)
 - **OME-Zarr writing**: full export, empty datasets and groups, image and label region updates, any subset of the `tczyx` axes. → [Python API](https://embl-mif.github.io/zarrsmith/python-api.html)
 - **Pyramids and subsetting**: multiscale generation, cropping, channel reordering, metadata updates. → [Python API](https://embl-mif.github.io/zarrsmith/python-api.html)
 - **Mosaics**: raw tiles shown at their stage position and fused into one OME-Zarr image (3D or projection, one timepoint or a timelapse). → [Mosaics](https://embl-mif.github.io/zarrsmith/mosaic.html)
@@ -102,7 +102,7 @@ z.visualize()                                       # open in napari
 ```
 
 ```console
-zarrsmith convert -i INPUT_PATH -m MICROSCOPE -z OUTPUT_ZARR
+zarrsmith convert -i INPUT_PATH -z OUTPUT_ZARR   # -m micro-reader or zarr, detected when left out
 zarrsmith fuse -i ACQUISITION_FOLDER -z OUTPUT_ZARR -rds 4 8 8   # fuse raw tiles
 zarrsmith chromatic-shift -i INPUT_ZARR -z OUTPUT_ZARR -r shift.json   # align channels in Z
 zarrsmith resample -i INPUT_ZARR -z OUTPUT_ZARR -ps 1 0.5 0.5          # change the pixel size (Z Y X)
@@ -138,7 +138,7 @@ zarrsmith resample -i INPUT_ZARR -z OUTPUT_ZARR -ps 1 0.5 0.5          # change 
 | Page | Contents |
 |---|---|
 | [API reference](https://embl-mif.github.io/zarrsmith/autoapi/zarrsmith/index.html) | generated from the docstrings |
-| [Contributing](https://embl-mif.github.io/zarrsmith/contributing.html) | package layout, adding a microscope manager or a mosaic manager, `zarrsmith.utils`, documentation |
+| [Contributing](https://embl-mif.github.io/zarrsmith/contributing.html) | package layout, adding a microscope (format details, a layout) or a reader of its own, `zarrsmith.utils`, documentation |
 
 ## Help
 

@@ -60,7 +60,7 @@ REGISTER_ALL = "all"
 MOSAIC_BATCH_COLUMNS = [
     "input", "microscope", "output",
     "downsample", "projection", "blend", "channels", "groups", "cameras", "fields", "tiles", "skip_tiles",
-    "timepoints", "reference_timepoint", "midline_axis", "out_dtype", "read_workers", "temp_dir", "overwrite", "flatfield",
+    "timepoints", "reference_timepoint", "midline_axis", "out_dtype", "read_workers", "overwrite", "flatfield",
     "transforms", "transforms_only", "register_cameras", "register_model", "register_channel",
     "chunk_size", "max_size(MB)", "scene_index", "zarr_format", "downscale_factor", "method", "subset",
     "channel_colors", "channel_names", "num_levels", "shards", "shard_target_mb", "shard_exclude_axes",
@@ -756,7 +756,11 @@ def mosaic_widget():
     # ----- 1. loading -----
     @magicgui(
         call_button="Load tiles",
-        microscope={"choices": [DEFAULT_MOSAIC_READER] + [k for k in MOSAIC_READERS if k != DEFAULT_MOSAIC_READER]},
+        microscope={"choices": [DEFAULT_MOSAIC_READER] + [k for k in MOSAIC_READERS if k != DEFAULT_MOSAIC_READER],
+                    "label": "Reader",
+                    "tooltip": "micro-reader: every microscope acquisition (Luxendo, Opera, Zeiss, .lif, .nd2, ...), "
+                               "with the layout of its microscope found from the path; zarr: a folder of "
+                               "OME-Zarr stores."},
         input_path={"widget_type": "FileEdit", "mode": "d", "label": "Acquisition",
                     "tooltip": "Acquisition folder (Luxendo, Opera), .czi file (Zeiss), folder of "
                                "OME-Zarr stores (zarr), or a file of another format micro-reader reads "
@@ -790,7 +794,7 @@ def mosaic_widget():
         @worker.returned.connect
         def _done(mosaic):
             state["mosaic"] = mosaic
-            state["flatfield"] = options.get("flatfield") if microscope in ("opera", "micro-reader") else None
+            state["flatfield"] = options.get("flatfield") if microscope == "micro-reader" else None
             _populate(mosaic, input_path)
             _busy(False)
             _release()
@@ -800,15 +804,11 @@ def mosaic_widget():
             print(f"Loading failed: {err}")
             if isinstance(err, mos.WrongReaderError):
                 load_widget.microscope.value = err.detected
-                print(f"Microscope set to {err.detected}: click Load tiles again.")
+                print(f"Reader set to {err.detected}: click Load tiles again.")
             _busy(False)
             _release()
 
         worker.start()
-
-    @load_widget.microscope.changed.connect
-    def _input_mode(microscope):
-        load_widget.input_path.mode = "r" if microscope == "zeiss" else "d"  # what the browse button picks
 
     def _populate(mosaic, input_path: Path):
         fuse_widget.overwrite.value = False  # asked for one output, not for the next one

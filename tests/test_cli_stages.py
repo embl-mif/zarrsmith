@@ -70,37 +70,32 @@ def test_hidden_options_still_parse(tmp_path):
     assert args.compressor_level == 5 and not hasattr(args, "help_all")
 
 
-@pytest.mark.parametrize("old, new, dest, value", [
-    (["fuse", "-t", "1-x00-y00"], ["fuse", "-tl", "1-x00-y00"], "tiles", ["1-x00-y00"]),
-    (["fuse", "-f", "field1"], ["fuse", "-fi", "field1"], "fields", ["field1"]),
-    (["fuse", "-g", "L", "R"], ["fuse", "-gr", "L", "R"], "groups", ["L", "R"]),
-    (["fuse", "-od", "uint16"], ["fuse", "-dt", "uint16"], "out_dtype", "uint16"),
-    (["fuse", "-dt", "label"], ["fuse", "-dty", "label"], "data_type", "label"),
-    (["chromatic-shift", "-rc", "2"], ["chromatic-shift", "-ref", "2"], "reference_channel", "2"),
-    (["chromatic-shift", "--timepoint", "3"], ["chromatic-shift", "--timepoints", "3"], "timepoint", 3),
-])
-def test_old_spellings_still_work_with_a_note(tmp_path, capsys, old, new, dest, value):
+def test_dtype_option_takes_a_data_type_with_a_note(tmp_path, capsys):
     io = ["-i", str(tmp_path), "-z", str(tmp_path / "o.ome.zarr")]
-    got_old = vars(_parse_arguments(old[:1] + io + old[1:]))
-    note = capsys.readouterr().err
-    got_new = vars(_parse_arguments(new[:1] + io + new[1:]))
-    assert got_old[dest] == got_new[dest] == value
-    assert got_old == got_new
-    assert "Note:" in note and "still works" in note or "sets the data type" in note
+    assert vars(_parse_arguments(["fuse"] + io + ["-dt", "label"])) == vars(_parse_arguments(["fuse"] + io + ["-dty", "label"]))
+    assert "sets the data type" in capsys.readouterr().err
 
 
+@pytest.mark.parametrize("command, flag", [
+    ("fuse", "-t"), ("fuse", "-od"), ("fuse", "-lo"), ("fuse", "-lm"), ("fuse", "-td"),
+    ("chromatic-shift", "-rc"), ("allocate", "-o"),
+])
+def test_old_spellings_are_gone(tmp_path, command, flag):
+    with pytest.raises(SystemExit):
+        _parse_arguments([command, "-i", str(tmp_path), "-z", str(tmp_path / "o.ome.zarr"), flag, "1"])
 
 
-def test_allocate_takes_z_and_old_o(tmp_path, capsys):
-    a = _parse_arguments(["allocate", "-t", str(tmp_path), "-z", str(tmp_path / "a.ome.zarr")])
-    b = _parse_arguments(["allocate", "-t", str(tmp_path), "-o", str(tmp_path / "a.ome.zarr")])
-    assert a.out == b.out
-    assert "-o is now -z/--zarr_path" in capsys.readouterr().err
+@pytest.mark.parametrize("old", ["2zarr", "batch2zarr", "mosaic2zarr", "batch-mosaic2zarr", "batchmosaic2zarr"])
+def test_old_command_names_are_gone(old):
+    with pytest.raises(SystemExit):
+        _parse_arguments([old, "-i", "x"])
+
+
+def test_allocate_needs_an_output(tmp_path):
+    assert _parse_arguments(["allocate", "-t", str(tmp_path), "-z", str(tmp_path / "a.ome.zarr")]).out
     with pytest.raises(SystemExit):
         _parse_arguments(["allocate", "-t", str(tmp_path)])
 
-
-# ---- infer_downscale_factors -----------------------------------------------------------------------
 
 def _image(path, shape=(8, 64, 96), levels=3, factor=(1, 2, 2), scale=(2.0, 0.5, 0.5)):
     data = np.random.default_rng(0).integers(0, 1000, shape).astype(np.uint16)
@@ -209,12 +204,3 @@ def test_fuse_labels_needs_an_integer_dtype(tmp_path):
     folder = _label_tiles(tmp_path)
     with pytest.raises(SystemExit):
         _parse_arguments(["fuse-labels", "-i", str(folder), "-z", str(tmp_path / "o.ome.zarr"), "-dt", "float32"])
-
-
-def test_fuse_still_takes_the_label_options_with_a_note(tmp_path, capsys):
-    folder = _label_tiles(tmp_path)
-    out = tmp_path / "merged.ome.zarr"
-    cli.main(["fuse", "-i", str(folder), "-z", str(out), "-lo", str(tmp_path / "offsets.csv"),
-              "-lm", str(tmp_path / "mapping.json"), "-nl", "1"])
-    assert "fuse-labels --label_offsets" in capsys.readouterr().err
-    assert set(np.unique(np.asarray(mm.ZarrManager(str(out), mode="r").data[0]))) == {0, 1001, 1002, 2002}

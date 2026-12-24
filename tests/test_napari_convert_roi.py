@@ -36,10 +36,10 @@ def loaded(app, monkeypatch, tmp_path):
     viewer = ViewerModel()
     monkeypatch.setattr(convert_module, "current_viewer", lambda: viewer)
     dataset = mm.ArrayManager(np.zeros((2, 6, 64, 80), np.uint16), {"axes": "czyx", "scales": [(1.0, 1.0, 1.0)]})
-    dataset.scenes = ["Position 1"]  # read as a Viventis position is: one scene of the file
-    monkeypatch.setitem(convert_module.READERS, "viventis", lambda path, scene_index=0: dataset)
+    dataset.scenes = ["Position 1"]  # read as micro-reader reads a Viventis position: one scene of the file
+    monkeypatch.setitem(convert_module.READERS, "micro-reader", lambda path, scene_index=0: dataset)
     dock = convert_module.convert_widget()
-    dock.visualize_widget.file_format.value = "viventis"
+    dock.visualize_widget.file_format.value = "micro-reader"
     dock.visualize_widget.input_path.value = tmp_path
     dock.visualize_widget()  # "Visualize in napari"
     viewer.dims.set_current_step(viewer.dims.ndim - 3, Z)  # the ROI follows the plane shown

@@ -100,9 +100,9 @@ class MicroReaderMosaicManager(MosaicManager):
       illumination sides, MuVi fields
       (:class:`~zarrsmith.mosaic_manager.luxendo_layout.LuxendoLayout`).
 
-    The layout is the one named by ``layout`` (``zarrsmith fuse -m zeiss`` and the napari
-    widget name it), else the one of the microscope the path is recognised as
-    (:func:`~zarrsmith.mosaic_manager.detect_microscope`). A named layout reads only its
+    The layout is the one of the microscope the path is recognised as
+    (:func:`~zarrsmith.mosaic_manager.detect_microscope`; ``zarrsmith fuse`` and the napari
+    widget always use it), or the one named by ``layout``. A named layout reads only its
     microscope's acquisitions and raises what it cannot read; a recognised one that cannot
     read its details (e.g. an old Harmony index without ``ImageResolution``) leaves the
     tiles placed as micro-reader says, with a warning.

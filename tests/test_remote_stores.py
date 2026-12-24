@@ -246,7 +246,7 @@ def test_fuse_labels_reads_remote_tile_stores_named_by_the_tiles_csv(served, tmp
 
 def test_raw_acquisitions_are_not_read_remotely(monkeypatch, tmp_path):
     with pytest.raises(ValueError, match="only OME-Zarr tile stores are read remotely"):
-        _run(monkeypatch, "fuse", "-i", "https://host/acquisition", "-m", "luxendo", "-z", tmp_path / "o.ome.zarr")
+        _run(monkeypatch, "fuse", "-i", "https://host/acquisition", "-m", "micro-reader", "-z", tmp_path / "o.ome.zarr")
 
 
 def test_storage_options_from_the_command_line(tmp_path, monkeypatch, capsys):

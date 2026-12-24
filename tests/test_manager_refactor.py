@@ -242,7 +242,7 @@ def test_opera_stitched_tiff_is_read_with_micro_reader(tmp_path):
         metadata={"axes": "TCZYX", "PhysicalSizeX": 0.5, "PhysicalSizeY": 0.5, "PhysicalSizeZ": 3.0,
                   "Channel": {"Name": ["a", "b", "c"], "Color": [255, 16711680, 65280]}},
     )
-    o = mm.READERS["opera"](path, chunks=(1, 1, 2, 8, 8))
+    o = mm.READERS["micro-reader"](path, chunks=(1, 1, 2, 8, 8))
     assert isinstance(o, mm.MicroReaderManager)
     assert o.data[0].shape == (2, 3, 4, 8, 8)
     assert np.array_equal(o.data[0].compute(), data)

@@ -122,7 +122,7 @@ def test_opera_reader_refuses_luxendo_data(tmp_path):
     _write_tile(tmp_path / "raw" / "stack_1-x00-y00_ch_GFP-L", "Cam_bottom_00000", "GFP-L", "1-x00-y00", 0.0, 0.0, 30.0)
     assert detect_microscope(tmp_path) == "luxendo"
     assert detect_microscope(tmp_path / "raw" / "stack_1-x00-y00_ch_GFP-L") == "luxendo"
-    with pytest.raises(WrongReaderError, match="microscope .luxendo.") as e:
+    with pytest.raises(WrongReaderError, match="looks like Luxendo data.*microscope .micro-reader.") as e:
         MicroReaderMosaicManager(tmp_path, layout="opera")
-    assert e.value.detected == "luxendo"
+    assert e.value.detected == "micro-reader"
     assert MicroReaderMosaicManager(tmp_path, layout="luxendo").tiles

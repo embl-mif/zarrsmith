@@ -1866,8 +1866,6 @@ def fuse_tiles(
     reference_timepoint: Union[int, str, None] = None,
     overwrite: bool = False,
     name: Optional[str] = None,
-    temp_dir: str | Path | None = None,
-    temp_compression: bool = False,
     progress: bool = True,
     transforms_path: str | Path | bool | None = True,
     tile_id: Optional[Callable[[Tile], str]] = None,
@@ -2005,8 +2003,6 @@ def fuse_tiles(
         ``FileExistsError``.
     name
         Image name stored in the metadata.
-    temp_dir, temp_compression
-        Deprecated and ignored (with a warning): level 0 is fused directly into the output.
     transforms_path
         Where to write the transforms of the fusion (JSON, see :func:`transforms_document`):
         the position and flips of every fused tile at every timepoint, before anything
@@ -2145,9 +2141,6 @@ def fuse_tiles(
     chunks = tuple(max(1, min(c, s)) for c, s in zip(chunks, plan.shape))
     logger.info("Fusing %d tiles: %s, blend=%s, projection=%s", len(plan.tiles), plan.summary(), blend, projection)
 
-    if temp_dir or temp_compression:
-        warnings.warn("temp_dir and temp_compression are deprecated and ignored: level 0 is fused "
-                      "directly into the output.", DeprecationWarning, stacklevel=2)
     write_options = {"shard_target_mb": FUSION_SHARD_TARGET_MB, **write_options}
     cfg = ZarrWriteConfig(**write_options)
     if cfg.storage_options:

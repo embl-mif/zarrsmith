@@ -176,14 +176,14 @@ def test_transforms_written_and_applied(tmp_path):
 def test_cli_transforms_only_then_fuse_with_them(tmp_path, capsys):
     acq = _muvi(tmp_path)
     out = tmp_path / "cli.ome.zarr"
-    cli_main(["fuse", "-i", str(acq), "-z", str(out), "-f", "field1", "-tfo"])
+    cli_main(["fuse", "-i", str(acq), "-z", str(out), "-fi", "field1", "-tfo"])
     transforms = tmp_path / "cli.transforms.json"
     assert transforms.is_file() and not out.exists()  # nothing fused
     assert "2 cameras" in capsys.readouterr().out
 
     doc = load_transforms(transforms)
     assert {e["camera"] for e in doc["tiles"]} == {"left", "right"}
-    cli_main(["fuse", "-i", str(acq), "-z", str(out), "-f", "field1", "-tf", str(transforms), "-cam", "left"])
+    cli_main(["fuse", "-i", str(acq), "-z", str(out), "-fi", "field1", "-tf", str(transforms), "-cam", "left"])
     zm = ZarrManager(str(out), mode="r")
     assert zm.metadata["channel_names"] == ["GFP", "DAPI"]  # folder order
     assert {e["camera"] for e in load_transforms(transforms)["tiles"]} == {"left"}  # rewritten for this fusion

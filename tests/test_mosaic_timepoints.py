@@ -681,7 +681,7 @@ def test_batch_row_timepoints():
 
     values = dict(channels=["A"], groups=["L"], projection="none (3D)", blend="sigmoid", ds_z=1, ds_y=1, ds_x=1,
                   levels=1, workers=1, overwrite=False)
-    common = dict(input_path="acq", microscope="luxendo", output="o.zarr", all_groups=["L"], skip_ids=[])
+    common = dict(input_path="acq", microscope="micro-reader", output="o.zarr", all_groups=["L"], skip_ids=[])
     row = mw.batch_row(values=values, **common)
     assert row["timepoints"] == "" and row["reference_timepoint"] == ""
     row = mw.batch_row(values=dict(values, timepoints=[0, 1, 2], reference_timepoint=1),

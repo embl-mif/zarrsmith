@@ -292,11 +292,11 @@ def _run(monkeypatch, *argv):
 
 
 def test_cli_fuse_opera(export, tmp_path, monkeypatch):
-    assert cli._resolve_mosaic_manager(str(export))[1] == "opera"
-    assert cli._resolve_mosaic_manager(str(export / "Images"))[1] == "opera"
+    assert cli._resolve_mosaic_manager(str(export))[1] == "micro-reader"
+    assert cli._resolve_mosaic_manager(str(export / "Images"))[1] == "micro-reader"
     out, raw = tmp_path / "a1.ome.zarr", tmp_path / "a1_raw.ome.zarr"
-    _run(monkeypatch, "fuse", "-i", str(export), "-z", str(out), "-p", "max", "-b", "max", "-f", "A1_field1")
-    _run(monkeypatch, "fuse", "-i", str(export), "-z", str(raw), "-p", "max", "-b", "max", "-f", "A1_field1",
+    _run(monkeypatch, "fuse", "-i", str(export), "-z", str(out), "-p", "max", "-b", "max", "-fi", "A1_field1")
+    _run(monkeypatch, "fuse", "-i", str(export), "-z", str(raw), "-p", "max", "-b", "max", "-fi", "A1_field1",
          "-nff")
     corrected = np.asarray(mm.ZarrManager(str(out)).data[0])
     plain = np.asarray(mm.ZarrManager(str(raw)).data[0])
@@ -313,16 +313,16 @@ def test_wrong_reader_is_refused(export, monkeypatch):
         assert detect_microscope(path) == "opera"
     assert detect_microscope(export.parent) is None
     monkeypatch.setattr(MicroReaderMosaicManager, "_scan", lambda self: pytest.fail("scanned with the wrong reader"))
-    with pytest.raises(WrongReaderError, match="microscope .opera.") as e:
+    with pytest.raises(WrongReaderError, match="looks like Opera data.*microscope .micro-reader.") as e:
         MicroReaderMosaicManager(export, layout="luxendo")
-    assert e.value.detected == "opera"
+    assert e.value.detected == "micro-reader"
     with pytest.raises(WrongReaderError):
-        _run(monkeypatch, "fuse", "-i", str(export), "-z", str(export.parent / "x.ome.zarr"), "-m", "luxendo")
+        _run(monkeypatch, "fuse", "-i", str(export), "-z", str(export.parent / "x.ome.zarr"), "-m", "zarr")
 
 
 def test_cli_fuse_batch_flatfield_column(export, tmp_path, monkeypatch):
     csv = tmp_path / "batch.csv"
-    rows = [{"input": str(export), "microscope": "opera", "output": str(tmp_path / f"{name}.ome.zarr"),
+    rows = [{"input": str(export), "microscope": "micro-reader", "output": str(tmp_path / f"{name}.ome.zarr"),
              "projection": "max", "blend": "max", "fields": "A1_field1", "channels": "EGFP", "flatfield": ff}
             for name, ff in (("on", ""), ("off", "false"))]
     pd.DataFrame(rows).to_csv(csv, index=False)
@@ -336,7 +336,7 @@ def test_cli_fuse_batch_flatfield_column(export, tmp_path, monkeypatch):
 def test_reader_options():
     from zarrsmith.mosaic_manager import MOSAIC_READERS, ZarrMosaicManager, reader_options
 
-    assert reader_options(MOSAIC_READERS["opera"], flatfield=False) == {"flatfield": False}
+    assert reader_options(MOSAIC_READERS["micro-reader"], flatfield=False) == {"flatfield": False}
     assert reader_options(ZarrMosaicManager, flatfield=False) == {}
 
 
