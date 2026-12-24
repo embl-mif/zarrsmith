@@ -59,11 +59,11 @@ zarrsmith = "zarrsmith.napari:napari.yaml"
 core = []
 readers = [
     "imagecodecs>=2026.10.10",  # compressed TIFF planes, read through tifffile
-    # Zeiss, Evident and Luxendo (convert and fuse), Opera and Viventis first, and every other
-    # format it reads; alpha (0.x): one patch release at a time, each adopted on purpose
+    # every microscope (Zeiss, Evident, Luxendo, Opera, Viventis, SCAPE; convert and fuse) and
+    # every other format it reads; alpha (0.x): one patch release at a time, each adopted on purpose
     # (values change between them)
     "micro-reader>=0.8.0,<0.8.1",
-    "tifffile>=2026.3.3",       # Opera, Viventis, Scape
+    "tifffile>=2026.3.3",       # TiffStackArray (one TIFF per plane)
 ]
 remote = []
 napari = [
