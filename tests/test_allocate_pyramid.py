@@ -387,7 +387,7 @@ def test_allocate_from_a_template_level(tmp_path, zarr_format, ngff):
     # by path, and from the CLI
     allocate_zarr(tmp_path / "b.ome.zarr", template=template, start_level="2", num_levels=1)
     assert ZarrManager(str(tmp_path / "b.ome.zarr")).metadata["size"] == [(2, 2, 8, 16, 16)]
-    main(["allocate", "-t", str(template), "-o", str(tmp_path / "c.ome.zarr"), "--start_level", "1"])
+    main(["allocate", "-t", str(template), "-z", str(tmp_path / "c.ome.zarr"), "--start_level", "1"])
     assert ZarrManager(str(tmp_path / "c.ome.zarr")).metadata["size"] == [(2, 2, 8, 32, 32), (2, 2, 8, 16, 16)]
 
     with pytest.raises(ValueError, match="needs a template"):
@@ -518,7 +518,7 @@ def test_cli_allocate_and_pyramid(tmp_path, zarr_format, ngff, capsys):
     _make_template(template, zarr_format, ngff)
     out = tmp_path / "seg.ome.zarr"
     main([
-        "allocate", "-t", str(template), "-o", str(out), "--data_type", "label", "--dtype", "uint32",
+        "allocate", "-t", str(template), "-z", str(out), "--data_type", "label", "--dtype", "uint32",
         "--crop", "t=1:2;y=32:64", "--attrs", json.dumps({"t_range": [1, 2]}),
     ])
     z = ZarrManager(str(out))
@@ -535,7 +535,7 @@ def test_cli_allocate_and_pyramid(tmp_path, zarr_format, ngff, capsys):
 
 def test_cli_allocate_explicit_geometry(tmp_path):
     out = tmp_path / "new.ome.zarr"
-    main(["allocate", "-o", str(out), "--axes", "czyx", "--size", "2", "10", "100", "120",
+    main(["allocate", "-z", str(out), "--axes", "czyx", "--size", "2", "10", "100", "120",
           "--scale", "2", "0.5", "0.5", "--translation", "1", "2", "3", "--zarr_format", "2",
           "--num_levels", "2"])
     z = ZarrManager(str(out))
@@ -550,7 +550,7 @@ def test_cli_allocate_refuses_template_and_size(tmp_path):
     template = tmp_path / "raw.ome.zarr"
     _make_template(template, 3, "0.5")
     with pytest.raises(SystemExit):
-        main(["allocate", "-t", str(template), "-o", str(tmp_path / "x.zarr"), "--axes", "zyx",
+        main(["allocate", "-t", str(template), "-z", str(tmp_path / "x.zarr"), "--axes", "zyx",
               "--size", "1", "2", "3"])
 
 

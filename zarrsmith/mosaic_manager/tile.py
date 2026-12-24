@@ -21,7 +21,7 @@ class Tile:
     ----------
     data
         Anything with ``shape``, ``dtype`` and numpy-style slicing that returns
-        array data: an ``h5py.Dataset``, a dask or a numpy array. It is only
+        array data: a :class:`~zarrsmith.mosaic_manager.MicroReaderTileArray`, a dask or a numpy array. It is only
         read when a fusion needs it.
     origin, voxel_size
         ``(z, y, x)`` position of the first voxel and voxel spacing.

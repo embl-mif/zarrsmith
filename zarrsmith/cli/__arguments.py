@@ -376,27 +376,6 @@ def _add(group, *flags, advanced=None, **kwargs):
     return action
 
 
-class _DeprecatedOption(argparse.Action):
-    """An old spelling of an option: still works, with a warning naming the new one; not in the help."""
-
-    def __init__(self, option_strings, dest, new=None, base='store', **kwargs):
-        self.new, self.base = new, base
-        if base in ('store_true', 'store_false'):
-            kwargs['nargs'] = 0
-        kwargs.setdefault('default', argparse.SUPPRESS)
-        kwargs['help'] = argparse.SUPPRESS
-        super().__init__(option_strings, dest, **kwargs)
-
-    def __call__(self, parser, namespace, values, option_string=None):
-        print(f"Note: {option_string} is now {self.new}; the old spelling still works for now.", file=sys.stderr)
-        value = {'store_true': True, 'store_false': False}.get(self.base, values)
-        setattr(namespace, self.dest, value)
-
-
-def _deprecated(group, *flags, dest, new, **kwargs):
-    group.add_argument(*flags, dest=dest, action=_DeprecatedOption, new=new, **kwargs)
-
-
 class _DtypeOrDataType(argparse.Action):
     """fuse ``-dt/--dtype``: the output dtype. ``-dt`` used to be ``--data_type``, so ``-dt label``
     and ``-dt intensity`` still set the data type, with a note."""
@@ -528,7 +507,7 @@ def _channel_metadata_section(parser, names_help='Name of channels. Example: -cn
     return group
 
 
-def _performance_section(parser, *, read_workers=False, temp_dir=False, num_workers_default=None,
+def _performance_section(parser, *, read_workers=False, num_workers_default=None,
                          num_workers_help='Number of threads used to write the zarr in parallel. Default: half of '
                                           'the available cores, capped at 8.'):
     group = _section(parser, 'Performance', advanced=True)
@@ -539,12 +518,10 @@ def _performance_section(parser, *, read_workers=False, temp_dir=False, num_work
         _add(group, '-rw', '--read_workers', type=int, default=0,
              help='Regions fused in parallel (worker processes). Default: 0, chosen from the cores, the regions and '
                   'the free memory, as in the napari widget. Not to be confused with -nw (write threads).')
-    if temp_dir:
-        _add(group, '-td', '--temp_dir', help=argparse.SUPPRESS)  # deprecated and ignored
     return group
 
 
-def _run_section(parser, *, dry_run=True, overwrite=True, legacy_overwrite=False, dry_run_help=None):
+def _run_section(parser, *, dry_run=True, overwrite=True, dry_run_help=None):
     group = _section(parser, 'Run')
     if dry_run:
         _add(group, '-dr', '--dry_run', action='store_true', help=dry_run_help or (
@@ -552,10 +529,7 @@ def _run_section(parser, *, dry_run=True, overwrite=True, legacy_overwrite=False
             'and shards (size and count), the pyramid levels and, for fuse, the fusion workers; the same recap '
             'as the napari widgets. Only metadata is read (fuse: camera registration is skipped). With --batch: '
             'every row.'))
-    if legacy_overwrite:
-        _add(group, '-ow', '--overwrite', type=parse_bool, default=False,
-             help='Replace an existing output ("true" or "false").')
-    elif overwrite:
+    if overwrite:
         _add(group, '-ow', '--overwrite', action='store_true', help=_OVERWRITE_HELP)
     return group
 
@@ -567,7 +541,7 @@ CONVERT_HELP = """\
 
     Examples:
       zarrsmith convert -i /path/to/dataset -z out.ome.zarr
-      zarrsmith convert -i /path/to/file.czi -m zeiss -si 1 -z out.ome.zarr -nl 4 -sh auto
+      zarrsmith convert -i /path/to/file.czi -si 1 -z out.ome.zarr -nl 4 -sh auto
       zarrsmith convert --batch datasets.csv
 
     The --batch CSV file has the columns input | microscope | output, plus any of
@@ -576,8 +550,8 @@ CONVERT_HELP = """\
     drop_singleton | num_workers | overwrite
     with the same meaning as the options below, e.g.
       input            | microscope | output          | chunk_size    | zarr_format | downscale_factor | subset             | num_levels | shards
-      /path/to/input_1 | opera      | /path/to/zarr_1 | 1 1 2 512 512 | 3           | 1 2 2            | y=10:100:2;x=20:80 | 3          | auto
-      /path/to/input_2 | viventis   | /path/to/zarr_2 |               | 2           | 2                | z=0:10;c=0,2       |            |
+      /path/to/input_1 |            | /path/to/zarr_1 | 1 1 2 512 512 | 3           | 1 2 2            | y=10:100:2;x=20:80 | 3          | auto
+      /path/to/input_2 | zarr       | /path/to/zarr_2 |               | 2           | 2                | z=0:10;c=0,2       |            |
     Leave a cell empty for the default. channel_colors can be hex codes or matplotlib color names.
     shards: "auto" (default when empty), an explicit shard shape, or "none". Not supported with zarr_format 2.
     shard_target_mb only applies to shards=auto (default 512). shard_exclude_axes defaults to "t c"
@@ -590,16 +564,19 @@ CONVERT_HELP = """\
     skipped with a warning, and the other rows still run.
 """
 
-CONVERT_MICROSCOPES = ['luxendo', 'opera', 'viventis', 'zeiss', 'evident', 'zarrv04', 'zarr', 'scape']
+#: Readers of `zarrsmith convert -m` (zarrsmith.microscope_manager.READERS); empty: from the input path.
+CONVERT_MICROSCOPES = ['micro-reader', 'zarr']
 
 
-def _add_convert_arguments(parser, *, legacy=False):
-    _io_section(parser, required=legacy, batch=not legacy,
-                input_help='Path to input file.' if legacy else 'Path to the input dataset (file or folder).')
+def _add_convert_arguments(parser):
+    _io_section(parser, required=False, batch=True, input_help='Path to the input dataset (file or folder).')
     read = _section(parser, 'What to read')
     _add(read, '-m', '--microscope', default=None, choices=CONVERT_MICROSCOPES, type=str,
-         help='Microscope used for imaging. Leave empty to auto-detect from the input path.')
-    _add(read, '-si', '--scene_index', type=int, help='Scene index for .czi and .vsi files. Default: the first scene.')
+         help='Reader: micro-reader (every microscope file: Zeiss, Evident, Luxendo, Opera, Viventis, SCAPE, '
+              '.lif, .nd2, ...; the details of each microscope come from the path) or zarr (an OME-Zarr store, '
+              'NGFF 0.4 or 0.5). Leave empty to detect it from the input path.')
+    _add(read, '-si', '--scene_index', type=int, help='Image of the file to read (a scene, series, well, field or '
+              'tile, in the order micro-reader lists them). Default: the first one.')
     _add(read, '-s', '--subset', type=str,
          help='Subset the input before pyramid generation. Format: axis=selection pairs separated by semicolons, '
               'e.g. "y=10:100:2;x=20:80;c=DAPI,GFP". Use integers, comma-separated indices, or slices like '
@@ -655,12 +632,12 @@ FUSE_HELP = """\
     drop_singleton | num_workers | overwrite)
     and of the fusion columns
     downsample | projection | blend | sigmoid_steepness | channels | groups | cameras | fields | tiles | skip_tiles | timepoints |
-    reference_timepoint | midline_axis | out_dtype | data_type | label_offsets | label_mapping | read_workers | temp_dir |
+    reference_timepoint | midline_axis | out_dtype | data_type | label_offsets | label_mapping | read_workers |
     transforms | transforms_only (true/false) | register_cameras (true/false) | register_model | register_channel |
     flatfield (true/false, Opera only, default true), e.g.
       input                  | microscope | output                 | downsample | projection | blend   | num_levels
-      /path/to/acquisition_1 | luxendo    | /path/to/acq1_3D.zarr  | 4 8 8      | none       | sigmoid | 3
-      /path/to/acquisition_1 | luxendo    | /path/to/acq1_MIP.zarr | 1 8 8      | max        | midline |
+      /path/to/acquisition_1 |            | /path/to/acq1_3D.zarr  | 4 8 8      | none       | sigmoid | 3
+      /path/to/acquisition_1 |            | /path/to/acq1_MIP.zarr | 1 8 8      | max        | midline |
     Leave a cell empty for the default. Lists (channels, groups, fields, tiles, skip_tiles, timepoints, channel_names...) are space
     separated; put a name that contains spaces in double quotes in channels, groups, cameras, fields, tiles and
     skip_tiles, e.g. "Alexa 488" Brightfield.
@@ -668,7 +645,8 @@ FUSE_HELP = """\
 
 """ + PARALLEL_HELP
 
-FUSE_MICROSCOPES = ['luxendo', 'opera', 'zeiss', 'zarr']
+#: Readers of `zarrsmith fuse -m` (zarrsmith.mosaic_manager.MOSAIC_READERS); empty: from the input path.
+FUSE_MICROSCOPES = ['micro-reader', 'zarr']
 
 _MOSAIC_STORAGE_HELP = dict(
     chunk_help='Output chunk size in C Z Y X (C Y X for projections) order, after T for several timepoints.',
@@ -676,36 +654,34 @@ _MOSAIC_STORAGE_HELP = dict(
 )
 
 
-def _add_fuse_arguments(parser, *, legacy=False):
-    _io_section(parser, required=legacy, batch=not legacy,
-                input_help='Acquisition folder.' if legacy else
-                'Acquisition folder (for Luxendo: the folder containing raw/; for Opera: the Harmony export '
-                'containing Images/).')
+def _add_fuse_arguments(parser):
+    _io_section(parser, required=False, batch=True,
+                input_help='Acquisition folder (for Luxendo: the folder containing raw/; for Opera: the Harmony '
+                           'export containing Images/), or file (.czi, .lif, .nd2, ...).')
 
     read = _section(parser, 'What to read')
     _add(read, '-m', '--microscope', default=None, choices=FUSE_MICROSCOPES, type=str,
-         help='Microscope of the mosaic. Leave empty to auto-detect (raw Luxendo acquisitions, Opera Harmony '
-              'exports with Images/Index.xml, Zeiss .czi files, folders of OME-Zarr stores placed at their '
-              'NGFF translation).')
+         help='Reader of the mosaic: micro-reader (every microscope acquisition: raw Luxendo acquisitions, '
+              'Opera Harmony exports with Images/Index.xml, Zeiss .czi files, and files of other formats '
+              'micro-reader reads: .lif, .nd2, .ims, ...; the details of each microscope come from the path) or '
+              'zarr (folders of OME-Zarr stores placed at their NGFF translation). Leave empty to detect it from '
+              'the input path.')
     _add(read, '-si', '--scene_index', type=int,
-         help='Scene of a Zeiss mosaic to load (default: all of them, one field per scene).')
+         help='Scene of a Zeiss mosaic (series of a micro-reader file) to load (default: all of them).')
     _add(read, '-nff', '--no_flatfield', dest='flatfield', action='store_false',
          help='Opera: do not apply the flat-field correction stored by Harmony (applied by default, as in the '
               'images stitched by Harmony).')
     _add(read, '-ch', '--channels', nargs='+', help='Tile channels to fuse, in output order. Default: all.')
     _add(read, '-gr', '--groups', nargs='+', help='Tile groups to fuse (e.g. L R). Default: all.')
-    _deprecated(read, '-g', dest='groups', new='-gr/--groups', nargs='+')
     _add(read, '-cam', '--cameras', nargs='+',
          help='Cameras to fuse (MuVi SPIM: left right). Default: all, blended into one image.')
     _add(read, '-fi', '--fields', nargs='+',
          help='Field to fuse (the output fits it): fields are groups of touching tiles, named field0, field1, '
               '... by position and listed when the mosaic is loaded. Tiles from several fields are not fused '
               '(an error is printed). Default: the first field (field0), unless --tiles is given.')
-    _deprecated(read, '-f', dest='fields', new='-fi/--fields', nargs='+')
     _add(read, '-tl', '--tiles', nargs='+',
          help='Only fuse these tiles (the output fits them): stacks such as 1-x00-y00 (every channel), or '
               '"channel/stack" ids such as cFos-647/1-x00-y00. Default: all.')
-    _deprecated(read, '-t', dest='tiles', new='-tl/--tiles', nargs='+')
     _add(read, '-st', '--skip_tiles', nargs='+',
          help='Tiles to leave blank (not read; the output keeps its full size): "channel/stack" ids such as '
               'cFos-647/1-x00-y00, or a stack such as 1-x00-y00 for every channel.')
@@ -716,18 +692,17 @@ def _add_fuse_arguments(parser, *, legacy=False):
          help='Timepoint whose tiles set the geometry (output size, tile positions, transitions): every '
               'timepoint is fused with it. It need not be among --timepoints. "all" places every timepoint '
               'at its own stage positions instead. Default: the first timepoint.')
-    if not legacy:
-        _add(read, '--stores', dest='tile_stores', type=parse_store_list, metavar='FILE', advanced=True,
-             help='For a folder of OME-Zarr tile stores: read only the stores this file names (one per line, or '
-                  'the first column of a CSV), instead of listing the folder. Needed for a remote folder served '
-                  'over https, which cannot be listed.')
+    _add(read, '--stores', dest='tile_stores', type=parse_store_list, metavar='FILE', advanced=True,
+         help='For a folder of OME-Zarr tile stores: read only the stores this file names (one per line, or '
+              'the first column of a CSV), instead of listing the folder. Needed for a remote folder served '
+              'over https, which cannot be listed.')
     _add(read, '-s', '--subset', type=str,
          help='Crop the fused output and/or select channels: axis=selection pairs separated by semicolons, '
               'e.g. "z=0:100;y=200:900;c=1" or "c=DAPI,GFP" (channels by index or name). z/y/x are in output '
               'voxels (after --downsample); slices may not have a step. Timepoints are chosen with --timepoints.')
 
     fusion = _section(parser, 'Fusion')
-    _add(fusion, '-rds', '--read_downsample' if legacy else '--downsample', dest='read_downsample', nargs='+',
+    _add(fusion, '-rds', '--downsample', dest='read_downsample', nargs='+',
          type=int, metavar='FACTOR',
          help='Downsampling applied while reading the tiles (block mean): one value or Z Y X, e.g. -rds 4 8 8. '
               'Default: 1 (full resolution).')
@@ -747,16 +722,11 @@ def _add_fuse_arguments(parser, *, legacy=False):
               'opposing cameras of a MuVi SPIM, x otherwise.')
     _add(fusion, '-dt', '--dtype', dest='out_dtype', action=_DtypeOrDataType,
          help='Output dtype, e.g. uint16 or float32. Default: input dtype (float32 for blend=sum).')
-    _deprecated(fusion, '-od', '--out_dtype', dest='out_dtype', new='-dt/--dtype')
     _add(fusion, '-dty', '--data_type', choices=['intensity', 'label'], default=None,
          help='Write the output as an intensity image or as a label image (tiles of label IDs that already '
               'agree across tiles; needs --blend none, the default for labels, and an integer dtype). Default: '
               'label when every tile is label data (a folder of label stores), else intensity. For a folder of '
               'OME-Zarr stores, it also chooses which stores are read.')
-    _deprecated(fusion, '-lo', '--label_offsets', dest='label_offsets', default=None,
-                new='`zarrsmith fuse-labels --label_offsets`')
-    _deprecated(fusion, '-lm', '--label_mapping', dest='label_mapping', default=None,
-                new='`zarrsmith fuse-labels --label_mapping`')
 
     place = _section(parser, 'Tile positions')
     _add(place, '-tf', '--transforms',
@@ -782,13 +752,12 @@ def _add_fuse_arguments(parser, *, legacy=False):
               '--reference_timepoint: measured at the reference timepoint and applied to all, or at every '
               'timepoint with -rtp all.')
 
-    _pyramid_section(parser, infer=not legacy)
-    if not legacy:
-        _parallel_section(parser)
+    _pyramid_section(parser, infer=True)
+    _parallel_section(parser)
     _storage_section(parser, **_MOSAIC_STORAGE_HELP)
     _channel_metadata_section(parser, names_help='Names of the output channels. Example: -cn autofluo cfos')
-    _performance_section(parser, read_workers=True, temp_dir=True)
-    _run_section(parser, legacy_overwrite=legacy)
+    _performance_section(parser, read_workers=True)
+    _run_section(parser)
 
 
 # ---- fuse-labels ------------------------------------------------------------------------
@@ -1013,11 +982,9 @@ def _add_chromatic_shift_arguments(parser):
     _add(est, '-sf', '--shifts', default=argparse.SUPPRESS, nargs='+',
          help='Skip the estimate and apply these shifts: one value per channel, or a JSON report from an earlier run.')
     _add(est, '-ref', '--reference_channel', default='0', help='Reference channel, as an index or a channel name.')
-    _deprecated(est, '-rc', dest='reference_channel', new='-ref/--reference_channel')
     _add(est, '-tp', '--timepoints', dest='timepoint', default=argparse.SUPPRESS, type=int, metavar='TIMEPOINT',
          help='Timepoint the shift is measured on, an index along the t axis. Every timepoint is corrected with '
               'the same shift. Default: 0.')
-    _deprecated(est, '--timepoint', dest='timepoint', new='-tp/--timepoints', type=int)
     _add(est, '-mxs', '--max_shift', default=argparse.SUPPRESS, type=float,
          help='Largest shift searched, in the Z unit. Default: 10%% of the stack depth.')
     _add(est, '-cl', '--coarse_level', default=argparse.SUPPRESS, type=int, advanced=True,
@@ -1181,7 +1148,6 @@ def _add_allocate_arguments(parser):
 
     out = _section(parser, 'Output')
     _add(out, '-z', '--zarr_path', dest='out', type=local_output_path, help='Path of the new .ome.zarr.')
-    _deprecated(out, '-o', '--out', dest='out', new='-z/--zarr_path', type=local_output_path)
     _add(out, '-dt', '--dtype', help="Data type, e.g. uint16, uint32, float32. Default: the template's.")
     _add(out, '-dty', '--data_type', choices=['intensity', 'label'],
          help="intensity (images, probabilities) or label. Default: the template's.")
@@ -1538,14 +1504,6 @@ def _add_embed_arguments(parser):
 # ---- command line -----------------------------------------------------------------------
 
 #: Old command names, kept working: old name -> (mode, new spelling)
-RENAMED = {
-    '2zarr': ('convert', 'zarrsmith convert'),
-    'batch2zarr': ('convert_batch', 'zarrsmith convert --batch'),
-    'mosaic2zarr': ('fuse', 'zarrsmith fuse'),
-    'batch-mosaic2zarr': ('fuse_batch', 'zarrsmith fuse --batch'),
-    'batchmosaic2zarr': ('fuse_batch', 'zarrsmith fuse --batch'),
-}
-
 ZIP_HELP = """\
     Pack an OME-Zarr (Zarr v3, NGFF 0.5 or later) into one zipped OME-Zarr file (.ozx), following
     RFC-9 of OME-NGFF ("Zipped OME-Zarr", a proposal under review): one file to share, upload or
@@ -1741,28 +1699,12 @@ def _build_parser(show_all: bool = False):
         for name, mode, short, text, builder in commands:
             sub = subparsers.add_parser(name, description=textwrap.dedent(text),
                                         formatter_class=MultilineDefaultsHelpFormatter)
-            sub.set_defaults(mode=mode, renamed_to=None)
+            sub.set_defaults(mode=mode)
             builder(sub)
             if name not in _LOCAL_ONLY_COMMANDS:
                 _remote_section(sub)
             _finish_help(sub, name, show_all)
 
-    # Old names (not listed in the help), with their original arguments
-    for old, (mode, new) in RENAMED.items():
-        if old == 'batchmosaic2zarr':
-            continue  # alias of batch-mosaic2zarr
-        aliases = ['batchmosaic2zarr'] if old == 'batch-mosaic2zarr' else []
-        p = subparsers.add_parser(old, aliases=aliases, description=f'Old name of `{new}`.',
-                                  formatter_class=MultilineDefaultsHelpFormatter)
-        p.set_defaults(mode=mode, renamed_to=new)
-        if mode == 'convert':
-            _add_convert_arguments(p, legacy=True)
-        elif mode == 'fuse':
-            _add_fuse_arguments(p, legacy=True)
-        else:
-            group = p.add_argument_group('Required Named arguments.')
-            group.add_argument('-i', '--input_file', required=True, type=valid_input_path,
-                               help='Path to the batch .csv file.')
     return parser, subparsers
 
 
@@ -1778,7 +1720,7 @@ def _parse_arguments(argv=None):
         del args.help_all
 
     # convert / fuse: either -i and -z, or --batch
-    if args.mode in ('convert', 'fuse') and args.renamed_to is None:
+    if args.mode in ('convert', 'fuse'):
         command = subparsers.choices[args.mode]
         if args.batch is not None:
             if args.input_path is not None or args.zarr_path is not None:

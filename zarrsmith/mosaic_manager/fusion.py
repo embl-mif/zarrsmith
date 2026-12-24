@@ -1028,8 +1028,8 @@ def _write_level0(plan: "FusionPlan", out, block: Sequence[int], axes: str, *, d
             raise
         # Worker processes cannot be started from this interpreter (some GUI launchers): nothing
         # was fused yet, so threads take over. A worker that dies while fusing (most often out of
-        # memory) raises WorkerProcessDied instead: threads would redo every region, slower (h5py
-        # serialises reads) and likely out of memory again, so the run stops with what to change.
+        # memory) raises WorkerProcessDied instead: threads would redo every region, slower (HDF5
+        # reads wait on each other) and likely out of memory again, so the run stops with what to change.
         logger.warning("Worker processes could not be started (%s); fusing with threads.", e)
         return _fuse_level0(regions, out, executor="thread", **options)
 
@@ -1866,8 +1866,6 @@ def fuse_tiles(
     reference_timepoint: Union[int, str, None] = None,
     overwrite: bool = False,
     name: Optional[str] = None,
-    temp_dir: str | Path | None = None,
-    temp_compression: bool = False,
     progress: bool = True,
     transforms_path: str | Path | bool | None = True,
     tile_id: Optional[Callable[[Tile], str]] = None,
@@ -1956,9 +1954,9 @@ def fuse_tiles(
         would not fit in half of the free memory; smaller shards allow more of them.
     executor
         ``"process"``, ``"thread"`` or ``"auto"`` (processes when ``workers > 1`` and
-        every tile's data is picklable, e.g. :class:`~zarrsmith.mosaic_manager.H5Array`;
-        threads otherwise). h5py serialises reads inside one process, so processes
-        are what actually speeds up reading from HDF5 tiles.
+        every tile's data is picklable, e.g. :class:`~zarrsmith.mosaic_manager.MicroReaderTileArray`;
+        threads otherwise). Reads of one file can wait on each other inside one process
+        (HDF5), so processes are what actually speeds up reading many tiles.
     out_dtype
         Output dtype. Default: input dtype for ``sigmoid``/``max``/``midline``/``none``,
         ``float32`` for ``sum``.
@@ -2005,8 +2003,6 @@ def fuse_tiles(
         ``FileExistsError``.
     name
         Image name stored in the metadata.
-    temp_dir, temp_compression
-        Deprecated and ignored (with a warning): level 0 is fused directly into the output.
     transforms_path
         Where to write the transforms of the fusion (JSON, see :func:`transforms_document`):
         the position and flips of every fused tile at every timepoint, before anything
@@ -2145,9 +2141,6 @@ def fuse_tiles(
     chunks = tuple(max(1, min(c, s)) for c, s in zip(chunks, plan.shape))
     logger.info("Fusing %d tiles: %s, blend=%s, projection=%s", len(plan.tiles), plan.summary(), blend, projection)
 
-    if temp_dir or temp_compression:
-        warnings.warn("temp_dir and temp_compression are deprecated and ignored: level 0 is fused "
-                      "directly into the output.", DeprecationWarning, stacklevel=2)
     write_options = {"shard_target_mb": FUSION_SHARD_TARGET_MB, **write_options}
     cfg = ZarrWriteConfig(**write_options)
     if cfg.storage_options:

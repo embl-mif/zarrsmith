@@ -6,11 +6,14 @@ import json
 import numpy as np
 import pytest
 
-h5py = pytest.importorskip("h5py")  # zarrsmith[readers]
+pytest.importorskip("h5py")  # zarrsmith[dev]: writes the test stacks
+pytest.importorskip("micro_reader")  # zarrsmith[readers]: reads them
 
 from zarrsmith.cli.zarrsmith import main as cli_main
 from zarrsmith.microscope_manager.zarr_manager import ZarrManager
-from zarrsmith.mosaic_manager import (LuxendoMosaicManager, default_transforms_path, load_transforms, plan_fusion)
+from zarrsmith.mosaic_manager import (MicroReaderMosaicManager, default_transforms_path, load_transforms, plan_fusion)
+
+from ._luxendo import write_stack
 
 SHAPE = (8, 16, 12)  # z, y, x of one tile
 VOX = (2.0, 0.5, 0.5)  # z, y, x
@@ -21,10 +24,6 @@ def _write_view(raw, stack, channel, camera, data, ty, tz=-8.0, tx=0.0, rotation
     """One MuVi view as Luxendo writes it: the right camera has a negative x scale and
     looks the other way (detection direction), both share the stage rotation."""
     folder = raw / f"stack_{stack}_channel_{channel}_obj_{camera}"
-    folder.mkdir(parents=True, exist_ok=True)
-    name = f"Cam_{camera}_00000"
-    with h5py.File(folder / f"{name}.lux.h5", "w") as f:
-        f["Data"] = data
     sign = 1.0 if camera == "left" else -1.0
     z, y, x = data.shape
     info = {
@@ -47,7 +46,7 @@ def _write_view(raw, stack, channel, camera, data, ty, tz=-8.0, tx=0.0, rotation
         "acquisition": [{"microscope_type": "MuVi-SPIM", "stage_positions": [
             {"type": "rotation", "name": "r", "start_deg": rotation, "end_deg": rotation}]}],
     }
-    (folder / f"{name}.json").write_text(json.dumps({"processingInformation": info}))
+    write_stack(folder, f"Cam_{camera}_00000", data, info)
 
 
 def _sample(seed=0, shape=SHAPE):
@@ -68,14 +67,14 @@ def _muvi(tmp_path, left=None, right=None):
 
 
 def test_reader_cameras_flips_and_fields(tmp_path):
-    m = LuxendoMosaicManager(_muvi(tmp_path), progress=False)
+    m = MicroReaderMosaicManager(_muvi(tmp_path), layout="luxendo", progress=False)
     assert m.cameras == ["left", "right"]
     assert m.fields == ["field0", "field1"]  # one per stack, not guessed from the positions
     assert m.groups == [None]  # illumination is not split
     left, right = (next(t for t in m.tiles if t.camera == c and t.attrs["stack"] == "0-x00-y00"
                         and t.channel == "DAPI") for c in ("left", "right"))
     assert left.flip == (False, False, False) and right.flip == (False, False, True)
-    assert left.origin == right.origin  # same stage position, the right one mirrored about its centre
+    assert left.origin == pytest.approx(right.origin)  # same stage position, the right one mirrored about its centre
     assert left.attrs["detection_direction"][0] == pytest.approx(1.0, abs=1e-6)  # +z in the stage frame
     assert right.attrs["detection_direction"][0] == pytest.approx(-1.0, abs=1e-6)
     assert left.attrs["microscope"] == "MuVi-SPIM" and left.attrs["rotation_deg"] == 45.0
@@ -93,14 +92,14 @@ def test_single_camera_luxendo_unchanged(tmp_path):
     """Without cameras (or with one), ids, fields and flips stay as before."""
     raw = tmp_path / "raw"
     _write_view(raw, "0-x00-y00", "2-DAPI", "left", _sample(), 0.0)
-    m = LuxendoMosaicManager(tmp_path, progress=False)
+    m = MicroReaderMosaicManager(tmp_path, layout="luxendo", progress=False)
     assert m.tile_id(m.tiles[0]) == "DAPI/0-x00-y00"
     assert plan_fusion(m.tiles).blend_by == "group"
 
 
 def test_opposing_cameras_fuse_into_the_left_view(tmp_path):
     """The right view, flipped back, matches the left one: blending both gives the left view."""
-    m = LuxendoMosaicManager(_muvi(tmp_path), progress=False)
+    m = MicroReaderMosaicManager(_muvi(tmp_path), layout="luxendo", progress=False)
     tiles = m.field_tiles("field0")
     plan = plan_fusion(tiles, channels=["DAPI"])
     assert plan.blend_by == "camera" and plan.midline_axis == "z"
@@ -118,7 +117,7 @@ def test_each_camera_gets_the_side_it_images_sharply(tmp_path):
     """Left camera (detection +z) wins at high z, right camera at low z."""
     left = np.full(SHAPE, 1000, np.uint16)
     right = np.full(SHAPE, 10, np.uint16)
-    m = LuxendoMosaicManager(_muvi(tmp_path, left=left, right=right), progress=False)
+    m = MicroReaderMosaicManager(_muvi(tmp_path, left=left, right=right), layout="luxendo", progress=False)
     stack = [t for t in m.tiles if t.attrs["stack"] == "1" and t.channel == "DAPI"]
     out = np.asarray(m.fuse(tmp_path / "f.ome.zarr", tiles=stack, progress=False).data[0])
     profile = out[:, SHAPE[1] // 2, SHAPE[2] // 2]
@@ -130,7 +129,7 @@ def test_each_camera_gets_the_side_it_images_sharply(tmp_path):
 
 
 def test_cameras_and_groups_together_are_refused(tmp_path):
-    m = LuxendoMosaicManager(_muvi(tmp_path), progress=False)
+    m = MicroReaderMosaicManager(_muvi(tmp_path), layout="luxendo", progress=False)
     tiles = m.field_tiles("field1")
     tiles[0].group = "L"
     with pytest.raises(ValueError, match="several cameras and several groups"):
@@ -141,13 +140,13 @@ def test_several_rotations_are_refused(tmp_path):
     raw = tmp_path / "raw"
     _write_view(raw, "0", "2-DAPI", "left", _sample(), 0.0, rotation=45.0)
     _write_view(raw, "3", "2-DAPI", "left", _sample(), 2.0, rotation=90.0)
-    m = LuxendoMosaicManager(tmp_path, progress=False)
+    m = MicroReaderMosaicManager(tmp_path, layout="luxendo", progress=False)
     with pytest.raises(ValueError, match="several stage rotations"):
         plan_fusion(m.tiles)
 
 
 def test_transforms_written_and_applied(tmp_path):
-    m = LuxendoMosaicManager(_muvi(tmp_path), progress=False)
+    m = MicroReaderMosaicManager(_muvi(tmp_path), layout="luxendo", progress=False)
     out = tmp_path / "f.ome.zarr"
     m.fuse(out, field="field0", channels=["DAPI"], progress=False)
     path = default_transforms_path(out)
@@ -165,26 +164,26 @@ def test_transforms_written_and_applied(tmp_path):
     # edit a position, then fuse with the file: that tile moves
     entry["translation"][1] += 2 * VOX[1]
     path.write_text(json.dumps(doc))
-    m2 = LuxendoMosaicManager(_muvi(tmp_path / "again"), progress=False)  # same layout, other folder
+    m2 = MicroReaderMosaicManager(_muvi(tmp_path / "again"), layout="luxendo", progress=False)  # same layout, other folder
     m2.apply_transforms(path)
     moved = m2.tiles_by_ids(["DAPI/0-x01-y00/right"])[0]
     assert moved.origin[1] == pytest.approx(m2.tiles_by_ids(["DAPI/0-x01-y00/left"])[0].origin[1] + 2 * VOX[1])
     assert moved.attrs["transform_method"] == "stage" and "stage_origin" in moved.attrs
     m2.reset_transforms()
-    assert moved.origin == m2.tiles_by_ids(["DAPI/0-x01-y00/left"])[0].origin
+    assert moved.origin == pytest.approx(m2.tiles_by_ids(["DAPI/0-x01-y00/left"])[0].origin)
 
 
 def test_cli_transforms_only_then_fuse_with_them(tmp_path, capsys):
     acq = _muvi(tmp_path)
     out = tmp_path / "cli.ome.zarr"
-    cli_main(["fuse", "-i", str(acq), "-z", str(out), "-f", "field1", "-tfo"])
+    cli_main(["fuse", "-i", str(acq), "-z", str(out), "-fi", "field1", "-tfo"])
     transforms = tmp_path / "cli.transforms.json"
     assert transforms.is_file() and not out.exists()  # nothing fused
     assert "2 cameras" in capsys.readouterr().out
 
     doc = load_transforms(transforms)
     assert {e["camera"] for e in doc["tiles"]} == {"left", "right"}
-    cli_main(["fuse", "-i", str(acq), "-z", str(out), "-f", "field1", "-tf", str(transforms), "-cam", "left"])
+    cli_main(["fuse", "-i", str(acq), "-z", str(out), "-fi", "field1", "-tf", str(transforms), "-cam", "left"])
     zm = ZarrManager(str(out), mode="r")
     assert zm.metadata["channel_names"] == ["GFP", "DAPI"]  # folder order
     assert {e["camera"] for e in load_transforms(transforms)["tiles"]} == {"left"}  # rewritten for this fusion

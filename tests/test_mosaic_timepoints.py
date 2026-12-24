@@ -13,7 +13,7 @@ import zarr
 
 import zarrsmith.microscope_manager as mm
 from zarrsmith.cli import zarrsmith as cli
-from zarrsmith.mosaic_manager import LuxendoMosaicManager, MosaicManager, Tile, fuse_tiles, fusion, plan_fusion
+from zarrsmith.mosaic_manager import MicroReaderMosaicManager, MosaicManager, Tile, fuse_tiles, fusion, plan_fusion
 from zarrsmith.mosaic_manager.tile import first_of_series, series_keys
 
 from .test_luxendo_mosaic import _write_tile
@@ -322,24 +322,23 @@ def test_regions_are_built_lazily_and_counted():
 # readers
 # ---------------------------------------------------------------------------
 
-def _luxendo_timelapse(root, layout, n_timepoints=3, time_point=True, shape=(4, 8, 6)):
+def _luxendo_timelapse(root, layout, n_timepoints=3, shape=(4, 8, 6)):
     raw = root / "raw"
     for t in range(n_timepoints):
         for stack, tx in (("1-x00-y00", 0.0), ("1-x01-y00", 8.0)):
-            tp = t if time_point else None
             value = 100 * (t + 1) + int(tx)
             if layout == "one folder":
                 _write_tile(raw / f"stack_{stack}_GFP-L", f"Cam_bottom_{t:05d}", "GFP-L", stack, tx, 0.0, 0.0,
-                            shape=shape, value=value, time_point=tp)
+                            shape=shape, value=value, time_point=t)
             else:
                 _write_tile(raw / f"stack_{stack}_GFP-L_tp{t}", "Cam_bottom_00000", "GFP-L", stack, tx, 0.0, 0.0,
-                            shape=shape, value=value, time_point=tp)
+                            shape=shape, value=value, time_point=t)
     return root
 
 
-@pytest.mark.parametrize("layout,time_point", [("one folder", True), ("one folder", False), ("folder per timepoint", True)])
-def test_luxendo_timelapse(tmp_path, layout, time_point):
-    m = LuxendoMosaicManager(_luxendo_timelapse(tmp_path / "acq", layout, time_point=time_point), progress=False)
+@pytest.mark.parametrize("layout", ["one folder", "folder per timepoint"])
+def test_luxendo_timelapse(tmp_path, layout):
+    m = MicroReaderMosaicManager(_luxendo_timelapse(tmp_path / "acq", layout), layout="luxendo", progress=False)
     assert m.timepoints == [0, 1, 2] and len(m.tiles) == 6 and len(m.positions) == 2
     assert m.fields == ["field0"]
     zm = m.fuse(tmp_path / "o.zarr", blend="max", progress=False, workers=2, executor="thread")
@@ -351,7 +350,7 @@ def test_luxendo_timelapse(tmp_path, layout, time_point):
 
 
 def test_luxendo_timelapse_in_worker_processes(tmp_path):
-    m = LuxendoMosaicManager(_luxendo_timelapse(tmp_path / "acq", "one folder"), progress=False)
+    m = MicroReaderMosaicManager(_luxendo_timelapse(tmp_path / "acq", "one folder"), layout="luxendo", progress=False)
     serial = m.fuse(tmp_path / "a.zarr", blend="sigmoid", progress=False).data[0].compute()
     procs = m.fuse(tmp_path / "b.zarr", blend="sigmoid", progress=False, workers=2, executor="process").data[0].compute()
     np.testing.assert_array_equal(serial, procs)
@@ -360,10 +359,10 @@ def test_luxendo_timelapse_in_worker_processes(tmp_path):
 def test_opera_timelapse_with_autofocus_drift(tmp_path):
     from .test_opera_mosaic import NX, NY, write_export
 
-    from zarrsmith.mosaic_manager import OperaMosaicManager
+    from zarrsmith.mosaic_manager import MicroReaderMosaicManager
 
     root = write_export(tmp_path / "plate", timepoints=(1, 2, 3), z_drift=1e-6)
-    m = OperaMosaicManager(root, flatfield=False, progress=False)
+    m = MicroReaderMosaicManager(root, layout="opera", flatfield=False, progress=False)
     assert m.timepoints == [0, 1, 2]
     origins = {t.timepoint: t.origin[0] for t in m.select(channel="EGFP", stack="r01c01f01")}
     assert origins == {0: -2.0, 1: -1.0, 2: 0.0}  # the stage reports a different z at every timepoint
@@ -682,7 +681,7 @@ def test_batch_row_timepoints():
 
     values = dict(channels=["A"], groups=["L"], projection="none (3D)", blend="sigmoid", ds_z=1, ds_y=1, ds_x=1,
                   levels=1, workers=1, overwrite=False)
-    common = dict(input_path="acq", microscope="luxendo", output="o.zarr", all_groups=["L"], skip_ids=[])
+    common = dict(input_path="acq", microscope="micro-reader", output="o.zarr", all_groups=["L"], skip_ids=[])
     row = mw.batch_row(values=values, **common)
     assert row["timepoints"] == "" and row["reference_timepoint"] == ""
     row = mw.batch_row(values=dict(values, timepoints=[0, 1, 2], reference_timepoint=1),
@@ -866,7 +865,7 @@ def test_own_positions_projection_with_worker_threads(tmp_path):
 def test_own_positions_in_worker_processes(tmp_path):
     acq = _luxendo_timelapse(tmp_path / "acq", "one folder")
     kw = dict(blend="max", reference_timepoint="all", progress=False)
-    m = LuxendoMosaicManager(acq)
+    m = MicroReaderMosaicManager(acq, layout="luxendo")
     one = m.fuse(tmp_path / "a.zarr", **kw).data[0].compute()
     two = m.fuse(tmp_path / "b.zarr", workers=2, executor="process", **kw).data[0].compute()
     np.testing.assert_array_equal(one, two)

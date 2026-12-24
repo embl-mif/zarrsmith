@@ -58,13 +58,12 @@ zarrsmith = "zarrsmith.napari:napari.yaml"
 # zarrsmith[remote] is kept so older install commands work: gs:// is in the core now
 core = []
 readers = [
-    "aicspylibczi>=4.0.1",      # Zeiss CZI tiles
-    "bioio>=3.3.0",             # Zeiss CZI
-    "bioio-czi>=3.1.0,<4",      # bioio's CZI plugin
-    "h5py>=3.16.0",             # Luxendo
     "imagecodecs>=2026.10.10",  # compressed TIFF planes, read through tifffile
-    "slideio>=2.10.0",          # Evident/Olympus VSI
-    "tifffile>=2026.3.3",       # Opera, Viventis, Scape
+    # every microscope (Zeiss, Evident, Luxendo, Opera, Viventis, SCAPE; convert and fuse) and
+    # every other format it reads; alpha (0.x): one patch release at a time, each adopted on purpose
+    # (values change between them)
+    "micro-reader>=0.8.0,<0.8.1",
+    "tifffile>=2026.3.3",       # TiffStackArray (one TIFF per plane)
 ]
 remote = []
 napari = [
@@ -86,6 +85,7 @@ notebooks = [
 ]
 dev = [
     "zarrsmith[readers]",  # the tests cover every reader
+    "h5py>=3.16.0",        # the tests write Luxendo stacks (micro-reader reads them)
     "pytest>=9.0.2",
     "ome-zarr-models>=1.8.1",
     # ome-zarr-models (up to 1.9.0) calls GroupSpec.from_zarr(group, depth=0): pydantic-zarr 0.11

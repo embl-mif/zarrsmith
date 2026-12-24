@@ -49,7 +49,7 @@ dataset.to_zarr("out.zarr", shards=(1, 1, 8, 2160, 4096))
 ```
 
 ```console
-zarrsmith convert -i INPUT -m opera -z OUT.zarr -sh auto -stm 256 -sea t c   # or: -sh none to disable
+zarrsmith convert -i INPUT -z OUT.zarr -sh auto -stm 256 -sea t c   # or: -sh none to disable
 ```
 
 - `shards="auto"` picks a shard shape per pyramid level and leaves small levels unsharded. For a pyramid made by `build_pyramid` (always the case with `zarrsmith convert` and the napari converter), this applies to level 0; each coarser level takes level 0's chunk and shard layout, with the chunks adjusted to divide the level evenly (e.g. 255 instead of 256 pixels) and shards of at most as many chunks as level 0's, as `zarrsmith pyramid` and `fuse` do (see [Parallel writing](#parallel-writing)).
@@ -97,13 +97,13 @@ dataset.to_zarr("out.zarr", num_workers=4)
 ```
 
 ```console
-zarrsmith convert -i INPUT -m opera -z OUT.zarr -nw 4
+zarrsmith convert -i INPUT -z OUT.zarr -nw 4
 ```
 
 The share of the free memory the writes may use is half by default. Change it for every write of a run with `--memory_fraction` (`-mf`), or of a Python session with `zarrsmith.utils.ngff.set_memory_fraction(0.8)` or the `ZARRSMITH_MEMORY_FRACTION` environment variable (worker processes inherit it):
 
 ```console
-zarrsmith convert -i INPUT -m opera -z OUT.zarr -mf 0.8
+zarrsmith convert -i INPUT -z OUT.zarr -mf 0.8
 ```
 
 How it works. Every writer (convert and `to_zarr`, `write_image_region` / `write_label_region`, fuse and fuse-labels, `zarrsmith pyramid`, resample, chromatic shift) writes through the same engine, `zarrsmith.utils.block_writer`, with the same rules:

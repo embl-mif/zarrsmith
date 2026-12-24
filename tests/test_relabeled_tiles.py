@@ -153,7 +153,7 @@ def test_cli_fuse_renumbers_label_tiles(tmp_path, monkeypatch, data_type):
     mapping = tmp_path / "mapping.json"
     mapping.write_text(json.dumps({"2001": 1002}))
     out = tmp_path / "merged.ome.zarr"
-    monkeypatch.setattr(sys, "argv", ["zarrsmith", "fuse", "-i", str(folder), "-z", str(out),
+    monkeypatch.setattr(sys, "argv", ["zarrsmith", "fuse-labels", "-i", str(folder), "-z", str(out),
                                       "--label_offsets", str(offsets), "--label_mapping", str(mapping),
                                       "-nl", "2"])
     cli.main()
@@ -173,11 +173,10 @@ def test_cli_fuse_needs_an_offset_for_every_tile(tmp_path, monkeypatch):
     folder = _tile_folder(tmp_path, "label")
     offsets = tmp_path / "offsets.csv"
     offsets.write_text("store,offset\nt1,1000\n")
-    monkeypatch.setattr(sys, "argv", ["zarrsmith", "fuse", "-i", str(folder), "-z", str(tmp_path / "o.ome.zarr"),
-                                      "--label_offsets", str(offsets)])
+    monkeypatch.setattr(sys, "argv", ["zarrsmith", "fuse-labels", "-i", str(folder), "-z",
+                                      str(tmp_path / "o.ome.zarr"), "--label_offsets", str(offsets)])
     with pytest.raises(ValueError, match=r"No offset for the tile store\(s\) \['t2'\]"):
         cli.main()
-    monkeypatch.setattr(sys, "argv", ["zarrsmith", "fuse", "-i", str(folder), "-z", str(tmp_path / "o.ome.zarr"),
-                                      "--label_offsets", str(offsets), "-dt", "intensity"])
     with pytest.raises(ValueError, match="need --data_type label"):
-        cli.main()
+        cli.mosaic_convert(str(folder), str(tmp_path / "o.ome.zarr"), label_offsets=str(offsets),
+                           data_type="intensity")

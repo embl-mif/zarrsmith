@@ -17,7 +17,7 @@ ZarrSmith has two extension points, and a new acquisition system needs one or bo
 - A **microscope manager** reads a dataset that already is **one image** (one array per pyramid level, possibly with several timepoints and channels). It is what `zarrsmith convert` and the Converter widget use.
 - A **mosaic manager** reads an acquisition saved as **many tiles** at different stage positions. It only becomes an image once the tiles are fused, which `zarrsmith fuse` and the Mosaic Fusion widget do. The fused result is an ordinary OME-Zarr image, read back with `ZarrManager`.
 
-Some systems need both: Luxendo data fused by the vendor software is read by `LuxendoManager`, the raw tiles by `LuxendoMosaicManager` (likewise `OperaManager` and `OperaMosaicManager`).
+Some systems need both: Harmony images stitched by the vendor software and the raw Harmony tiles. For a format [micro-reader](https://github.com/bugraoezdemir/micro-reader) reads, which is every microscope zarrsmith reads, both sides are micro-reader's: the image side is `MicroReaderManager` with the details of the format (a `FormatDetails` in `zarrsmith/microscope_manager/micro_reader_manager.py`, which `details_for()` picks from the name `detect_format()` gives the path: `CziDetails`, `VsiDetails`, `HarmonyStitchedDetails`, `ViventisDetails`, `ScapeDetails`), and the tile side `MicroReaderMosaicManager` with the layout of the microscope (see below). What zarrsmith adds is only what micro-reader does not give, or gives differently. A format micro-reader does not read is best added to micro-reader; add a manager of its own only when that is not possible. The command line and the napari widgets offer two readers: `micro-reader` and `zarr`.
 
 ## Adding a microscope manager
 
@@ -80,10 +80,11 @@ Once that contract is respected, the new manager gets the common ZarrSmith tooli
 
 ### Register it
 
+For details of a format micro-reader reads, add the `FormatDetails` subclass to `details_for()` and, if the format is recognised from the path, a rule to `detect_format()` (`zarrsmith/microscope_manager/readers.py`); nothing else changes. For a manager of its own:
+
 1. Export the class from `zarrsmith/microscope_manager/__init__.py`.
-2. Command line: add a key to `_manager_name_map()` in `zarrsmith/cli/zarrsmith.py` and to the `--microscope` choices in `_add_convert_microscope()` (`zarrsmith/cli/__arguments.py`). If the format can be recognised from the path, add a rule to `_resolve_zarr_manager()` so `-m` can be left out.
-3. Napari: add the key to `dataset_reader()` and to the `file_format` choices of the Converter widget, both in `zarrsmith/napari/_convert_widget.py`.
-4. Documentation: list it in [Readers and conventions](readers.md).
+2. Add it to `READERS` in `zarrsmith/microscope_manager/readers.py`, which the napari Converter takes its *Reader* choices from, and its key to `CONVERT_MICROSCOPES` (the `--microscope` choices, `zarrsmith/cli/__arguments.py`). If the format can be recognised from the path, add a rule to `detect_format()` and `detect_reader()` so `-m` can be left out.
+3. Documentation: list it in [Readers and conventions](readers.md).
 
 ### Test it
 
@@ -96,20 +97,20 @@ A reader can be tested without real data by writing a small synthetic dataset in
 Subclass `MosaicManager` (exported from `zarrsmith.mosaic_manager`) and implement a single hook, `_scan()`, which returns one `Tile` per acquired tile. The base constructor calls it and stops with an error when it returns no tile. A mosaic with several timepoints returns the tiles of all of them.
 
 ```python
-from zarrsmith.mosaic_manager import H5Array, MosaicManager, Tile
+from zarrsmith.mosaic_manager import MosaicManager, TiffStackArray, Tile
 
 
 class MyMosaicManager(MosaicManager):
     def _scan(self):
         return [
             Tile(
-                data=H5Array(path, "Data"),        # any lazy array with shape/dtype/slicing
+                data=TiffStackArray(planes, shape, dtype),  # any lazy array with shape/dtype/slicing
                 origin=(z0, y0, x0),               # position of voxel [0, 0, 0]
                 voxel_size=(dz, dy, dx),
                 channel="GFP",
                 group=None,                        # e.g. illumination side, for blend="sigmoid"/"midline"
             )
-            for path, (z0, y0, x0) in ...
+            for planes, (z0, y0, x0) in ...
         ]
 ```
 
@@ -117,7 +118,7 @@ A `Tile` describes one stack and where it sits in the sample:
 
 | Field | Meaning |
 |---|---|
-| `data` | lazy `(z, y, x)` array: anything with `shape`, `dtype` and numpy-style slicing (`h5py.Dataset`, dask, numpy, `H5Array`). Only read when a fusion needs it |
+| `data` | lazy `(z, y, x)` array: anything with `shape`, `dtype` and numpy-style slicing (`MicroReaderTileArray`, `TiffStackArray`, dask, numpy). Only read when a fusion needs it |
 | `origin`, `voxel_size` | `(z, y, x)` position of the first voxel and voxel spacing, in `units`. Placement is translation only, and all tiles of a mosaic share units and voxel size |
 | `channel` | dye name; tiles with the same name are fused into one output channel |
 | `group` | optional label of tiles that are fused among themselves first, such as the `L`/`R` illumination side; `blend="sigmoid"` and `blend="midline"` then join the groups across their overlap |
@@ -126,8 +127,8 @@ A `Tile` describes one stack and where it sits in the sample:
 
 Things to get right:
 
-- **Keep loading light.** `_scan()` should read metadata only, never pixel data. Pass `shape` and `dtype` to `H5Array` when the metadata knows them, so no file has to be opened: this matters on network drives (`LuxendoMosaicManager` reads its JSON files in parallel and a single `.h5` header; `OperaMosaicManager` reads its index in one pass and a single TIFF header).
-- **Make tile data picklable for parallel fusion.** `fuse_tiles(workers > 1)` reads tiles in worker processes when the data allows it. `H5Array` opens the file on every read, holds no handle and sets `picklable = True`; use it, or the same pattern, for file-backed tiles. Other data falls back to threads.
+- **Keep loading light.** `_scan()` should read metadata only, never pixel data. Give the tile arrays their `shape` and `dtype` from the metadata, so no file has to be opened: this matters on network drives (the `luxendo` layout lists its stack folders in parallel and reads one JSON per folder; the `opera` layout reads its index in one pass).
+- **Make tile data picklable for parallel fusion.** `fuse_tiles(workers > 1)` reads tiles in worker processes when the data allows it. `TiffStackArray` and `MicroReaderTileArray` open the file on every read, hold no handle and set `picklable = True`; use them, or the same pattern, for file-backed tiles. Other data falls back to threads.
 - **Close what you open.** Append open file handles to `self._open_files`; `close()` and the context manager close them.
 - **Name tiles stably.** `tile_id()` (`<channel>/<stack>`) is used by `skip`, the CSV batch `tiles` column and the napari tile map. Set `attrs["stack"]` to the vendor's stack name, the same at every timepoint: fusion uses it to give all timepoints the geometry of the reference timepoint. Without it the id falls back to the tile's index, which changes with the scan order, and tiles are matched across timepoints by their order, which breaks when a timepoint misses a tile.
 
@@ -137,12 +138,12 @@ Things to get right:
 
 1. Export the class from `zarrsmith/mosaic_manager/__init__.py`.
 2. Add it to `MOSAIC_READERS` in `zarrsmith/mosaic_manager/readers.py`: the command line and the napari widget take their readers from there. If the folder layout is recognisable, add a rule to `detect_microscope()` there too: `zarrsmith fuse` then picks the reader without `--microscope`, and every reader refuses a folder recognised as another microscope's (`WrongReaderError`, raised by `MosaicManager.__init__` before `_scan()`).
-3. Command line: add the key to the `--microscope` choices in `_add_fuse_microscope()` (`zarrsmith/cli/__arguments.py`).
+3. Command line: add the key to `FUSE_MICROSCOPES` (the `--microscope` choices, `zarrsmith/cli/__arguments.py`).
 4. Documentation: add it to the reader table in [Mosaics](mosaic.md).
 
-Reader options other than the path (such as `flatfield`) are passed by the command line and the napari widget only to readers whose constructor accepts them (`reader_options()`).
+Reader options other than the path (such as `flatfield`) are passed by the command line and the napari widget only to readers that accept them (`reader_options()`, from the signature of the class or of the `MOSAIC_READERS` entry).
 
-For data stored as one file per plane, `TiffStackArray` (used by `OperaMosaicManager`) is the counterpart of `H5Array`, and `CziTileArray` (used by `ZeissMosaicManager`) for planes of one CZI file: both build on `PlaneStackArray`, which you can subclass for other formats. The optional `transform` of `TiffStackArray` corrects every plane when it is read (e.g. a flat-field).
+For a format micro-reader reads, do not subclass `MicroReaderMosaicManager`: write a layout for it, an object with the steps of `_scan()` that differ (`check(m)` refuses a path before it is opened, `prepare(m, images)`, `tiles_of(m, image)` gives the tiles of one micro-reader image, `label_fields(m, tiles)`), or a whole `scan(m)`, where `m` is the reader. Name it in `layout_for()` (`micro_reader_mosaic_manager.py`) and add a rule for its paths to `detect_microscope()`, as the `zeiss` (`CziLayout`: placement from the CZI directory), `opera` (`HarmonyLayout`: geometry and flat-field from the Harmony index) and `luxendo` (`LuxendoLayout`) layouts are. `MicroReaderMosaicManager(path, layout="<name>")` then reads only that microscope's acquisitions, and without `layout`, as `zarrsmith fuse` and the napari widget read every acquisition, applies the same details to a path `detect_microscope()` recognises. Their tiles are `MicroReaderTileArray`s (`zarrsmith.utils.micro_reader`): picklable, they keep only the path, the options of `micro_reader.open` and the image index, and every process opens each file once; `planes` picks the planes of the image and `transform` corrects whole planes (e.g. a flat-field). For data stored as one file per plane without micro-reader, `TiffStackArray` builds on `PlaneStackArray`, which you can subclass for other formats.
 
 ### Test it
 
@@ -194,7 +195,7 @@ sphinx-build documentation _build
 The API entry points to document and keep stable are:
 
 - `MicroscopeManager`, the vendor reader classes and `ZarrManager` in `zarrsmith.microscope_manager`
-- `MosaicManager`, `Tile`, `H5Array`, `fuse_tiles` and `plan_fusion` in `zarrsmith.mosaic_manager`
+- `MosaicManager`, `Tile`, `TiffStackArray`, `MicroReaderTileArray`, `fuse_tiles` and `plan_fusion` in `zarrsmith.mosaic_manager`
 - the zarr-writing helpers in `zarrsmith.utils`
 - the CLI entry points in `zarrsmith.cli`
 - the napari widgets in `zarrsmith.napari`

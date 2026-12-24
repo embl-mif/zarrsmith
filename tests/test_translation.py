@@ -4,21 +4,16 @@ the dataset operations, read from the microscope files and set by mosaic fusion.
 from __future__ import annotations
 
 import json
-import logging
-import sys
-import types
-import xml.etree.ElementTree as ET
 
 import numpy as np
 import pytest
 import zarr
 
 import zarrsmith.microscope_manager as mm
-from zarrsmith.mosaic_manager import MosaicManager, OperaMosaicManager, Tile, fuse_tiles, fusion
-from zarrsmith.mosaic_manager.opera_mosaic_manager import stitched_position
+from zarrsmith.mosaic_manager import MosaicManager, MicroReaderMosaicManager, Tile, fuse_tiles, fusion
+from zarrsmith.mosaic_manager.opera_layout import stitched_position
 from zarrsmith.utils.translation import normalize_translations
 
-from tests.test_evident_manager import FakeScene, FakeSlide, _raw_metadata
 
 def _opera_export_writer():
     """The Opera export of test_opera_mosaic (needs tifffile: zarrsmith[readers])."""
@@ -193,103 +188,32 @@ def test_layer_geometry_translate_is_opt_in():
 # ---------------------------------------------------------------------------
 
 def _viventis(tmp_path, folder="Position 3_Settings 1"):
-    manager = object.__new__(mm.ViventisManager)  # only the position lookup is tested
-    manager.path = tmp_path / folder
-    manager.path.mkdir()
-    return manager
+    path = tmp_path / folder
+    path.mkdir()
+    return path
 
 
 def test_viventis_stage_position(tmp_path):
-    manager = _viventis(tmp_path)
+    from zarrsmith.utils.viventis import stage_position
+
+    folder = _viventis(tmp_path)
     um = ("micrometer",) * 3
-    assert manager._stage_position(um) is None  # no Settings folder: no position
+    assert stage_position(folder, um) is None  # no Settings folder: no position
     settings = tmp_path / "Settings"
     settings.mkdir()
     (settings / "STAGE_PositionSettings.json").write_text(json.dumps([
         {"PositionX": 1.0, "PositionY": 2.0, "PositionZ": 3.0, "Name": "Position 1"},
         {"PositionX": 8988.465, "PositionY": 198.508, "PositionZ": -1049.039, "Name": "Position 3"},
     ]))
-    assert manager._stage_position(um) == {"z": -1049.039, "y": 198.508, "x": 8988.465}
-    assert _viventis(tmp_path, "Position 7_Settings 1")._stage_position(um) is None
-    assert manager._stage_position(("nanometer",) * 3) is None
-
-
-def test_luxendo_view_translation():
-    xml = """<SpimData><ViewRegistrations>
-      <ViewRegistration timepoint="0" setup="1"><ViewTransform type="affine">
-        <affine>1 0 0 99 0 1 0 99 0 0 1 99</affine></ViewTransform></ViewRegistration>
-      <ViewRegistration timepoint="0" setup="0">
-        <ViewTransform type="affine"><affine>1 0 0 10 0 1 0 20 0 0 1 30</affine></ViewTransform>
-        <ViewTransform type="affine"><affine>0.65 0 0 -2117.18 0 0.65 0 -62197.27 0 0 5 8226.77</affine></ViewTransform>
-      </ViewRegistration></ViewRegistrations></SpimData>"""
-    position = mm.LuxendoManager._view_translation(ET.fromstring(xml))
-    assert position == pytest.approx({"z": 8256.77, "y": -62177.27, "x": -2107.18})
-    assert mm.LuxendoManager._view_translation(ET.fromstring("<SpimData/>")) is None
-
-
-def test_luxendo_rotation_keeps_only_the_translation(caplog):
-    xml = ("<SpimData><ViewRegistrations><ViewRegistration timepoint='0' setup='0'><ViewTransform>"
-           "<affine>0 -1 0 5 1 0 0 6 0 0 1 7</affine></ViewTransform></ViewRegistration>"
-           "</ViewRegistrations></SpimData>")
-    with caplog.at_level(logging.WARNING, logger="zarrsmith"):
-        assert mm.LuxendoManager._view_translation(ET.fromstring(xml)) == {"z": 7.0, "y": 6.0, "x": 5.0}
-    assert "rotates" in caplog.text
-
-
-def _vsi(monkeypatch, tmp_path, rwc_origin, z_positions):
-    data = np.zeros((1, 1, 3, 16, 24), np.uint16)
-    raw = json.loads(_raw_metadata("C405", ["C405"], [(0, 0, 255)], z_positions=z_positions))
-    stack = raw["value"][0]["value"][0]["value"][0]["value"]
-    if rwc_origin is not None:
-        stack += [{"name": "RWC frame origin", "tag": 2018, "value": rwc_origin},
-                  {"name": "RWC frame unit", "tag": 2020, "value": "10^-6m^1"}]
-    slide = FakeSlide([FakeScene("C405", data, ["C405"])], json.dumps(raw))
-    module = types.ModuleType("slideio")
-    module.open_slide = lambda path, driver: slide
-    monkeypatch.setitem(sys.modules, "slideio", module)
-    path = tmp_path / "sample.vsi"
-    path.write_bytes(b"")
-    return mm.EvidentManager(path)
-
-
-def test_evident_stage_position(monkeypatch, tmp_path):
-    vsi = _vsi(monkeypatch, tmp_path, "(-100962.159175, -65812.964763)", [9061.88, 9062.84, 9063.80])
-    assert vsi.metadata["translations"][0] == {"z": 9061.88, "y": -65812.964763, "x": -100962.159175}
-    # single-tile acquisitions record no stage z: x/y only
-    flat = _vsi(monkeypatch, tmp_path, "(-101598.502203, -66401.71825)", None)
-    assert flat.metadata["translations"][0] == {"z": 0.0, "y": -66401.71825, "x": -101598.502203}
-    assert _vsi(monkeypatch, tmp_path, None, None).metadata["translations"] is None
-
-
-def test_zeiss_scene_position(monkeypatch, tmp_path):
-    from zarrsmith.utils.czi import scene_position
-
-    box = types.SimpleNamespace
-    xml = "<METADATA><Tags><FocusPosition>{}</FocusPosition></Tags></METADATA>"
-
-    class FakeCzi:
-        def __init__(self, f):
-            pass
-
-        def get_all_scene_bounding_boxes(self):
-            return {0: box(x=-44089, y=2869, w=1943, h=1024), 1: box(x=-40772, y=5793, w=1024, h=1024)}
-
-        def get_dims_shape(self):
-            return [{"Z": (0, 2), "C": (0, 4), "T": (0, 1), "S": (0, 1)},
-                    {"Z": (1, 2), "C": (0, 1), "T": (0, 1), "S": (1, 2)}]
-
-        def read_subblock_metadata(self, **selection):
-            focus = {0: [7840.0, 7835.711], 1: [7845.711]}[selection["S"]]
-            assert selection["Z"] == selection["S"]  # the first plane of that scene
-            return [({"S": selection["S"], "M": m}, xml.format(f)) for m, f in enumerate(focus)]
-
-    monkeypatch.setitem(sys.modules, "aicspylibczi", types.SimpleNamespace(CziFile=FakeCzi))
-    path = tmp_path / "f.czi"
-    path.write_bytes(b"")
-    voxel = (10.0, 0.5, 0.25)
-    assert scene_position(path, 0, voxel) == {"y": 2869 * 0.5, "x": -44089 * 0.25, "z": 7835.711}
-    assert scene_position(path, 1, voxel) == {"y": 5793 * 0.5, "x": -40772 * 0.25, "z": 7845.711}
-    assert scene_position(path, 2, voxel) is None
+    assert stage_position(folder, um) == {"z": -1049.039, "y": 198.508, "x": 8988.465}
+    assert stage_position(_viventis(tmp_path, "Position 7_Settings 1"), um) is None
+    assert stage_position(folder, ("nanometer",) * 3) is None
+    # a renamed folder: the companion's image name says which position it is
+    renamed = _viventis(tmp_path, "Position 7_Settings 1 copy")
+    (renamed / "ome-tiff.companion.ome").write_text(
+        '<OME xmlns="http://www.openmicroscopy.org/Schemas/OME/2016-06"><Image ID="Image:1" Name="Position 1_Settings 1"/></OME>')
+    assert stage_position(renamed, um) == {"z": 3.0, "y": 2.0, "x": 1.0}
+    assert stage_position(folder, um, "Position 1_Settings 2") == {"z": 3.0, "y": 2.0, "x": 1.0}
 
 
 def test_opera_stitched_position_matches_the_fused_raw_fields(tmp_path):
@@ -300,7 +224,7 @@ def test_opera_stitched_position_matches_the_fused_raw_fields(tmp_path):
     # the stitched folder has Harmony's own index.xml, which must not be taken for the raw one
     (stitched.parent / "index.xml").write_text("<EvaluationInputData/>")
 
-    mosaic = OperaMosaicManager(export, flatfield=False, progress=False)
+    mosaic = MicroReaderMosaicManager(export, layout="opera", flatfield=False, progress=False)
     fused = fusion.fused_position(fusion.plan_fusion(mosaic.fusion_tiles(field="A1_field0")))
     # fields 1, 2, 4 touch (cluster F1) and field 3 is far: with all fields the corner is the same
     assert stitched_position(stitched) == pytest.approx(fused)
@@ -318,7 +242,7 @@ def test_opera_stitched_position_matches_the_fused_raw_fields(tmp_path):
 
 
 def test_opera_stitched_position_from_a_bare_file_name(tmp_path, monkeypatch):
-    """Opened as ``OperaManager("C9_F1.ome.tiff")`` from inside ``stitchresult``: the raw index
+    """Opened as ``MicroReaderManager("C9_F1.ome.tiff")`` from inside ``stitchresult``: the raw index
     is still found, and Harmony's own ``stitchresult/index.xml`` is not taken for it."""
     write_export = _opera_export_writer()
     export = write_export(tmp_path / "plate-Measurement 1")

@@ -205,12 +205,6 @@ def test_fusion_replaces_an_output_only_at_the_end(tmp_path):
     assert sorted(p.name for p in tmp_path.iterdir()) == ["fused.transforms.json", "fused.zarr"]  # no partial store
 
 
-def test_fusion_temp_dir_is_deprecated_and_ignored(tmp_path):
-    with pytest.warns(DeprecationWarning, match="temp_dir"):
-        fuse_tiles([_tile()], tmp_path / "fused.zarr", temp_dir=tmp_path / "tmp", progress=False)
-    assert not (tmp_path / "tmp").exists()
-
-
 # --- command line ---
 
 def test_convert_needs_overwrite(tmp_path, monkeypatch):

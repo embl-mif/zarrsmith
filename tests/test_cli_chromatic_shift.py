@@ -79,7 +79,7 @@ def test_given_shifts_and_report_file(store, tmp_path, monkeypatch, sample):
 @pytest.mark.slow
 def test_reference_channel_by_name(store, tmp_path, monkeypatch):
     report = tmp_path / "shift.json"
-    _run(monkeypatch, "chromatic-shift", "-i", store, "-r", report, "-rc", "ch1", "-mxs", 10)
+    _run(monkeypatch, "chromatic-shift", "-i", store, "-r", report, "-ref", "ch1", "-mxs", 10)
 
     data = json.loads(report.read_text())
     assert data["reference_channel"] == 1 and data["shifts"][1] == 0.0
@@ -137,7 +137,7 @@ def test_reference_channel_and_timepoint(tmp_path, monkeypatch, capsys):
 
     _write_timelapse(tmp_path / "t.ome.zarr")
     report = tmp_path / "shift.json"
-    _run(monkeypatch, "chromatic-shift", "-i", tmp_path / "t.ome.zarr", "-r", report, "-rc", "ch1", "-tp", 1, "-mxs", 20)
+    _run(monkeypatch, "chromatic-shift", "-i", tmp_path / "t.ome.zarr", "-r", report, "-ref", "ch1", "-tp", 1, "-mxs", 20)
     assert "reference: ch1, timepoint: 1" in capsys.readouterr().out
     data = json.loads(report.read_text())
     assert data["reference_channel"] == 1 and data["timepoint"] == 1

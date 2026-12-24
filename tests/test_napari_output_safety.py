@@ -222,7 +222,7 @@ def test_conversion_passes_overwrite_on_to_the_writer(tmp_path):
 
 @pytest.fixture
 def mosaic_dock(app, monkeypatch, warned, tmp_path):
-    from zarrsmith.mosaic_manager import LuxendoMosaicManager
+    from zarrsmith.mosaic_manager import MicroReaderMosaicManager
 
     from .test_luxendo_mosaic import _write_tile
 
@@ -240,7 +240,7 @@ def mosaic_dock(app, monkeypatch, warned, tmp_path):
         _write_tile(acq / "raw" / f"stack_{stack}_GFP-{side}", "Cam_bottom_00000", f"GFP-{side}", stack,
                     tx, 0.0, 30.0, shape=(8, 16, 16), value=5)
     dock = mw.mosaic_widget()
-    mosaic = LuxendoMosaicManager(acq, progress=False)
+    mosaic = MicroReaderMosaicManager(acq, layout="luxendo", progress=False)
     dock.state["mosaic"] = mosaic
     dock.populate(mosaic, acq)
     yield SimpleNamespace(dock=dock, widget=dock.fuse_widget, runs=runs, acq=acq, mosaic=mosaic)

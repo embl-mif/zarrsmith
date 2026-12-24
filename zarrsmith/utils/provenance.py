@@ -119,7 +119,7 @@ def parameters_of(source: Any, drop: Sequence[str] = ()) -> Dict[str, Any]:
     """The parameters of a run: an ``argparse.Namespace`` or a mapping, without private names, the
     command bookkeeping and ``drop``, as JSON."""
     items = vars(source) if not isinstance(source, Mapping) else source
-    skip = {"command", "renamed_to", "func", *drop}
+    skip = {"command", "func", *drop}
     return {k: plain(v) for k, v in items.items() if not k.startswith("_") and k not in skip}
 
 

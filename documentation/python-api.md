@@ -8,7 +8,7 @@ Typical Python usage of the managers and of the zarr writing helpers.
 import zarrsmith.microscope_manager as mm
 
 # Read a source dataset
-source = mm.ViventisManager("path/to/Position_1")
+source = mm.MicroReaderManager("path/to/Position_1")
 
 # Build a pyramid in memory (lazily: nothing is computed yet)
 source.build_pyramid(num_levels=3)
@@ -49,7 +49,7 @@ z = mm.ZarrManager(
 
 ## Axis-aware ZarrManager metadata
 
-Most microscope-specific managers still normalize data to legacy `tczyx`, but `ZarrManager` and `ArrayManager` can now write and read any unique subset of the image axes `t`, `c`, `z`, `y`, and `x`. 
+`MicroReaderManager` normalizes data to `tczyx`, but `ZarrManager` and `ArrayManager` can now write and read any unique subset of the image axes `t`, `c`, `z`, `y`, and `x`. 
 
 > [!NOTE]
 > The axes string must have one label per array dimension and may not contain non-image axes such as tiles, ROIs, scenes, or wells.

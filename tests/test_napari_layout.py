@@ -258,3 +258,13 @@ def test_compose_dock_shows_logo(app):
     dock = compose_dock(QWidget())
     logo = dock.findChild(QLabel, "zarrsmithLogo")
     assert logo is not None and not logo.pixmap().isNull()
+
+
+def test_the_converter_starts_on_micro_reader(converter):
+    """micro-reader reads every microscope format, with the details of the ones zarrsmith knows;
+    it reads one file and holds several images: the browse button picks a file, the scene is chosen."""
+    widget = converter.visualize_widget
+    assert widget.file_format.value == "micro-reader"
+    assert widget.file_format.choices[0] == "micro-reader"
+    assert widget.input_path.mode.value == "r"
+    assert widget.scene_index.enabled

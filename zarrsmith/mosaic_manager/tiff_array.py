@@ -68,7 +68,7 @@ class PlaneStackArray:
 class TiffStackArray(PlaneStackArray):
     """Lazy, picklable ``(z, y, x)`` stack of single-plane TIFF files (one file per plane).
 
-    Like :class:`~zarrsmith.mosaic_manager.H5Array`, it holds no open file, so it can be
+    Like :class:`~zarrsmith.mosaic_manager.MicroReaderTileArray`, it holds no open file, so it can be
     sent to worker processes and needs no ``close()``. Slicing reads only the planes it
     needs; every plane is decoded in full (``chunks`` is ``(1, y, x)``, which the fusion
     uses to size its regions).
@@ -112,11 +112,9 @@ class TiffStackArray(PlaneStackArray):
             raise ValueError(f"{path}: plane shape {plane.shape} does not match the metadata {self.shape[1:]}.")
         if self.transform is None:
             return plane.astype(self.dtype, copy=False)
-        out = self.transform(plane)
-        if np.issubdtype(self.dtype, np.integer):
-            info = np.iinfo(self.dtype)
-            out = np.clip(np.rint(out), info.min, info.max)
-        return out.astype(self.dtype)
+        from ..utils.micro_reader import transform_plane
+
+        return transform_plane(plane, self.transform, self.dtype)
 
     def __repr__(self) -> str:
         first = next((self.path(z) for z in range(len(self.paths)) if self.paths[z] is not None), None)

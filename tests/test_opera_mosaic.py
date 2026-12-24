@@ -11,8 +11,8 @@ tifffile = pytest.importorskip("tifffile")  # zarrsmith[readers]
 
 import zarrsmith.microscope_manager as mm
 from zarrsmith.cli import zarrsmith as cli
-from zarrsmith.mosaic_manager import OperaFlatfield, OperaMosaicManager, TiffStackArray, fusion
-from zarrsmith.mosaic_manager import opera_mosaic_manager as opera
+from zarrsmith.mosaic_manager import MicroReaderTileArray, OperaFlatfield, MicroReaderMosaicManager, TiffStackArray, fusion
+from zarrsmith.mosaic_manager import opera_layout as opera
 
 NY, NX = 8, 10  # rows, columns of every plane
 PROFILE = ("{Background: {Character: NonFlat, Mean: 100.0, NoiseConst: 1.3, NonFlatness: {Corrected: 0.1, "
@@ -157,7 +157,7 @@ def test_read_index(export, monkeypatch, block):
 
 
 def test_opera_scan(export):
-    m = OperaMosaicManager(export, progress=False)
+    m = MicroReaderMosaicManager(export, layout="opera", progress=False)
     assert m.channels == ["EGFP", "Brightfield"]
     assert len(m.tiles) == len(FIELDS) * 2
     assert m.fields == ["A1_field0", "A1_field1", "B1_field0"]
@@ -191,17 +191,17 @@ def test_opera_scan(export):
 
 
 def test_opera_without_flatfield(export):
-    m = OperaMosaicManager(export / "Images" / "Index.xml", flatfield=False, progress=False)
+    m = MicroReaderMosaicManager(export / "Images" / "Index.xml", layout="opera", flatfield=False, progress=False)
     t = m.select(channel="EGFP", well="A1", opera_field=1)[0]
     assert not t.attrs["flatfield"] and m.flatfields["EGFP"] is None
     assert np.array_equal(t.data[0], raw_plane(1, 1, 1))
 
 
-@pytest.mark.parametrize("plate", [None, (7, 7), (16, 24)])
+@pytest.mark.parametrize("plate", [(7, 7), (16, 24)])
 def test_well_pitch(tmp_path, plate):
-    """Missing or unknown plate format: wells side by side, 10% apart; else the format's pitch."""
+    """Unknown plate format: wells side by side, 10% apart; else the format's pitch."""
     assert opera.read_plate(write_export(tmp_path / "plate", plate=plate) / "Images" / "Index.xml") == plate
-    m = OperaMosaicManager(tmp_path / "plate", progress=False)
+    m = MicroReaderMosaicManager(tmp_path / "plate", layout="opera", progress=False)
     a1, b1 = (m.select(channel="EGFP", well=w, opera_field=1)[0] for w in ("A1", "B1"))
     pitch = 1.1 * (1000.0 + NX * 0.5)  # A1 fields span 1 mm along x, plus one tile
     if plate == (16, 24):  # 4.5 mm: wide enough
@@ -216,7 +216,7 @@ def test_flatfield_profiles_from_ffc_folder(tmp_path):
         '<Results xmlns="http://www.perkinelmer.com/PEHH/HarmonyV6"><Map>'
         f'<Entry ChannelID="1"><FlatfieldProfile>{PROFILE}</FlatfieldProfile></Entry>'
         f'<Entry ChannelID="2"><FlatfieldProfile>{IDENTITY}</FlatfieldProfile></Entry></Map></Results>')
-    m = OperaMosaicManager(root / "Images", progress=False)
+    m = MicroReaderMosaicManager(root / "Images", layout="opera", progress=False)
     t = m.select(channel="EGFP", well="A1", opera_field=1)[0]
     assert np.array_equal(t.data[0], expected_flatfield(raw_plane(1, 1, 1)))
 
@@ -253,20 +253,25 @@ def test_opera_visualize_reads_one_plane_per_tile(export, monkeypatch):
     from napari.components import ViewerModel
 
     reads = []
-    read = TiffStackArray._read
-    monkeypatch.setattr(TiffStackArray, "_read", lambda self, z: reads.append((self.paths[0], z)) or read(self, z))
-    m = OperaMosaicManager(export, progress=False)
+    read = MicroReaderTileArray._read
+
+    def counted(self, z0, z1, *yx):
+        reads.append((self.index["field"], z0, z1))
+        return read(self, z0, z1, *yx)
+
+    monkeypatch.setattr(MicroReaderTileArray, "_read", counted)
+    m = MicroReaderMosaicManager(export, layout="opera", progress=False)
     tiles = m.select(channel="EGFP", well="A1")
     v = ViewerModel()
     m.visualize(tiles=tiles, viewer=v)
     assert len(v.layers) == len(tiles) and all(layer.visible for layer in v.layers)
-    assert sorted(reads) == sorted((t.data.paths[0], 1) for t in tiles)  # the middle of the 3 planes
+    assert sorted(reads) == sorted((t.data.index["field"], 1, 2) for t in tiles)  # the middle of the 3 planes
     assert all(t.data._ready is None for t in tiles)  # handed over to napari
     assert v.layers[0].data[1].compute().any()
 
 
 def test_opera_fuse_and_pickle(export):
-    m = OperaMosaicManager(export, progress=False)
+    m = MicroReaderMosaicManager(export, layout="opera", progress=False)
     t = m.select(channel="EGFP", well="A1", opera_field=1)[0]
     clone = pickle.loads(pickle.dumps(t.data))
     assert np.array_equal(clone[:], t.data[:])
@@ -287,11 +292,11 @@ def _run(monkeypatch, *argv):
 
 
 def test_cli_fuse_opera(export, tmp_path, monkeypatch):
-    assert cli._resolve_mosaic_manager(str(export))[1] == "opera"
-    assert cli._resolve_mosaic_manager(str(export / "Images"))[1] == "opera"
+    assert cli._resolve_mosaic_manager(str(export))[1] == "micro-reader"
+    assert cli._resolve_mosaic_manager(str(export / "Images"))[1] == "micro-reader"
     out, raw = tmp_path / "a1.ome.zarr", tmp_path / "a1_raw.ome.zarr"
-    _run(monkeypatch, "fuse", "-i", str(export), "-z", str(out), "-p", "max", "-b", "max", "-f", "A1_field1")
-    _run(monkeypatch, "fuse", "-i", str(export), "-z", str(raw), "-p", "max", "-b", "max", "-f", "A1_field1",
+    _run(monkeypatch, "fuse", "-i", str(export), "-z", str(out), "-p", "max", "-b", "max", "-fi", "A1_field1")
+    _run(monkeypatch, "fuse", "-i", str(export), "-z", str(raw), "-p", "max", "-b", "max", "-fi", "A1_field1",
          "-nff")
     corrected = np.asarray(mm.ZarrManager(str(out)).data[0])
     plain = np.asarray(mm.ZarrManager(str(raw)).data[0])
@@ -302,22 +307,22 @@ def test_cli_fuse_opera(export, tmp_path, monkeypatch):
 
 def test_wrong_reader_is_refused(export, monkeypatch):
     """An Opera export opened with the Luxendo reader fails at once, naming the right reader."""
-    from zarrsmith.mosaic_manager import LuxendoMosaicManager, WrongReaderError, detect_microscope
+    from zarrsmith.mosaic_manager import MicroReaderMosaicManager, WrongReaderError, detect_microscope
 
     for path in (export, export / "Images", export / "Images" / "Index.xml"):
         assert detect_microscope(path) == "opera"
     assert detect_microscope(export.parent) is None
-    monkeypatch.setattr(LuxendoMosaicManager, "_scan", lambda self: pytest.fail("scanned with the wrong reader"))
-    with pytest.raises(WrongReaderError, match="OperaMosaicManager") as e:
-        LuxendoMosaicManager(export)
-    assert e.value.detected == "opera"
+    monkeypatch.setattr(MicroReaderMosaicManager, "_scan", lambda self: pytest.fail("scanned with the wrong reader"))
+    with pytest.raises(WrongReaderError, match="looks like Opera data.*microscope .micro-reader.") as e:
+        MicroReaderMosaicManager(export, layout="luxendo")
+    assert e.value.detected == "micro-reader"
     with pytest.raises(WrongReaderError):
-        _run(monkeypatch, "fuse", "-i", str(export), "-z", str(export.parent / "x.ome.zarr"), "-m", "luxendo")
+        _run(monkeypatch, "fuse", "-i", str(export), "-z", str(export.parent / "x.ome.zarr"), "-m", "zarr")
 
 
 def test_cli_fuse_batch_flatfield_column(export, tmp_path, monkeypatch):
     csv = tmp_path / "batch.csv"
-    rows = [{"input": str(export), "microscope": "opera", "output": str(tmp_path / f"{name}.ome.zarr"),
+    rows = [{"input": str(export), "microscope": "micro-reader", "output": str(tmp_path / f"{name}.ome.zarr"),
              "projection": "max", "blend": "max", "fields": "A1_field1", "channels": "EGFP", "flatfield": ff}
             for name, ff in (("on", ""), ("off", "false"))]
     pd.DataFrame(rows).to_csv(csv, index=False)
@@ -329,7 +334,16 @@ def test_cli_fuse_batch_flatfield_column(export, tmp_path, monkeypatch):
 
 
 def test_reader_options():
-    from zarrsmith.mosaic_manager import LuxendoMosaicManager, reader_options
+    from zarrsmith.mosaic_manager import MOSAIC_READERS, ZarrMosaicManager, reader_options
 
-    assert reader_options(OperaMosaicManager, flatfield=False) == {"flatfield": False}
-    assert reader_options(LuxendoMosaicManager, flatfield=False) == {}
+    assert reader_options(MOSAIC_READERS["micro-reader"], flatfield=False) == {"flatfield": False}
+    assert reader_options(ZarrMosaicManager, flatfield=False) == {}
+
+
+def test_index_without_a_plate_is_an_error(tmp_path):
+    """micro-reader reads the planes from the index: one it cannot open (no ``<Plate>``) is refused,
+    there is no reader to fall back on."""
+    micro_reader = pytest.importorskip("micro_reader")
+    assert opera.read_plate(write_export(tmp_path / "plate", plate=None) / "Images" / "Index.xml") is None
+    with pytest.raises(micro_reader.MicroReaderError, match="plates"):
+        MicroReaderMosaicManager(tmp_path / "plate", layout="opera", progress=False)

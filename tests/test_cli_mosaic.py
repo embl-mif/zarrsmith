@@ -115,8 +115,8 @@ def test_fuse_3d_with_convert_options(acquisition, tmp_path, monkeypatch):
 
 def test_fuse_mip_subset_and_groups(acquisition, tmp_path, monkeypatch):
     out = tmp_path / "mip.ome.zarr"
-    _run(monkeypatch, "fuse", "-i", str(acquisition), "-z", str(out), "-m", "luxendo",
-         "-p", "max", "-s", "c=1;y=2:6", "-g", "L", "-ms", "1", "-zf", "2")
+    _run(monkeypatch, "fuse", "-i", str(acquisition), "-z", str(out), "-m", "micro-reader",
+         "-p", "max", "-s", "c=1;y=2:6", "-gr", "L", "-ms", "1", "-zf", "2")
     z = mm.ZarrManager(str(out))
     assert z.metadata["axes"] == "yx"  # single channel dropped (drop_singleton default)
     assert z.data[0].shape[0] == 4
@@ -166,7 +166,7 @@ def test_mosaic_convert_matches_tile_layout(acquisition, tmp_path):
 def test_fuse_batch(acquisition, tmp_path, monkeypatch):
     csv = tmp_path / "batch.csv"
     pd.DataFrame([
-        {"input": str(acquisition), "microscope": "luxendo", "output": str(tmp_path / "a.ome.zarr"),
+        {"input": str(acquisition), "microscope": "micro-reader", "output": str(tmp_path / "a.ome.zarr"),
          "downsample": "1 2 2", "projection": "none", "blend": "midline", "num_levels": 2,
          "shards": "auto", "channels": "RFP", "overwrite": "true"},
         {"input": str(acquisition), "microscope": "", "output": str(tmp_path / "b.ome.zarr"),
@@ -219,25 +219,6 @@ def test_fuse_refuses_gzip_on_v3_before_fusing(acquisition, tmp_path, monkeypatc
     assert not list(tmp_path.glob(".*.level0.zarr"))
 
 
-def test_old_command_names_still_work(acquisition, tmp_path, monkeypatch, capsys):
-    out = tmp_path / "old.ome.zarr"
-    _run(monkeypatch, "mosaic2zarr", "-i", str(acquisition), "-z", str(out), "--read_downsample",
-         "2", "-p", "max", "-ow", "true")
-    assert "is now `zarrsmith fuse`" in capsys.readouterr().err
-    csv = tmp_path / "old.csv"
-    pd.DataFrame([{"input": str(acquisition), "microscope": "luxendo", "output": str(out),
-                   "read_downsample": "2", "projection": "max", "overwrite": "true"}]).to_csv(csv, index=False)
-    for old in ("batch-mosaic2zarr", "batchmosaic2zarr"):
-        _run(monkeypatch, old, "-i", str(csv))
-        assert "is now `zarrsmith fuse --batch`" in capsys.readouterr().err
-
-    src = tmp_path / "src.zarr"
-    mm.ZarrManager(str(out)).to_zarr(str(src))
-    _run(monkeypatch, "2zarr", "-i", str(src), "-z", str(tmp_path / "conv.zarr"), "-sh", "none")
-    assert "is now `zarrsmith convert`" in capsys.readouterr().err
-    _run(monkeypatch, "convert", "-i", str(src), "-z", str(tmp_path / "conv2.zarr"), "-sh", "none")
-    assert "is now" not in capsys.readouterr().err
-
 
 def test_convert_and_fuse_need_input_or_batch(monkeypatch, tmp_path):
     for argv in (["convert"], ["fuse"], ["fuse", "-i", str(tmp_path)], ["fuse", "--batch", __file__, "-z", "x"]):
@@ -258,7 +239,7 @@ def test_subset_to_crop():
 def test_fuse_only_some_tiles(acquisition, tmp_path, monkeypatch):
     out = tmp_path / "right.ome.zarr"
     _run(monkeypatch, "fuse", "-i", str(acquisition), "-z", str(out), "-p", "max", "-sh", "none",
-         "-t", "2-x00-y00", "2-x01-y00")
+         "-tl", "2-x00-y00", "2-x01-y00")
     img = mm.ZarrManager(str(out)).data[0].compute()
     # only the R tiles (x from 35 to 95 um, 2 um voxels): the output fits them
     assert img.shape[-1] == (95 - 35) // 2 and img.min() > 0
@@ -281,15 +262,15 @@ def two_fields(tmp_path):
 
 
 def test_fuse_one_field(two_fields, tmp_path, monkeypatch, capsys):
-    from zarrsmith.mosaic_manager import LuxendoMosaicManager
+    from zarrsmith.mosaic_manager import MicroReaderMosaicManager
 
-    mosaic = LuxendoMosaicManager(two_fields, progress=False)
+    mosaic = MicroReaderMosaicManager(two_fields, layout="luxendo", progress=False)
     assert mosaic.fields == ["field0", "field1"]
     far = {mosaic.tile_id(t).split("/")[1] for t in mosaic.field_tiles("field1")}
     assert far == {"3-x00-y00"}
 
     out = tmp_path / "far.ome.zarr"
-    _run(monkeypatch, "fuse", "-i", str(two_fields), "-z", str(out), "-p", "max", "-sh", "none", "-f", "field1")
+    _run(monkeypatch, "fuse", "-i", str(two_fields), "-z", str(out), "-p", "max", "-sh", "none", "-fi", "field1")
     printed = capsys.readouterr().out
     assert "fields ['field0', 'field1']" in printed and "ERROR" not in printed
     img = mm.ZarrManager(str(out)).data[0].compute()
@@ -305,7 +286,7 @@ def test_fuse_one_field(two_fields, tmp_path, monkeypatch, capsys):
     # several fields: refused, nothing written
     with pytest.raises(SystemExit) as exit_info:
         _run(monkeypatch, "fuse", "-i", str(two_fields), "-z", str(tmp_path / "both.ome.zarr"), "-p", "max",
-             "-sh", "none", "-f", "field0", "field1")
+             "-sh", "none", "-fi", "field0", "field1")
     assert exit_info.value.code == 1
     assert "ERROR: Tiles from 2 separate fields" in capsys.readouterr().out
     assert not (tmp_path / "both.ome.zarr").exists()

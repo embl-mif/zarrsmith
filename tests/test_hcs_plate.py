@@ -9,7 +9,7 @@ import zarr
 pytest.importorskip("tifffile")  # zarrsmith[readers]
 
 from zarrsmith.cli import zarrsmith as cli
-from zarrsmith.mosaic_manager import OperaMosaicManager, fusion
+from zarrsmith.mosaic_manager import MicroReaderMosaicManager, fusion
 from zarrsmith.utils import hcs
 
 from .test_ngff_validation import _MODELS, _ngff_attrs, assert_valid_ome_zarr
@@ -28,7 +28,7 @@ def small_regions(monkeypatch):
 def _fuse_fields(tmp_path, zarr_format=3):
     """The three fields of the test plate, fused as ``results/expt_<field>.ome.zarr``."""
     export = write_export(tmp_path / "plate-Measurement 1")
-    m = OperaMosaicManager(export, progress=False)
+    m = MicroReaderMosaicManager(export, layout="opera", progress=False)
     out = tmp_path / "results"
     out.mkdir()
     for f in FIELDS:

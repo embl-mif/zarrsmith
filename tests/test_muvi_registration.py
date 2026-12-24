@@ -7,7 +7,7 @@ import numpy as np
 import pytest
 from scipy import ndimage as ndi
 
-from zarrsmith.mosaic_manager import LuxendoMosaicManager, Tile, load_transforms
+from zarrsmith.mosaic_manager import MicroReaderMosaicManager, Tile, load_transforms
 from zarrsmith.mosaic_manager.registration import (AffineArray, estimate_camera_registration, handover_z,
                                                    register_cameras, registered_tile, tile_grid)
 
@@ -203,7 +203,7 @@ def test_register_cameras_timepoints_follow_the_reference():
 @pytest.mark.slow
 def test_mosaic_register_cameras_fuse_records_and_reset(tmp_path):
     left = _blobs()
-    m = LuxendoMosaicManager(_muvi(tmp_path, left=left, right=_right_of(left)), progress=False)
+    m = MicroReaderMosaicManager(_muvi(tmp_path, left=left, right=_right_of(left)), layout="luxendo", progress=False)
     stage = {m.tile_id(t): (t.origin, t.flip, t.data) for t in m.tiles}
     results = m.register_cameras(field="field1", reference_channel="DAPI", **OPTS)
     reg = results[("1", 0, None, "right", "DAPI")]
@@ -229,7 +229,7 @@ def test_mosaic_register_cameras_fuse_records_and_reset(tmp_path):
     assert np.allclose(np.array(entry["affine"]) @ raw_vox, expected, atol=0.6 * max(VOX))  # placement rounding
 
     # the file reproduces the registration on a fresh mosaic, reset goes back to the stage
-    m2 = LuxendoMosaicManager(m.path, progress=False)
+    m2 = MicroReaderMosaicManager(m.path, layout="luxendo", progress=False)
     m2.apply_transforms(out.with_name("f1.transforms.json"))
     t1 = next(t for t in m.tiles if m.tile_id(t) == "GFP/1/right")
     t2 = next(t for t in m2.tiles if m2.tile_id(t) == "GFP/1/right")
@@ -249,7 +249,7 @@ def test_cli_register_cameras(tmp_path, capsys, monkeypatch):
     left = _blobs()
     acq = _muvi(tmp_path, left=left, right=_right_of(left))
     out = tmp_path / "cli.ome.zarr"
-    cli_main(["fuse", "-i", str(acq), "-z", str(out), "-f", "field1", "-rc", "-rch", "DAPI", "-rm", "translation"])
+    cli_main(["fuse", "-i", str(acq), "-z", str(out), "-fi", "field1", "-rc", "-rch", "DAPI", "-rm", "translation"])
     assert "right -> left (translation, DAPI): shift" in capsys.readouterr().out
     doc = load_transforms(tmp_path / "cli.transforms.json")
     for e in doc["tiles"]:
@@ -263,6 +263,6 @@ def test_cli_register_cameras(tmp_path, capsys, monkeypatch):
     monkeypatch.setattr(registration, "estimate_camera_registration",
                         functools.partial(registration.estimate_camera_registration, **OPTS))
     out = tmp_path / "rigid.ome.zarr"
-    cli_main(["fuse", "-i", str(acq), "-z", str(out), "-f", "field1", "-rc"])
+    cli_main(["fuse", "-i", str(acq), "-z", str(out), "-fi", "field1", "-rc"])
     entry = next(e for e in load_transforms(tmp_path / "rigid.transforms.json")["tiles"] if e["camera"] == "right")
     assert "grid" in entry["registration"] and entry["flip"] == [False, False, False]

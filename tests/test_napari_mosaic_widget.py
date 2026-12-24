@@ -61,11 +61,11 @@ def test_crop_and_output_dtype_options():
                                              ds_x=1, levels=1, workers=0, overwrite=False, out_dtype="auto")
     values = {"channels": ["A"], "groups": ["L"], "projection": "none (3D)", "blend": "max", "ds_z": 1, "ds_y": 1,
               "ds_x": 1, "levels": 1, "workers": 0, "overwrite": False, "crop": " y=0:4 ", "out_dtype": "uint16"}
-    row = mw.batch_row(input_path="acq", microscope="luxendo", output="out.zarr", values=values, all_groups=["L"],
+    row = mw.batch_row(input_path="acq", microscope="micro-reader", output="out.zarr", values=values, all_groups=["L"],
                        skip_ids=[])
     assert row["subset"] == "y=0:4" and row["out_dtype"] == "uint16"
     values.update(crop="", out_dtype="auto")
-    row = mw.batch_row(input_path="acq", microscope="luxendo", output="out.zarr", values=values, all_groups=["L"],
+    row = mw.batch_row(input_path="acq", microscope="micro-reader", output="out.zarr", values=values, all_groups=["L"],
                        skip_ids=[])
     assert row["subset"] == "" and row["out_dtype"] == ""
 
@@ -150,13 +150,18 @@ def test_czi_acquisition_is_one_file(tmp_path):
     assert mw.default_output(czi, None, (1, 2, 2), "scene0_TR1") == tmp_path / "scan_3D_ds1-2-2_scene0_TR1.ome.zarr"
 
 
-def test_zeiss_browses_for_a_file():
+def test_the_widget_starts_on_micro_reader():
+    dock = mw.mosaic_widget()  # kept: Qt deletes the widgets of a dock nobody holds
+    load = dock.load_widget
+    assert load.microscope.value == "micro-reader"
+    assert load.microscope.choices[0] == "micro-reader"
+    assert set(load.microscope.choices) == set(mw.MOSAIC_READERS)
+
+
+def test_the_readers_are_micro_reader_and_zarr():
     dock = mw.mosaic_widget()
     load = dock.load_widget
-    assert load.input_path.mode.value == "d"
-    load.microscope.value = "zeiss"
-    assert load.input_path.mode.value == "r"
-    load.microscope.value = "opera"
+    assert list(load.microscope.choices) == ["micro-reader", "zarr"] and load.microscope.value == "micro-reader"
     assert load.input_path.mode.value == "d"
 
 
@@ -242,7 +247,7 @@ def test_batch_csv_export_runs_with_the_cli(app, tmp_path, monkeypatch):
 
     import zarrsmith.microscope_manager as mm
     from zarrsmith.cli import zarrsmith as cli
-    from zarrsmith.mosaic_manager import LuxendoMosaicManager
+    from zarrsmith.mosaic_manager import MicroReaderMosaicManager
 
     from .test_luxendo_mosaic import _write_tile
 
@@ -252,7 +257,8 @@ def test_batch_csv_export_runs_with_the_cli(app, tmp_path, monkeypatch):
                     tx, 0.0, 30.0, shape=(8, 16, 16), value=5)
 
     dock = mw.mosaic_widget()
-    mosaic = LuxendoMosaicManager(acq, progress=False)
+    dock.load_widget.microscope.value = "micro-reader"
+    mosaic = MicroReaderMosaicManager(acq, layout="luxendo", progress=False)
     dock.state["mosaic"] = mosaic
     dock.populate(mosaic, acq)
     fw = dock.fuse_widget
@@ -272,7 +278,7 @@ def test_batch_csv_export_runs_with_the_cli(app, tmp_path, monkeypatch):
     assert len(table) == 2 and len(asked) == 1 and "with the same settings" in asked[0]
     assert Path(table["output"][1]).name == "fused_1.ome.zarr"
     row = table.iloc[0]
-    assert row["microscope"] == "luxendo" and row["projection"] == "max"
+    assert row["microscope"] == "micro-reader" and row["projection"] == "max"
     assert row["downsample"] == "1 2 2" and row["blend"] == "sigmoid" and row["groups"] == ""
 
     pd.read_csv(csv).iloc[:1].to_csv(csv, index=False)
@@ -296,7 +302,7 @@ def test_batch_row_groups_and_skips():
     values = {"channels": ["A", "B"], "groups": ["L"], "projection": "none (3D)", "blend": "max",
               "ds_z": 4, "ds_y": 8, "ds_x": 8, "levels": 3, "workers": 4,
               "overwrite": True}
-    row = mw.batch_row(input_path="acq", microscope="luxendo", output="out.zarr", values=values,
+    row = mw.batch_row(input_path="acq", microscope="micro-reader", output="out.zarr", values=values,
                        all_groups=["L", "R"], skip_ids=["A/s1", "s2"])
     assert row["groups"] == "L" and row["skip_tiles"] == "A/s1 s2" and row["projection"] == "none"
     assert row["channels"] == "A B" and row["overwrite"] == "true" and row["downsample"] == "4 8 8"
@@ -310,7 +316,7 @@ def test_batch_row_channel_with_space_round_trips(tmp_path, monkeypatch):
 
     values ={"channels": ["Alexa 488", "Brightfield"], "groups": ["L"], "projection": "max", "blend": "max",
               "ds_z": 1, "ds_y": 1, "ds_x": 1, "levels": 1, "workers": 1, "overwrite": False}
-    row = mw.batch_row(input_path="acq", microscope="opera", output="o.zarr", values=values, all_groups=["L"],
+    row = mw.batch_row(input_path="acq", microscope="micro-reader", output="o.zarr", values=values, all_groups=["L"],
                        skip_ids=[])
     assert row["channels"] == '"Alexa 488" Brightfield'  # double quotes: Excel drops a leading '
     csv = tmp_path / "batch.csv"
@@ -469,10 +475,10 @@ def test_widget_fuses_and_exports_picked_tiles_only(app, monkeypatch):
 
     values = {name: getattr(fw, name).value for name in
               ("channels", "groups", "projection", "blend", "ds_z", "ds_y", "ds_x", "levels", "workers", "overwrite")}
-    row = mw.batch_row(input_path="acq", microscope="luxendo", output="out.zarr", values=values,
+    row = mw.batch_row(input_path="acq", microscope="micro-reader", output="out.zarr", values=values,
                        all_groups=["L", "R"], skip_ids=[], picked=["s0"], all_stacks={"s0", "s1"})
     assert row["tiles"] == "s0"
-    row = mw.batch_row(input_path="acq", microscope="luxendo", output="out.zarr", values=values,
+    row = mw.batch_row(input_path="acq", microscope="micro-reader", output="out.zarr", values=values,
                        all_groups=["L", "R"], skip_ids=[], picked=["s0", "s1"], all_stacks={"s0", "s1"})
     assert row["tiles"] == ""                             # every tile: the default
 
@@ -632,15 +638,15 @@ def test_each_selected_field_gets_its_own_batch_row(app, tmp_path):
 def test_batch_row_fields():
     values = {"channels": ["A"], "groups": ["L"], "fields": ["field1"], "projection": "max", "blend": "max",
               "ds_z": 1, "ds_y": 2, "ds_x": 2, "levels": 1, "workers": 1, "overwrite": False}
-    row = mw.batch_row(input_path="acq", microscope="luxendo", output="o.zarr", values=values,
+    row = mw.batch_row(input_path="acq", microscope="micro-reader", output="o.zarr", values=values,
                        all_groups=["L"], skip_ids=[], all_fields=["field0", "field1"])
     assert row["fields"] == "field1"
     # an empty cell means the first field, so it is only left empty for a single-field mosaic
     values["fields"] = ["field0"]
-    row = mw.batch_row(input_path="acq", microscope="luxendo", output="o.zarr", values=values,
+    row = mw.batch_row(input_path="acq", microscope="micro-reader", output="o.zarr", values=values,
                        all_groups=["L"], skip_ids=[], all_fields=["field0", "field1"])
     assert row["fields"] == "field0"
-    row = mw.batch_row(input_path="acq", microscope="luxendo", output="o.zarr", values=values,
+    row = mw.batch_row(input_path="acq", microscope="micro-reader", output="o.zarr", values=values,
                        all_groups=["L"], skip_ids=[], all_fields=["field0"])
     assert row["fields"] == ""
     assert "fields" in mw.MOSAIC_BATCH_COLUMNS
@@ -650,9 +656,9 @@ def test_batch_row_flatfield():
     values = {"channels": ["A"], "groups": ["L"], "projection": "max", "blend": "max",
               "ds_z": 1, "ds_y": 2, "ds_x": 2, "levels": 1, "workers": 1, "overwrite": False}
     common = dict(input_path="acq", output="o.zarr", values=values, all_groups=["L"], skip_ids=[])
-    assert mw.batch_row(microscope="luxendo", **common)["flatfield"] == ""  # reader without the option
-    assert mw.batch_row(microscope="opera", flatfield=False, **common)["flatfield"] == "false"
-    assert mw.batch_row(microscope="opera", flatfield=True, **common)["flatfield"] == "true"
+    assert mw.batch_row(microscope="micro-reader", **common)["flatfield"] == ""  # reader without the option
+    assert mw.batch_row(microscope="micro-reader", flatfield=False, **common)["flatfield"] == "false"
+    assert mw.batch_row(microscope="micro-reader", flatfield=True, **common)["flatfield"] == "true"
     assert "flatfield" in mw.MOSAIC_BATCH_COLUMNS
 
 
@@ -664,14 +670,14 @@ def test_widget_with_two_cameras(app, tmp_path, monkeypatch):
     import pandas as pd
     from napari.components import ViewerModel
 
-    from zarrsmith.mosaic_manager import LuxendoMosaicManager, load_transforms
+    from zarrsmith.mosaic_manager import MicroReaderMosaicManager, load_transforms
 
     from .test_muvi_fusion import _muvi
 
     viewer = ViewerModel()
     monkeypatch.setattr(mw, "current_viewer", lambda: viewer)
     acq = _muvi(tmp_path)
-    m = LuxendoMosaicManager(acq, progress=False)
+    m = MicroReaderMosaicManager(acq, layout="luxendo", progress=False)
     dock = mw.mosaic_widget()
     dock.state["mosaic"] = m
     dock.populate(m, acq)
@@ -719,7 +725,7 @@ def test_batch_row_cameras_and_transforms(tmp_path):
     values = {"channels": ["A"], "groups": ["(none)"], "cameras": ["left", "right"], "projection": "none (3D)",
               "blend": "sigmoid", "ds_z": 1, "ds_y": 1, "ds_x": 1, "levels": 1, "workers": 1,
               "overwrite": False, "transforms": Path(), "transforms_only": False}
-    row = mw.batch_row(input_path="acq", microscope="luxendo", output="o.zarr", values=values,
+    row = mw.batch_row(input_path="acq", microscope="micro-reader", output="o.zarr", values=values,
                        all_groups=["(none)"], skip_ids=[], all_cameras=["left", "right"])
     assert row["cameras"] == "" and row["transforms"] == "" and row["transforms_only"] == ""
     assert mw.transforms_choice(Path()) is None and mw.transforms_choice(tmp_path / "missing.json") is None
@@ -729,7 +735,7 @@ def test_batch_row_register_cameras():
     values = {"channels": ["A", "B"], "groups": ["(none)"], "cameras": ["left", "right"], "projection": "none (3D)",
               "blend": "sigmoid", "ds_z": 1, "ds_y": 1, "ds_x": 1, "levels": 1, "workers": 1,
               "overwrite": False, "transforms": Path(), "transforms_only": False}
-    common = dict(input_path="acq", microscope="luxendo", output="o.zarr", all_groups=["(none)"], skip_ids=[],
+    common = dict(input_path="acq", microscope="micro-reader", output="o.zarr", all_groups=["(none)"], skip_ids=[],
                   all_cameras=["left", "right"])
     row = mw.batch_row(values=values, **common)  # no registration options (single camera mosaic)
     assert row["register_cameras"] == row["register_model"] == row["register_channel"] == ""
@@ -783,7 +789,7 @@ def test_widget_registers_cameras(app, tmp_path, monkeypatch):
     import pandas as pd
     from napari.components import ViewerModel
 
-    from zarrsmith.mosaic_manager import LuxendoMosaicManager, load_transforms
+    from zarrsmith.mosaic_manager import MicroReaderMosaicManager, load_transforms
     from zarrsmith.mosaic_manager import registration
     from zarrsmith.mosaic_manager.registration import AffineArray
 
@@ -806,7 +812,7 @@ def test_widget_registers_cameras(app, tmp_path, monkeypatch):
 
     left = _blobs()
     acq = _muvi(tmp_path, left=left, right=_right_of(left))
-    m = LuxendoMosaicManager(acq, progress=False)
+    m = MicroReaderMosaicManager(acq, layout="luxendo", progress=False)
     dock.state["mosaic"] = m
     dock.populate(m, acq)
     assert not fw.register_cameras.native.isHidden() and not fw.register_cameras.value
@@ -842,14 +848,14 @@ def test_widget_registers_cameras(app, tmp_path, monkeypatch):
 def test_run_fusion_registers_then_fuses(tmp_path):
     import functools
 
-    from zarrsmith.mosaic_manager import LuxendoMosaicManager, load_transforms
+    from zarrsmith.mosaic_manager import MicroReaderMosaicManager, load_transforms
     from zarrsmith.mosaic_manager import registration
 
     from .test_muvi_registration import OPTS, _blobs, _right_of
     from .test_muvi_fusion import _muvi
 
     left = _blobs()
-    m = LuxendoMosaicManager(_muvi(tmp_path, left=left, right=_right_of(left)), progress=False)
+    m = MicroReaderMosaicManager(_muvi(tmp_path, left=left, right=_right_of(left)), layout="luxendo", progress=False)
     tiles = m.field_tiles("field1")
     register = {"model": "translation", "reference_channel": "DAPI", **OPTS}
     out = tmp_path / "f.ome.zarr"

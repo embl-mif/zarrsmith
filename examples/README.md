@@ -23,7 +23,7 @@ The notebooks write small synthetic examples to `zarrsmith_tutorial_output/` in 
 ## Main beginner rules
 
 - Prefer `ZarrManager` for reading both modern and legacy OME-Zarr stores.
-- Use `ZarrV04Manager` only when you explicitly want the v0.4 compatibility wrapper.
+- `ZarrManager` writes NGFF v0.5 by default, and v0.4 with `ngff_version="0.4", zarr_format=2`.
 - Always set `metadata["axes"]` explicitly when creating data from arrays.
 - Use `data_type="intensity"` for raw or processed image data.
 - Use `data_type="label"` and an integer dtype for labels.
@@ -31,7 +31,7 @@ The notebooks write small synthetic examples to `zarrsmith_tutorial_output/` in 
 - Use `mode="r+"` when adding groups or labels to an existing Zarr.
 - ZarrSmith reports progress through the standard `logging` module (silent by default). Run `logging.basicConfig(format="%(message)s")` and `logging.getLogger("zarrsmith").setLevel(logging.INFO)` to see it; the notebooks that need it do this in their setup cell.
 - `to_zarr()` shows a progress bar while writing; pass `progress=False` to silence it.
-- Vendor readers are context managers (`with mm.LuxendoManager(path) as m: ...`) and always report channel colors as `RRGGBB` and units as NGFF names such as `micrometer`.
+- Vendor readers are context managers (`with mm.MicroReaderManager(path) as m: ...`) and always report channel colors as `RRGGBB` and units as NGFF names such as `micrometer`.
 
 ## Optional dependencies
 

@@ -1,0 +1,696 @@
+"""Readers built on micro-reader: MicroReaderMosaicManager (any tiled format), MicroReaderManager
+(any image) and the picklable arrays they share, on small files written when the tests run."""
+from __future__ import annotations
+
+import multiprocessing
+import pickle
+from concurrent.futures import ProcessPoolExecutor
+
+import numpy as np
+import pytest
+
+tifffile = pytest.importorskip("tifffile")
+micro_reader = pytest.importorskip("micro_reader")  # zarrsmith[readers]
+
+import zarrsmith.microscope_manager as mm
+from zarrsmith.cli import zarrsmith as cli
+from zarrsmith.mosaic_manager import (MicroReaderMosaicManager, MicroReaderTileArray, MOSAIC_READERS,
+                                      WrongReaderError, check_reader, detect_microscope)
+from zarrsmith.utils import micro_reader as mru
+from zarrsmith.utils.axes import UNRECORDED_SCALE_KEY
+
+NZ, NY, NX = 2, 8, 10
+PIXEL = 0.5
+#: stage position (x, y) of the centre of every tile, um: tile 1 overlaps tile 0 by 2 um along x
+CENTRES = [(100.0, 50.0), (103.0, 50.0)]
+
+
+def tile_value(series: int, z: int) -> int:
+    return 100 * (series + 1) + z + 1
+
+
+@pytest.fixture
+def ome_tiles(tmp_path):
+    """Two tiles of one channel, 2 planes each, as the series of one OME-TIFF with stage positions."""
+    path = tmp_path / "tiles.ome.tif"
+    with tifffile.TiffWriter(path, ome=True) as tw:
+        for k, (x, y) in enumerate(CENTRES):
+            data = np.stack([np.full((NY, NX), tile_value(k, z), np.uint16) for z in range(NZ)])
+            tw.write(data, metadata={
+                "axes": "ZYX", "PhysicalSizeX": PIXEL, "PhysicalSizeY": PIXEL, "PhysicalSizeZ": 2.0,
+                "Plane": {"PositionX": [x] * NZ, "PositionY": [y] * NZ, "PositionZ": [0.0, 2.0],
+                          "PositionXUnit": ["µm"] * NZ, "PositionYUnit": ["µm"] * NZ, "PositionZUnit": ["µm"] * NZ},
+                "Channel": {"Name": ["GFP"]}})
+    yield path
+    mru.close_file(path, {"tiles": "separate", "plates": True})
+
+
+@pytest.fixture
+def plain_tiff(tmp_path):
+    """A TIFF without any pixel size or position."""
+    path = tmp_path / "plain.tif"
+    tifffile.imwrite(path, np.arange(3 * 4 * 5, dtype=np.uint8).reshape(3, 4, 5))
+    return path
+
+
+# ---------------------------------------------------------------------------
+# MicroReaderMosaicManager
+# ---------------------------------------------------------------------------
+
+def test_tiles_at_their_stage_positions(ome_tiles):
+    m = MicroReaderMosaicManager(ome_tiles)
+    assert len(m.tiles) == 2 and m.channels == ["GFP"] and m.timepoints == [0]
+    assert m.fields == ["field0"]  # overlapping: one field
+    a, b = m.tiles
+    assert [t.attrs["stack"] for t in m.tiles] == ["series0", "series1"]
+    assert a.voxel_size == pytest.approx((2.0, PIXEL, PIXEL))
+    # the position is the centre of the first pixel: the centre of the tile minus half its size
+    assert a.origin[1:] == pytest.approx((50.0 - (NY - 1) / 2 * PIXEL, 100.0 - (NX - 1) / 2 * PIXEL))
+    assert np.subtract(b.origin, a.origin) == pytest.approx((0.0, 0.0, 3.0))
+    assert isinstance(a.data, MicroReaderTileArray) and a.data.picklable
+    assert a.attrs["coordinate_system"] == "stage" and a.attrs["index"] == {"series": 0}
+    assert np.asarray(b.data[:]).max(axis=(1, 2)).tolist() == [tile_value(1, z) for z in range(NZ)]
+
+
+def test_scene_index_selects_a_series(ome_tiles):
+    m = MicroReaderMosaicManager(ome_tiles, scene_index=1)
+    assert [t.attrs["index"] for t in m.tiles] == [{"series": 1}]
+    with pytest.raises(ValueError, match=r"Invalid scene index 5.*\[0, 1\]"):
+        MicroReaderMosaicManager(ome_tiles, scene_index=5)
+
+
+@pytest.mark.parametrize("workers", [1, 2])
+def test_fuse(ome_tiles, tmp_path, workers):
+    m = MicroReaderMosaicManager(ome_tiles)
+    out = m.fuse(tmp_path / "fused.ome.zarr", blend="max", levels=1, workers=workers, progress=False)
+    data = np.asarray(out.data[0])
+    assert data.shape[-3:] == (NZ, NY, NX + 6)  # the second tile starts 3 um = 6 pixels further
+    data = data.reshape(NZ, NY, NX + 6)
+    for z in range(NZ):
+        assert data[z, 0, 0] == tile_value(0, z)
+        assert data[z, 0, -1] == tile_value(1, z)
+
+
+def _read_tile(data):
+    return np.asarray(data[:]).max(axis=(1, 2)).tolist()
+
+
+@pytest.mark.skipif("fork" not in multiprocessing.get_all_start_methods(), reason="no fork on this platform")
+def test_forked_workers_read_after_the_parent(ome_tiles):
+    """The parent has read (micro-reader's threads exist): forked workers open the file again
+    instead of reading through threads they do not have, which would hang."""
+    tiles = MicroReaderMosaicManager(ome_tiles).tiles
+    assert _read_tile(tiles[0].data) == [tile_value(0, z) for z in range(NZ)]
+    context = multiprocessing.get_context("fork")
+    with ProcessPoolExecutor(2, mp_context=context) as pool:
+        results = [f.result(timeout=60) for f in [pool.submit(_read_tile, t.data) for t in tiles * 2]]
+    assert results == [[tile_value(k, z) for z in range(NZ)] for k in (0, 1)] * 2
+
+
+def _same_tiles(a, b):
+    """Two readers give the same tiles: ids, geometry, names and pixels."""
+    key = lambda t: (t.attrs["stack"], t.channel, t.group, t.timepoint, t.field, t.origin, t.voxel_size, t.shape)
+    assert [key(t) for t in a.tiles] == [key(t) for t in b.tiles]
+    assert a.fields == b.fields and a.channels == b.channels
+    for s, t in zip(a.tiles, b.tiles):
+        np.testing.assert_array_equal(s.data[:], t.data[:])
+
+
+def test_harmony_exports_are_read_as_by_the_opera_reader(tmp_path):
+    """Harmony's calibration, flat-field, failed planes, plate layout and names: as `opera`."""
+    from tests.test_opera_mosaic import write_export
+    from zarrsmith.mosaic_manager import MicroReaderMosaicManager
+
+    root = write_export(tmp_path / "plate", timepoints=(1, 2))
+    for flatfield in (True, False):
+        m = MicroReaderMosaicManager(root, flatfield=flatfield, progress=False)
+        ref = MicroReaderMosaicManager(root, layout="opera", flatfield=flatfield, progress=False)
+        _same_tiles(m, ref)
+        assert set(m.flatfields) == set(ref.flatfields)
+        m.close(), ref.close()
+
+
+def test_old_harmony_index_is_placed_as_micro_reader_says(tmp_path):
+    """An index whose resolution is in every <Image> (older Harmony), which the Opera details
+    cannot read: micro-reader's own placement, one coordinate system per well."""
+    from tests.test_opera_mosaic import write_export
+
+    root = write_export(tmp_path / "plate")
+    index = root / "Images" / "Index.xml"
+    resolution = '<ImageResolutionX Unit="m">1E-06</ImageResolutionX><ImageResolutionY Unit="m">1E-06</ImageResolutionY>'
+    text = index.read_text(encoding="utf-8").replace(resolution, "").replace("</Image>", resolution + "</Image>")
+    index.write_text(text, encoding="utf-8")
+    m = MicroReaderMosaicManager(index)
+    assert m.layout is None
+    assert {t.attrs["coordinate_system"] for t in m.tiles} == {"well-A1", "well-B1"}
+    assert all(f.startswith(("A1_field", "B1_field")) for f in m.fields)
+    assert {t.attrs["stack"] for t in m.tiles if t.attrs["well"] == "B1"} == {"B1-field0"}
+    assert m.channels == ["EGFP", "Brightfield"]
+    m.close()
+
+
+def test_czi_files_are_read_as_by_the_zeiss_reader(tmp_path):
+    """Placement from the directory, per timepoint, scene fields and names: as `zeiss`."""
+    pyczi = pytest.importorskip("pylibCZIrw.czi")
+    from tests.test_zeiss_mosaic import _add_scene_names, _write_metadata, plane_value
+    from zarrsmith.mosaic_manager import MicroReaderMosaicManager
+
+    path = tmp_path / "drift.czi"
+    where = {(0, 0): (0, 0), (0, 1): (3, 2), (1, 0): (12, 0), (1, 1): (10, 5)}  # (m, t) -> (x, y)
+    with pyczi.create_czi(str(path), exist_ok=True) as f:
+        for (mi, t), location in where.items():
+            for c in range(2):
+                f.write(np.full((16, 16, 1), plane_value(0, mi, t, c, 0), np.uint16), plane={"T": t, "C": c, "Z": 0},
+                        scene=0, location=location)
+        _write_metadata(f)
+    _add_scene_names(path, ["TR1"])
+    m = MicroReaderMosaicManager(path)
+    assert m.options["plates"] is False and m.fields == ["scene0_TR1"]
+    _same_tiles(m, MicroReaderMosaicManager(path, layout="zeiss"))
+    _same_tiles(MicroReaderMosaicManager(path, scene_index=0), MicroReaderMosaicManager(path, layout="zeiss", scene_index=0))
+
+
+def test_whole_images_without_position_point_to_convert(plain_tiff):
+    """No tiles (e.g. a cellSens VSI, stored stitched): convert it, with the reader of the file."""
+    with pytest.raises(ValueError, match=r"holds no tiles to fuse.*zarrsmith convert -m micro-reader"):
+        MicroReaderMosaicManager(plain_tiff)  # a plain .tif: the convert reader of TIFF files
+
+
+def test_detection_and_reader_checks(ome_tiles, tmp_path):
+    assert MOSAIC_READERS["micro-reader"] is MicroReaderMosaicManager
+    assert detect_microscope(tmp_path / "scan.lif") == "micro-reader"
+    assert detect_microscope(ome_tiles) == "micro-reader"
+    assert detect_microscope(tmp_path) is None  # a folder: never guessed
+    assert list(MOSAIC_READERS) == ["micro-reader", "zarr"]
+    with pytest.raises(WrongReaderError) as e:
+        check_reader(MOSAIC_READERS["zarr"], tmp_path / "scan.nd2")
+    assert e.value.detected == "micro-reader"
+    check_reader(MicroReaderMosaicManager, tmp_path / "scan.czi")  # reads any layout...
+
+
+LUX_SHAPE = (3, 8, 6)  # z, y, x
+COS = 0.70710677  # the stage's 45 degree turn of a MuVi SPIM, as Luxendo writes it
+
+
+def _write_lux(folder, name, data, stack, channel, desc, camera, stage, time_point=0, mirrored=False,
+               turned=False, muvi=False, voxel=(2.0, 0.5, 0.5)):
+    """A raw Luxendo stack as the microscope writes it, which micro-reader reads: Data, its
+    JSON in a ``metadata`` dataset and next to it; ``stage`` the (x, y, z) translation."""
+    import h5py
+    import json
+
+    z, y, x = data.shape
+    affines = [{"matrix": np.eye(3).tolist(), "translation": [-(x - 1) / 2, -(y - 1) / 2, 0.0]},
+               {"matrix": [[-voxel[2] if mirrored else voxel[2], 0.0, 0.0], [0.0, voxel[1], 0.0],
+                           [0.0, 0.0, voxel[0]]], "translation": list(stage)}]
+    if turned:
+        affines.append({"matrix": [[COS, 0.0, COS], [0.0, 1.0, 0.0], [-COS, 0.0, COS]],
+                        "translation": [-6.7071075, 0.0, 125.67826]})
+    place = {"time_point": str(time_point), "channel": str(channel), "channel_description": desc,
+             "stack": stack, "stack_description": "sample", "objective": camera, "camera": camera}
+    info = {**place, "voxel_size_um": {"width": voxel[2], "height": voxel[1], "depth": voxel[0]},
+            "image_size_vx": {"width": x, "height": y, "depth": z}, "affine_to_sample": affines}
+    acquisition = {**place}
+    if muvi:
+        info["detection_directions"] = [[COS, 0.0, COS] if camera == "left" else [-COS, 0.0, -COS]]
+        acquisition.update(microscope_type="MuVi-SPIM",
+                           stage_positions=[{"type": "rotation", "start_deg": 45.0 if turned else 0.0}])
+    info["acquisition"] = [acquisition]
+    meta = {"processingInformation": info}
+    folder.mkdir(parents=True, exist_ok=True)
+    with h5py.File(folder / f"{name}.lux.h5", "w") as f:
+        f.create_dataset("Data", data=data).attrs["element_size_um"] = np.array(voxel, np.float32)
+        f["metadata"] = json.dumps(meta)
+    (folder / f"{name}.json").write_text(json.dumps(meta))
+
+
+def _json_tiles(root):
+    """What the JSON of every stack file under ``root`` says, the placement zarrsmith used before
+    micro-reader read Luxendo files, and its pixels: ``{(stack, channel, side, camera, time
+    point): (origin, voxel size, flip, pixels)}``. The tile is centred on the stage translation
+    in x and y; z is the translation over the signed plane step, times the plane size."""
+    import json
+    import re
+
+    import h5py
+
+    out = {}
+    for js in sorted(root.rglob("*.json")):
+        info = json.loads(js.read_text())["processingInformation"]
+        size, vox = info["image_size_vx"], info["voxel_size_um"]
+        affine = info["affine_to_sample"][1]
+        matrix = np.array(affine["matrix"], float)
+        tx, ty, tz = affine["translation"]
+        desc = info.get("channel_description") or info["channel"]
+        side = re.search(r"[-_]([LR])$", desc)
+        key = (info["stack"], re.sub(r"[-_][LR]$", "", desc), side.group(1) if side else None, info.get("camera"),
+               int(info["time_point"]))
+        with h5py.File(js.with_name(js.name.replace(".json", ".lux.h5")), "r") as f:
+            data = f["Data"][()]
+        out[key] = ((tz / matrix[2][2] * vox["depth"], ty - (size["height"] - 1) / 2 * vox["height"],
+                     tx - (size["width"] - 1) / 2 * vox["width"]),
+                    (vox["depth"], vox["height"], vox["width"]), (False, bool(matrix[1][1] < 0), bool(matrix[0][0] < 0)),
+                    data)
+    return out
+
+
+def _as_their_json_says(m, root):
+    """``m``'s tiles are placed as the JSON of their files say, with their pixels."""
+    expected = _json_tiles(root)
+    found = {(t.attrs["stack"], t.channel, t.group, t.camera, t.timepoint): t for t in m.tiles}
+    assert sorted(found, key=str) == sorted(expected, key=str)
+    for key, t in found.items():
+        origin, voxel, flip, data = expected[key]
+        np.testing.assert_allclose(t.origin, origin, atol=1e-4)
+        np.testing.assert_allclose(t.voxel_size, voxel, rtol=1e-6)
+        assert t.flip == flip and t.shape == data.shape
+        np.testing.assert_array_equal(t.data[:], data)
+
+
+def test_muvi_grids_read_with_micro_reader(tmp_path):
+    """A MuVi grid (stack 0 in two tiles, stack 2 alone; two cameras, the right one
+    mirrored; the stage turned by 45 degrees): micro-reader places it in the sample frame,
+    the tiles are put back in the stage frame, with the cameras' detection directions."""
+    rng = np.random.default_rng(0)
+    stages = {"0-x00-y00": (100.0, 40.0, -20.0), "0-x01-y00": (102.5, 40.0, -20.0), "2": (500.0, 10.0, 4.0)}
+    for stack, stage in stages.items():
+        for camera in ("left", "right"):
+            for number, desc in ((0, "GFP"), (2, "DAPI")):
+                _write_lux(tmp_path / "raw" / f"stack_{stack}_channel_{number}-{desc}_obj_{camera}",
+                           f"Cam_{camera}_00000", rng.integers(1, 4000, LUX_SHAPE).astype(np.uint16),
+                           stack, number, desc, camera, stage, mirrored=camera == "right", turned=True, muvi=True)
+    m = MicroReaderMosaicManager(tmp_path, progress=False)
+    assert len(m.tiles) == 12 and m.fields == ["field0", "field2"]
+    assert sorted({round(t.attrs["detection_direction"][0], 6) for t in m.tiles}) == [-1.0, 1.0]
+    assert {t.attrs["microscope"] for t in m.tiles} == {"MuVi-SPIM"} and {t.attrs["rotation_deg"] for t in m.tiles} == {45.0}
+    _as_their_json_says(m, tmp_path)
+    m.close()
+    assert m._open_files == []
+
+
+def test_illumination_sides_and_timepoints_read_with_micro_reader(tmp_path):
+    """Two illumination sides (``GFP-L``, ``GFP-R``: one channel, two groups), two
+    timepoints and two tiles that touch: one field."""
+    rng = np.random.default_rng(1)
+    for k, x in enumerate((0.0, 2.5)):
+        for number, side in ((0, "L"), (1, "R")):
+            for t in range(2):
+                _write_lux(tmp_path / "raw" / f"stack_1-x0{k}-y00_channel_{number}-GFP-{side}_obj_bottom",
+                           f"Cam_bottom_{t:05d}", rng.integers(1, 4000, LUX_SHAPE).astype(np.uint16),
+                           f"1-x0{k}-y00", number, f"GFP-{side}", "bottom", (x, 0.0, 30.0), time_point=t)
+    m = MicroReaderMosaicManager(tmp_path, progress=False)
+    assert (m.channels, m.groups, m.timepoints, m.fields) == (["GFP"], ["L", "R"], [0, 1], ["field0"])
+    _as_their_json_says(m, tmp_path)
+    m.close()
+
+
+def test_luxendo_files_without_their_place_are_refused(tmp_path):
+    """micro-reader reads a stack file's place from the ``metadata`` the microscope writes into
+    it; a file without it is refused, by the Luxendo reader and by the reader of any format."""
+    import h5py
+
+    from zarrsmith.mosaic_manager import MicroReaderMosaicManager
+
+    _write_lux(tmp_path / "raw" / "stack_1_channel_0-GFP_obj_bottom", "Cam_bottom_00000",
+               np.ones(LUX_SHAPE, np.uint16), "1", 0, "GFP", "bottom", (0.0, 0.0, 30.0))
+    with h5py.File(tmp_path / "raw" / "stack_1_channel_0-GFP_obj_bottom" / "Cam_bottom_00000.lux.h5", "a") as f:
+        del f["metadata"]
+    for layout in ("luxendo", None):
+        with pytest.raises(micro_reader.MicroReaderError):
+            MicroReaderMosaicManager(tmp_path, layout=layout, progress=False)
+
+
+def test_the_luxendo_tile_reader_reads_with_micro_reader(tmp_path):
+    """The ``luxendo`` reader of ``zarrsmith fuse`` and napari: micro-reader, the tiles placed as
+    their JSON say; it reads Luxendo acquisitions only."""
+    from zarrsmith.mosaic_manager import MicroReaderMosaicManager, reader_options
+
+    from zarrsmith.mosaic_manager.luxendo_layout import LuxendoLayout
+
+    reader = MOSAIC_READERS["micro-reader"]
+    assert reader is MicroReaderMosaicManager
+    assert reader_options(reader, flatfield=True, data_type="uint8", progress=False) == {"flatfield": True,
+                                                                                         "progress": False}
+    rng = np.random.default_rng(2)
+    for k, x in enumerate((0.0, 2.5)):
+        _write_lux(tmp_path / "raw" / f"stack_1-x0{k}-y00_channel_0-GFP_obj_bottom", "Cam_bottom_00000",
+                   rng.integers(1, 4000, LUX_SHAPE).astype(np.uint16), f"1-x0{k}-y00", 0, "GFP", "bottom",
+                   (x, 0.0, 30.0))
+    m = reader(tmp_path, progress=False)
+    assert m.LAYOUT is None and isinstance(m.layout, LuxendoLayout)  # the layout from the path
+    _as_their_json_says(m, tmp_path)
+    m.close()
+    with pytest.raises(WrongReaderError):  # a named layout reads only its microscope
+        MicroReaderMosaicManager(tmp_path / "scan.czi", layout="luxendo")
+
+
+def test_ome_zarr_folders_point_to_their_reader(tmp_path):
+    """micro-reader does not read OME-Zarr stores: the napari widget switches its microscope
+    on this error."""
+    import zarr
+
+    zarr.open_group(tmp_path / "a.ome.zarr", mode="w")
+    with pytest.raises(WrongReaderError, match="ZarrMosaicManager") as e:
+        MicroReaderMosaicManager(tmp_path)
+    assert e.value.detected == "zarr"
+
+
+def test_command_line_fuse(ome_tiles, tmp_path):
+    out = tmp_path / "cli.ome.zarr"
+    assert cli.mosaic_convert(ome_tiles, out, blend="max") is True
+    assert np.asarray(mm.ZarrManager(out).data[0]).shape[-1] == NX + 6
+
+
+# ---------------------------------------------------------------------------
+# the arrays and the files open in this process
+# ---------------------------------------------------------------------------
+
+def test_tile_array_opens_its_file_again(ome_tiles):
+    data = MicroReaderMosaicManager(ome_tiles).tiles[1].data
+    copy = pickle.loads(pickle.dumps(data))
+    mru.close_file(data.path, data.options)  # as in a new process: nothing open
+    np.testing.assert_array_equal(copy[:], np.stack([np.full((NY, NX), tile_value(1, z)) for z in range(NZ)]))
+
+
+def test_close_closes_the_file_of_the_reader(ome_tiles):
+    m = MicroReaderMosaicManager(ome_tiles)
+    key = mru._key(ome_tiles, m.options)
+    assert key in mru._files
+    m.close()
+    assert key not in mru._files
+
+
+def test_image_index_must_name_one_image(ome_tiles):
+    with pytest.raises(ValueError, match="2 images"):
+        mru.image_of(ome_tiles, {"tiles": "separate", "plates": True}, {})
+
+
+# ---------------------------------------------------------------------------
+# MicroReaderManager
+# ---------------------------------------------------------------------------
+
+def test_manager_reads_every_image_of_a_file(ome_tiles):
+    m = mm.MicroReaderManager(ome_tiles)
+    assert len(m.scenes) == 2
+    assert m.metadata["axes"] == "tczyx"
+    assert m.data[0].shape == (1, 1, NZ, NY, NX)
+    assert m.metadata["scales"][0] == pytest.approx((2.0, PIXEL, PIXEL))
+    assert m.metadata["channel_names"] == ["GFP"]
+    assert m.metadata[UNRECORDED_SCALE_KEY] == ()
+    translation = m.metadata["translations"][0]
+    assert (translation["y"], translation["x"]) == pytest.approx((50.0 - 1.75, 100.0 - 2.25))
+    m.read(scene_index=1)
+    assert int(m.data[0].max().compute()) == tile_value(1, NZ - 1)
+    with pytest.raises(ValueError, match="Invalid scene index"):
+        m.read(scene_index=2)
+    m.close()
+
+
+def test_manager_graph_is_picklable(ome_tiles):
+    m = mm.MicroReaderManager(ome_tiles, scene_index=1)
+    copy = pickle.loads(pickle.dumps(m.data[0]))
+    np.testing.assert_array_equal(copy.compute(), m.data[0].compute())
+
+
+def test_manager_marks_what_the_file_does_not_record(plain_tiff):
+    m = mm.MicroReaderManager(plain_tiff)
+    assert m.metadata["scales"][0] == (1.0, 1.0, 1.0)
+    assert set(m.metadata[UNRECORDED_SCALE_KEY]) == {"z", "y", "x"}
+    assert m.metadata["translations"] is None
+    np.testing.assert_array_equal(np.asarray(m.data[0]).ravel(), np.arange(60))
+    m.close()
+
+
+def test_manager_places_tiles_on_one_canvas(tmp_path):
+    """A CZI tile scan, as one image per scene (micro-reader's tiles="mosaic")."""
+    pyczi = pytest.importorskip("pylibCZIrw.czi")
+    path = tmp_path / "scan.czi"
+    with pyczi.create_czi(str(path), exist_ok=True) as f:
+        for m, x in enumerate([0, 12]):
+            f.write(np.full((16, 16, 1), m + 1, np.uint16), plane={"T": 0, "C": 0, "Z": 0}, scene=0, location=(x, 0))
+    m = mm.MicroReaderManager(path)
+    assert m.options["tiles"] == "mosaic"
+    data = np.asarray(m.data[0])
+    assert data.shape == (1, 1, 1, 16, 28)
+    assert data[0, 0, 0, 5, 0] == 1 and data[0, 0, 0, 5, -1] == 2
+    m.close()
+
+
+def test_convert_detection_and_command_line(ome_tiles, tmp_path):
+    assert mm.READERS["micro-reader"] is mm.MicroReaderManager
+    assert mm.detect_reader(tmp_path / "cells.nd2") == (mm.MicroReaderManager, "micro-reader")
+    assert mm.detect_reader(tmp_path / "x.czi") == (mm.MicroReaderManager, "micro-reader")
+    assert mm.detect_format(tmp_path / "x.czi") == "zeiss"  # the details of the microscope
+    out = tmp_path / "converted.ome.zarr"
+    cli.zarr_convert(ome_tiles, out, microscope="micro-reader", scene_index=1)
+    z = mm.ZarrManager(out)
+    assert int(np.asarray(z.data[0]).max()) == tile_value(1, NZ - 1)
+
+
+def test_the_microscopes_micro_reader_reads_go_to_it(ome_tiles):
+    """Every microscope: MicroReaderManager, which micro-reader cannot read is an error; Zarr stores: ZarrManager."""
+    from zarrsmith.microscope_manager.micro_reader_manager import InvalidSceneError
+
+    assert mm.READERS == {"micro-reader": mm.MicroReaderManager, "zarr": mm.ZarrManager}
+    reader, name = mm.detect_reader(ome_tiles)
+    assert (reader, name) == (mm.MicroReaderManager, "micro-reader")
+    assert mm.detect_format(ome_tiles) == "opera"  # a TIFF: the details of Harmony's stitched images
+    m = reader(ome_tiles, scene_index=1)
+    assert isinstance(m, mm.MicroReaderManager) and m.scene_index == 1
+    assert int(np.asarray(m.data[0]).max()) == tile_value(1, NZ - 1)
+    m.close()
+    with pytest.raises(InvalidSceneError, match="Invalid scene index 5"):
+        reader(ome_tiles, scene_index=5)
+
+
+# ---------------------------------------------------------------------------
+# MicroReaderManager: what the dedicated readers read and micro-reader does not
+# ---------------------------------------------------------------------------
+
+def _harmony_expected(m):
+    """What the stitched image of the fixture gives: its binned level, placed by NGFF 0.6 from 0
+    (no raw index next to it), Harmony's names."""
+    assert len(m.data) == 2 and m.metadata["downsampling_method"] == "mean"
+    assert m.metadata["scales"] == [pytest.approx((2.0, 0.5, 0.5)), pytest.approx((2.0, 1.0, 1.0))]
+    assert m.metadata["translations"] == [{"z": 0.0, "y": 0.0, "x": 0.0}, {"z": 0.0, "y": 0.25, "x": 0.25}]
+    assert m.metadata["channel_names"] == ["Alexa 488", "DAPI"]
+    assert [tuple(x.shape) for x in m.data] == [(1, 2, 3, 12, 16), (1, 2, 3, 6, 8)]
+    full = np.asarray(m.data[0])[0]
+    half = full.reshape(2, 3, 6, 2, 8, 2).mean(axis=(3, 5)).round().astype(np.uint16)
+    np.testing.assert_array_equal(np.asarray(m.data[1])[0], half)
+
+
+HARMONY_OME = """<?xml version="1.0" encoding="UTF-8"?>
+<OME xmlns="http://www.openmicroscopy.org/Schemas/OME/2016-06">
+<Instrument ID="Instrument:0"><Microscope Manufacturer="Revvity" Model="Phenix"/></Instrument>
+<Image ID="Image:0" Name="A1_F1"><Pixels ID="Pixels:0" DimensionOrder="XYZCT" Type="uint16"
+ SizeX="16" SizeY="12" SizeZ="3" SizeC="2" SizeT="1" PhysicalSizeX="0.5" PhysicalSizeY="0.5" PhysicalSizeZ="2"
+ PhysicalSizeXUnit="&#181;m" PhysicalSizeYUnit="&#181;m" PhysicalSizeZUnit="&#181;m">
+<Channel ID="Channel:0:0" Name="Alexa 488" Color="16711935" SamplesPerPixel="1"/>
+<Channel ID="Channel:0:1" Name="DAPI" Color="6750207" SamplesPerPixel="1"/>
+<TiffData IFD="0" PlaneCount="6"/></Pixels></Image></OME>"""
+
+
+@pytest.fixture
+def harmony_stitched(tmp_path):
+    """A stitched image as Harmony writes it: OME-TIFF with a 2 x 2 binned level in sub-IFDs."""
+    path = tmp_path / "A1_F1.ome.tiff"
+    full = (np.arange(2 * 3 * 12 * 16, dtype=np.uint16).reshape(2, 3, 12, 16) * 7) % 4000
+    half = full.reshape(2, 3, 6, 2, 8, 2).mean(axis=(3, 5)).round().astype(np.uint16)
+    with tifffile.TiffWriter(path) as tw:
+        tw.write(full.reshape(6, 12, 16), subifds=1, description=HARMONY_OME, metadata=None,
+                 photometric="minisblack")
+        tw.write(half.reshape(6, 6, 8), subfiletype=1, metadata=None, photometric="minisblack")
+    return path
+
+
+def test_harmony_stitched_image(harmony_stitched):
+    """Binned level, its position (NGFF 0.6, from 0 without the raw index), the OME-XML's colours."""
+    m = mm.READERS["micro-reader"](harmony_stitched)
+    _harmony_expected(m)
+    assert m.metadata["channel_colors"] == ["00FF00", "0066FF"]  # OME's RGBA, without an index.xml
+    m.close()
+
+
+def test_harmony_stitched_colours_are_those_of_the_ome_xml(harmony_stitched):
+    """micro-reader's colours, those of the OME-XML, even with Harmony's index.xml next to the
+    image (whose colours differ)."""
+    entries = "".join(f'<Entry ChannelID="{n}"><ChannelName>{name}</ChannelName><ChannelColor>{color}</ChannelColor></Entry>'
+                      for n, (name, color) in enumerate((("Alexa 488", "#FFC100"), ("DAPI", "#0066FF")), 1))
+    harmony_stitched.with_name("index.xml").write_text(
+        '<EvaluationInputData xmlns="http://www.perkinelmer.com/Operette/OperetteV6"><Maps><Map>'
+        f'{entries}</Map></Maps><Images><Image/></Images></EvaluationInputData>')
+    m = mm.MicroReaderManager(harmony_stitched)
+    _harmony_expected(m)
+    assert m.metadata["channel_colors"] == ["00FF00", "0066FF"]  # OME's RGBA
+    m.close()
+
+
+def test_other_ome_tiffs_keep_the_specified_colours(harmony_stitched, tmp_path):
+    other = tmp_path / "other.ome.tiff"
+    other.write_bytes(harmony_stitched.read_bytes().replace(b'Manufacturer="Revvity"', b'Manufacturer="Acme123"'))
+    m = mm.MicroReaderManager(other)
+    assert m.metadata["channel_colors"] == ["00FF00", "0066FF"]  # OME's RGBA
+    m.close()
+
+
+def test_czi_scenes(tmp_path):
+    """Every scene of a CZI file is an image of its own (``scene_index``), its tiles on one canvas."""
+    pyczi = pytest.importorskip("pylibCZIrw.czi")
+    from tests.test_zeiss_mosaic import _add_scene_names, _write_metadata, plane_value
+
+    path = tmp_path / "scan.czi"
+    with pyczi.create_czi(str(path), exist_ok=True) as f:
+        for scene, tiles in {0: [(0, 0), (12, 0)], 1: [(100, 50)]}.items():
+            for location in tiles:
+                for t in range(2):
+                    f.write(np.full((16, 16, 1), plane_value(scene, 0, t, 0, 0), np.uint16),
+                            plane={"T": t, "C": 0, "Z": 0}, scene=scene, location=location)
+        _write_metadata(f)
+    _add_scene_names(path, ["TR1", "P1"])
+    shapes = {0: (2, 1, 1, 16, 28), 1: (2, 1, 1, 16, 16)}  # scene 0: two tiles 12 pixels apart in x
+    for scene, shape in shapes.items():
+        m = mm.MicroReaderManager(path, scene_index=scene)
+        assert len(m.scenes) == 2 and m.scene_index == scene
+        data = np.asarray(m.data[0])
+        assert data.shape == shape
+        assert [int(data[t, 0, 0, 5, 5]) for t in range(2)] == [plane_value(scene, 0, t, 0, 0) for t in range(2)]
+        assert m.metadata["scales"][0] == pytest.approx((1.0, 0.2, 0.2))
+        m.close()
+
+
+def test_tiles_at_the_position_of_each_timepoint():
+    """micro-reader gives where each timepoint of a tile lies when the stage moved; every
+    timepoint is at metadata.position otherwise."""
+    from types import SimpleNamespace
+
+    from zarrsmith.mosaic_manager.micro_reader_mosaic_manager import timepoint_positions
+
+    Q = micro_reader.Quantity
+    md = SimpleNamespace(position={"x": Q(10.0, "micrometer"), "y": Q(20.0, "micrometer"), "z": Q(1.0, "micrometer")})
+    still = {"x": 10.0, "y": 20.0, "z": 1.0}
+    assert timepoint_positions(SimpleNamespace(metadata=md, plane_positions=lambda: None))(1) == still
+    moved = SimpleNamespace(axes="tcz", at=lambda t: {"x": Q(10.0 + t, "micrometer"), "y": Q(0.02, "millimeter"),
+                                                      "z": Q(float("nan"), "micrometer")})
+    at = timepoint_positions(SimpleNamespace(metadata=md, plane_positions=lambda: moved))
+    assert at(0) == pytest.approx(still)
+    assert at(2) == pytest.approx({"x": 12.0, "y": 20.0, "z": 1.0})  # a coordinate not recorded: the first's
+
+
+def test_the_file_cache_lets_go_of_the_least_recently_read_files(tmp_path, monkeypatch):
+    """A process keeps at most MAX_CACHED_FILES files: every one keeps member files open
+    (e.g. the TIFFs of a Harmony plate), within the process's limit of open files."""
+    from collections import OrderedDict
+    from types import SimpleNamespace
+
+    class File:
+        def __init__(self, path):
+            self.path = path
+
+        def select(self, **index):
+            return [(self.path, tuple(index.items()))]
+
+    fake = SimpleNamespace(open=lambda path, **options: File(path), set_decode_threads=lambda n: None)
+    monkeypatch.setattr(mru, "require", lambda name: fake)
+    monkeypatch.setattr(mru, "MAX_CACHED_FILES", 2)
+    monkeypatch.setattr(mru, "_files", OrderedDict())
+    monkeypatch.setattr(mru, "_images", {})
+    a, b, c = (tmp_path / name for name in "abc")
+    file_a = mru.open_file(a)
+    mru.image_of(a, None, {"series": 0})
+    mru.open_file(b)
+    mru.image_of(a, None, {"series": 0})  # a is read again: b is the least recently read
+    mru.image_of(b, None, {"series": 1})
+    mru.open_file(a)
+    mru.open_file(c)
+    assert list(mru._files) == [mru._key(a, {}), mru._key(c, {})]
+    assert [k[:2] for k in mru._images] == [mru._key(a, {})]  # b's images went with it
+    assert mru.open_file(a) is file_a  # read: c is the least recently read now
+    mru.open_file(b)
+    assert list(mru._files) == [mru._key(a, {}), mru._key(b, {})]
+
+
+def test_format_details_are_chosen_from_the_path(tmp_path):
+    from zarrsmith.microscope_manager import micro_reader_manager as mrm
+
+    position = tmp_path / "Position 3_Settings 1"
+    position.mkdir()
+    (position / "ome-tiff.companion.ome").write_text("<OME/>")
+    (position / "t0001_GFP.tif").write_bytes(b"")
+    assert type(mrm.details_for(tmp_path / "a.czi")) is mrm.CziDetails
+    assert type(mrm.details_for(tmp_path / "a.vsi")) is mrm.VsiDetails
+    assert type(mrm.details_for(tmp_path / "a.ome.tiff")) is mrm.HarmonyStitchedDetails
+    assert type(mrm.details_for(position)) is mrm.ViventisDetails
+    assert type(mrm.details_for(position / "ome-tiff.companion.ome")) is mrm.ViventisDetails
+    assert type(mrm.details_for(tmp_path / "a.nd2")) is mrm.FormatDetails
+
+
+def _scape_xlif(folder, name, luts):
+    """``Metadata/<name>.xlif`` as LAS X writes it beside a SCAPE OME-TIFF, with one channel per LUT."""
+    (folder / "Metadata").mkdir(exist_ok=True)
+    channels = "".join(f'<ChannelDescription LUTName="{lut}"/>' for lut in luts)
+    (folder / "Metadata" / f"{name}.xlif").write_text(
+        f"<LMSDataContainerHeader><Element><Data><Image><ImageDescription><Channels>{channels}</Channels>"
+        "</ImageDescription></Image></Data></Element></LMSDataContainerHeader>")
+
+
+def test_scape_ome_tiff_is_read_by_micro_reader_with_the_channels_of_its_xlif(tmp_path):
+    """A SCAPE OME-TIFF: micro-reader's pixels and voxel size, the channel names and colours of the
+    LUTs in ``Metadata/<name>.xlif`` (the OME-TIFF names none)."""
+    from zarrsmith.microscope_manager import micro_reader_manager as mrm
+    from zarrsmith.utils import scape
+
+    path = tmp_path / "C5 R 1.ome.tif"
+    data = np.arange(2 * 3 * 8 * 8, dtype=np.uint16).reshape(2, 3, 8, 8)
+    tifffile.imwrite(path, data, metadata={"axes": "CZYX", "PhysicalSizeX": 0.4, "PhysicalSizeY": 0.4,
+                                           "PhysicalSizeZ": 0.9})
+    _scape_xlif(tmp_path, "C5 R 1", ["Cyan", "Magenta"])
+    _scape_xlif(tmp_path, "C5 R 1_Merged", ["Gray"])  # another image's: not taken
+    assert mm.detect_reader(path) == (mm.MicroReaderManager, "micro-reader")
+    assert mm.detect_format(path) == "scape"
+    assert type(mrm.details_for(path)) is mrm.ScapeDetails
+    m = mm.MicroReaderManager(path)
+    assert m.data[0].shape == (1, 2, 3, 8, 8)
+    assert np.array_equal(np.asarray(m.data[0][0]), data)
+    assert m.metadata["scales"][0] == pytest.approx((0.9, 0.4, 0.4))
+    assert m.metadata["channel_names"] == ["Cyan", "Magenta"]
+    assert m.metadata["channel_colors"] == ["00FFFF", "FF00FF"]
+    m.close()
+
+    _scape_xlif(tmp_path, "C5 R 1", ["Cyan"])  # one channel too few: micro-reader's channels
+    m = mm.MicroReaderManager(path)
+    assert m.metadata["channel_names"] == ["C0", "C1"]
+    m.close()
+    assert scape.image_stem("a.b.OME.TIFF") == "a.b" and scape.image_stem("p1 (2).ome.tif") == "p1 (2)"
+    assert scape.xlif_of(tmp_path / "C5 R 1.ome.tif").name == "C5 R 1.xlif"
+    assert scape.xlif_of(tmp_path / "other" / "x.ome.tif") is None
+
+
+def test_viventis_and_vsi_details(tmp_path):
+    """Viventis: the stage position of the position folder; VSI: cellSens' position
+    (micro-reader's ``stage_position``, with the stage z of a multi-tile acquisition), and no
+    slide photograph among the scenes."""
+    import json
+    from types import SimpleNamespace
+
+    from zarrsmith.microscope_manager import micro_reader_manager as mrm
+
+    position = tmp_path / "Position 3_Settings 1"
+    position.mkdir()
+    (tmp_path / "Settings").mkdir()
+    (tmp_path / "Settings" / "STAGE_PositionSettings.json").write_text(json.dumps(
+        [{"PositionX": 8988.5, "PositionY": 198.5, "PositionZ": -1049.0, "Name": "Position 3"}]))
+    m = SimpleNamespace(path=position / "ome-tiff.companion.ome")
+    assert mrm.ViventisDetails().position(m, None, (1.0, 1.0, 1.0)) == {"z": -1049.0, "y": 198.5, "x": 8988.5}
+
+    Q = micro_reader.Quantity
+    stage = {"x": Q(2.0, "millimeter"), "y": Q(-3.0, "micrometer"), "z": Q(5.0, "micrometer")}
+    m = SimpleNamespace(path=tmp_path / "slide.vsi", scene_index=1,
+                        image=SimpleNamespace(metadata=SimpleNamespace(stage_position=stage)))
+    assert mrm.VsiDetails().position(m, None, (1.0, 1.0, 1.0)) == pytest.approx({"z": 5.0, "y": -3.0, "x": 2000.0})
+    del stage["z"]  # a single-tile acquisition records no stage z
+    assert mrm.VsiDetails().position(m, None, (1.0, 1.0, 1.0)) == pytest.approx({"y": -3.0, "x": 2000.0})
+    m.image.metadata = SimpleNamespace(stage_position={})  # none recorded: micro-reader's position
+    assert mrm.VsiDetails().position(m, None, (1.0, 1.0, 1.0)) is None
+    images = [SimpleNamespace(name="001 C405"), SimpleNamespace(name="002 C405"), SimpleNamespace(name="macro")]
+    assert [im.name for im in mrm.VsiDetails().images(m, images)] == ["001 C405", "002 C405"]
