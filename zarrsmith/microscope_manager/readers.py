@@ -7,23 +7,22 @@ from typing import Any, Dict, Optional, Tuple
 from ..utils.remote import is_remote
 
 from .micro_reader_manager import MicroReaderManager
-from .scape_manager import ScapeManager
 from .zarr_manager import ZarrManager
 from .zarr_v04_manager import ZarrV04Manager
 
 #: Readers by microscope name (``zarrsmith convert --microscope``, napari converter). Every
 #: microscope is read by :class:`MicroReaderManager`, which adds what zarrsmith reads
 #: differently from micro-reader (its ``FormatDetails``, from the path); a file micro-reader
-#: cannot read is an error. SCAPE (its geometry is in the ``.xlif``) and Zarr keep their own.
+#: cannot read is an error. Zarr stores keep their own reader.
 READERS: Dict[str, Any] = {
     "luxendo": MicroReaderManager,
     "opera": MicroReaderManager,
     "viventis": MicroReaderManager,
     "zeiss": MicroReaderManager,
     "evident": MicroReaderManager,
+    "scape": MicroReaderManager,
     "zarrv04": ZarrV04Manager,
     "zarr": ZarrManager,
-    "scape": ScapeManager,
     "micro-reader": MicroReaderManager,
 }
 
@@ -43,6 +42,8 @@ def detect_reader(path: str | Path) -> Optional[Tuple[Any, str]]:
     store without ``zarr.json``). Files of other formats micro-reader reads
     (:data:`MICRO_READER_SUFFIXES`) go to :class:`MicroReaderManager`.
     """
+    from ..utils.scape import is_scape
+
     if is_remote(path):  # an OME-Zarr store at a remote address (only Zarr stores are read remotely)
         return ZarrManager, "zarr"
     path = Path(path)
@@ -62,9 +63,8 @@ def detect_reader(path: str | Path) -> Optional[Tuple[Any, str]]:
     if suffixes.endswith(".vsi"):
         return READERS["evident"], "evident"
     if suffixes.endswith((".ome.tif", ".ome.tiff")) or path.suffix.lower() in {".tif", ".tiff"}:
-        metadata_dir = path.parent / "Metadata"
-        if metadata_dir.exists() and any(metadata_dir.glob("*.xlif")):
-            return ScapeManager, "scape"
+        if is_scape(path):
+            return READERS["scape"], "scape"
         return READERS["opera"], "opera"
     if path.name.lower().endswith(MICRO_READER_SUFFIXES):
         return MicroReaderManager, "micro-reader"

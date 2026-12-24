@@ -296,29 +296,6 @@ def test_opera_binned_levels_without_a_position(tmp_path):
     o.close()
 
 
-def test_scape_manager(tmp_path):
-    (tmp_path / "Metadata").mkdir()
-    dims = "".join(
-        f'<DimensionDescription DimID="{i}" NumberOfElements="{n}" Length="{n * 1e-6}" Unit="m"/>'
-        for i, n in [(1, 8), (2, 8), (3, 3), (4, 2)]
-    )
-    (tmp_path / "Metadata" / "p1 (2).xlif").write_text(
-        f'<Root><ImageDescription><Dimensions>{dims}</Dimensions><Channels>'
-        '<ChannelDescription LUTName="Green"/></Channels></ImageDescription></Root>'
-    )
-    path = tmp_path / "p1 (2).ome.tif"
-    data = np.arange(2 * 3 * 8 * 8, dtype=np.uint16).reshape(2, 3, 8, 8)
-    tifffile.imwrite(path, data, metadata={"axes": "TZYX"})
-    s = mm.ScapeManager(path, chunks=(1, 1, 3, 8, 8))
-    assert s.data[0].shape == (2, 1, 3, 8, 8)
-    assert np.array_equal(s.data[0][:, 0].compute(), data)
-    assert s.metadata["scales"][0] == pytest.approx((1.0, 1.0, 1.0))
-    assert s.metadata["units"] == ("micrometer",) * 3
-    assert s.metadata["channel_colors"] == ["00FF00"]
-    assert mm.ScapeManager._strip_ome_tiff_suffix("a.b.OME.TIFF") == "a.b"
-    assert mm.ScapeManager._strip_ome_tiff_suffix("a.png") == "a"
-
-
 def test_vendor_manager_roundtrip_to_zarr(tmp_path, viventis_dir):
     out = tmp_path / "out.zarr"
     v = mm.MicroReaderManager(viventis_dir)
@@ -329,22 +306,6 @@ def test_vendor_manager_roundtrip_to_zarr(tmp_path, viventis_dir):
         warnings.simplefilter("ignore")
         z = mm.ZarrManager(str(out))
     assert z.metadata["channel_colors"] == ["FF0000", "0000FF"]
-
-
-def test_scape_accepts_path_and_legacy_keyword(tmp_path):
-    (tmp_path / "Metadata").mkdir()
-    dims = "".join(
-        f'<DimensionDescription DimID="{i}" NumberOfElements="{n}" Length="{n * 1e-6}" Unit="m"/>'
-        for i, n in [(1, 4), (2, 4), (3, 1), (4, 1)]
-    )
-    (tmp_path / "Metadata" / "a.xlif").write_text(
-        f"<Root><ImageDescription><Dimensions>{dims}</Dimensions></ImageDescription></Root>"
-    )
-    tifffile.imwrite(tmp_path / "a.ome.tif", np.zeros((4, 4), np.uint16))
-    assert mm.ScapeManager(path=tmp_path / "a.ome.tif").data[0].shape == (1, 1, 1, 4, 4)
-    assert mm.ScapeManager(ome_tiff_path=tmp_path / "a.ome.tif").data[0].shape == (1, 1, 1, 4, 4)
-    with pytest.raises(TypeError):
-        mm.ScapeManager()
 
 
 # ---------------------------------------------------------------------------

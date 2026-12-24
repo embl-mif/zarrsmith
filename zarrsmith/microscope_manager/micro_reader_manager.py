@@ -28,12 +28,12 @@ class InvalidSceneError(ValueError):
 class MicroReaderManager(MicroscopeManager):
     """One image of any file micro-reader reads, as a lazy multiscale dataset.
 
-    The reader of every microscope but SCAPE (Zeiss CZI, Evident VSI, Luxendo, Harmony stitched
-    OME-TIFFs, Viventis positions) and of the other formats micro-reader reads: Nikon ND2, Leica
-    LIF/LOF/XLEF, Imaris, Olympus OIR/OIB/OIF, DeltaVision, MRC, ICS, KLB, Micro-Manager,
-    MetaMorph, the whole-slide TIFFs (SVS, NDPI, ...) and the plate formats. A file holds one
-    or more images (micro-reader's ``f.images``: scenes, series, wells and fields, ...), listed
-    in :attr:`scenes`; one is loaded at a time.
+    The reader of every microscope (Zeiss CZI, Evident VSI, Luxendo, Harmony stitched
+    OME-TIFFs, Viventis positions, Leica SCAPE OME-TIFFs) and of the other formats micro-reader
+    reads: Nikon ND2, Leica LIF/LOF/XLEF, Imaris, Olympus OIR/OIB/OIF, DeltaVision, MRC, ICS,
+    KLB, Micro-Manager, MetaMorph, the whole-slide TIFFs (SVS, NDPI, ...) and the plate formats.
+    A file holds one or more images (micro-reader's ``f.images``: scenes, series, wells and
+    fields, ...), listed in :attr:`scenes`; one is loaded at a time.
 
     * pyramid: every resolution level the file stores (``image.resolutions``);
     * tiles: placed on one canvas (micro-reader's ``tiles="mosaic"``, not blended) for
@@ -48,7 +48,9 @@ class MicroReaderManager(MicroscopeManager):
     Evident ``.vsi`` cellSens' stage position (micro-reader's ``stage_position``), without the
     slide photograph as a scene; a Harmony stitched OME-TIFF its binned pyramid and the
     position of its fields (from the raw index of the export); a Viventis position its stage
-    position (from the acquisition's settings). A file micro-reader cannot read is an error.
+    position (from the acquisition's settings); a SCAPE OME-TIFF the names and colours of its
+    channels (from the ``.xlif`` in its ``Metadata`` folder). A file micro-reader cannot read is
+    an error.
 
     Parameters
     ----------
@@ -146,7 +148,8 @@ class MicroReaderManager(MicroscopeManager):
         position = self.details.position(self, position, scales[0])
         step = md.pixel_sizes.get("t")
         interval = float(step.to("second").value) if step is not None else 1.0
-        channels = [ChannelInfo(ch.name or f"C{c}", ch.color) for c, ch in enumerate(md.channels)]
+        channels = self.details.channels(self, [ChannelInfo(ch.name or f"C{c}", ch.color)
+                                                for c, ch in enumerate(md.channels)])
         extra: Dict[str, Any] = {}
         method = self.details.downsampling if len(self.data) > 1 else None
         if method:  # the levels of the file sit where their method puts them (NGFF 0.6)
@@ -189,6 +192,10 @@ class FormatDetails:
                  scale: Tuple[float, ...]) -> Optional[Dict[str, float]]:
         """Position (µm) of voxel ``[0, 0, 0]``; ``position`` is micro-reader's."""
         return position
+
+    def channels(self, m: MicroReaderManager, channels: List[ChannelInfo]) -> List[ChannelInfo]:
+        """Name and colour of every channel; ``channels`` are micro-reader's."""
+        return channels
 
 
 class CziDetails(FormatDetails):
@@ -246,6 +253,24 @@ class ViventisDetails(FormatDetails):
         return stage_position(folder, ("micrometer",) * 3) or position
 
 
+class ScapeDetails(FormatDetails):
+    """A Leica SCAPE OME-TIFF (``Metadata/<name>.xlif`` beside it): the names and colours of its
+    channels, from the LUTs of the ``.xlif`` (:func:`~zarrsmith.utils.scape.channels`); the
+    OME-TIFF names none. Pixels, voxel size and stage position are micro-reader's (a raw
+    OME-TIFF holds every tile of its region, one image each)."""
+
+    def channels(self, m, channels):
+        from ..utils.scape import channels as xlif_channels
+
+        found = xlif_channels(m.path)
+        if found is None or len(found) != len(channels):
+            if found is not None:
+                logger.info("%s: %d channels in its .xlif, %d in the image; channels as micro-reader gives them.",
+                            m.path.name, len(found), len(channels))
+            return channels
+        return [ChannelInfo(name, color) for name, color in found]
+
+
 def details_for(path: Path) -> FormatDetails:
     """The :class:`FormatDetails` of the file at ``path``, from the reader zarrsmith would use."""
     from .readers import detect_reader
@@ -264,4 +289,6 @@ def details_for(path: Path) -> FormatDetails:
         return HarmonyStitchedDetails()
     if name == "viventis":
         return ViventisDetails()
+    if name == "scape":
+        return ScapeDetails()
     return FormatDetails()

@@ -306,7 +306,7 @@ def zarr_convert(
     downscale_factor = _int_triplet(downscale_factor, default=(2, 2, 2))
     
     # --- Figure out chunks dimensions ---
-    if resolved_microscope.lower() in ("zeiss", "evident", "micro-reader"):
+    if issubclass(manager, mm.MicroReaderManager):  # a file of several images (scenes, series, tiles)
         dataset = manager(path=input_path, scene_index=0 if scene_index is None else scene_index)
     else:
         dataset = manager(path=input_path)

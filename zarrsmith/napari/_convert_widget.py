@@ -11,6 +11,7 @@ from napari.qt.threading import thread_worker
 from qtpy.QtCore import Qt, QTimer
 from qtpy.QtWidgets import QWidget, QVBoxLayout, QLabel, QToolButton
 
+from zarrsmith.microscope_manager.micro_reader_manager import MicroReaderManager
 from zarrsmith.microscope_manager.readers import READERS
 from zarrsmith.utils.provenance import records
 from zarrsmith.utils.axes import recorded_voxel_size, spatial_axes_in_order
@@ -77,8 +78,9 @@ layer_utils.compute_multiscale_level = conservative_compute_multiscale_level
 from ._log import EmittingStream, make_log_appender  # noqa: F401  (re-exported)
 
 
-#: Readers of files that hold several scenes (images), one loaded at a time.
-SCENE_READERS = ("zeiss", "evident", "luxendo", "micro-reader")
+#: Readers of files that hold several scenes (images), one loaded at a time: every microscope's
+#: (micro-reader's), not Zarr stores.
+SCENE_READERS = tuple(name for name, reader in READERS.items() if reader is MicroReaderManager)
 
 
 def dataset_reader(microscope):

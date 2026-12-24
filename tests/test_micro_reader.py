@@ -442,12 +442,12 @@ def test_convert_detection_and_command_line(ome_tiles, tmp_path):
 
 
 def test_the_microscopes_micro_reader_reads_go_to_it(ome_tiles):
-    """Every microscope but SCAPE and Zarr: MicroReaderManager, which micro-reader cannot read is an error."""
+    """Every microscope: MicroReaderManager, which micro-reader cannot read is an error; Zarr stores: ZarrManager."""
     from zarrsmith.microscope_manager.micro_reader_manager import InvalidSceneError
 
-    for name in ("luxendo", "zeiss", "evident", "opera", "viventis", "micro-reader"):
+    for name in ("luxendo", "zeiss", "evident", "opera", "viventis", "scape", "micro-reader"):
         assert mm.READERS[name] is mm.MicroReaderManager, name
-    assert mm.READERS["scape"] is mm.ScapeManager and mm.READERS["zarr"] is mm.ZarrManager
+    assert mm.READERS["zarr"] is mm.ZarrManager
     reader, name = mm.detect_reader(ome_tiles)  # an OME-TIFF: the convert reader of TIFF files
     assert (reader, name) == (mm.READERS["opera"], "opera")
     m = reader(ome_tiles, scene_index=1)
@@ -618,6 +618,46 @@ def test_format_details_are_chosen_from_the_path(tmp_path):
     assert type(mrm.details_for(position)) is mrm.ViventisDetails
     assert type(mrm.details_for(position / "ome-tiff.companion.ome")) is mrm.ViventisDetails
     assert type(mrm.details_for(tmp_path / "a.nd2")) is mrm.FormatDetails
+
+
+def _scape_xlif(folder, name, luts):
+    """``Metadata/<name>.xlif`` as LAS X writes it beside a SCAPE OME-TIFF, with one channel per LUT."""
+    (folder / "Metadata").mkdir(exist_ok=True)
+    channels = "".join(f'<ChannelDescription LUTName="{lut}"/>' for lut in luts)
+    (folder / "Metadata" / f"{name}.xlif").write_text(
+        f"<LMSDataContainerHeader><Element><Data><Image><ImageDescription><Channels>{channels}</Channels>"
+        "</ImageDescription></Image></Data></Element></LMSDataContainerHeader>")
+
+
+def test_scape_ome_tiff_is_read_by_micro_reader_with_the_channels_of_its_xlif(tmp_path):
+    """A SCAPE OME-TIFF: micro-reader's pixels and voxel size, the channel names and colours of the
+    LUTs in ``Metadata/<name>.xlif`` (the OME-TIFF names none)."""
+    from zarrsmith.microscope_manager import micro_reader_manager as mrm
+    from zarrsmith.utils import scape
+
+    path = tmp_path / "C5 R 1.ome.tif"
+    data = np.arange(2 * 3 * 8 * 8, dtype=np.uint16).reshape(2, 3, 8, 8)
+    tifffile.imwrite(path, data, metadata={"axes": "CZYX", "PhysicalSizeX": 0.4, "PhysicalSizeY": 0.4,
+                                           "PhysicalSizeZ": 0.9})
+    _scape_xlif(tmp_path, "C5 R 1", ["Cyan", "Magenta"])
+    _scape_xlif(tmp_path, "C5 R 1_Merged", ["Gray"])  # another image's: not taken
+    assert mm.detect_reader(path) == (mm.MicroReaderManager, "scape")
+    assert type(mrm.details_for(path)) is mrm.ScapeDetails
+    m = mm.MicroReaderManager(path)
+    assert m.data[0].shape == (1, 2, 3, 8, 8)
+    assert np.array_equal(np.asarray(m.data[0][0]), data)
+    assert m.metadata["scales"][0] == pytest.approx((0.9, 0.4, 0.4))
+    assert m.metadata["channel_names"] == ["Cyan", "Magenta"]
+    assert m.metadata["channel_colors"] == ["00FFFF", "FF00FF"]
+    m.close()
+
+    _scape_xlif(tmp_path, "C5 R 1", ["Cyan"])  # one channel too few: micro-reader's channels
+    m = mm.MicroReaderManager(path)
+    assert m.metadata["channel_names"] == ["C0", "C1"]
+    m.close()
+    assert scape.image_stem("a.b.OME.TIFF") == "a.b" and scape.image_stem("p1 (2).ome.tif") == "p1 (2)"
+    assert scape.xlif_of(tmp_path / "C5 R 1.ome.tif").name == "C5 R 1.xlif"
+    assert scape.xlif_of(tmp_path / "other" / "x.ome.tif") is None
 
 
 def test_viventis_and_vsi_details(tmp_path):
